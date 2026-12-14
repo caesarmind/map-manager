@@ -275,7 +275,6 @@ I18N.add({
     en: '<b>Changes.</b> Any change to this policy will be posted on this page, with the date.',
   },
   'კონტაქტი.': { ru: 'Контакты.', en: 'Contact.' },
-  '[საკონტაქტო ელფოსტა]': { ru: '[контактный адрес эл. почты]', en: '[contact email]' },
 
   // 10. წყარო კოდი
   '10. წყარო კოდი და კონტაქტი': { ru: '10. Исходный код и контакты', en: '10. Source code and contact' },
@@ -283,7 +282,6 @@ I18N.add({
     ru: 'Код программы открыт — любой может посмотреть, что она делает с данными:',
     en: 'The app’s code is open, so anyone can check what it does with the data:',
   },
-  '[რეპოზიტორიის ბმული]': { ru: '[ссылка на репозиторий]', en: '[repository link]' },
   'ხარვეზი ან იდეა — GitHub-ის Issues-ში ან ელფოსტით:': { ru: 'Ошибка или идея — в Issues на GitHub или по эл. почте:', en: 'Found a bug or have an idea? Use GitHub Issues or email:' },
   'პროგრამა უფასოა და ასეთად დარჩება. შემოწირულობა არ მიიღება.': { ru: 'Программа бесплатна и такой останется. Пожертвования не принимаются.', en: 'The app is free and will stay free. No donations are accepted.' },
 

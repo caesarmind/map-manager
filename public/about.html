@@ -239,15 +239,15 @@
       <p data-i18n><b>უსაფრთხოება.</b> კავშირი დაშიფრულია (HTTPS). წვდომას აკონტროლებს Google Drive-ის გაზიარება. მოწყობილობის დაცვა (ეკრანის საკეტი) მომხმარებლის პასუხისმგებლობაა.</p>
       <p data-i18n><b>ბავშვები.</b> პროგრამა განკუთვნილია კრების პასუხისმგებელი ზრდასრული პირებისთვის.</p>
       <p data-i18n><b>ცვლილებები.</b> პოლიტიკის ცვლილება გამოქვეყნდება ამ გვერდზე, თარიღის მითითებით.</p>
-      <p><b>კონტაქტი.</b> <span class="fill" data-fill="contact">[საკონტაქტო ელფოსტა]</span></p>
+      <p><b>კონტაქტი.</b> <a class="mail" data-u="gelihsra" data-d="moc.liamg" href="#source">…</a></p>
     </section>
 
     <section id="source">
       <h2>10. წყარო კოდი და კონტაქტი</h2>
       <p>პროგრამის კოდი ღიაა — ნებისმიერს შეუძლია ნახოს, რას აკეთებს ის მონაცემებთან:</p>
-      <p><a class="btn" data-fill="repo" href="#source">GitHub — <span class="fill">[რეპოზიტორიის ბმული]</span></a></p>
+      <p><a class="btn" href="https://github.com/caesarmind/map-manager" target="_blank" rel="noopener">GitHub — caesarmind/map-manager</a></p>
       <ul class="plain">
-        <li>ხარვეზი ან იდეა — GitHub-ის Issues-ში ან ელფოსტით: <span class="fill" data-fill="contact">[საკონტაქტო ელფოსტა]</span></li>
+        <li>ხარვეზი ან იდეა — GitHub-ის Issues-ში ან ელფოსტით: <a class="mail" data-u="gelihsra" data-d="moc.liamg" href="#source">…</a></li>
         <li>პროგრამა უფასოა და ასეთად დარჩება. შემოწირულობა არ მიიღება.</li>
       </ul>
     </section>
@@ -270,6 +270,13 @@
     </div>
   </footer>
   <script>
+    // ელფოსტა HTML-ში შებრუნებული ნაწილებით წერია, რომ ბოტებმა ადვილად ვერ ამოიკითხონ; ბრაუზერში იკრიბება.
+    document.querySelectorAll('a.mail').forEach(function (a) {
+      var r = function (s) { return s.split('').reverse().join(''); };
+      var m = r(a.dataset.u) + String.fromCharCode(64) + r(a.dataset.d);
+      a.textContent = m;
+      a.href = 'mai' + 'lto:' + m;
+    });
     document.getElementById('langPick').innerHTML = I18N.langSelect('langSel');
     I18N.bindLangSelect(document.getElementById('langSel'));
     (function () {
