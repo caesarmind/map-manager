@@ -1,0 +1,169 @@
+'use strict';
+/* უბნების მენეჯერი — სინქრონიზაციის ზოლი, ბანერი და ანგარიში. */
+
+/* ---------------- სინქრონიზაცია (ბრაუზერული რეჟიმი) ---------------- */
+const hasSync = () => !SERVER_MODE && window.Sync && Sync.state.remote;
+const isDemo = () => !SERVER_MODE && !!window.LocalStore && LocalStore.demo;
+const hasDrive = () => !SERVER_MODE && !isDemo() && window.Drive && Drive.available();
+
+function renderSync() {
+  const el = $('#syncBar');
+  if (!el) return;
+  if (!hasSync()) {
+    // Drive კონფიგურირებულია, მაგრამ ჯერ არ ვართ შესული ან კრება არ არის არჩეული
+    if (hasDrive()) {
+      el.hidden = false;
+      const st = Drive.state;
+      el.innerHTML = Views.syncBar(st.folder && !Drive.signedIn() ? { mode: 'login', folderName: st.folder.name } : { mode: 'setup' });
+      const login = $('#driveLogin', el);
+      if (login) login.addEventListener('click', () => driveSignInAndSync('select_account'));
+      const setup = $('#driveSetup', el);
+      if (setup) setup.addEventListener('click', () => switchView('settings'));
+      return;
+    }
+    el.hidden = true;
+    return;
+  }
+  const st = Sync.state;
+  const meta = LocalStore.meta;
+  const dirty = meta.dirty && !isViewer();
+  const img = st.images;
+  const working = st.busy || !!img;
+  el.hidden = false;
+  el.innerHTML = Views.syncBar({
+    mode: 'sync',
+    busy: st.busy,
+    busyText: st.busyText,
+    error: st.error,
+    dirty,
+    viewer: isViewer(),
+    images: img,
+    pending: pendingCount,
+    lastSync: [meta.lastPullAt, meta.lastPushAt].filter(Boolean).sort().pop(),
+    base: baseInfo,
+    lastPullAt: meta.lastPullAt,
+    lastPushAt: meta.lastPushAt,
+  });
+  $('#syncPull', el).addEventListener('click', () => runSync('pull'));
+  $('#syncPush', el).addEventListener('click', () => runSync('push'));
+  renderSyncBanner(dirty && !working);
+}
+
+/** გამოუქვეყნებელი ცვლილებების რაოდენობა — refresh()-ზე ითვლება, ზოლსა და ბანერში ჩანს. */
+let pendingCount = null;
+let baseInfo = null; // { rev, updatedAt, updatedBy } — ბოლოს ჩამოსული საერთო ასლი
+async function updatePending() {
+  if (!hasSync()) {
+    pendingCount = null;
+    baseInfo = null;
+    return;
+  }
+  const base = await LocalStore.sync.getBase();
+  baseInfo = base ? { rev: base.rev, updatedAt: base.updatedAt, updatedBy: base.updatedBy } : null;
+  pendingCount = LocalStore.meta.dirty ? await LocalStore.sync.pendingCount() : null;
+}
+
+/** ბანერი სათაურის ქვეშ: ცვლილებები ჯერ მხოლოდ ამ მოწყობილობაზეა. */
+function renderSyncBanner(show) {
+  const el = $('#syncBanner');
+  if (!el) return;
+  show = show && view !== 'map'; // რუკას მთელი სიმაღლე სჭირდება
+  el.hidden = !show;
+  if (!show) return;
+  el.innerHTML = Views.syncBanner(pendingCount);
+  $('#bannerPush', el).addEventListener('click', () => runSync('push'));
+}
+
+/**
+ * ამ მოწყობილობაზე სხვა კრების (ან კრების გარეშე შეტანილი) მონაცემებია — ერთმანეთში არ ირევა.
+ * აბრუნებს: 'save' (ჯერ ფაილში, მერე ჩანაცვლება) | 'replace' | 'cancel'.
+ */
+function askReplaceLocal(counts, name) {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (v) => {
+      if (done) return;
+      done = true;
+      resolve(v);
+    };
+    openModal({
+      title: _t('ამ მოწყობილობაზე სხვა მონაცემებია'),
+      body: Views.replaceLocal({ counts, name }),
+      onMount: (m) =>
+        $$('[data-choice]', m).forEach((b) =>
+          b.addEventListener('click', () => {
+            finish(b.dataset.choice);
+            closeModal(false);
+          })
+        ),
+      onClose: () => finish('cancel'),
+    });
+  });
+}
+
+/** pull/push + შედეგის ჩვენება. opts.replace — სხვა კრების მონაცემების ჩანაცვლება (თანხმობის შემდეგ). */
+async function runSync(kind, opts) {
+  let r;
+  try {
+    r = await (kind === 'pull' ? Sync.pull(opts) : Sync.push());
+  } catch (e) {
+    toast(_t('სინქრონიზაცია ვერ მოხერხდა: {error}', { error: e.message }), 'error');
+    renderSync();
+    return null;
+  }
+  if (r.status === 'foreign') {
+    const choice = await askReplaceLocal(r.counts, Sync.state.remote || '');
+    if (choice === 'cancel') {
+      await Drive.disconnect();
+      Sync.configure(null);
+      await refresh();
+      renderSync();
+      if (view === 'settings') renderSettings();
+      toast(_t('კრებასთან დაკავშირება გაუქმდა — ამ მოწყობილობის მონაცემები უცვლელია'), 'info');
+      return r;
+    }
+    if (choice === 'save') await LocalStore.exportFile();
+    return runSync('pull', { replace: true });
+  }
+  const messages = {
+    empty: _t('საერთო მონაცემები ჯერ არ არის — „გამოქვეყნება“ შექმნის'),
+    current: _t('უკვე უახლესი ვერსია გაქვთ'),
+    updated: _t('მონაცემები განახლდა'),
+    merged: _t('სხვების ცვლილებები შეერწყა თქვენსას — გამოაქვეყნეთ, რომ სხვებმაც ნახონ'),
+    pushed: _t('ცვლილებები გამოქვეყნდა'),
+    nothing: _t('გამოსაქვეყნებელი ცვლილება არ არის'),
+  };
+  await refresh();
+  if (view === 'settings') renderSettings(); // თარიღები/ვერსია პანელშიც განახლდეს
+  if (r.discarded) {
+    toast(_t('თქვენ მხოლოდ ნახვის უფლება გაქვთ — ამ მოწყობილობის გამოუქვეყნებელი ცვლილებები გაუქმდა და ჩანს კრების მონაცემები'), 'info');
+  } else if (r.status === 'empty' && hasDrive() && Drive.state.folder && Drive.state.folder.role !== 'owner') {
+    toast(_t('კრების ფაილები ჯერ არ არის არჩეული — პარამეტრებში დააჭირეთ „ფაილების არჩევა“'), 'error');
+  } else if (messages[r.status]) toast(messages[r.status]);
+  if (r.report && r.report.notable) showSyncReport(r.report);
+  if (window.Registry) Registry.ping(); // კრებების აღრიცხვა ადმინისტრატორისთვის — დღეში ერთხელ, ფონურად
+  return r;
+}
+
+/** Google-ით შესვლა (მომხმარებლის დაწკაპუნებაზე) → თუ კრება არჩეულია, სინქრონიზაცია. */
+async function driveSignInAndSync(prompt) {
+  try {
+    await Drive.signIn(Drive.state.needConsent ? 'consent' : prompt);
+  } catch (e) {
+    toast(e.message, 'error');
+    return false;
+  }
+  if (Drive.connected()) {
+    Sync.configure(Drive.remote);
+    await runSync('pull');
+  } else {
+    renderSync();
+    if (view === 'settings') renderSettings();
+    else switchView('settings');
+  }
+  return true;
+}
+
+function showSyncReport(report) {
+  openModal({ title: _t('შერწყმის ანგარიში'), body: Views.syncReport(report) });
+}

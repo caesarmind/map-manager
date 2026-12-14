@@ -1,0 +1,53 @@
+'use strict';
+/* უბნების მენეჯერი — იერსახე: შეხსენების გაგზავნის მენიუ და შეხსენებების სია. წესები: views/common.js. */
+
+/**
+ * „გაგზავნა“ ღილაკი ვარიანტებით.
+ * s = { territoryId, memberName, memberPhone, text (შეხსენების ტექსტი), intl (ნომერი +-ის გარეშე), ios }
+ */
+Views.sendMenu = (s, cls = 'sm') => {
+  if (!s || !s.memberPhone) return '';
+  const text = encodeURIComponent(s.text);
+  const smsSep = s.ios ? '&' : '?'; // iOS: sms:…&body=
+  return `<details class="send-menu">
+      <summary class="btn ${cls}" title="${_t('შეხსენების გაგზავნა — {name}, {phone}', { name: esc(s.memberName), phone: esc(s.memberPhone) })}">${ico('message')}${_t('გაგზავნა')}</summary>
+      <div class="send-menu__list" role="menu">
+        <a role="menuitem" href="https://wa.me/${s.intl}?text=${text}" target="_blank" rel="noopener">${ico('message')}WhatsApp</a>
+        <a role="menuitem" href="#" data-action="send-viber" data-id="${s.territoryId}">${ico('message')}Viber</a>
+        <a role="menuitem" href="sms:${esc(s.memberPhone)}${smsSep}body=${text}">${ico('message')}SMS</a>
+        <a role="menuitem" href="#" data-action="copy-text" data-id="${s.territoryId}">${ico('copy')}${_t('ტექსტის კოპირება')}</a>
+      </div>
+    </details>`;
+};
+
+/**
+ * შეხსენებების სია — ბრენდ-ბუქის ბმულთა ბლოკი: სათაური, წევრი, თარიღები; მარჯვნივ ვადის badge და მოქმედებები.
+ * items: [{ territory (უბანი current-ით), send (Views.sendMenu-ის model ან null) }]
+ */
+Views.reminderList = (items) =>
+  `<ul class="link-block">${items
+    .map(({ territory: t, send }) => {
+      const c = t.current;
+      return `<li class="link-block__item">
+        <div class="link-block__main">
+          <a class="link-block__title" href="#" data-action="terr-show" data-id="${t.id}">${esc(terrTitle(t))}</a>
+          <div class="link-block__meta link-block__meta--strong">
+            <span class="line">${ico('user')}<a href="#" data-action="member-show" data-id="${c.memberId}">${esc(c.memberName)}</a></span>
+            ${c.memberPhone ? `<span class="line">${ico('phone')}<a class="nowrap" href="tel:${esc(c.memberPhone)}">${esc(c.memberPhone)}</a></span>` : ''}
+          </div>
+          <div class="link-block__meta">
+            <span>${_t('გაცემა {date}', { date: fmtDate(c.assignedAt) })}</span><span>${_t('ვადა {date}', { date: fmtDate(c.dueAt) })}</span>
+            <span>${c.remindedAt ? _t('შეხსენება {date}', { date: fmtDate(c.remindedAt) }) : _t('შეხსენება არ გაგზავნილა')}</span>
+          </div>
+        </div>
+        <div class="link-block__side">
+          <span class="status-pill ${t.status}">${daysLeftText(c.daysLeft)}</span>
+          <span class="tool-group actions">
+            ${send ? Views.sendMenu(send) : `<button class="btn sm" data-action="copy-text" data-id="${t.id}" title="${_t('შეხსენების ტექსტის კოპირება')}">${ico('copy', '', _t('ტექსტის კოპირება'))}</button>`}
+            <button class="btn sm" data-action="reminded" data-id="${c.id}" title="${_t('შეხსენება გაგზავნილად მონიშვნა')}">${ico('check', '', _t('შეხსენებულია'))}</button>
+            <button class="btn sm primary" data-action="return" data-id="${c.id}" title="${_t('უბნის დაბრუნება')}">${ico('return')}${_t('დაბრუნება')}</button>
+          </span>
+        </div>
+      </li>`;
+    })
+    .join('')}</ul>`;

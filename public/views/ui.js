@@ -1,0 +1,33 @@
+'use strict';
+/* უბნების მენეჯერი — იერსახე: შეტყობინება (toast), მოდალი, დადასტურება, ლაითბოქსი, ქვედა ზოლი. წესები: views/common.js. */
+
+/** შეტყობინების შიგთავსი: ხატულა და ცარიელი span (ტექსტს ლოგიკა textContent-ით სვამს). */
+Views.toast = (icon) => `${ico(icon)}<span></span>`;
+
+/** მოდალის ჩარჩო. m = { title, body (მზა HTML), wide } */
+Views.modal = (m) => `<div class="overlay"><div class="modal ${m.wide ? 'wide' : ''}" role="dialog" aria-modal="true">
+      <div class="modal-head"><h2>${esc(m.title)}</h2><button class="icon-btn" data-close aria-label="${_t('დახურვა')}">${ico('close')}</button></div>
+      <div class="modal-body">${m.body}</div></div></div>`;
+
+/** დადასტურების მოდალის შიგთავსი. m = { text, okLabel, danger } */
+Views.confirmBody = (m) =>
+  `<p>${esc(m.text)}</p><div class="form-actions"><button class="btn" id="cfNo">${_t('გაუქმება')}</button><button class="btn ${m.danger ? 'danger' : 'primary'}" id="cfYes">${esc(m.okLabel)}</button></div>`;
+
+/** ლაითბოქსის შიგთავსი. m = { src, caption, touch (სენსორული ეკრანი) } */
+Views.lightbox = (m) => `<div class="lb-bar">
+      <span class="lb-caption">${esc(m.caption)}</span>
+      <span class="lb-tools">
+        <button class="lb-btn" data-lb="out" aria-label="${_t('დაშორება')}">${ico('zoom-out')}</button>
+        <button class="lb-btn lb-level" data-lb="reset" title="${_t('საწყისი ზომა')}">100%</button>
+        <button class="lb-btn" data-lb="in" aria-label="${_t('დაახლოება')}">${ico('zoom-in')}</button>
+        <button class="lb-btn" data-lb="close" aria-label="${_t('დახურვა')}">${ico('close')}</button>
+      </span>
+    </div>
+    <img class="lb-img" src="${m.src}" alt="${esc(m.caption)}" draggable="false">
+    <div class="lb-hint">${m.touch ? _t('შეეხეთ სურათს დასაახლოებლად · ორი თითით — მასშტაბი') : _t('დააწკაპუნეთ სურათზე დასაახლოებლად · გადაათრიეთ გადასაადგილებლად · Esc — დახურვა')}</div>`;
+
+/** ქვედა ზოლის ტექსტი. m = { name (კრება), app (APP), build } */
+Views.footerText = (m) => `${_t('უბნების მენეჯერი')}${m.name ? ' · ' + esc(m.name) : ''}${appVersionHtml(m.app, m.build)}`;
+
+/** მონაცემები ვერ ჩაიტვირთა (პირველი ჩატვირთვა). m = { title, error } */
+Views.loadError = (m) => `<p class="empty">${m.title}: ${esc(m.error)}</p>`;

@@ -1,0 +1,58 @@
+'use strict';
+/* უბნების მენეჯერი — იერსახე (views): საერთო ნაწილები.
+ *
+ * წესი: public/views/*.js მხოლოდ HTML-ს აწყობს. ფუნქცია იღებს უბრალო ობიექტს (model) და აბრუნებს სტრიქონს.
+ * აქ არ შეიძლება: state, can()/isViewer(), LocalStore, Drive, Sync, api(), $()/document, localStorage, toast.
+ * შეიძლება: _t, I18N, APP, ico (icons.js) და ამ ფაილის ფუნქციები. ლოგიკა (მონაცემები, უფლებები,
+ * ღილაკებზე რეაგირება) public/app/*.js-შია: ის model-ს ადგენს, Views.*()-ს იძახებს და HTML-ს სვამს.
+ * წესს test/views.test.js ამოწმებს. */
+
+const Views = {};
+
+/* ---------- ფორმატირება (ლოგიკაც იყენებს) ---------- */
+const esc = (s) =>
+  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const pad = (n) => String(n).padStart(2, '0');
+
+function fmtDate(iso) {
+  if (!iso) return '—';
+  const [y, m, d] = iso.split('-');
+  return `${d}.${m}.${y}`;
+}
+
+/** თარიღი და დრო ჩვენებისთვის: დღეს — მხოლოდ დრო, სხვაგვარად — რიცხვიც. */
+function fmtWhen(iso, full = false) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const date = `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`;
+  const today = new Date();
+  const isToday = d.toDateString() === today.toDateString();
+  if (!full && isToday) return time;
+  return `${isToday ? _t('დღეს') : date} ${time}`;
+}
+
+function daysLeftText(n) {
+  if (n < 0) return _t('{n} დღით გადაცილებული', { n: -n });
+  if (n === 0) return _t('ვადა დღეს იწურება');
+  return _t('დარჩა {n} დღე', { n });
+}
+
+const terrTitle = (t) => `№${t.number}${t.name ? ' · ' + t.name : ''}`;
+
+/* ---------- გვერდის ნაწილები ---------- */
+/** გვერდის სათაური ქვესათაურით და (არჩევით) მოქმედებებით მარჯვნივ — ბრენდ-ბუქის page__heading. */
+const pageHead = (title, sub, actions = '') =>
+  `<div class="page-head"><div><h1 class="page-title">${title}</h1>${sub ? `<p class="page-sub">${sub}</p>` : ''}</div>${
+    actions ? `<div class="btn-row" style="margin:0;padding:0">${actions}</div>` : ''
+  }</div>`;
+const panelHead = (title, icon, prefix = '') =>
+  `<div class="panel-head"><h2>${prefix ? `<span class="prefix">${prefix}</span>` : ''}${title}</h2>${ico(icon, 'panel-icon')}</div>`;
+
+/** ქვედა ზოლისთვის: · v2.10.0 (ისტორიის ბმული, აწყობის დრო მინიშნებაში) · © 2026 */
+function appVersionHtml(app, build) {
+  if (!app || !app.version) return '';
+  const title = build ? ` title="${esc(_t('აწყობა: {build}', { build }))}"` : '';
+  return ` · <a href="${app.changelog}" target="_blank" rel="noopener"${title}>v${app.version}</a> · © ${app.year}`;
+}

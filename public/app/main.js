@@ -1,0 +1,228 @@
+'use strict';
+/* უბნების მენეჯერი — შეხსენებების შეტყობინებები, მოქმედებები (data-action), ინიციალიზაცია — ბოლოს იტვირთება. */
+
+/* ---------- notifications ---------- */
+function checkNotifications(force = false) {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const overdue = state.territories.filter((t) => t.status === 'overdue');
+  if (!overdue.length) return;
+  const key = `notified-${state.today}`;
+  try {
+    if (!force && localStorage.getItem(key)) return;
+    localStorage.setItem(key, '1');
+  } catch (e) {
+    /* ignore */
+  }
+  try {
+    const list = overdue
+      .slice(0, 5)
+      .map((t) => `№${t.number} (${t.current.memberName})`)
+      .join(', ');
+    new Notification(_t('უბნების მენეჯერი — შეხსენება'), {
+      body: `${_t('{n} უბანი ვადაგადაცილებულია და უნდა დაბრუნდეს: {list}', { n: overdue.length, list })}${overdue.length > 5 ? '…' : ''}`,
+    });
+  } catch (e) {
+    /* ignore */
+  }
+}
+
+/* ---------- actions ---------- */
+const actions = {
+  'goto-terr': (tab) => {
+    terrTab = tab || 'all';
+    view = 'territories';
+    render();
+  },
+  'goto-members': () => {
+    view = 'members';
+    render();
+  },
+  'goto-view': (v) => switchView(v),
+  'terr-show': (id) => showTerritory(id),
+  'terr-add': () => territoryForm(null),
+  'terr-edit': (id) => territoryForm(byId(state.territories, id)),
+  'terr-delete': (id) => deleteTerritory(id),
+  'terr-map': (id) => focusTerritory(id),
+  'terr-geom': (id) => editTerritoryGeometry(id),
+  'note-add': (id) => startPlaceNote(id || 'info'),
+  'note-edit': (id) => noteForm(byId(notes(), id)),
+  'note-move': (id) => startMoveNote(id),
+  'note-delete': (id) => deleteNote(id),
+  'note-resolve': (id) => toggleNoteResolved(id),
+  'note-show': (id) => focusNote(id),
+  'img-zoom': (id) => {
+    const t = byId(state.territories, id);
+    if (t && t.imageUrl) openLightbox(t.imageUrl, terrTitle(t));
+  },
+  assign: (id) => assignForm(id),
+  return: (id) => returnForm(id),
+  'quick-assign': () => quickAssignPicker(),
+  'quick-return': () => quickReturnPicker(),
+  reminded: (id) => act(() => api('POST', `/api/assignments/${id}/reminded`), _t('შეხსენება აღინიშნა')),
+  'copy-text': (id) => copyReminder(id),
+  'send-viber': (id) => sendViber(id),
+  'asg-edit': (id) => assignmentForm(id),
+  'asg-delete': (id) => deleteAssignment(id),
+  'cong-add': () => congForm(null),
+  'cong-rename': (id) => congForm(byId(congParts(), id)),
+  'cong-geom': (id) => startCongEditGeom(id),
+  'cong-go': (id) => focusCongPart(id),
+  'cong-delete': (id) => deleteCongPart(id),
+  'cong-import': (file) => importCongFile(file),
+  'kml-download': (file) => LocalStore.downloadKml(file).catch((e) => toast(e.message, 'error')),
+  'member-show': (id) => showMember(id),
+  'member-add': () => memberForm(null),
+  'member-import': () => memberImportForm(),
+  'member-edit': (id) => memberForm(byId(state.members, id)),
+  'member-delete': (id) => deleteMember(id),
+};
+
+function dispatchAction(el) {
+  const need = ACTION_CAP[el.dataset.action];
+  if (need && !can(need)) return toast(_t('თქვენს როლს ეს არ შეუძლია'), 'error');
+  const fn = actions[el.dataset.action];
+  if (fn) fn(el.dataset.id, el);
+}
+
+document.addEventListener('click', (e) => {
+  // გაგზავნის მენიუ იხურება გარეთ დაწკაპუნებით ან ვარიანტის არჩევისას
+  for (const d of document.querySelectorAll('details.send-menu[open]')) {
+    if (!d.contains(e.target) || e.target.closest('.send-menu__list a')) d.open = false;
+  }
+  const el = e.target.closest('[data-action]');
+  if (!el || el.closest('.leaflet-popup')) return;
+  e.preventDefault();
+  dispatchAction(el);
+});
+
+document.addEventListener('keydown', (e) => {
+  if (lightbox) {
+    if (e.key === 'Escape') closeLightbox();
+    else if (e.key === '+' || e.key === '=') lightbox.zoomCenter(lightbox.getScale() * 1.6);
+    else if (e.key === '-') lightbox.zoomCenter(lightbox.getScale() / 1.6);
+    else if (e.key === '0') lightbox.reset();
+    return;
+  }
+  if (e.key === 'Escape' && $('#modal-root').firstChild) return closeModal(true);
+  if (e.key === 'Escape' && noteMode) return cancelNoteMode();
+  if (!editing) {
+    if (e.key === 'Escape' && highlightId) setHighlight(null);
+    return;
+  }
+  if ($('#modal-root').firstChild) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (e.key === 'Backspace') {
+    e.preventDefault();
+    undoLast();
+  } else if (e.key === 'Enter' && editing.mode === 'draw') {
+    e.preventDefault();
+    finishDrawing();
+  } else if (e.key === 'Escape') {
+    cancelEditing();
+  }
+});
+
+/* ---------- init ---------- */
+async function init() {
+  // პრეზენტაციიდან „დემოს გახსნა“: ?…#demo
+  if (location.hash === '#demo' && !SERVER_MODE && window.LocalStore) {
+    history.replaceState(null, '', location.pathname + location.search);
+    if (!LocalStore.demo) return LocalStore.enterDemo();
+  }
+  $$('a[data-elders]').forEach((a) => (a.href = eldersHref()));
+  renderDemoBar();
+  $$('.tab').forEach((b) => b.addEventListener('click', () => switchView(b.dataset.view)));
+  $$('.tab-link').forEach((a) =>
+    a.addEventListener('click', (e) => {
+      e.preventDefault();
+      switchView(a.dataset.view);
+    })
+  );
+  bindNav();
+  // თემის ცვლილებისას რუკის ფერები (CSS ცვლადებიდან) თავიდან იხატება
+  document.addEventListener('themechange', () => {
+    if (!map) return;
+    refreshMapLayers();
+    refreshCongLayers();
+    if (editing && editing.layer && editing.kind === 'cong') editing.layer.setStyle({ color: congColor(), fillColor: congColor() });
+  });
+  bindMapToolbar();
+  try {
+    if (!SERVER_MODE) {
+      captureInviteLink();
+      await LocalStore.ready;
+      // Google Drive: შენახული კრება + ჯერ კიდევ მოქმედი ტოკენი → remote მზადაა
+      if (window.Drive && Drive.available()) {
+        await Drive.restore();
+        if (Drive.connected() && !Sync.state.remote) Sync.configure(Drive.remote);
+        Drive.onChange(() => renderSync());
+      }
+    }
+    await refresh();
+    checkNotifications();
+  } catch (e) {
+    $('#view-dashboard').innerHTML = Views.loadError({ title: SERVER_MODE ? _t('სერვერთან კავშირი ვერ მოხერხდა') : _t('მონაცემები ვერ ჩაიტვირთა'), error: e.message });
+    return;
+  }
+  // სხვა ჩანართმა ან „უკან“ ღილაკით აღდგენილმა გვერდმა მონაცემები შეცვალა — ეკრანი ახლით
+  if (!SERVER_MODE && window.LocalStore) LocalStore.onExternalChange(() => refresh().catch(() => renderSync()));
+  if (!SERVER_MODE && window.Sync) {
+    Sync.onChange((st, event) => {
+      // ფონურად ჩამოტვირთული სურათები — სია თავიდან უნდა დაიხატოს
+      if (event === 'images') refresh().catch(() => renderSync());
+      else renderSync();
+    });
+    // გამოუქვეყნებელი ცვლილებებით გვერდის დახურვისას — გაფრთხილება
+    window.addEventListener('beforeunload', (e) => {
+      if (!hasSync() || !LocalStore.meta.dirty || isViewer()) return;
+      e.preventDefault();
+      e.returnValue = '';
+    });
+    // გახსნისას სხვების ცვლილებები ავტომატურად მოდის (ლოკალურ ცვლილებებს არ შლის — ერწყმის)
+    if (hasSync()) runSync('pull');
+  }
+  registerServiceWorker();
+}
+
+/** გვერდითი ნავიგაცია: ≥900px ჰამბურგერი კეცავს (localStorage "nav"), მობილურზე უჯრად იშლება სკრიმით. */
+function bindNav() {
+  const toggle = $('#navToggle');
+  const scrim = $('#navScrim');
+  const mobile = () => window.matchMedia('(max-width: 899px)').matches;
+  const sync = () => {
+    const open = mobile() ? document.body.classList.contains('nav-open') : !document.documentElement.classList.contains('nav-collapsed');
+    toggle.setAttribute('aria-expanded', String(open));
+  };
+  toggle.addEventListener('click', () => {
+    if (mobile()) document.body.classList.toggle('nav-open');
+    else {
+      const collapsed = document.documentElement.classList.toggle('nav-collapsed');
+      try {
+        localStorage.setItem('nav', collapsed ? 'collapsed' : 'open');
+      } catch (e) {
+        /* ignore */
+      }
+      if (map) setTimeout(() => map.invalidateSize(), 320);
+    }
+    sync();
+  });
+  scrim.addEventListener('click', () => {
+    document.body.classList.remove('nav-open');
+    sync();
+  });
+  window.addEventListener('resize', sync);
+  sync();
+}
+
+/** აწყობილ (dist/) ვერსიაში აპის გარსი ქეშდება და ოფლაინაც იხსნება. */
+function registerServiceWorker() {
+  if (SERVER_MODE || !window.UBNEBI_SW || !('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  let hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController) toast(_t('პროგრამის ახალი ვერსია ჩაიტვირთა — გადატვირთეთ გვერდი'));
+    hadController = true;
+  });
+}
+
+document.addEventListener('DOMContentLoaded', init);

@@ -1,0 +1,207 @@
+'use strict';
+/* უბნების მენეჯერი — საწყისი ეკრანი: შესვლა, კრების არჩევა/შექმნა, მოწვევა, დემო. */
+
+/* ---------------- საწყისი ეკრანი: კრება ამ მოწყობილობაზე ჯერ არ არის დაკავშირებული ----------------
+   ნულებიანი დაფის ნაცვლად: შესვლა Google-ით → თქვენი კრებები (ერთი — ავტომატურად) / მოწვევა / ახალი კრება. */
+const JOIN_KEY = 'ubnebi.join';
+const welcome = { list: null, busy: '', loading: false };
+
+/** მოწვევის პირადი ბმული: ?join=<საქაღალდე>&f=<db>,<pack> — ინახება, სანამ ადამიანი შევა და დაეთანხმება. */
+function captureInviteLink() {
+  const q = new URLSearchParams(location.search);
+  const id = q.get('join');
+  if (!id) return;
+  try {
+    localStorage.setItem(JOIN_KEY, JSON.stringify({ id, files: (q.get('f') || '').split(',').filter(Boolean), name: q.get('n') || '' }));
+  } catch (e) {
+    /* ignore */
+  }
+  ['join', 'f', 'n'].forEach((k) => q.delete(k));
+  history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+  if (isDemo()) LocalStore.exitDemo(); // მოწვევა ნამდვილ კრებაშია — დემოდან გამოვდივართ
+}
+function pendingInvite() {
+  try {
+    return JSON.parse(localStorage.getItem(JOIN_KEY) || 'null');
+  } catch (e) {
+    return null;
+  }
+}
+const clearInvite = () => localStorage.removeItem(JOIN_KEY);
+/** უხუცესების პრეზენტაცია ამ ენაზე (public/elders/). */
+const eldersHref = () => 'elders/' + ({ ru: 'ru.html', en: 'en.html' }[window.I18N ? I18N.lang : 'ka'] || '');
+function needsWelcome() {
+  if (SERVER_MODE || !hasDrive()) return false;
+  if (welcome.busy) return true;
+  const inv = pendingInvite();
+  if (inv && Drive.state.folder && Drive.state.folder.id === inv.id) clearInvite();
+  else if (inv) return true;
+  if (Drive.state.folder) return false;
+  return !state.territories.length && !state.members.length;
+}
+
+function renderWelcome() {
+  const el = $('#welcome');
+  if (!el) return;
+  const show = needsWelcome();
+  document.body.classList.toggle('welcome-mode', show);
+  el.hidden = !show;
+  if (!show) return;
+  const step = welcome.busy
+    ? 'busy'
+    : !Drive.signedIn()
+      ? 'login'
+      : pendingInvite()
+        ? 'invite'
+        : welcome.list === null
+          ? 'loading'
+          : 'list';
+  el.innerHTML = Views.welcome({
+    step,
+    busyText: welcome.busy,
+    invite: pendingInvite(),
+    email: Drive.state.email,
+    list: welcome.list,
+    eldersHref: eldersHref(),
+    app: APP,
+    build: window.UBNEBI_VERSION,
+  });
+  bindWelcome(el);
+  if (Drive.signedIn() && welcome.list === null && !welcome.busy && !pendingInvite()) loadWelcomeList();
+}
+
+/** ერთი გრძელი მოქმედება საწყის ეკრანზე: ტექსტი მიმდინარეობისას, შეცდომაზე — უკან არჩევანზე. */
+async function welcomeStep(text, fn) {
+  welcome.busy = text;
+  renderWelcome();
+  try {
+    await fn();
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+  welcome.busy = '';
+  render();
+  renderSync();
+}
+
+async function loadWelcomeList() {
+  if (welcome.loading) return;
+  welcome.loading = true;
+  let list = [];
+  try {
+    list = await Drive.listMine();
+  } catch (e) {
+    toast(_t('კრებების სია ვერ ჩამოვიდა: {error}', { error: e.message }), 'error');
+  }
+  welcome.loading = false;
+  welcome.list = list;
+  // ერთი კრება (მაგ. ახალი ტელეფონი) — პირდაპირ ვუერთდებით
+  if (list.length === 1) return openWelcomeCongregation(list[0]);
+  renderWelcome();
+}
+
+function openWelcomeCongregation(f) {
+  return welcomeStep(_t('{name} — ჩამოდის მონაცემები…', { name: f.name }), async () => {
+    await Drive.connect(f.id);
+    if (Drive.filesMissing()) await Drive.pickFiles();
+    Sync.configure(Drive.remote);
+    await runSync('pull');
+    view = 'dashboard';
+  });
+}
+
+function bindWelcome(el) {
+  const on = (sel, ev, fn) => {
+    const x = $(sel, el);
+    if (x) x.addEventListener(ev, fn);
+  };
+  I18N.bindLangSelect($('#wcLang', el));
+  on('#wcLogin', 'click', async (e) => {
+    e.currentTarget.disabled = true;
+    try {
+      await Drive.signIn(Drive.state.needConsent ? 'consent' : 'select_account');
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+    welcome.list = null;
+    renderWelcome();
+    renderSync();
+  });
+  on('#wcLocal', 'click', () => LocalStore.enterDemo());
+  on('#wcSwitch', 'click', () => {
+    Drive.signOut();
+    Sync.configure(null);
+    welcome.list = null;
+    renderWelcome();
+    renderSync();
+  });
+  $$('[data-wc-open]', el).forEach((b) =>
+    b.addEventListener('click', () => openWelcomeCongregation(welcome.list.find((f) => f.id === b.dataset.wcOpen)))
+  );
+  on('#wcAccept', 'click', () => {
+    const inv = pendingInvite();
+    welcomeStep(_t('კრებას ვუერთდებით…'), async () => {
+      const folder = await Drive.joinByLink(inv.id, inv.files);
+      if (!folder) return;
+      clearInvite();
+      Sync.configure(Drive.remote);
+      welcome.busy = _t('{name} — ჩამოდის მონაცემები…', { name: folder.name });
+      renderWelcome();
+      await runSync('pull');
+      view = 'dashboard';
+    });
+  });
+  on('#wcIgnore', 'click', () => {
+    clearInvite();
+    welcome.list = null;
+    renderWelcome();
+  });
+  on('#wcJoin', 'click', () =>
+    welcomeStep(_t('კრებას ვუერთდებით…'), async () => {
+      const folder = await Drive.joinByPicker();
+      if (!folder) return;
+      Sync.configure(Drive.remote);
+      welcome.busy = _t('{name} — ჩამოდის მონაცემები…', { name: folder.name });
+      renderWelcome();
+      await runSync('pull');
+      view = 'dashboard';
+    })
+  );
+  on('#wcCreate', 'submit', (e) => {
+    e.preventDefault();
+    const name = e.target.name.value.trim();
+    if (!name) return;
+    welcomeStep(_t('„{name}“ — კრება იქმნება Drive-ზე…', { name }), async () => {
+      await createOnDrive(name, true);
+      view = 'dashboard';
+    });
+  });
+}
+
+/**
+ * ახალი კრება Drive-ზე ამ მოწყობილობის მონაცემებით: ზუსტად ისინი იტვირთება, შერწყმის გარეშე.
+ * (ადრე წინა კრების ისტორიასთან შერწყმა „წაშლილად“ თვლიდა ყველაფერს, რაც ახალ ცარიელ ფაილში არ იყო.)
+ */
+async function createOnDrive(name, setName) {
+  if (setName) await api('PUT', '/api/settings', { congregationName: name });
+  const { data } = await LocalStore.sync.atomic(() => LocalStore.sync.snapshot());
+  data.rev = 0;
+  data.wid = Ubnebi.domain.makeCtx().uuid();
+  const folder = await Drive.createCongregation(name, data);
+  await LocalStore.sync.atomic(() => LocalStore.sync.adoptCreated(data, folder.id));
+  Sync.configure(Drive.remote);
+  toast(_t('კრება შეიქმნა Drive-ზე — ქვეყნდება…'));
+  return runSync('push');
+}
+
+/** დემო რეჟიმის ზოლი: გამოგონილი მონაცემები, გასვლა. */
+function renderDemoBar() {
+  if (!isDemo() || $('#demoBar')) return;
+  const bar = document.createElement('div');
+  bar.id = 'demoBar';
+  bar.className = 'demo-bar';
+  bar.innerHTML = Views.demoBar();
+  document.body.prepend(bar);
+  document.body.classList.add('demo-mode');
+  $('#demoExit', bar).addEventListener('click', () => LocalStore.exitDemo());
+}
