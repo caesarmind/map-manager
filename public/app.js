@@ -749,7 +749,7 @@ function welcomeInfo() {
         <a class="btn" href="about.html#data">${ico('doc')}${_t('რა ინფორმაცია ინახება')}</a>
         <a class="btn" href="about.html#privacy">${ico('lock')}${_t('კონფიდენციალურობა')}</a>
         <a class="btn" href="about.html#faq">${ico('list')}${_t('ხშირი კითხვები')}</a>
-        <a class="btn" href="${eldersHref()}">${ico('users')}${_t('პრეზენტაცია უხუცესებისთვის')}</a>
+        <a class="btn" href="${eldersHref()}">${ico('users')}${_t('პრეზენტაცია')}</a>
       </nav>
     </section>`;
 }

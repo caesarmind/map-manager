@@ -117,5 +117,5 @@ I18N.add({
   'უბანი №{before} → №{number}': { ru: 'Участок № {before} → № {number}', en: 'Territory No. {before} → No. {number}' },
   'ნათელი თემა': { ru: 'Светлая тема', en: 'Light theme' },
   'მუქი თემა': { ru: 'Тёмная тема', en: 'Dark theme' },
-  "პრეზენტაცია უხუცესებისთვის": { ru: "Презентация для старейшин", en: "Presentation for elders" },
+  "პრეზენტაცია": { ru: "Презентация", en: "Presentation" },
 });
