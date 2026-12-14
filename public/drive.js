@@ -268,7 +268,8 @@
   async function saveFolder(folder) {
     state.folder = folder;
     await LocalStore.sync.setDrive(folder ? { id: folder.id, name: folder.name, dbId: folder.dbId, packId: folder.packId } : null);
-    await LocalStore.sync.setRole(folder ? folder.role : 'editor');
+    // მოხსნისას (folder = null) როლი რჩება: მოხსნამ უფლებები არ უნდა გაზარდოს
+    if (folder) await LocalStore.sync.setRole(folder.role);
     notify();
   }
 
@@ -509,6 +510,10 @@
   const remote = {
     get name() {
       return state.folder ? state.folder.name : 'drive';
+    },
+    /** კრების იდენტიფიკატორი — ამ მოწყობილობის მონაცემები ამ კრებისაა თუ სხვისი (sync.js) */
+    get id() {
+      return state.folder ? state.folder.id : null;
     },
 
     /**

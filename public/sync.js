@@ -3,6 +3,8 @@
 
    მუშაობს ნებისმიერ „remote“-ზე, რომელსაც აქვს:
      name                          — ჩვენებისთვის
+     id?                           — რომელი კრებაა (Drive-ის საქაღალდე); ამ მოწყობილობის მონაცემები სხვა
+                                     კრებისა თუ არის, არ ერწყმის (status: 'foreign' → app.js ეკითხება)
      fetch(head?)                  → { rev, data, sig } ან null (ჯერ არაფერია)
      head?()                       → { rev, sig } ან null — მხოლოდ ვერსია, ფაილის ჩამოტვირთვის გარეშე.
                                      sig იცვლება ყოველ ჩაწერაზე (Drive-ში ვერსიის აღდგენაზეც);
@@ -198,12 +200,26 @@
    * მეორე შემთხვევაში დაფარული მხარე თავის ცვლილებას ბოლოს წინა საერთო ასლთან (prevBase) ადარებს
    * და ხელახლა ერწყმის, რომ არაფერი დაიკარგოს.
    */
-  function integrate(r) {
+  function integrate(r, opts) {
     // ბლოკში: სანამ ვერწყმით, ამ მოწყობილობის სხვა გვერდმა ლოკალური ასლი არ უნდა შეცვალოს
-    return LocalStore.sync.atomic(() => integrateNow(r));
+    return LocalStore.sync.atomic(() => integrateNow(r, opts || {}));
   }
 
-  async function integrateNow(r) {
+  async function integrateNow(r, opts) {
+    const meta = LocalStore.meta;
+    // სხვა კრების (ან კრების გარეშე შეტანილი) მონაცემები ამ კრებას არ ერწყმის: ან ცარიელია და უბრალოდ
+    // ვიღებთ, ან ჯერ მომხმარებელი წყვეტს (opts.replace — თანხმობის შემდეგ)
+    const where = remote.id || null;
+    if (where && meta.dataOf !== where) {
+      if (!opts.replace && !LocalStore.sync.isEmpty()) return { status: 'foreign', counts: LocalStore.sync.counts() };
+      await LocalStore.sync.takeAs(incomingOf(r), where, r.sig);
+      return { status: 'updated', rev: r.rev };
+    }
+    // მნახველი ვერ აქვეყნებს — მისი გამოუქვეყნებელი ცვლილებები (მაგ. როლის შეცვლამდე) საერთოს არ უნდა ფარავდეს
+    if (meta.role === 'viewer' && meta.dirty) {
+      await takeRemote(r);
+      return { status: 'updated', rev: r.rev, discarded: true };
+    }
     const base = await LocalStore.sync.getBase();
     const remoteWid = widOf(r.data);
     if (base && base.rev === r.rev && widOf(base) === remoteWid) {
@@ -241,11 +257,17 @@
     if (!remote.head) return { head: null, unchanged: false };
     const head = await remote.head();
     if (!head || !head.sig) return { head, unchanged: false };
-    const unchanged = await LocalStore.sync.atomic(async () => LocalStore.meta.remoteSig === head.sig && !!(await LocalStore.sync.getBase()));
+    const unchanged = await LocalStore.sync.atomic(async () => {
+      const m = LocalStore.meta;
+      if (remote.id && m.dataOf !== remote.id) return false;
+      if (m.role === 'viewer' && m.dirty) return false;
+      return m.remoteSig === head.sig && !!(await LocalStore.sync.getBase());
+    });
     return { head, unchanged };
   }
 
-  function pull() {
+  /** opts.replace — ამ მოწყობილობის სხვა კრების მონაცემები ჩანაცვლდეს (მომხმარებლის თანხმობით). */
+  function pull(opts) {
     if (!remote) return Promise.resolve({ status: 'no-remote' });
     return run(_t('განახლება…'), async () => {
       const { head, unchanged } = await peek();
@@ -257,8 +279,8 @@
       const r = await remote.fetch(head);
       state.lastPullAt = new Date().toISOString();
       if (!r) return { status: 'empty' };
-      const res = await integrate(r);
-      pullImages();
+      const res = await integrate(r, opts);
+      if (res.status !== 'foreign') pullImages();
       return res;
     });
   }
@@ -280,6 +302,7 @@
         let behind = false;
         if (r) {
           const res = await integrate(r);
+          if (res.status === 'foreign') return res;
           behind = res.status !== 'current';
           if (res.status === 'updated') {
             // ჩვენი არაფერი გვაქვს გამოსაქვეყნებელი — უბრალოდ ავიღეთ ახალი

@@ -18,6 +18,7 @@ const SHELL = [
   'app.js',
   'journal.js',
   'store.js',
+  'demo-seed.js',
   'drive.js',
   'sync.js',
   'registry.js',

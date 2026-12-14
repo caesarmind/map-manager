@@ -840,3 +840,9 @@ body.welcome-mode .layout__content, body.welcome-mode #syncBar, body.welcome-mod
   :root:not([data-theme="light"]) .btn.btn-google:hover:not(:disabled) { background: #1f1f20; border-color: #8e918f; color: #e3e3e3; }
 }
 .sync-btn.google .g-logo { width: 22px; height: 22px; padding: 5px; box-sizing: content-box; background: #fff; border-radius: 50%; }
+
+/* სადემონსტრაციო ვერსიის ზოლი (გვერდის თავში) */
+.demo-bar { position: sticky; top: 0; z-index: 1200; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 8px 16px; background: var(--badge-warning-bg); color: var(--badge-warning-text); border-bottom: 1px solid var(--status-warning); font-size: 14px; }
+.demo-bar > svg { flex: none; }
+.demo-bar > span { flex: 1 1 260px; }

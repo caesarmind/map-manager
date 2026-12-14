@@ -113,7 +113,8 @@ async function refresh() {
 
 /* ---------------- სინქრონიზაცია (ბრაუზერული რეჟიმი) ---------------- */
 const hasSync = () => !SERVER_MODE && window.Sync && Sync.state.remote;
-const hasDrive = () => !SERVER_MODE && window.Drive && Drive.available();
+const isDemo = () => !SERVER_MODE && !!window.LocalStore && LocalStore.demo;
+const hasDrive = () => !SERVER_MODE && !isDemo() && window.Drive && Drive.available();
 
 function renderSync() {
   const el = $('#syncBar');
@@ -216,15 +217,62 @@ function fmtWhen(iso, full = false) {
   return `${isToday ? _t('დღეს') : date} ${time}`;
 }
 
-/** pull/push + შედეგის ჩვენება. */
-async function runSync(kind) {
+/**
+ * ამ მოწყობილობაზე სხვა კრების (ან კრების გარეშე შეტანილი) მონაცემებია — ერთმანეთში არ ირევა.
+ * აბრუნებს: 'save' (ჯერ ფაილში, მერე ჩანაცვლება) | 'replace' | 'cancel'.
+ */
+function askReplaceLocal(counts, name) {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (v) => {
+      if (done) return;
+      done = true;
+      resolve(v);
+    };
+    openModal({
+      title: _t('ამ მოწყობილობაზე სხვა მონაცემებია'),
+      body: `<p>${_t('ამ მოწყობილობაზე უკვე არის მონაცემები ({t} უბანი, {m} წევრი), რომლებიც კრებას „{name}“ არ ეკუთვნის.', { t: counts.territories, m: counts.members, name: esc(name) })}</p>
+        <p>${_t('კრებასთან დასაკავშირებლად ისინი კრების მონაცემებით ჩანაცვლდება — ერთმანეთში არ აირევა. თუ ისინი გჭირდებათ, ჯერ ფაილში შეინახეთ.')}</p>
+        <div class="form-actions">
+          <button class="btn" data-choice="cancel">${_t('გაუქმება')}</button>
+          <button class="btn" data-choice="replace">${_t('ჩანაცვლება')}</button>
+          <button class="btn primary" data-choice="save">${ico('download')}${_t('ფაილში შენახვა და ჩანაცვლება')}</button>
+        </div>`,
+      onMount: (m) =>
+        $$('[data-choice]', m).forEach((b) =>
+          b.addEventListener('click', () => {
+            finish(b.dataset.choice);
+            closeModal(false);
+          })
+        ),
+      onClose: () => finish('cancel'),
+    });
+  });
+}
+
+/** pull/push + შედეგის ჩვენება. opts.replace — სხვა კრების მონაცემების ჩანაცვლება (თანხმობის შემდეგ). */
+async function runSync(kind, opts) {
   let r;
   try {
-    r = await (kind === 'pull' ? Sync.pull() : Sync.push());
+    r = await (kind === 'pull' ? Sync.pull(opts) : Sync.push());
   } catch (e) {
     toast(_t('სინქრონიზაცია ვერ მოხერხდა: {error}', { error: e.message }), 'error');
     renderSync();
     return null;
+  }
+  if (r.status === 'foreign') {
+    const choice = await askReplaceLocal(r.counts, Sync.state.remote || '');
+    if (choice === 'cancel') {
+      await Drive.disconnect();
+      Sync.configure(null);
+      await refresh();
+      renderSync();
+      if (view === 'settings') renderSettings();
+      toast(_t('კრებასთან დაკავშირება გაუქმდა — ამ მოწყობილობის მონაცემები უცვლელია'), 'info');
+      return r;
+    }
+    if (choice === 'save') await LocalStore.exportFile();
+    return runSync('pull', { replace: true });
   }
   const messages = {
     empty: _t('საერთო მონაცემები ჯერ არ არის — „გამოქვეყნება“ შექმნის'),
@@ -236,7 +284,9 @@ async function runSync(kind) {
   };
   await refresh();
   if (view === 'settings') renderSettings(); // თარიღები/ვერსია პანელშიც განახლდეს
-  if (r.status === 'empty' && hasDrive() && Drive.state.folder && Drive.state.folder.role !== 'owner') {
+  if (r.discarded) {
+    toast(_t('თქვენ მხოლოდ ნახვის უფლება გაქვთ — ამ მოწყობილობის გამოუქვეყნებელი ცვლილებები გაუქმდა და ჩანს კრების მონაცემები'), 'info');
+  } else if (r.status === 'empty' && hasDrive() && Drive.state.folder && Drive.state.folder.role !== 'owner') {
     toast(_t('კრების ფაილები ჯერ არ არის არჩეული — პარამეტრებში დააჭირეთ „ფაილების არჩევა“'), 'error');
   } else if (messages[r.status]) toast(messages[r.status]);
   if (r.report && r.report.notable) showSyncReport(r.report);
@@ -646,7 +696,6 @@ function applyCapStyle() {
 
 /* ---------------- საწყისი ეკრანი: კრება ამ მოწყობილობაზე ჯერ არ არის დაკავშირებული ----------------
    ნულებიანი დაფის ნაცვლად: შესვლა Google-ით → თქვენი კრებები (ერთი — ავტომატურად) / მოწვევა / ახალი კრება. */
-const LOCAL_ONLY_KEY = 'ubnebi.localOnly';
 const JOIN_KEY = 'ubnebi.join';
 const welcome = { list: null, busy: '', loading: false };
 
@@ -657,12 +706,12 @@ function captureInviteLink() {
   if (!id) return;
   try {
     localStorage.setItem(JOIN_KEY, JSON.stringify({ id, files: (q.get('f') || '').split(',').filter(Boolean), name: q.get('n') || '' }));
-    localStorage.removeItem(LOCAL_ONLY_KEY);
   } catch (e) {
     /* ignore */
   }
   ['join', 'f', 'n'].forEach((k) => q.delete(k));
   history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+  if (isDemo()) LocalStore.exitDemo(); // მოწვევა ნამდვილ კრებაშია — დემოდან გამოვდივართ
 }
 function pendingInvite() {
   try {
@@ -672,15 +721,8 @@ function pendingInvite() {
   }
 }
 const clearInvite = () => localStorage.removeItem(JOIN_KEY);
-function localOnly() {
-  try {
-    return localStorage.getItem(LOCAL_ONLY_KEY) === '1';
-  } catch (e) {
-    return false;
-  }
-}
 function needsWelcome() {
-  if (SERVER_MODE || !hasDrive() || localOnly()) return false;
+  if (SERVER_MODE || !hasDrive()) return false;
   if (welcome.busy) return true;
   const inv = pendingInvite();
   if (inv && Drive.state.folder && Drive.state.folder.id === inv.id) clearInvite();
@@ -728,7 +770,7 @@ function renderWelcome() {
       <p class="welcome__lead">${inv ? (inv.name ? _t('თქვენ მოგიწვიეს კრებაში {name}. შედით Google-ით იმ ანგარიშით, რომელზეც მოწვევა მოვიდა.', { name: `<b>${esc(inv.name)}</b>` }) : _t('თქვენ მოგიწვიეს კრებაში. შედით Google-ით იმ ანგარიშით, რომელზეც მოწვევა მოვიდა.')) : _t('კრების უბნები, წევრები და ბარათები ერთ ადგილას.')}</p>
       <button class="btn btn-google lg" id="wcLogin">${googleG()}${_t('შესვლა Google-ით')}</button>
       <p class="welcome__note">${_t('კრების მონაცემები მფლობელის Google Drive-ზე ინახება. შედით იმ ანგარიშით, რომლითაც კრება შექმენით ან მოწვევა მიიღეთ.')}</p>
-      <p class="welcome__alt"><button class="link-btn" id="wcLocal">${_t('სცადეთ ანგარიშის გარეშე')}</button> — ${_t('მონაცემები მხოლოდ ამ მოწყობილობაზე')}</p>
+      <p class="welcome__alt"><button class="link-btn" id="wcLocal">${_t('სადემონსტრაციო ვერსიის ნახვა')}</button> — ${_t('გამოგონილი მონაცემებით, ანგარიშის გარეშე; ამ მოწყობილობაზე არაფერი რჩება')}</p>
       ${welcomeInfo()}`;
   } else if (pendingInvite()) {
     const inv = pendingInvite();
@@ -837,16 +879,7 @@ function bindWelcome(el) {
     renderWelcome();
     renderSync();
   });
-  on('#wcLocal', 'click', () => {
-    try {
-      localStorage.setItem(LOCAL_ONLY_KEY, '1');
-    } catch (e) {
-      /* ignore */
-    }
-    toast(_t('მონაცემები ამ მოწყობილობაზე ინახება. Drive-ზე გადატანა: პარამეტრები → „კრება Google Drive-ზე“'));
-    render();
-    renderSync();
-  });
+  on('#wcLocal', 'click', () => LocalStore.enterDemo());
   on('#wcSwitch', 'click', () => {
     Drive.signOut();
     Sync.configure(null);
@@ -891,14 +924,39 @@ function bindWelcome(el) {
     const name = e.target.name.value.trim();
     if (!name) return;
     welcomeStep(_t('„{name}“ — კრება იქმნება Drive-ზე…', { name }), async () => {
-      await Drive.createCongregation(name);
-      await LocalStore.sync.setDirty(true);
-      await api('PUT', '/api/settings', { congregationName: name });
-      Sync.configure(Drive.remote);
-      await runSync('push');
+      await createOnDrive(name, true);
       view = 'dashboard';
     });
   });
+}
+
+/**
+ * ახალი კრება Drive-ზე ამ მოწყობილობის მონაცემებით: ზუსტად ისინი იტვირთება, შერწყმის გარეშე.
+ * (ადრე წინა კრების ისტორიასთან შერწყმა „წაშლილად“ თვლიდა ყველაფერს, რაც ახალ ცარიელ ფაილში არ იყო.)
+ */
+async function createOnDrive(name, setName) {
+  if (setName) await api('PUT', '/api/settings', { congregationName: name });
+  const { data } = await LocalStore.sync.atomic(() => LocalStore.sync.snapshot());
+  data.rev = 0;
+  data.wid = Ubnebi.domain.makeCtx().uuid();
+  const folder = await Drive.createCongregation(name, data);
+  await LocalStore.sync.atomic(() => LocalStore.sync.adoptCreated(data, folder.id));
+  Sync.configure(Drive.remote);
+  toast(_t('კრება შეიქმნა Drive-ზე — ქვეყნდება…'));
+  return runSync('push');
+}
+
+/** დემო რეჟიმის ზოლი: გამოგონილი მონაცემები, გასვლა. */
+function renderDemoBar() {
+  if (!isDemo() || $('#demoBar')) return;
+  const bar = document.createElement('div');
+  bar.id = 'demoBar';
+  bar.className = 'demo-bar';
+  bar.innerHTML = `${ico('info')}<span>${_t('სადემონსტრაციო ვერსია: სახელები და ნომრები გამოგონილია, ცვლილებები არსად იგზავნება და გასვლისას იშლება.')}</span>
+    <button class="btn sm" id="demoExit">${_t('დემოდან გასვლა')}</button>`;
+  document.body.prepend(bar);
+  document.body.classList.add('demo-mode');
+  $('#demoExit', bar).addEventListener('click', () => LocalStore.exitDemo());
 }
 
 function render() {
@@ -2230,6 +2288,12 @@ function inviteLink(f, appUrl) {
 function renderDrivePanel() {
   const box = $('#drivePanel');
   if (!box || !window.Drive) return;
+  if (isDemo()) {
+    box.innerHTML = `${panelHead(_t('კრება Google Drive-ზე'), 'cloud')}<p>${_t('სადემონსტრაციო ვერსიაში Google Drive გამორთულია. საკუთარი კრებისთვის გამოდით დემოდან და შედით Google-ით.')}</p>
+      <div class="btn-row"><button class="btn primary" id="drvDemoExit">${_t('დემოდან გასვლა')}</button></div>`;
+    $('#drvDemoExit', box).addEventListener('click', () => LocalStore.exitDemo());
+    return;
+  }
   const cfg = Drive.config();
   const st = Drive.state;
   const appUrl = location.origin + location.pathname;
@@ -2342,12 +2406,7 @@ function bindDrivePanel(box) {
     e.preventDefault();
     const name = e.target.name.value;
     busy($('button', e.target), async () => {
-      await Drive.createCongregation(name);
-      await LocalStore.sync.setDirty(true); // ლოკალური მონაცემები ახლავე უნდა გამოქვეყნდეს
-      if (!state.settings.congregationName) await api('PUT', '/api/settings', { congregationName: name });
-      Sync.configure(Drive.remote);
-      toast(_t('კრება შეიქმნა Drive-ზე — ქვეყნდება…'));
-      await runSync('push');
+      await createOnDrive(name, !state.settings.congregationName);
     });
   });
   on('#drvJoin', 'click', (e) =>
@@ -4076,6 +4135,7 @@ document.addEventListener('keydown', (e) => {
 
 /* ---------- init ---------- */
 async function init() {
+  renderDemoBar();
   $$('.tab').forEach((b) => b.addEventListener('click', () => switchView(b.dataset.view)));
   $$('.tab-link').forEach((a) =>
     a.addEventListener('click', (e) => {
@@ -4119,7 +4179,7 @@ async function init() {
     });
     // გამოუქვეყნებელი ცვლილებებით გვერდის დახურვისას — გაფრთხილება
     window.addEventListener('beforeunload', (e) => {
-      if (!hasSync() || !LocalStore.meta.dirty) return;
+      if (!hasSync() || !LocalStore.meta.dirty || isViewer()) return;
       e.preventDefault();
       e.returnValue = '';
     });

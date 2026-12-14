@@ -10,7 +10,30 @@
 
   const { domain, kml, dates } = window.Ubnebi;
 
-  const DB_NAME = 'ubnebi';
+  // სადემონსტრაციო რეჟიმი („სცადეთ ანგარიშის გარეშე“): ცალკე, გამოგონილი მონაცემებით სავსე ბაზა მხოლოდ ამ
+  // ჩანართისთვის (sessionStorage). ნამდვილ ბაზას არ ეხება; გასვლისას ან ჩანართის დახურვის შემდეგ იშლება.
+  const DEMO_KEY = 'ubnebi.demo';
+  const DEMO_DB = 'ubnebi-demo';
+  const DEMO = (() => {
+    try {
+      return sessionStorage.getItem(DEMO_KEY) === '1';
+    } catch (e) {
+      return false;
+    }
+  })();
+  const DB_NAME = DEMO ? DEMO_DB : 'ubnebi';
+  if (!DEMO) {
+    try {
+      indexedDB.deleteDatabase(DEMO_DB); // წინა დემოს ნარჩენი
+    } catch (e) {
+      /* */
+    }
+  }
+  const deleteDb = (name) =>
+    new Promise((resolve) => {
+      const r = indexedDB.deleteDatabase(name);
+      r.onsuccess = r.onerror = r.onblocked = () => resolve();
+    });
   const DB_VERSION = 1;
   const IMAGE_MAX_SIDE = 1600; // სურათები Drive-ზე ასატვირთად პატარავდება
   const IMAGE_QUALITY = 0.85;
@@ -66,7 +89,9 @@
   // drive — არჩეული კრების საქაღალდე Google Drive-ზე { id, name, dbId, imagesId }
   // lastPullAt / lastPushAt — ბოლო სინქრონიზაცია ამ მოწყობილობაზე (ჩვენებისთვის)
   // remoteSig — Drive-ის db.json-ის ვერსია (headRevisionId), რომელიც ბოლოს ვნახეთ: თუ არ შეცვლილა, ფაილს აღარ ვტვირთავთ
-  const META0 = { dirty: false, user: null, role: 'editor', drive: null, lastPullAt: null, lastPushAt: null, remoteSig: null };
+  // dataOf — რომელი კრების (Drive-ის საქაღალდის) მონაცემებია ამ მოწყობილობაზე; null — არცერთის (ახალი ან ლოკალური).
+  //   სხვა კრებასთან დაკავშირებისას მონაცემები არ ერწყმის — იცვლება (მომხმარებლის თანხმობით, sync.js / app.js)
+  const META0 = { dirty: false, user: null, role: 'editor', drive: null, lastPullAt: null, lastPushAt: null, remoteSig: null, dataOf: null };
   let meta = { ...META0 };
   const urls = new Map(); // image id → blob URL
 
@@ -101,7 +126,10 @@
 
   async function load() {
     data = domain.normalize(await kvGet('data'));
-    meta = { ...META0, ...((await kvGet('meta')) || {}) };
+    const saved = (await kvGet('meta')) || {};
+    meta = { ...META0, ...saved };
+    // ძველი ჩანაწერები: dataOf ჯერ არ იყო — თუ კრებასთანაა დაკავშირებული და სინქრონიზებულია, მისია
+    if (!('dataOf' in saved)) meta.dataOf = meta.drive && (await kvGet('base')) ? meta.drive.id : null;
     stamp = (await kvGet('stamp')) || null;
   }
 
@@ -117,8 +145,17 @@
 
   const ready = (async () => {
     await load();
+    if (DEMO && isEmpty() && window.UbnebiDemo) {
+      data = domain.normalize(window.UbnebiDemo.seed(domain, window.Ubnebi.dates));
+      meta = { ...META0, user: 'demo' };
+      await commit({ data, meta });
+    }
     await refreshUrls();
   })();
+
+  function isEmpty() {
+    return domain.COLLECTIONS.every((c) => !(data[c] || []).length);
+  }
 
   /** ბლოკში, უახლეს მონაცემებზე. */
   const atomic = (fn) => ready.then(() => locked(async () => { await fresh(); return fn(); }));
@@ -215,6 +252,40 @@
       await commit({ data, meta, base: clone(pushed), prevBase });
     },
 
+    /**
+     * კრების მონაცემების აღება სხვა (ან არცერთი) კრების მონაცემების ნაცვლად: შერწყმის გარეშე,
+     * სინქრონიზაციის ისტორია თავიდან იწყება. folderId — ახალი კრება.
+     */
+    async takeAs(next, folderId, sig) {
+      data = domain.normalize(next);
+      meta.dirty = false;
+      meta.dataOf = folderId || null;
+      meta.lastWid = null;
+      meta.remoteSig = sig || null;
+      meta.lastPullAt = new Date().toISOString();
+      await commit({ data, meta, base: clone(next), prevBase: null });
+      await refreshUrls();
+    },
+
+    /**
+     * ახალი კრება შეიქმნა ამ მოწყობილობის მონაცემებით (pushed — ზუსტად ის, რაც ატვირთა):
+     * ძველი კრების ისტორია აღარ მოქმედებს, მონაცემები ამ კრებისაა და გამოსაქვეყნებელია.
+     */
+    async adoptCreated(pushed, folderId) {
+      data.rev = pushed.rev;
+      data.wid = pushed.wid;
+      meta.dataOf = folderId;
+      meta.lastWid = pushed.wid || null;
+      meta.remoteSig = null;
+      meta.dirty = true;
+      await commit({ data, meta, base: clone(pushed), prevBase: null });
+    },
+
+    isEmpty,
+    counts() {
+      return { territories: data.territories.length, members: data.members.length };
+    },
+
     /** Drive-ის ვერსია ვნახეთ და ჩვენი ასლი მას შეესაბამება. */
     async noteRemote(sig) {
       if ((meta.remoteSig || null) === (sig || null)) return;
@@ -245,6 +316,7 @@
 
     setDirty: metaSetter((v) => { meta.dirty = !!v; }),
     setRole: metaSetter((role) => { meta.role = ['owner', 'editor', 'viewer'].includes(role) ? role : 'editor'; }),
+    // კრების მოხსნისას როლი რჩება — მოხსნა უფლებებს არ ზრდის (capabilities)
     // სხვა კრება → Drive-ის ძველი ვერსია აღარ გამოგვადგება
     setDrive: metaSetter((drive) => {
       if (!drive || !meta.drive || drive.id !== meta.drive.id) meta.remoteSig = null;
@@ -401,7 +473,7 @@
   async function importJson(raw) {
     let next;
     try {
-      next = domain.importData(raw, ctx(), data);
+      next = keepRoles(domain.importData(raw, ctx(), data));
     } catch (e) {
       throw new Error(e.message);
     }
@@ -418,7 +490,10 @@
    * (db.json + uploads/ + congregation/). აბრუნებს სტატისტიკას.
    */
   function importFolder(fileList) {
-    return atomic(() => importFolderNow(fileList));
+    return atomic(() => {
+      if (meta.role === 'viewer' || !can(importCap())) throw new Error(_t('ასლის აღდგენა კრების მფლობელს შეუძლია'));
+      return importFolderNow(fileList);
+    });
   }
 
   async function importFolderNow(fileList) {
@@ -435,7 +510,7 @@
     }
     let next;
     try {
-      next = domain.importData(raw, ctx(), data);
+      next = keepRoles(domain.importData(raw, ctx(), data));
     } catch (e) {
       throw new Error(e.message);
     }
@@ -564,13 +639,26 @@
       if (keys.length && keys.every((k) => k === 'paperMarkAt')) return 'assign';
       return 'settings';
     }
+    if (/^\/api\/import$/.test(path)) return importCap();
     return 'settings';
+  }
+
+  /** სრული იმპორტი ყველაფერს ცვლის: კრებასთან დაკავშირებულ მოწყობილობაზე — მხოლოდ მფლობელს. */
+  const connected = () => !!(meta.drive || meta.dataOf);
+  const importCap = () => (connected() ? 'owner' : 'settings');
+  /** იმპორტი როლებს არ ცვლის: ძველი ასლის აღდგენა მფლობელის ახლანდელ განაწილებას არ აბრუნებს. */
+  function keepRoles(next) {
+    if (!connected()) return next;
+    next.settings = { ...next.settings, roles: data.settings.roles, roleOf: data.settings.roleOf };
+    return next;
   }
 
   /** ამ მომხმარებლის უფლებები: მფლობელს და Drive-ის გარეშე — ყველა; მნახველს — არცერთი. */
   function capabilities() {
     if (meta.role === 'viewer') return [];
-    if (meta.role === 'owner' || !meta.drive) return [...domain.ALL_CAPS, 'owner'];
+    // ყველა უფლება: მფლობელს, ან მოწყობილობას, რომელიც კრებასთან არასოდეს ყოფილა (ლოკალური/დემო).
+    // კრების მოხსნის შემდეგ ბოლო როლი მოქმედებს (dataOf რჩება), თორემ მოხსნა შეზღუდვის გვერდის ავლა იქნებოდა.
+    if (meta.role === 'owner' || (!meta.drive && !meta.dataOf)) return [...domain.ALL_CAPS, 'owner'];
     return domain.capsOf(data.settings, meta.user);
   }
   const can = (cap) => capabilities().includes(cap);
@@ -607,6 +695,20 @@
     can,
     downloadKml,
     sync,
+    demo: DEMO,
+    /** დემოში შესვლა: ცარიელი დემო-ბაზა, გამოგონილი მონაცემები (ჩატვირთვისას). */
+    async enterDemo() {
+      await deleteDb(DEMO_DB);
+      sessionStorage.setItem(DEMO_KEY, '1');
+      location.reload();
+    },
+    /** დემოდან გასვლა: დემო-ბაზა იშლება, ნამდვილი მონაცემები უცვლელია. */
+    async exitDemo() {
+      sessionStorage.removeItem(DEMO_KEY);
+      if (idb) idb.close();
+      await deleteDb(DEMO_DB);
+      location.reload();
+    },
     /** სხვა გვერდმა (ჩანართმა) მონაცემები შეცვალა და ეს ასლი თავიდან ჩაიტვირთა. */
     onExternalChange(fn) {
       changeListeners.add(fn);
