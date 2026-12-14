@@ -1,0 +1,197 @@
+'use strict';
+
+/* =========================================================
+   Google Drive-ის სინქრონიზაციის ტესტების გარემო:
+   - აპი ბრაუზერულ რეჟიმში (public/ + src/ + vendor/, service worker-ის გარეშე);
+   - „ყალბი Drive“ (tools/fake-drive.js) Node-ში — ერთი საცავი ყველა „ადამიანისთვის“;
+   - თითო ადამიანი = ცალკე ბრაუზერის პროფილი (საკუთარი IndexedDB), Google-ის შესვლა და Picker — იმიტაცია.
+   ========================================================= */
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const http = require('http');
+const vm = require('vm');
+const { launchBrowser, freePort, waitHttp, rmTmp, ROOT } = require('./harness');
+
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2',
+};
+const VENDOR = {
+  leaflet: 'leaflet/dist',
+  'leaflet-rotate': 'leaflet-rotate/dist',
+  geoman: '@geoman-io/leaflet-geoman-free/dist',
+  qrcode: 'qrcode-generator/dist',
+  fonts: '@fontsource/noto-sans-georgian/files',
+};
+
+/** აპის სტატიკური სერვერი ბრაუზერულ რეჟიმში (config.js — local, SW გამორთული). */
+function serveApp(port) {
+  const server = http.createServer((req, res) => {
+    const url = decodeURIComponent(req.url.split('?')[0]);
+    if (url === '/config.js') {
+      res.writeHead(200, { 'Content-Type': TYPES['.js'] });
+      return res.end("window.UBNEBI_MODE = 'local';\n");
+    }
+    let file;
+    const v = /^\/vendor\/([^/]+)\/(.+)$/.exec(url);
+    if (v && VENDOR[v[1]]) file = path.join(ROOT, 'node_modules', VENDOR[v[1]], v[2]);
+    else if (url.startsWith('/src/')) file = path.join(ROOT, url);
+    else file = path.join(ROOT, 'public', url === '/' ? 'index.html' : url);
+    fs.readFile(file, (err, buf) => {
+      if (err) {
+        res.writeHead(404);
+        return res.end();
+      }
+      res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+      res.end(buf);
+    });
+  });
+  return new Promise((r) => server.listen(port, '127.0.0.1', () => r(server)));
+}
+
+/** tools/fake-drive.js Node-ში: { FD, handle(url, init) → Response }. */
+function loadFakeDrive() {
+  const store = new Map();
+  const win = {
+    fetch: () => Promise.reject(new Error('fake-drive: გარე ქსელი არ არის')),
+  };
+  const ctx = vm.createContext({
+    window: win,
+    sessionStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) },
+    Blob,
+    Response,
+    Request,
+    Headers,
+    URL,
+    TextEncoder,
+    TextDecoder,
+    btoa,
+    atob,
+    setTimeout,
+    console,
+  });
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'tools', 'fake-drive.js'), 'utf8'), ctx, { filename: 'fake-drive.js' });
+  return { FD: win.FakeDrive, fetch: win.fetch };
+}
+
+/** GIS + Picker-ის იმიტაცია გვერდზე: ტოკენი „fake-<email>-…“, Picker იღებს window.__picks რიგიდან. */
+function personScript(email) {
+  return `(() => {
+  localStorage.setItem('ubnebi.google', JSON.stringify({ clientId: '123456-e2e.apps.googleusercontent.com', apiKey: 'e2e-key' }));
+  window.__picks = [];
+  window.__pickerOpened = 0;
+  const chain = (o, names) => { for (const n of names) o[n] = function () { return this; }; return o; };
+  window.google = {
+    accounts: { oauth2: {
+      initTokenClient: (o) => ({ requestAccessToken: () => setTimeout(() => o.callback({ access_token: 'fake-${email}-' + Date.now(), expires_in: 3600, scope: o.scope }), 0) }),
+      revoke: () => {},
+    } },
+    picker: {
+      ViewId: { FOLDERS: 'folders', DOCS: 'docs' },
+      Action: { PICKED: 'picked', CANCEL: 'cancel' },
+      Feature: { MULTISELECT_ENABLED: 'multiselect' },
+      DocsView: class { constructor() { chain(this, ['setOwnedByMe', 'setIncludeFolders', 'setSelectFolderEnabled', 'setParent', 'setFileIds']); } },
+      PickerBuilder: class {
+        constructor() { chain(this, ['setDeveloperKey', 'setAppId', 'setOAuthToken', 'setTitle', 'enableFeature', 'addView']); }
+        setCallback(cb) { this.cb = cb; return this; }
+        build() {
+          return { setVisible: () => setTimeout(() => {
+            window.__pickerOpened++;
+            const next = window.__picks.shift();
+            this.cb(next ? { action: 'picked', docs: Array.isArray(next) ? next : [next] } : { action: 'cancel' });
+          }, 0) };
+        }
+      },
+    },
+  };
+})();`;
+}
+
+const header = (h, name) => {
+  const k = Object.keys(h || {}).find((x) => x.toLowerCase() === name.toLowerCase());
+  return k ? h[k] : undefined;
+};
+
+async function startDrive() {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ubnebi-drive-e2e-'));
+  const browser = await launchBrowser(tmp);
+  if (!browser) {
+    rmTmp(tmp);
+    return { skip: 'Chrome/Edge ვერ მოიძებნა (CHROME_PATH)' };
+  }
+  const port = await freePort();
+  const server = await serveApp(port);
+  const base = `http://127.0.0.1:${port}`;
+  await waitHttp(`${base}/config.js`);
+
+  const drive = loadFakeDrive();
+  const { FD } = drive;
+  FD.listAccessible = false; // როგორც ნამდვილ Drive-ზე drive.file-ით: მოწვეულს საქაღალდის შიგთავსი არ უჩანს
+  const hooks = { gate: null, fail: null }; // ტესტებისთვის: მოთხოვნის შეჩერება / ჩაგდება
+  let queue = Promise.resolve();
+
+  async function driveRoute(url, req) {
+    if (!/^https:\/\/www\.googleapis\.com\//.test(url)) return null;
+    const cors = { 'Access-Control-Expose-Headers': 'Location, Content-Range', 'Access-Control-Allow-Methods': 'GET, POST, PATCH, PUT, DELETE', 'Access-Control-Allow-Headers': '*' };
+    if (req.method === 'OPTIONS') return { status: 204, headers: { ...cors, 'Access-Control-Allow-Headers': header(req.headers, 'Access-Control-Request-Headers') || '*' } };
+    const auth = header(req.headers, 'Authorization') || '';
+    const who = (/^Bearer fake-(.+)-\d+$/.exec(auth) || [])[1] || null;
+    const info = { url, method: req.method, who, range: header(req.headers, 'Range') };
+    if (hooks.fail && hooks.fail(info)) return { status: 500, headers: { 'Content-Type': 'application/json' }, body: Buffer.from('{"error":{"message":"e2e: ხელოვნური შეცდომა"}}').toString('base64') };
+    if (hooks.gate) await hooks.gate(info);
+
+    let body;
+    if (req.postDataEntries && req.postDataEntries.length) body = Buffer.concat(req.postDataEntries.map((e) => Buffer.from(e.bytes || '', 'base64')));
+    else if (req.postData !== undefined) body = Buffer.from(req.postData, 'utf8');
+    const headers = { ...req.headers };
+    // მომხმარებელი ერთ საცავში იცვლება — მოთხოვნები სათითაოდ
+    const run = queue.then(async () => {
+      if (who) FD.me = who;
+      const init = { method: req.method, headers };
+      if (body && !['GET', 'HEAD'].includes(req.method)) init.body = body;
+      const res = await drive.fetch(url, init);
+      const buf = Buffer.from(await res.arrayBuffer());
+      const out = {};
+      res.headers.forEach((v, k) => (out[k] = v));
+      return { status: res.status, headers: { ...out, ...cors }, body: buf.toString('base64') };
+    });
+    queue = run.catch(() => {});
+    return run;
+  }
+
+  const pages = [];
+  /** ახალი „ადამიანი“ — ცალკე პროფილი; გვერდი იხსნება აპის მთავარზე. */
+  async function person(email) {
+    const page = await browser.newPage({ isolated: true, route: driveRoute });
+    page.email = email;
+    await page.addInitScript(personScript(email));
+    await page.goto(`${base}/`);
+    await page.waitFor(`window.LocalStore && window.Drive && document.querySelector('#syncBar') && !document.querySelector('#syncBar').hidden`, { message: `${email}: აპი ჩაიტვირთა` });
+    pages.push(page);
+    return page;
+  }
+
+  // Drive-ის შიგთავსი Node-იდან (შემოწმებისთვის)
+  const files = () => [...FD.files.values()];
+  const byName = (name) => files().filter((f) => f.name === name && !f.trashed);
+  const folder = () => files().find((f) => f.mimeType === 'application/vnd.google-apps.folder');
+  const readJson = async (f) => JSON.parse(await f.content.text());
+  const doc = (f) => ({ id: f.id, name: f.name, mimeType: f.mimeType });
+
+  async function stop() {
+    await browser.close();
+    server.close();
+    rmTmp(tmp);
+  }
+
+  return { base, FD, hooks, person, files, byName, folder, readJson, doc, stop };
+}
+
+module.exports = { startDrive };

@@ -1,0 +1,56 @@
+/* ---------- ბარათების ბეჭდვა (print.html) ---------- */
+.print-topbar .brand { color: #fff; }
+.print-title { color: #d1d5db; font-weight: 600; }
+.print-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.inline-light { color: #d1d5db; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; }
+.inline-light select { font: inherit; font-size: 13px; border: 0; border-radius: 6px; padding: 4px 6px; }
+.save-state { font-size: 12px; color: #d1d5db; white-space: nowrap; }
+
+.print-main { max-width: none; padding: 0; margin: 0; display: grid; grid-template-columns: 320px 1fr; min-height: calc(100vh - 56px); }
+.print-panel { background: var(--panel); border-right: 1px solid var(--border); padding: 4px 14px 30px; }
+.panel-sec { padding: 10px 0 12px; border-bottom: 1px solid var(--border); }
+.panel-sec h3 { margin: 6px 0 8px; font-size: 14px; }
+.panel-sec .row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.panel-sec .hint { margin: 4px 0; }
+#terrFilter { width: 100%; font: inherit; font-size: 13px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 6px; }
+.terr-list { max-height: 46vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 6px; padding: 4px; }
+.terr-list label { display: flex; align-items: center; gap: 6px; font-size: 13px; padding: 2px 4px; cursor: pointer; }
+.terr-list label.nocard { color: var(--muted); }
+.terr-list label:hover { background: #f3f4f6; }
+.terr-list input { margin: 0; }
+
+.print-stage { background: #9ca3af; padding: 20px; display: flex; flex-direction: column; align-items: center; gap: 20px; }
+.print-stage .hint { color: #f3f4f6; }
+
+/* A4 ფურცელი: 210×297 მმ, ორი ბარათი 148×95 მმ, ჰორიზონტალურად ცენტრში */
+.sheet {
+  position: relative; width: 210mm; height: 297mm; background: #fff; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+  overflow: hidden; flex: none;
+}
+.sheet .card { position: absolute; left: 31mm; width: 148mm; height: 95mm; }
+.sheet .card.pos0 { top: 30mm; }
+.sheet .card.pos1 { top: 160mm; }
+.sheet .card img { display: block; width: 100%; height: 100%; }
+.sheet .card .cap { position: absolute; left: 0; top: -6mm; font-size: 9px; color: #6b7280; }
+/* ჭრის ნიშნები — ბარათის კუთხეებიდან გარეთ */
+.sheet .card::before, .sheet .card::after,
+.sheet .card .m3::before, .sheet .card .m3::after {
+  content: ''; position: absolute; width: 6mm; height: 6mm; border: 0 solid #9ca3af;
+}
+.sheet .card::before { left: -7mm; top: -7mm; border-right-width: 0.3mm; border-bottom-width: 0.3mm; }
+.sheet .card::after { right: -7mm; top: -7mm; border-left-width: 0.3mm; border-bottom-width: 0.3mm; }
+.sheet .card .m3 { position: absolute; inset: 0; pointer-events: none; }
+.sheet .card .m3::before { left: -7mm; bottom: -7mm; border-right-width: 0.3mm; border-top-width: 0.3mm; }
+.sheet .card .m3::after { right: -7mm; bottom: -7mm; border-left-width: 0.3mm; border-top-width: 0.3mm; }
+
+@media print {
+  @page { size: A4 portrait; margin: 0; }
+  html, body { background: #fff; }
+  .print-topbar, .print-panel, #toast, .print-stage .hint { display: none !important; }
+  .print-main { display: block; min-height: 0; }
+  .print-stage { background: #fff; padding: 0; gap: 0; display: block; }
+  .sheet { box-shadow: none; page-break-after: always; break-after: page; margin: 0; }
+  .sheet:last-child { page-break-after: auto; break-after: auto; }
+}
+
+body.viewer #btnBatch, body.viewer #btnSaveAll { display: none; }

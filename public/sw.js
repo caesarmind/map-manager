@@ -1,0 +1,98 @@
+/* Service worker — აპის „გარსი“ ოფლაინაც იხსნება. ვერსიას build-dist.js წერს. */
+const VERSION = '__BUILD__';
+const CACHE = `ubnebi-${VERSION}`;
+const SHELL = [
+  './',
+  'index.html',
+  'tokens.css',
+  'style.css',
+  'icons.js',
+  'theme.js',
+  'app.js',
+  'journal.js',
+  'store.js',
+  'drive.js',
+  'sync.js',
+  'registry.js',
+  'stats-calc.js',
+  'stats.js',
+  'config.js',
+  'mapkit.js',
+  'manifest.webmanifest',
+  // ბარათის რედაქტორი
+  'card.html',
+  'card.css',
+  'fonts.css',
+  'card/model.js',
+  'card/render.js',
+  'card/xray.js',
+  'card/tools.js',
+  'card/editor.js',
+  'card/print.js',
+  'print.html',
+  'print.css',
+  'vendor/qrcode/qrcode.js',
+  'vendor/fonts/noto-sans-georgian-georgian-400-normal.woff2',
+  'vendor/fonts/noto-sans-georgian-georgian-500-normal.woff2',
+  'vendor/fonts/noto-sans-georgian-georgian-700-normal.woff2',
+  'vendor/fonts/noto-sans-georgian-latin-400-normal.woff2',
+  'vendor/fonts/noto-sans-georgian-latin-500-normal.woff2',
+  'vendor/fonts/noto-sans-georgian-latin-700-normal.woff2',
+  'src/dates.js',
+  'src/kml-parse.js',
+  'src/domain.js',
+  'src/imagepack.js',
+  'src/table-parse.js',
+  'vendor/leaflet/leaflet.css',
+  'vendor/leaflet/leaflet.js',
+  'vendor/leaflet/images/marker-icon.png',
+  'vendor/leaflet/images/marker-icon-2x.png',
+  'vendor/leaflet/images/marker-shadow.png',
+  'vendor/leaflet/images/layers.png',
+  'vendor/leaflet/images/layers-2x.png',
+  'vendor/leaflet-rotate/leaflet-rotate.js',
+  'vendor/geoman/leaflet-geoman.css',
+  'vendor/geoman/leaflet-geoman.min.js',
+];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(
+    caches
+      .open(CACHE)
+      .then((c) => c.addAll(SHELL))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('ubnebi-') && k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+/* ქსელი პირველია (ყოველთვის ახალი ფაილები), ქეში — მხოლოდ ოფლაინ. რუკის ფილები და Google API არ იჭერს. */
+self.addEventListener('fetch', (e) => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin || url.pathname.includes('/__remote/')) return;
+  e.respondWith(
+    fetch(req)
+      .then((res) => {
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(req, copy));
+        }
+        return res;
+      })
+      .catch(async () => {
+        const hit = await caches.match(req, { ignoreSearch: true });
+        if (hit) return hit;
+        if (req.mode === 'navigate') return caches.match(new Request('index.html'));
+        return Response.error();
+      })
+  );
+});

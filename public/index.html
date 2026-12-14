@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>უბნების მენეჯერი</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' fill='%23e36600'/%3E%3Cpath d='M12 14l7-3 10 3 7-3v22l-7 3-10-3-7 3z M19 11v22 M29 14v22' fill='none' stroke='%23fff' stroke-width='2.5' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#373433">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="vendor/geoman/leaflet-geoman.css">
+  <link rel="stylesheet" href="fonts.css">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="style.css">
+  <script>
+    // თემა: localStorage "theme" — auto (სისტემის მიხედვით, ნაგულისხმევი) | light | dark; ?theme=… ბმულიდანაც ირჩევა და ინახება.
+    // ფერები tokens.css-შია: მუქი თემა prefers-color-scheme-ით ან data-theme="dark"-ით ირთვება.
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get('theme');
+        if (q !== null) localStorage.setItem('theme', q);
+        var mq = matchMedia('(prefers-color-scheme: dark)');
+        window.applyTheme = function (t) {
+          if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+          else delete document.documentElement.dataset.theme;
+          var dark = t === 'dark' || (t !== 'light' && mq.matches);
+          var m = document.querySelector('meta[name=theme-color]');
+          if (m) m.content = dark ? '#222020' : '#373433';
+          document.dispatchEvent(new CustomEvent('themechange', { detail: { dark: dark } }));
+        };
+        applyTheme(localStorage.getItem('theme') || 'auto');
+        mq.addEventListener('change', function () { applyTheme(localStorage.getItem('theme') || 'auto'); });
+        // გვერდითი ნავიგაციის მდგომარეობა ≥900px — localStorage "nav"
+        if (localStorage.getItem('nav') === 'collapsed') document.documentElement.classList.add('nav-collapsed');
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <header class="top-nav">
+    <div class="top-nav__start">
+      <button type="button" class="top-nav__hamburger" id="navToggle" aria-label="მენიუ" aria-expanded="true" aria-controls="sideNav"><svg class="ico"><use href="#i-menu"/></svg></button>
+      <a class="top-nav__brand" href="./" aria-label="უბნების მენეჯერი — საწყისი"><svg class="ico"><use href="#i-map"/></svg></a>
+      <span class="top-nav__title" id="congName">უბნების მენეჯერი</span>
+    </div>
+    <div class="top-nav__end">
+      <div id="syncBar" class="sync-bar" hidden></div>
+      <button type="button" class="top-nav__icon-btn" data-theme-toggle title="მუქი/ნათელი თემა"></button>
+    </div>
+  </header>
+
+  <div id="welcome" class="welcome" hidden></div>
+
+  <div class="layout__content">
+    <div class="nav-scrim" id="navScrim"></div>
+    <nav class="side-nav" id="sideNav" aria-label="ძირითადი ნავიგაცია">
+      <p class="side-nav__header">კრება</p>
+      <ul class="side-nav__items">
+        <li><button type="button" class="side-nav__link tab active" data-view="dashboard"><svg class="ico"><use href="#i-grid"/></svg>დაფა <span class="badge" id="badgeOverdue" hidden></span></button></li>
+        <li><button type="button" class="side-nav__link tab" data-view="territories"><svg class="ico"><use href="#i-shape"/></svg>უბნები</button></li>
+        <li><button type="button" class="side-nav__link tab" data-view="members"><svg class="ico"><use href="#i-users"/></svg>წევრები</button></li>
+        <li><button type="button" class="side-nav__link tab" data-view="map"><svg class="ico"><use href="#i-map"/></svg>რუკა</button></li>
+        <li><button type="button" class="side-nav__link tab" data-view="stats"><svg class="ico"><use href="#i-target"/></svg>სტატისტიკა</button></li>
+        <li><button type="button" class="side-nav__link tab" data-view="journal"><svg class="ico"><use href="#i-calendar"/></svg>ჟურნალი</button></li>
+      </ul>
+      <p class="side-nav__header">ინსტრუმენტები</p>
+      <ul class="side-nav__items">
+        <li><a class="side-nav__link" href="print.html"><svg class="ico"><use href="#i-print"/></svg>ბარათების ბეჭდვა</a></li>
+        <li><a class="side-nav__link" href="card.html?new=1"><svg class="ico"><use href="#i-card"/></svg>ახალი ბარათი</a></li>
+        <li><button type="button" class="side-nav__link tab" data-view="settings"><svg class="ico"><use href="#i-settings"/></svg>პარამეტრები</button></li>
+      </ul>
+    </nav>
+
+    <div class="layout__main">
+      <div id="syncBanner" class="sync-banner notification notification--warning" hidden></div>
+      <main>
+        <section id="view-dashboard" class="view"><p class="empty">იტვირთება…</p></section>
+        <section id="view-territories" class="view" hidden></section>
+        <section id="view-members" class="view" hidden></section>
+        <section id="view-map" class="view map-view" hidden>
+          <div class="map-toolbar">
+            <select id="mapSel" title="აირჩიეთ უბანი"></select>
+            <span id="mapTools" class="tool-group actions">
+              <button class="btn sm" id="mapGo" title="უბნის ნახვა რუკაზე"><svg class="ico"><use href="#i-search"/></svg><span class="txt">ნახვა</span></button>
+              <button class="btn sm" id="mapDraw" title="ახალი საზღვრის დახაზვა"><svg class="ico"><use href="#i-pen-tool"/></svg><span class="txt">დახაზვა</span></button>
+              <button class="btn sm" id="mapEdit" title="საზღვრის წერტილების რედაქტირება"><svg class="ico"><use href="#i-edit"/></svg><span class="txt">რედაქტირება</span></button>
+              <button class="btn sm danger" id="mapDel" title="საზღვრის წაშლა"><svg class="ico"><use href="#i-trash"/></svg><span class="sr-only">საზღვრის წაშლა</span></button>
+            </span>
+            <span id="mapEditing" class="tool-group" hidden>
+              <span class="hint" id="mapHint"></span>
+              <button class="btn sm" id="mapRedraw" title="არსებული საზღვრის გაუქმება და ახლის დახაზვა წერტილებით"><svg class="ico"><use href="#i-refresh"/></svg><span class="txt">თავიდან დახაზვა</span></button>
+              <button class="btn sm" id="mapAddPart" title="დამატებითი ნაწილის დახაზვა — თუ უბანი რამდენიმე ცალკე ტერიტორიისგან შედგება"><svg class="ico"><use href="#i-plus"/></svg><span class="txt">ნაწილი</span></button>
+              <button class="btn sm" id="mapUndoPt" title="ბოლო წერტილის/ცვლილების გაუქმება (Backspace)"><svg class="ico"><use href="#i-undo"/></svg><span class="txt">უკან</span></button>
+              <button class="btn sm" id="mapFinish" title="მიმდინარე ნაწილის კონტურის დახურვა (Enter)"><svg class="ico"><use href="#i-check"/></svg><span class="txt">ნაწილი</span></button>
+              <button class="btn sm primary" id="mapSave"><svg class="ico"><use href="#i-save"/></svg>შენახვა</button>
+              <button class="btn sm" id="mapCancel"><svg class="ico"><use href="#i-close"/></svg>გაუქმება</button>
+            </span>
+            <span class="tool-group note-group">
+              <button class="btn sm" id="mapNoteInfo" title="ინფო-შენიშვნის დასმა რუკაზე"><svg class="ico"><use href="#i-info"/></svg><span class="txt">შენიშვნა</span></button>
+              <button class="btn sm" id="mapNoteIssue" title="საზღვრის ხარვეზის მონიშვნა რუკაზე"><svg class="ico"><use href="#i-alert"/></svg><span class="txt">ხარვეზი</span></button>
+              <button class="btn sm" id="mapNotesToggle" aria-pressed="true" title="შენიშვნების ჩვენება/დამალვა"><svg class="ico"><use href="#i-pin"/></svg><span id="mapNoteCount"></span></button>
+            </span>
+            <span class="tool-group cong-group">
+              <button class="btn sm" id="mapCong" aria-pressed="true" title="კრების ტერიტორიის საზღვრის ჩვენება/დამალვა"><svg class="ico"><use href="#i-hexagon"/></svg><span class="txt">კრების საზღვარი</span></button>
+              <button class="btn sm" id="mapCongFit" title="მთელი კრების ტერიტორიის ჩვენება რუკაზე"><svg class="ico"><use href="#i-target"/></svg><span class="sr-only">მთელი კრების ტერიტორია</span></button>
+              <button class="btn sm" id="mapCongEdit" title="კრების ტერიტორიის დახაზვა, რედაქტირება, KML"><svg class="ico"><use href="#i-settings"/></svg><span class="sr-only">კრების ტერიტორიის მართვა</span></button>
+            </span>
+          </div>
+          <div id="map"></div>
+        </section>
+        <section id="view-stats" class="view" hidden></section>
+        <section id="view-journal" class="view" hidden></section>
+        <section id="view-settings" class="view" hidden></section>
+      </main>
+      <footer class="layout__footer">
+        <span id="footerText">უბნების მენეჯერი</span>
+        <span><a href="#" data-view="settings" class="tab-link">პარამეტრები</a></span>
+      </footer>
+    </div>
+  </div>
+
+  <div id="modal-root"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script src="icons.js"></script>
+  <script src="theme.js"></script>
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="vendor/leaflet-rotate/leaflet-rotate.js"></script>
+  <script src="vendor/geoman/leaflet-geoman.min.js"></script>
+  <script src="config.js"></script>
+  <script src="mapkit.js"></script>
+  <script src="src/dates.js"></script>
+  <script src="src/kml-parse.js"></script>
+  <script src="src/domain.js"></script>
+  <script src="src/imagepack.js"></script>
+  <script src="src/table-parse.js"></script>
+  <script src="store.js"></script>
+  <script src="drive.js"></script>
+  <script src="sync.js"></script>
+  <script src="registry.js"></script>
+  <script src="app.js"></script>
+  <script src="journal.js"></script>
+  <script src="stats-calc.js"></script>
+  <script src="stats.js"></script>
+</body>
+</html>

@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>უბნის ბარათი — რედაქტორი</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' fill='%23e36600'/%3E%3Cpath d='M12 14l7-3 10 3 7-3v22l-7 3-10-3-7 3z M19 11v22 M29 14v22' fill='none' stroke='%23fff' stroke-width='2.5' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <meta name="theme-color" content="#373433">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="vendor/geoman/leaflet-geoman.css">
+  <link rel="stylesheet" href="fonts.css">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="card.css">
+  <script>
+    // თემა — იგივე, რაც მთავარ გვერდზე (localStorage "theme": auto | light | dark)
+    (function () { try { var t = localStorage.getItem('theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {} })();
+  </script>
+</head>
+<body class="card-page">
+  <header class="top-nav card-topbar">
+    <div class="top-nav__start">
+    <a class="top-nav__brand" href="./" title="უბნების მენეჯერზე დაბრუნება" aria-label="უბნების მენეჯერზე დაბრუნება"><svg class="ico"><use href="#i-map"/></svg></a>
+    <div class="card-title">
+      <span class="card-title-label">ბარათი</span>
+      <select id="terrSel" title="უბანი"></select>
+      <span id="draftFields" class="draft-fields" hidden>
+        <input id="draftNumber" type="text" placeholder="№" maxlength="20" title="ახალი უბნის ნომერი">
+        <input id="draftName" type="text" placeholder="სახელი (არჩევით)" maxlength="120" title="ახალი უბნის სახელი">
+      </span>
+      <input id="locality" type="text" placeholder="დასახლება (მაგ. ზუგდიდი)" maxlength="60" title="სათაურის შუა წარწერა">
+    </div>
+    </div>
+    <div class="card-actions top-nav__end">
+      <span id="saveState" class="save-state"></span>
+      <button class="btn sm primary" id="btnSaveTerritory" hidden title="უბანი შეიქმნება ამ ნომრით, სახელით და საზღვრით, ბარათი კი მიება"><svg class="ico"><use href="#i-save"/></svg>უბნად შენახვა</button>
+      <button class="btn sm" id="btnPreview" title="ბარათის ნახვა ისე, როგორც დაიბეჭდება"><svg class="ico"><use href="#i-image"/></svg>ბარათი</button>
+      <a class="btn sm" id="btnPrintPage" href="print.html" title="ბარათების ბეჭდვა A4-ზე ორ-ორად"><svg class="ico"><use href="#i-print"/></svg><span class="sr-only">ბეჭდვა</span></a>
+      <button type="button" class="top-nav__icon-btn" data-theme-toggle title="მუქი/ნათელი თემა"></button>
+    </div>
+  </header>
+
+  <main class="card-main">
+    <div class="card-stage" id="stage">
+      <div id="cmap"></div>
+      <div id="vf" class="viewfinder" hidden></div>
+    </div>
+
+    <aside class="card-panel">
+      <section class="panel-sec">
+        <h3>1. ჩარჩო</h3>
+        <div class="row" id="frameEditRow">
+          <button class="btn sm" id="btnFit" title="ჩარჩო უბნის საზღვარზე მოერგება და საუკეთესო მობრუნებას აირჩევს"><svg class="ico"><use href="#i-target"/></svg>საზღვარზე მორგება</button>
+          <button class="btn sm primary" id="btnLock" title="ჩარჩოს დაფიქსირება ახლანდელ ხედზე"><svg class="ico"><use href="#i-lock"/></svg>დაფიქსირება</button>
+        </div>
+        <div class="row" id="frameLockedRow" hidden>
+          <button class="btn sm" id="btnGoFrame" title="რუკა ჩარჩოს ხედზე ბრუნდება"><svg class="ico"><use href="#i-return"/></svg>ჩარჩოზე</button>
+          <button class="btn sm" id="btnRealSize" title="ბარათი ეკრანზე ნამდვილი ზომით — 148×95 მმ (96 dpi-ის მიხედვით), რომ ბეჭდვამდე მასშტაბი შეაფასოთ"><svg class="ico"><use href="#i-eye"/></svg>1:1</button>
+          <button class="btn sm" id="btnUnlock" title="ჩარჩოს გადაადგილება/მობრუნება"><svg class="ico"><use href="#i-unlock"/></svg>შეცვლა</button>
+        </div>
+        <label class="inline">მობრუნება <input id="bearing" type="range" min="-90" max="90" step="1" value="0"> <output id="bearingOut">0°</output></label>
+        <p class="hint" id="frameHint">რუკა ჩარჩოს ქვეშ ამოძრავეთ (გადათრევა, ბორბალი; მობრუნება — Ctrl+გადათრევა ან Shift+ბორბალი), მერე „დაფიქსირება“.</p>
+      </section>
+
+      <section class="panel-sec">
+        <h3>2. ფონი</h3>
+        <p class="hint">მომწოდებელი და სტილი რუკის კუთხეშია; ბარათი ამ ფონით დაიხატება. ატრიბუცია ბარათზე ავტომატურად იწერება.</p>
+        <label class="inline">ფონი ბარათზე
+          <select id="baseOpacity" title="ფონის რუკა ბარათზე: ჩვეულებრივი, მკრთალი (ჩვენი გზები/სახლები გამოირჩევა) ან საერთოდ არა (თეთრ ფონზე მხოლოდ ნახაზები)">
+            <option value="1">ჩვეულებრივი</option>
+            <option value="0.4">მკრთალი</option>
+            <option value="0">არ არის — მხოლოდ ნახაზები</option>
+          </select>
+        </label>
+        <p class="hint" id="baseInfo"></p>
+      </section>
+
+      <section class="panel-sec">
+        <h3>3. რენტგენი</h3>
+        <label class="inline">სატელიტი <select id="xraySat"></select></label>
+        <label class="inline">გამჭვირვალობა <input id="xrayOpacity" type="range" min="0" max="100" value="60"> <output id="xrayOpacityOut">60%</output></label>
+        <div class="row" id="xrayFilters"></div>
+        <div class="row">
+          <button class="btn sm" id="btnOsmBuildings" title="OpenStreetMap-ის შენობების კონტურები და სახლის ნომრები ამ არეში (Overpass API)"><svg class="ico"><use href="#i-building"/></svg>შენობები OSM-იდან</button>
+          <button class="btn sm" id="btnOsmClear" title="შენობების დამალვა"><svg class="ico"><use href="#i-close"/></svg><span class="sr-only">დამალვა</span></button>
+          <label class="inline"><input type="checkbox" id="osmNumbers" checked> ნომრები</label>
+        </div>
+        <p class="hint">მხოლოდ რედაქტორში ჩანს — ბარათზე არ იხატება. „კონტურები“ სახურავებს ხაზებად აქცევს; OSM-ის შენობაზე დაწკაპუნებით სახლის წერტილი მის ცენტრში ჯდება.</p>
+        <p class="hint" id="xrayInfo"></p>
+      </section>
+
+      <section class="panel-sec">
+        <h3>4. ნახაზები</h3>
+        <div class="row">
+          <button class="btn sm" id="btnImportRoads" title="OpenStreetMap-ის ქუჩები და ბილიკები ჩარჩოს არეში ჩვენს ნახაზებად შემოდის — სახელებით; მერე რედაქტირებადია"><svg class="ico"><use href="#i-download"/></svg>გზები OSM-იდან</button>
+        </div>
+        <div class="row" id="toolButtons"></div>
+        <div class="row">
+          <button type="button" class="btn sm" id="btnFreehand" aria-pressed="false" title="გზა/ბილიკი/მდინარე/ისარი თაგვის გადათრევით, ფანქარივით — ხაზი გლუვად ინახება. Shift + გადათრევა — ერთი შტრიხი რეჟიმის გარეშე"><svg class="ico"><use href="#i-pen-tool"/></svg>თავისუფალი ხაზი</button>
+        </div>
+        <div class="row">
+          <button type="button" class="btn sm" data-tool="edit" aria-pressed="false" title="მონიშვნა და გადატანა გადათრევით, ჯგუფები, გადიდება სახელურებით, წერტილების გადათრევა"><svg class="ico"><use href="#i-hand"/></svg>რედაქტირება</button>
+          <button type="button" class="btn sm" data-tool="remove" aria-pressed="false" title="ნახაზის წაშლა დაწკაპუნებით"><svg class="ico"><use href="#i-trash"/></svg>წაშლა</button>
+          <button type="button" class="btn sm" id="btnUndo" title="უკან (Ctrl+Z)"><svg class="ico"><use href="#i-undo"/></svg><span class="sr-only">უკან</span></button>
+          <button type="button" class="btn sm" id="btnRedo" title="წინ (Ctrl+Y)"><svg class="ico"><use href="#i-redo"/></svg><span class="sr-only">წინ</span></button>
+        </div>
+        <label class="inline">ახალი ნახაზის ზომა <input id="toolScale" type="range" min="30" max="400" step="10" value="100"> <output id="toolScaleOut">100%</output></label>
+        <label class="inline"><input type="checkbox" id="houseAutoNum"> სახლებს ნომერი ავტომატურად</label>
+        <div class="row">
+          <button class="btn sm" id="btnBoundaryEdit"><svg class="ico"><use href="#i-pen-tool"/></svg>საზღვრის რედაქტირება</button>
+          <button class="btn sm primary" id="btnBoundarySave" hidden><svg class="ico"><use href="#i-save"/></svg>საზღვარი</button>
+          <button class="btn sm" id="btnBoundaryCancel" hidden><svg class="ico"><use href="#i-close"/></svg>გაუქმება</button>
+        </div>
+        <p class="hint" id="toolHint">აირჩიეთ ინსტრუმენტი. ნახაზზე დაწკაპუნებით მისი პარამეტრები იხსნება.</p>
+        <p class="hint">რედაქტირებისას: დაწკაპუნება — მონიშვნა, გადათრევა — გადატანა; <b>Shift</b> — რამდენიმე, <b>Shift+გადათრევა</b> ცარიელზე — ჩარჩოთი, <b>Ctrl+A</b> — ყველა; კუთხის სახელურები — გადიდება (Alt — ცენტრიდან); <b>Ctrl+G</b> — ჯგუფი; ისრები — წანაცვლება; Delete — წაშლა.</p>
+        <p class="hint">ზომა: <b>Ctrl+ბორბალი</b> ან <b>[ ]</b> — სისქე/რადიუსი/შრიფტი ბარათის მასშტაბში, მონიშნულებზე ერთდროულად; Ctrl+Z — უკან.</p>
+      </section>
+
+      <section class="panel-sec">
+        <h3>5. QR კოდი</h3>
+        <div class="row">
+          <button class="btn sm" id="btnQr" title="დააწკაპუნეთ რუკაზე — QR ამ წერტილს გახსნის Google Maps-ში"><svg class="ico"><use href="#i-pin"/></svg>QR წერტილი</button>
+          <button class="btn sm" id="btnQrAuto" title="წერტილი საზღვრის შუაში დადგება"><svg class="ico"><use href="#i-sparkles"/></svg>ავტომატურად</button>
+        </div>
+        <p class="hint" id="qrInfo">წერტილი არ არის — ბარათზე QR არ დაიხატება.</p>
+      </section>
+
+      <section class="panel-sec">
+        <h3>6. კორპუსი</h3>
+        <label class="inline"><input type="checkbox" id="bldOn"> კორპუსის სქემა (რუკა მარცხნივ, სქემა მარჯვნივ)</label>
+        <div id="bldFields" hidden>
+          <div class="row">
+            <label class="inline">კორპუსი № <input id="bld_number" type="text" maxlength="10" style="width:70px"></label>
+            <label class="inline">სართული <input id="bld_floors" type="number" min="1" max="40" style="width:60px"></label>
+            <label class="inline">სადარბაზო <input id="bld_entrances" type="number" min="1" max="6" style="width:56px"></label>
+          </div>
+          <div class="row">
+            <label class="inline">მონიშნული სადარბაზო <input id="bld_entrance" type="number" min="1" max="6" style="width:56px"></label>
+            <label class="inline">სართულები <input id="bld_floorFrom" type="number" min="1" max="40" style="width:56px"> – <input id="bld_floorTo" type="number" min="1" max="40" style="width:56px"></label>
+          </div>
+          <div class="row"><button class="btn sm" id="bldFromName" title="უბნის სახელიდან, მაგ. „კორპ. 1 · სად. 1 · სართ. 1–6“"><svg class="ico"><use href="#i-text"/></svg>სახელიდან</button></div>
+        </div>
+      </section>
+
+      <section class="panel-sec">
+        <h3>კომპასი</h3>
+        <p class="hint">ისარი ცენტრისკენ იყურება (პარამეტრები → ბარათის ცენტრი); პატარა N — ჩრდილოეთი.</p>
+        <p class="hint" id="compassInfo"></p>
+      </section>
+    </aside>
+  </main>
+
+  <div id="preview" class="preview" hidden>
+    <div class="preview-bar">
+      <span id="previewInfo" class="hint"></span>
+      <span class="spacer"></span>
+      <button class="btn sm" id="btnDownload"><svg class="ico"><use href="#i-download"/></svg>JPG (2×)</button>
+      <button class="btn sm primary" id="btnSaveImage"><svg class="ico"><use href="#i-save"/></svg>უბნის სურათად</button>
+      <button class="btn sm" id="btnPreviewClose"><svg class="ico"><use href="#i-close"/></svg>დახურვა</button>
+    </div>
+    <div class="preview-body" id="previewBody"></div>
+  </div>
+
+  <!-- „კონტურები“ ფილტრი: შავ-თეთრი → ლაპლასის ბირთვი (კიდეები) → სიკაშკაშე გამჭვირვალობად, ფერი შავი -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <filter id="xrayEdges" color-interpolation-filters="sRGB">
+      <feColorMatrix type="saturate" values="0"/>
+      <feConvolveMatrix order="3" kernelMatrix="-1 -1 -1 -1 8 -1 -1 -1 -1" divisor="1" preserveAlpha="true"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0.5 0.5 0.5 0 0"/>
+      <feComponentTransfer><feFuncA type="gamma" amplitude="2.2" exponent="0.7" offset="0"/></feComponentTransfer>
+    </filter>
+  </svg>
+
+  <div id="modal-root"></div>
+  <div id="toast"></div>
+
+  <script src="icons.js"></script>
+  <script src="theme.js"></script>
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="vendor/leaflet-rotate/leaflet-rotate.js"></script>
+  <script src="vendor/geoman/leaflet-geoman.min.js"></script>
+  <script src="vendor/qrcode/qrcode.js"></script>
+  <script src="config.js"></script>
+  <script src="mapkit.js"></script>
+  <script src="src/dates.js"></script>
+  <script src="src/kml-parse.js"></script>
+  <script src="src/domain.js"></script>
+  <script src="store.js"></script>
+  <script src="card/model.js"></script>
+  <script src="card/render.js"></script>
+  <script src="card/xray.js"></script>
+  <script src="card/tools.js"></script>
+  <script src="card/editor.js"></script>
+</body>
+</html>

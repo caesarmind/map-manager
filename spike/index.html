@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="ka">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>უბნები — Drive spike</title>
+<style>
+  body { font: 15px/1.45 system-ui, sans-serif; margin: 0 auto; max-width: 960px; padding: 16px; color: #222; background: #fff; }
+  section { border: 1px solid #ddd; border-radius: 8px; padding: 12px 16px; margin: 12px 0; }
+  h1 { font-size: 20px; }
+  h2 { margin: 0 0 8px; font-size: 17px; }
+  label { display: block; margin: 6px 0; }
+  input[type=text] { width: 100%; box-sizing: border-box; padding: 6px 8px; font: inherit; }
+  button { font: inherit; padding: 6px 12px; margin: 4px 4px 4px 0; cursor: pointer; }
+  button:disabled { opacity: .45; cursor: default; }
+  .muted { color: #666; font-size: 13px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  td, th { border: 1px solid #ddd; padding: 4px 6px; vertical-align: top; text-align: left; }
+  td.ok { color: #0a7d2c; font-weight: 600; white-space: nowrap; }
+  td.fail { color: #b3261e; font-weight: 600; white-space: nowrap; }
+  td code { word-break: break-all; }
+  textarea { width: 100%; box-sizing: border-box; height: 180px; font: 12px/1.3 monospace; }
+  code { background: #f3f3f3; padding: 1px 4px; border-radius: 3px; }
+  #who { font-weight: 600; }
+  #img { max-width: 240px; display: block; margin-top: 8px; border: 1px solid #ccc; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; }
+  @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<h1>Drive spike — <code>drive.file</code> + Picker შემოწმება</h1>
+<p class="muted">მიზანი: გავიგოთ, ხედავს თუ არა მოწვეული მომხმარებლის აპი გაზიარებული საქაღალდის <b>შიგთავსს</b>
+(db.json, images/…) მას შემდეგ, რაც საქაღალდეს Picker-ით აირჩევს. ინსტრუქცია — <code>spike/README.md</code>.</p>
+
+<section id="cfg">
+  <h2>0. კონფიგურაცია (ინახება ბრაუზერში)</h2>
+  <div class="grid">
+    <label>OAuth Client ID <input type="text" id="clientId" placeholder="xxxx.apps.googleusercontent.com"></label>
+    <label>API key (Picker) <input type="text" id="apiKey" placeholder="AIza..."></label>
+    <label>Project number (Picker setAppId) <input type="text" id="appId" placeholder="123456789012"></label>
+    <label>&nbsp;<button onclick="saveCfg(); log('კონფიგურაცია', true, 'შენახულია')">შენახვა</button></label>
+  </div>
+</section>
+
+<section id="auth">
+  <h2>1. შესვლა</h2>
+  <button onclick="signIn('')">შესვლა Google-ით</button>
+  <button onclick="signIn('select_account')">სხვა ანგარიშით</button>
+  <button onclick="signOut()">გასვლა</button>
+  &nbsp; მომხმარებელი: <span id="who">—</span>
+  <p class="muted">A (მფლობელი) და B/C (მოწვეულები) სასურველია სხვადასხვა ბრაუზერში/პროფილში გახსნათ.</p>
+</section>
+
+<section id="owner">
+  <h2>A — მფლობელი</h2>
+  <div class="grid">
+    <label>B-ს ელფოსტა (writer) <input type="text" id="emailWriter" placeholder="b@gmail.com"></label>
+    <label>C-ს ელფოსტა (reader, არასავალდებულო) <input type="text" id="emailReader" placeholder="c@gmail.com"></label>
+  </div>
+  <button data-auth onclick="ownerCreate()">A1–A5 საქაღალდე + db.json + images/ + სურათი</button>
+  <button data-auth onclick="ownerShare()">A6–A7 გაზიარება B/C-სთვის (Drive აგზავნის წერილს)</button>
+  <button data-auth onclick="ownerRecheck()">A8–A12 ხელახლა შემოწმება B-ს ტესტების შემდეგ</button>
+  <p class="muted">ID-ები: <code id="ownerIds">—</code></p>
+</section>
+
+<section id="invited">
+  <h2>B / C — მოწვეული</h2>
+  <button data-auth onclick="openPicker('folder')">B0 საქაღალდის არჩევა Picker-ით</button>
+  <button data-auth onclick="invitedTests()">B1–B8 ტესტების გაშვება</button>
+  <br>
+  <button data-auth onclick="openPicker('file')">B9 (სათადარიგო) db.json ფაილის არჩევა Picker-ით</button>
+  <button data-auth onclick="fileTests()">B9–B10 ფაილის ტესტები</button>
+  <label>სათადარიგო: A-ს ანგარიშიდან ჩასმული db.json-ის id (პირდაპირ id-ით წაკითხვის ტესტი)
+    <input type="text" id="pasteDbId" placeholder="1AbC..."></label>
+  <p class="muted">არჩეული: <code id="pickedIds">—</code></p>
+  <img id="img" alt="" hidden>
+</section>
+
+<section id="report">
+  <h2>ანგარიში</h2>
+  <button onclick="navigator.clipboard.writeText(document.getElementById('json').value)">ანგარიშის კოპირება</button>
+  <button onclick="report.length = 0; render()">გასუფთავება</button>
+  <button onclick="clearSpike()">ლოკალური ID-ების წაშლა</button>
+  <table><thead><tr><th></th><th>ტესტი</th><th>შედეგი</th></tr></thead><tbody id="rows"></tbody></table>
+  <textarea id="json" readonly></textarea>
+</section>
+
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="https://apis.google.com/js/api.js" async defer></script>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const LS = (k, v) => (v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v));
+
+const SCOPE = 'https://www.googleapis.com/auth/drive.file openid email profile';
+const API = 'https://www.googleapis.com/drive/v3';
+const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
+const FOLDER = 'application/vnd.google-apps.folder';
+const FIELDS =
+  'id,name,mimeType,size,headRevisionId,modifiedTime,owners(emailAddress),capabilities(canEdit,canShare,canAddChildren),writersCanShare';
+
+let token = null;
+let me = null;
+const report = [];
+
+/* ---------------- config ---------------- */
+const cfgKeys = ['clientId', 'apiKey', 'appId', 'emailWriter', 'emailReader'];
+function loadCfg() {
+  for (const k of cfgKeys) $(k).value = LS('spike.' + k) || '';
+}
+function saveCfg() {
+  for (const k of cfgKeys) LS('spike.' + k, $(k).value.trim());
+}
+const cfg = (k) => $(k).value.trim();
+function clearSpike() {
+  for (const k of ['folderId', 'dbId', 'imagesId', 'pickedFolderId', 'pickedFileId']) localStorage.removeItem('spike.' + k);
+  showIds();
+}
+function showIds() {
+  $('ownerIds').textContent = `folder=${LS('spike.folderId') || '—'} db=${LS('spike.dbId') || '—'} images=${LS('spike.imagesId') || '—'}`;
+  $('pickedIds').textContent = `folder=${LS('spike.pickedFolderId') || '—'} file=${LS('spike.pickedFileId') || '—'}`;
+}
+
+/* ---------------- report ---------------- */
+const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+function log(test, ok, detail) {
+  report.push({ test, ok, detail: typeof detail === 'string' ? detail : JSON.stringify(detail) });
+  render();
+}
+function render() {
+  $('rows').innerHTML = report
+    .map(
+      (r) =>
+        `<tr><td class="${r.ok ? 'ok' : 'fail'}">${r.ok ? '✅' : '❌'}</td><td>${esc(r.test)}</td><td><code>${esc(r.detail)}</code></td></tr>`
+    )
+    .join('');
+  $('json').value = JSON.stringify({ user: me, when: new Date().toISOString(), report }, null, 2);
+}
+async function step(name, fn) {
+  try {
+    const r = await fn();
+    log(name, true, r === undefined ? 'ok' : r);
+    return r;
+  } catch (e) {
+    log(name, false, e.message);
+    return undefined;
+  }
+}
+
+/* ---------------- auth ---------------- */
+function signIn(prompt) {
+  saveCfg();
+  if (!cfg('clientId')) return log('შესვლა', false, 'Client ID არ არის მითითებული');
+  const client = google.accounts.oauth2.initTokenClient({
+    client_id: cfg('clientId'),
+    scope: SCOPE,
+    callback: async (resp) => {
+      if (resp.error) return log('შესვლა', false, `${resp.error} ${resp.error_description || ''}`);
+      token = resp.access_token;
+      const u = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+        headers: { Authorization: 'Bearer ' + token },
+      }).then((r) => r.json());
+      me = u.email;
+      $('who').textContent = me;
+      setEnabled(true);
+      log('შესვლა', true, `${me} (scope: ${resp.scope})`);
+    },
+  });
+  client.requestAccessToken({ prompt });
+}
+function signOut() {
+  if (token) google.accounts.oauth2.revoke(token);
+  token = null;
+  me = null;
+  $('who').textContent = '—';
+  setEnabled(false);
+}
+function setEnabled(on) {
+  document.querySelectorAll('button[data-auth]').forEach((b) => (b.disabled = !on));
+}
+
+/* ---------------- Drive helpers ---------------- */
+async function drive(method, url, { query, body, raw } = {}) {
+  const u = new URL(url.startsWith('http') ? url : API + url);
+  for (const [k, v] of Object.entries(query || {})) u.searchParams.set(k, v);
+  const headers = { Authorization: 'Bearer ' + token };
+  let payload = body;
+  if (body && !(body instanceof FormData) && !(body instanceof Blob) && typeof body !== 'string') {
+    headers['Content-Type'] = 'application/json';
+    payload = JSON.stringify(body);
+  }
+  if (typeof body === 'string') headers['Content-Type'] = 'application/json';
+  const res = await fetch(u, { method, headers, body: payload });
+  if (!res.ok) throw new Error(`HTTP ${res.status}: ${(await res.text()).replace(/\s+/g, ' ').slice(0, 300)}`);
+  return raw ? res : res.json();
+}
+const meta = (id) => drive('GET', `/files/${id}`, { query: { fields: FIELDS } });
+const children = (id) =>
+  drive('GET', '/files', {
+    query: { q: `'${id}' in parents and trashed=false`, fields: `files(${FIELDS})`, pageSize: 100 },
+  }).then((r) => r.files);
+const readText = (id) => drive('GET', `/files/${id}`, { query: { alt: 'media' }, raw: true }).then((r) => r.text());
+const readBlob = (id) => drive('GET', `/files/${id}`, { query: { alt: 'media' }, raw: true }).then((r) => r.blob());
+const createFolder = (name, parent, extra) =>
+  drive('POST', '/files', {
+    query: { fields: FIELDS },
+    body: { name, mimeType: FOLDER, parents: parent ? [parent] : undefined, ...extra },
+  });
+function upload(name, parent, blob, mimeType) {
+  const form = new FormData();
+  form.append('metadata', new Blob([JSON.stringify({ name, parents: [parent], mimeType })], { type: 'application/json' }));
+  form.append('file', blob);
+  return drive('POST', UPLOAD + '/files', { query: { uploadType: 'multipart', fields: FIELDS }, body: form });
+}
+const updateJson = (id, obj) =>
+  drive('PATCH', `${UPLOAD}/files/${id}`, { query: { uploadType: 'media', fields: FIELDS }, body: JSON.stringify(obj) });
+const share = (fileId, email, role, message) =>
+  drive('POST', `/files/${fileId}/permissions`, {
+    query: { sendNotificationEmail: 'true', emailMessage: message, fields: 'id,role,emailAddress' },
+    body: { role, type: 'user', emailAddress: email },
+  });
+function testImage(label) {
+  const c = document.createElement('canvas');
+  c.width = 320;
+  c.height = 200;
+  const g = c.getContext('2d');
+  g.fillStyle = '#cde';
+  g.fillRect(0, 0, 320, 200);
+  g.fillStyle = '#123';
+  g.font = '24px sans-serif';
+  g.fillText(label, 16, 110);
+  return new Promise((res) => c.toBlob(res, 'image/jpeg', 0.85));
+}
+const owners = (f) => (f.owners || []).map((o) => o.emailAddress).join(',');
+const summarize = (f) => `${f.name} [${f.id}] owner=${owners(f)} canEdit=${f.capabilities && f.capabilities.canEdit}`;
+function showImg(blob) {
+  $('img').src = URL.createObjectURL(blob);
+  $('img').hidden = false;
+}
+
+/* ---------------- A: owner ---------------- */
+async function ownerCreate() {
+  saveCfg();
+  await step('A1 საქაღალდის შექმნა (writersCanShare=false)', async () => {
+    const f = await createFolder('ubnebi-spike', null, { writersCanShare: false });
+    LS('spike.folderId', f.id);
+    return `${summarize(f)} writersCanShare=${f.writersCanShare}`;
+  });
+  const folderId = LS('spike.folderId');
+  await step('A2 db.json შექმნა', async () => {
+    const blob = new Blob([JSON.stringify({ rev: 1, updatedBy: me, members: [], territories: [] })], { type: 'application/json' });
+    const f = await upload('db.json', folderId, blob, 'application/json');
+    LS('spike.dbId', f.id);
+    return `${summarize(f)} rev=${f.headRevisionId}`;
+  });
+  await step('A3 images/ საქაღალდის შექმნა', async () => {
+    const f = await createFolder('images', folderId);
+    LS('spike.imagesId', f.id);
+    return summarize(f);
+  });
+  await step('A4 სურათის ატვირთვა images/-ში', async () =>
+    summarize(await upload('owner-1.jpg', LS('spike.imagesId'), await testImage('A ' + me), 'image/jpeg'))
+  );
+  await step('A5 საქაღალდის შვილების სია', async () => (await children(folderId)).map(summarize).join(' | '));
+  showIds();
+}
+async function ownerShare() {
+  saveCfg();
+  const folderId = LS('spike.folderId');
+  if (!folderId) return log('A6', false, 'ჯერ A1 გაუშვით');
+  const msg = 'უბნების აპის სპაიკი — გახსენით http://localhost:3001 და Picker-ით აირჩიეთ ეს საქაღალდე';
+  if (cfg('emailWriter')) await step(`A6 გაზიარება writer-ად: ${cfg('emailWriter')}`, () => share(folderId, cfg('emailWriter'), 'writer', msg));
+  if (cfg('emailReader')) await step(`A7 გაზიარება reader-ად: ${cfg('emailReader')}`, () => share(folderId, cfg('emailReader'), 'reader', msg));
+}
+async function ownerRecheck() {
+  const dbId = LS('spike.dbId');
+  const imagesId = LS('spike.imagesId');
+  if (!dbId) return log('A8', false, 'ჯერ A1 გაუშვით');
+  await step('A8 db.json მეტამონაცემები (rev შეიცვალა B-ს შემდეგ?)', async () => {
+    const f = await meta(dbId);
+    return `rev=${f.headRevisionId} modified=${f.modifiedTime}`;
+  });
+  await step('A9 db.json შიგთავსი', async () => (await readText(dbId)).slice(0, 200));
+  await step('A10 images/ სია (ჩანს B-ს ატვირთული?)', async () => (await children(imagesId)).map(summarize).join(' | '));
+  const list = await children(imagesId).catch(() => []);
+  for (const f of list.filter((x) => !(x.owners || []).some((o) => o.emailAddress === me))) {
+    await step(`A11 სხვისი სურათის წაკითხვა: ${f.name} (${owners(f)})`, async () => `${(await readBlob(f.id)).size} bytes`);
+    await step(`A12 სხვისი სურათის „მითვისება“ (files.copy): ${f.name}`, async () =>
+      summarize(
+        await drive('POST', `/files/${f.id}/copy`, {
+          query: { fields: FIELDS },
+          body: { name: f.name.replace(/\.jpg$/, '-adopted.jpg'), parents: [imagesId] },
+        })
+      )
+    );
+  }
+}
+
+/* ---------------- B/C: invited ---------------- */
+function openPicker(mode) {
+  saveCfg();
+  if (!cfg('apiKey') || !cfg('appId')) return log('B0', false, 'API key და Project number არ არის მითითებული');
+  gapi.load('picker', () => {
+    const views = [];
+    if (mode === 'folder') {
+      views.push(new google.picker.DocsView(google.picker.ViewId.FOLDERS).setOwnedByMe(false).setIncludeFolders(true).setSelectFolderEnabled(true));
+      views.push(new google.picker.DocsView(google.picker.ViewId.FOLDERS).setIncludeFolders(true).setSelectFolderEnabled(true));
+    } else {
+      views.push(new google.picker.DocsView(google.picker.ViewId.DOCS).setOwnedByMe(false).setIncludeFolders(true));
+      views.push(new google.picker.DocsView(google.picker.ViewId.DOCS).setIncludeFolders(true));
+    }
+    let b = new google.picker.PickerBuilder()
+      .setDeveloperKey(cfg('apiKey'))
+      .setAppId(cfg('appId'))
+      .setOAuthToken(token)
+      .setTitle(mode === 'folder' ? 'აირჩიეთ ubnebi-spike საქაღალდე' : 'აირჩიეთ db.json ფაილი')
+      .setCallback((d) => {
+        if (d.action !== google.picker.Action.PICKED) return;
+        const doc = d.docs[0];
+        LS(mode === 'folder' ? 'spike.pickedFolderId' : 'spike.pickedFileId', doc.id);
+        log(`B0 Picker: არჩეულია ${mode === 'folder' ? 'საქაღალდე' : 'ფაილი'}`, true, `${doc.name} [${doc.id}] mime=${doc.mimeType}`);
+        showIds();
+      });
+    for (const v of views) b = b.addView(v);
+    b.build().setVisible(true);
+  });
+}
+async function invitedTests() {
+  const folderId = LS('spike.pickedFolderId');
+  if (!folderId) return log('B1', false, 'ჯერ საქაღალდე აირჩიეთ Picker-ით (B0)');
+  await step('B1 არჩეული საქაღალდის მეტამონაცემები', async () => {
+    const f = await meta(folderId);
+    return `${summarize(f)} canAddChildren=${f.capabilities.canAddChildren} writersCanShare=${f.writersCanShare}`;
+  });
+  await step('B2 ⭐ საქაღალდის შვილების სია (მთავარი კითხვა)', async () => {
+    const fs = await children(folderId);
+    return fs.length ? fs.map(summarize).join(' | ') : 'ცარიელი სია — შვილები არ ჩანს!';
+  });
+  const list = await children(folderId).catch(() => []);
+  const db = list.find((f) => f.name === 'db.json');
+  const images = list.find((f) => f.mimeType === FOLDER);
+  if (db) {
+    await step('B3 db.json წაკითხვა', async () => (await readText(db.id)).slice(0, 200));
+    await step('B4 db.json განახლება (writer: OK, reader: 403 მოსალოდნელია)', async () => {
+      const f = await updateJson(db.id, { rev: 2, updatedBy: me, at: new Date().toISOString() });
+      return `rev=${f.headRevisionId}`;
+    });
+  }
+  if (images) {
+    await step('B5 images/ სია', async () => (await children(images.id)).map(summarize).join(' | ') || 'ცარიელი');
+    const il = await children(images.id).catch(() => []);
+    if (il[0]) {
+      await step(`B6 სურათის წაკითხვა: ${il[0].name}`, async () => {
+        const b = await readBlob(il[0].id);
+        showImg(b);
+        return `${b.size} bytes`;
+      });
+    }
+    await step('B7 სურათის ატვირთვა images/-ში (writer: OK; ნახეთ owner)', async () =>
+      summarize(await upload(`invited-${me.split('@')[0]}.jpg`, images.id, await testImage('B ' + me), 'image/jpeg'))
+    );
+  }
+  const pasted = $('pasteDbId').value.trim();
+  if (pasted) await step('B8 პირდაპირ id-ით წაკითხვა (A-ს ანგარიშიდან ჩასმული db id)', async () => (await readText(pasted)).slice(0, 120));
+}
+async function fileTests() {
+  const id = LS('spike.pickedFileId');
+  if (!id) return log('B9', false, 'ჯერ ფაილი აირჩიეთ Picker-ით');
+  await step('B9 Picker-ით არჩეული ფაილის წაკითხვა', async () => (await readText(id)).slice(0, 200));
+  await step('B10 Picker-ით არჩეული ფაილის განახლება', async () => `rev=${(await updateJson(id, { rev: 3, updatedBy: me })).headRevisionId}`);
+}
+
+loadCfg();
+showIds();
+setEnabled(false);
+</script>
+</body>
+</html>

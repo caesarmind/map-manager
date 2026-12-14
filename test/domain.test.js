@@ -1,0 +1,232 @@
+'use strict';
+
+// გაშვება: node --test test/
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const domain = require('../src/domain');
+
+const ctx = (user = 'a@example.com') =>
+  domain.makeCtx({ user, now: () => '2026-09-16T10:00:00.000Z', today: () => '2026-09-16' });
+
+function seed() {
+  const data = domain.empty();
+  const m = domain.members.create(data, { name: 'ნინო' }, ctx());
+  const t = domain.territories.create(data, { number: '1', name: 'ცენტრი' }, ctx());
+  return { data, m, t };
+}
+
+test('normalize ავსებს ახალ ველებს და პარამეტრებს', () => {
+  const d = domain.normalize({ members: [{ id: 'x', name: 'a' }] });
+  assert.equal(d.schemaVersion, 2);
+  assert.equal(d.rev, 0);
+  assert.deepEqual(d.tombstones, []);
+  assert.equal(d.settings.defaultMonths, 4);
+  assert.equal(d.members.length, 1);
+});
+
+test('შექმნა აწერს updatedAt/updatedBy-ს ჩანაწერსაც და მთლიან data-საც', () => {
+  const { data, m } = seed();
+  assert.equal(m.updatedAt, '2026-09-16T10:00:00.000Z');
+  assert.equal(m.updatedBy, 'a@example.com');
+  assert.equal(data.updatedBy, 'a@example.com');
+});
+
+test('უბნის ნომერი უნიკალურია (რეგისტრის მიუხედავად)', () => {
+  const { data } = seed();
+  domain.territories.create(data, { number: 'A1' }, ctx());
+  assert.throws(() => domain.territories.create(data, { number: 'a1' }, ctx()), /უკვე არსებობს/);
+});
+
+test('გაცემა → ვადა ნაგულისხმევად 4 თვე; მეორედ გაცემა იბლოკება; დაბრუნება', () => {
+  const { data, m, t } = seed();
+  const a = domain.assignments.create(data, { territoryId: t.id, memberId: m.id }, ctx());
+  assert.equal(a.assignedAt, '2026-09-16');
+  assert.equal(a.dueAt, '2027-01-16');
+  assert.throws(() => domain.assignments.create(data, { territoryId: t.id, memberId: m.id }, ctx()), /უკვე გაცემულია/);
+  assert.equal(domain.snapshot(data).territories[0].status, 'assigned');
+
+  domain.assignments.returnTerritory(data, a.id, { notes: 'კარგად' }, ctx());
+  assert.equal(a.returnedAt, '2026-09-16');
+  assert.equal(a.notes, 'კარგად');
+  assert.equal(domain.snapshot(data).territories[0].status, 'available');
+});
+
+test('ვადაგადაცილებული და მოახლოებული სტატუსები', () => {
+  const { data, m, t } = seed();
+  domain.assignments.create(data, { territoryId: t.id, memberId: m.id, assignedAt: '2026-01-01', dueAt: '2026-05-01' }, ctx());
+  const t2 = domain.territories.create(data, { number: '2' }, ctx());
+  domain.assignments.create(data, { territoryId: t2.id, memberId: m.id, assignedAt: '2026-06-01', dueAt: '2026-09-20' }, ctx());
+  const s = domain.snapshot(data, { today: '2026-09-16' });
+  assert.equal(s.territories.find((x) => x.number === '1').status, 'overdue');
+  assert.equal(s.territories.find((x) => x.number === '2').status, 'dueSoon');
+  const r = domain.reminders(data, { today: '2026-09-16' });
+  assert.equal(r.overdue.length, 1);
+  assert.equal(r.dueSoon.length, 1);
+});
+
+test('წევრის წაშლა გაცემული უბნით იბლოკება; წაშლისას ისტორიაში სახელი რჩება და საფლავის ქვა ჩნდება', () => {
+  const { data, m, t } = seed();
+  const a = domain.assignments.create(data, { territoryId: t.id, memberId: m.id }, ctx());
+  assert.throws(() => domain.members.remove(data, m.id, ctx()), /გაცემული უბანი/);
+  domain.assignments.returnTerritory(data, a.id, {}, ctx());
+  domain.members.remove(data, m.id, ctx('b@example.com'));
+  assert.equal(data.members.length, 0);
+  assert.deepEqual(data.tombstones, [
+    { collection: 'members', id: m.id, deletedAt: '2026-09-16T10:00:00.000Z', deletedBy: 'b@example.com' },
+  ]);
+  assert.equal(domain.snapshot(data).assignments[0].memberName, 'ნინო');
+});
+
+test('უბნის წაშლა ისტორიასაც შლის (საფლავის ქვებით) და შენიშვნებს უბნის გარეშე ტოვებს', () => {
+  const { data, m, t } = seed();
+  const a = domain.assignments.create(data, { territoryId: t.id, memberId: m.id }, ctx());
+  domain.assignments.returnTerritory(data, a.id, {}, ctx());
+  const n = domain.notes.create(data, { text: 'x', lat: 42.5, lng: 41.8, territoryId: t.id }, ctx());
+  const removed = domain.territories.remove(data, t.id, ctx());
+  assert.equal(removed.id, t.id);
+  assert.equal(data.territories.length, 0);
+  assert.equal(data.assignments.length, 0);
+  assert.equal(n.territoryId, null);
+  assert.deepEqual(
+    data.tombstones.map((x) => x.collection),
+    ['assignments', 'territories']
+  );
+});
+
+test('სურათი: create იღებს image-ს, update — image-ს ან removeImage-ს', () => {
+  const { data, t } = seed();
+  domain.territories.update(data, t.id, { image: 'img-1.jpg' }, ctx());
+  assert.equal(t.image, 'img-1.jpg');
+  domain.territories.update(data, t.id, { name: 'x' }, ctx());
+  assert.equal(t.image, 'img-1.jpg');
+  domain.territories.update(data, t.id, { removeImage: '1' }, ctx());
+  assert.equal(t.image, null);
+});
+
+test('გეომეტრია: JSON-სტრიქონიც მიიღება, არასწორი — შეცდომაა', () => {
+  const { data, t } = seed();
+  const poly = { type: 'Polygon', coordinates: [[[41.8, 42.5], [41.9, 42.5], [41.9, 42.6], [41.8, 42.5]]] };
+  domain.territories.setGeometry(data, t.id, JSON.stringify(poly), ctx());
+  assert.deepEqual(t.geometry, poly);
+  domain.territories.setGeometry(data, t.id, null, ctx());
+  assert.equal(t.geometry, null);
+  assert.throws(() => domain.territories.setGeometry(data, t.id, { type: 'Point' }, ctx()), /არასწორი გეომეტრია/);
+});
+
+test('KML-ის საზღვრების იმპორტი არჩეული ინდექსებით', () => {
+  const { data } = seed();
+  const poly = { type: 'Polygon', coordinates: [[[41.8, 42.5], [41.9, 42.5], [41.9, 42.6], [41.8, 42.5]]] };
+  const features = [
+    { type: 'Feature', properties: { name: 'ოფაჩხაფუ' }, geometry: poly },
+    { type: 'Feature', properties: {}, geometry: poly },
+  ];
+  const added = domain.congregation.importFeatures(data, features, 'ruka.kml', [1], ctx());
+  assert.equal(added.length, 1);
+  assert.equal(added[0].name, 'ruka');
+  assert.equal(added[0].source, 'ruka.kml');
+  assert.throws(() => domain.congregation.importFeatures(data, features, 'ruka.kml', [], ctx()), /მაინც ერთი/);
+});
+
+test('პარამეტრების ვალიდაცია', () => {
+  const { data } = seed();
+  assert.throws(() => domain.settings.update(data, { defaultMonths: 0 }, ctx()), /1–24/);
+  const s = domain.settings.update(data, { congregationName: 'ზუგდიდი', warnDays: 7 }, ctx());
+  assert.equal(s.warnDays, 7);
+  assert.equal(data.settings.congregationName, 'ზუგდიდი');
+});
+
+test('იმპორტი აბრუნებს ახალ ნორმალიზებულ ობიექტს', () => {
+  assert.throws(() => domain.importData({ members: [] }, ctx()), /ფორმატი/);
+  const d = domain.importData({ members: [], territories: [], assignments: [] }, ctx());
+  assert.equal(d.updatedBy, 'a@example.com');
+  assert.deepEqual(d.tombstones, []);
+});
+
+test('რეალური ბაზის snapshot (თუ data/db.json არსებობს)', (t) => {
+  let raw;
+  try {
+    raw = require('../data/db.json');
+  } catch (e) {
+    return t.skip('data/db.json არ არის');
+  }
+  const data = domain.normalize(raw);
+  const s = domain.snapshot(data, { imageUrl: (id) => `/uploads/${id}` });
+  assert.equal(s.territories.length, raw.territories.length);
+  assert.ok(s.territories.every((x) => ['available', 'assigned', 'dueSoon', 'overdue'].includes(x.status)));
+});
+
+/* ---------------- უბნის ბარათები ---------------- */
+const house = (lng, lat, label) => ({
+  type: 'Feature',
+  geometry: { type: 'Point', coordinates: [lng, lat] },
+  properties: { kind: 'house', label },
+});
+
+test('ბარათი: put ქმნის, მეორე put ანახლებს მხოლოდ გადმოცემულ ველებს', () => {
+  const { data, t } = seed();
+  const c = domain.cards.put(
+    data,
+    t.id,
+    {
+      locality: 'ზუგდიდი',
+      frame: { lat: 42.5, lng: 41.88, zoom: 17.4, bearing: -30 },
+      base: { provider: 'osm', style: 'streets' },
+      overlays: [house(41.88, 42.5, '62')],
+      qr: { lat: 42.5, lng: 41.88 },
+    },
+    ctx()
+  );
+  assert.equal(c.id, t.id);
+  assert.equal(c.frame.bearing, 330);
+  assert.equal(c.qr.mode, 'gmaps');
+  assert.equal(c.overlays.length, 1);
+  assert.equal(data.cards.length, 1);
+  assert.equal(domain.snapshot(data).territories[0].hasCard, true);
+
+  const c2 = domain.cards.put(data, t.id, { locality: 'კოლხიდა' }, ctx('b@example.com'));
+  assert.equal(data.cards.length, 1);
+  assert.equal(c2.locality, 'კოლხიდა');
+  assert.equal(c2.frame.zoom, 17.4);
+  assert.equal(c2.overlays.length, 1);
+  assert.equal(c2.updatedBy, 'b@example.com');
+});
+
+test('ბარათი: ვალიდაცია — უცნობი უბანი, არასწორი ნახაზი, არასწორი ჩარჩო', () => {
+  const { data, t } = seed();
+  assert.throws(() => domain.cards.put(data, 'nope', {}, ctx()), /ვერ მოიძებნა/);
+  assert.throws(
+    () => domain.cards.put(data, t.id, { overlays: [{ type: 'Feature', geometry: { type: 'Point', coordinates: ['x', 1] }, properties: { kind: 'house' } }] }, ctx()),
+    /არასწორი გეომეტრია/
+  );
+  assert.throws(() => domain.cards.put(data, t.id, { overlays: [{ ...house(1, 1), properties: { kind: 'tree' } }] }, ctx()), /უცნობი სახეობა/);
+  assert.throws(() => domain.cards.put(data, t.id, { frame: { lat: 1, lng: 2 } }, ctx()), /ჩარჩო/);
+  assert.throws(() => domain.cards.put(data, t.id, { qr: { lat: 100, lng: 2 } }, ctx()), /კოორდინატი/);
+  assert.equal(data.cards.length, 0);
+  // properties-ში მხოლოდ მარტივი მნიშვნელობები რჩება
+  const c = domain.cards.put(data, t.id, { overlays: [{ ...house(1, 1), properties: { kind: 'label', text: 'ქუჩა', rotation: -70, nested: { a: 1 } } }] }, ctx());
+  assert.deepEqual(c.overlays[0].properties, { kind: 'label', text: 'ქუჩა', rotation: -70 });
+});
+
+test('ბარათი: უბნის წაშლა ბარათსაც შლის (საფლავის ქვით), შერწყმა ბარათს უბნის გარეშე აგდებს', () => {
+  const { data, t } = seed();
+  domain.cards.put(data, t.id, { locality: 'x' }, ctx());
+  domain.territories.remove(data, t.id, ctx());
+  assert.equal(data.cards.length, 0);
+  assert.ok(data.tombstones.some((s) => s.collection === 'cards' && s.id === t.id));
+
+  const base = domain.empty();
+  const local = domain.normalize({ ...JSON.parse(JSON.stringify(base)), cards: [{ id: 'orphan', locality: 'y', overlays: [], updatedAt: '2026-09-16T10:00:00.000Z' }] });
+  const { data: merged, report } = domain.merge(base, local, base, ctx());
+  assert.equal(merged.cards.length, 0);
+  assert.equal(report.dropped[0].collection, 'cards');
+});
+
+test('პარამეტრები: ბარათის ცენტრი და დასახლება', () => {
+  const { data } = seed();
+  assert.deepEqual(data.settings.cardCenter, { lat: 42.5088, lng: 41.8709 });
+  const s = domain.settings.update(data, { cardCenter: { lat: 42.51, lng: 41.87 }, cardLocality: 'ზუგდიდი' }, ctx());
+  assert.deepEqual(s.cardCenter, { lat: 42.51, lng: 41.87 });
+  assert.equal(s.cardLocality, 'ზუგდიდი');
+  assert.throws(() => domain.settings.update(data, { cardCenter: { lat: 'a' } }, ctx()), /კოორდინატი/);
+});

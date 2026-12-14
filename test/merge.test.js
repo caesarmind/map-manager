@@ -1,0 +1,187 @@
+'use strict';
+
+// გაშვება: node --test test/
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const domain = require('../src/domain');
+
+const clone = (x) => JSON.parse(JSON.stringify(x));
+const at = (iso, user = 'a@x') => domain.makeCtx({ user, now: () => iso, today: () => iso.slice(0, 10) });
+const T = (n) => `2026-09-${String(n).padStart(2, '0')}T10:00:00.000Z`;
+const mergeCtx = at(T(20), 'sync');
+
+/** საბაზისო მდგომარეობა: ერთი წევრი, ორი უბანი, ერთი დახურული გაცემა. */
+function scenario() {
+  const base = domain.empty();
+  const m = domain.members.create(base, { name: 'ნინო' }, at(T(1)));
+  const t1 = domain.territories.create(base, { number: '1' }, at(T(1)));
+  const t2 = domain.territories.create(base, { number: '2' }, at(T(1)));
+  const a = domain.assignments.create(base, { territoryId: t1.id, memberId: m.id, assignedAt: '2026-05-01' }, at(T(1)));
+  domain.assignments.returnTerritory(base, a.id, { returnedAt: '2026-08-01' }, at(T(1)));
+  base.rev = 5;
+  return { base, local: clone(base), remote: clone(base), m, t1, t2, a };
+}
+
+const byNumber = (data, n) => data.territories.find((t) => t.number === n);
+
+test('ცვლილებების გარეშე შედეგი base-ის იდენტურია', () => {
+  const { base, local, remote } = scenario();
+  const { data, report } = domain.merge(base, local, remote, mergeCtx);
+  assert.equal(report.changed, 0);
+  assert.equal(report.notable, 0);
+  assert.deepEqual(data.territories, base.territories);
+  assert.equal(data.rev, 5);
+});
+
+test('ორივე მხარეს დამატებული ჩანაწერები ერთიანდება', () => {
+  const { base, local, remote } = scenario();
+  domain.territories.create(local, { number: '10' }, at(T(2), 'a@x'));
+  domain.territories.create(remote, { number: '11' }, at(T(3), 'b@x'));
+  domain.members.create(remote, { name: 'გიო' }, at(T(3), 'b@x'));
+  const { data, report } = domain.merge(base, local, remote, mergeCtx);
+  assert.equal(data.territories.length, 4);
+  assert.equal(data.members.length, 2);
+  assert.equal(report.fromLocal, 1);
+  assert.equal(report.fromRemote, 2);
+  assert.equal(report.conflicts.length, 0);
+});
+
+test('მხოლოდ ერთ მხარეს შეცვლილი ჩანაწერი აიღება, კონფლიქტის გარეშე', () => {
+  const { base, local, remote, t1, t2 } = scenario();
+  domain.territories.update(local, t1.id, { name: 'ჩემი' }, at(T(2)));
+  domain.territories.update(remote, t2.id, { name: 'სხვისი' }, at(T(2)));
+  const { data, report } = domain.merge(base, local, remote, mergeCtx);
+  assert.equal(byNumber(data, '1').name, 'ჩემი');
+  assert.equal(byNumber(data, '2').name, 'სხვისი');
+  assert.equal(report.conflicts.length, 0);
+});
+
+test('ორივემ ერთი ჩანაწერი შეცვალა — უახლესი იგებს და კონფლიქტი აღინიშნება', () => {
+  const { base, local, remote, t1 } = scenario();
+  domain.territories.update(local, t1.id, { name: 'ჩემი' }, at(T(5), 'a@x'));
+  domain.territories.update(remote, t1.id, { name: 'სხვისი' }, at(T(3), 'b@x'));
+  const r1 = domain.merge(base, local, remote, mergeCtx);
+  assert.equal(byNumber(r1.data, '1').name, 'ჩემი');
+  assert.equal(r1.report.conflicts.length, 1);
+  assert.equal(r1.report.conflicts[0].resolution, 'local');
+  assert.match(r1.report.conflicts[0].label, /უბანი №1/);
+
+  domain.territories.update(remote, t1.id, { name: 'სხვისი 2' }, at(T(7), 'b@x'));
+  const r2 = domain.merge(base, local, remote, mergeCtx);
+  assert.equal(byNumber(r2.data, '1').name, 'სხვისი 2');
+  assert.equal(r2.report.conflicts[0].resolution, 'remote');
+});
+
+test('თანაბარი დროის კონფლიქტში remote იგებს (დეტერმინიზმი)', () => {
+  const { base, local, remote, t1 } = scenario();
+  domain.territories.update(local, t1.id, { name: 'ჩემი' }, at(T(5)));
+  domain.territories.update(remote, t1.id, { name: 'სხვისი' }, at(T(5)));
+  const { data } = domain.merge(base, local, remote, mergeCtx);
+  assert.equal(byNumber(data, '1').name, 'სხვისი');
+});
+
+test('სხვისი წაშლა ჩემს უცვლელ ასლში მოქმედებს; ჩემი წაშლა სხვის ასლში', () => {
+  const { base, local, remote, t2, m } = scenario();
+  domain.territories.remove(remote, t2.id, at(T(2), 'b@x'));
+  domain.members.remove(local, m.id, at(T(2), 'a@x'));
+  const { data, report } = domain.merge(base, local, remote, mergeCtx);
+  assert.equal(data.territories.length, 1);
+  assert.equal(data.members.length, 0);
+  assert.equal(report.conflicts.length, 0);
+  assert.deepEqual(data.tombstones.map((t) => t.collection).sort(), ['members', 'territories']);
+});
+
+test('წაშლა vs რედაქტირება — უფრო ახალი იგებს; აღდგენილი ჩანაწერის საფლავის ქვა ქრება', () => {
+  const { base, local, remote, t2 } = scenario();
+  domain.territories.remove(remote, t2.id, at(T(2), 'b@x'));
+  domain.territories.update(local, t2.id, { name: 'ჯერ კიდევ მჭირდება' }, at(T(4), 'a@x'));
+  const r1 = domain.merge(base, local, remote, mergeCtx);
+  assert.equal(byNumber(r1.data, '2').name, 'ჯერ კიდევ მჭირდება');
+  assert.equal(r1.data.tombstones.length, 0);
+  assert.equal(r1.report.conflicts[0].resolution, 'local');
+
+  const { base: b2, local: l2, remote: r2s, t2: tt } = scenario();
+  domain.territories.update(l2, tt.id, { name: 'ძველი რედაქტირება' }, at(T(2)));
+  domain.territories.remove(r2s, tt.id, at(T(6)));
+  const r2 = domain.merge(b2, l2, r2s, mergeCtx);
+  assert.equal(byNumber(r2.data, '2'), undefined);
+  assert.equal(r2.data.tombstones.length, 1);
+});
+
+test('ორივემ ერთი და იგივე უბანი გასცა — რჩება უახლესი, მეორე ავტომატურად ბრუნდება', () => {
+  const { base, local, remote, t2, m } = scenario();
+  const m2 = domain.members.create(remote, { name: 'გიო' }, at(T(2), 'b@x'));
+  domain.assignments.create(local, { territoryId: t2.id, memberId: m.id, assignedAt: '2026-09-03' }, at(T(3), 'a@x'));
+  domain.assignments.create(remote, { territoryId: t2.id, memberId: m2.id, assignedAt: '2026-09-05' }, at(T(5), 'b@x'));
+  const { data, report } = domain.merge(base, local, remote, mergeCtx);
+  const active = data.assignments.filter((a) => a.territoryId === t2.id && !a.returnedAt);
+  assert.equal(active.length, 1);
+  assert.equal(active[0].memberName, 'გიო');
+  assert.equal(report.autoReturned.length, 1);
+  const returned = data.assignments.find((a) => a.territoryId === t2.id && a.returnedAt);
+  assert.equal(returned.returnedAt, '2026-09-20');
+  assert.match(returned.notes, /ავტომატურად/);
+});
+
+test('წაშლილი უბნის გაცემა იკარგება და აღინიშნება', () => {
+  const { base, local, remote, t2, m } = scenario();
+  domain.assignments.create(local, { territoryId: t2.id, memberId: m.id }, at(T(3)));
+  domain.territories.remove(remote, t2.id, at(T(4)));
+  const { data, report } = domain.merge(base, local, remote, mergeCtx);
+  assert.equal(data.assignments.length, 1); // მხოლოდ ძველი, დახურული
+  assert.equal(report.dropped.length, 1);
+});
+
+test('ერთი და იგივე ნომრით ორი ახალი უბანი — უფრო ახალს ერქმევა „(2)“', () => {
+  const { base, local, remote } = scenario();
+  domain.territories.create(local, { number: '7' }, at(T(2)));
+  domain.territories.create(remote, { number: '7' }, at(T(3)));
+  const { data, report } = domain.merge(base, local, remote, mergeCtx);
+  assert.deepEqual(data.territories.map((t) => t.number).sort(), ['1', '2', '7', '7 (2)']);
+  assert.equal(report.renamed.length, 1);
+  assert.equal(byNumber(data, '7 (2)').updatedBy, 'sync');
+});
+
+test('პარამეტრები ველის დონეზე ერწყმის', () => {
+  const { base, local, remote } = scenario();
+  domain.settings.update(local, { warnDays: 7 }, at(T(2)));
+  domain.settings.update(remote, { congregationName: 'ზუგდიდი' }, at(T(2)));
+  domain.settings.update(local, { defaultMonths: 3 }, at(T(2)));
+  domain.settings.update(remote, { defaultMonths: 6 }, at(T(2)));
+  const { data, report } = domain.merge(base, local, remote, mergeCtx);
+  assert.equal(data.settings.warnDays, 7);
+  assert.equal(data.settings.congregationName, 'ზუგდიდი');
+  assert.equal(data.settings.defaultMonths, 6);
+  assert.equal(report.conflicts.filter((c) => c.collection === 'settings').length, 1);
+});
+
+test('ცარიელი base (პირველი შეერთება) — ორივე მხარის ყველაფერი ერთიანდება', () => {
+  const { remote, t1 } = scenario();
+  const local = domain.empty();
+  domain.territories.create(local, { number: '99' }, at(T(2)));
+  const { data, report } = domain.merge(null, local, remote, mergeCtx);
+  assert.equal(data.territories.length, 3);
+  assert.ok(byNumber(data, '99'));
+  assert.ok(data.territories.find((t) => t.id === t1.id));
+  assert.equal(report.conflicts.length, 0);
+});
+
+test('ძველი საფლავის ქვები იწმინდება, ახლები რჩება', () => {
+  const { base, local, remote, t2 } = scenario();
+  domain.territories.remove(remote, t2.id, at(T(2)));
+  remote.tombstones.push({ collection: 'notes', id: 'old', deletedAt: '2020-01-01T00:00:00.000Z' });
+  const { data } = domain.merge(base, local, remote, mergeCtx);
+  assert.deepEqual(data.tombstones.map((t) => t.id), [t2.id]);
+});
+
+test('ძველი ჩანაწერები updatedAt-ის გარეშე: შეცვლილი vs წაშლილი — რედაქტირება რჩება', () => {
+  const base = domain.normalize({ territories: [{ id: 'x', number: '1', createdAt: '' }], members: [], assignments: [] });
+  const local = clone(base);
+  local.territories[0].name = 'რედაქტირება ძველ კლიენტში';
+  const remote = clone(base);
+  remote.territories = [];
+  remote.tombstones = [{ collection: 'territories', id: 'x', deletedAt: T(3) }];
+  const { data } = domain.merge(base, local, remote, mergeCtx);
+  assert.equal(data.territories.length, 1);
+});

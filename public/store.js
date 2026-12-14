@@ -1,0 +1,547 @@
+/* =========================================================
+   უბნების მენეჯერი — ბრაუზერული რეჟიმი (სერვერის გარეშე)
+
+   მონაცემები IndexedDB-ში ინახება, ლოგიკა src/domain.js-ია.
+   LocalStore.request(method, url, body) იმავე „მარშრუტებს“ ემსახურება,
+   რასაც server.js — ამიტომ app.js ორივე რეჟიმში უცვლელად მუშაობს.
+   ========================================================= */
+(function () {
+  'use strict';
+
+  const { domain, kml, dates } = window.Ubnebi;
+
+  const DB_NAME = 'ubnebi';
+  const DB_VERSION = 1;
+  const IMAGE_MAX_SIDE = 1600; // სურათები Drive-ზე ასატვირთად პატარავდება
+  const IMAGE_QUALITY = 0.85;
+
+  /* ---------------- IndexedDB ---------------- */
+  let idb = null;
+
+  function openDb() {
+    if (idb) return Promise.resolve(idb);
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = () => {
+        const d = req.result;
+        if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv');
+        if (!d.objectStoreNames.contains('images')) d.createObjectStore('images');
+        if (!d.objectStoreNames.contains('kml')) d.createObjectStore('kml', { keyPath: 'file' });
+      };
+      req.onsuccess = () => {
+        idb = req.result;
+        resolve(idb);
+      };
+      req.onerror = () => reject(req.error || new Error('IndexedDB ვერ გაიხსნა'));
+    });
+  }
+
+  /** ერთი ოპერაცია ერთ store-ზე; fn(store) აბრუნებს IDBRequest-ს ან undefined-ს. */
+  async function tx(store, mode, fn) {
+    const d = await openDb();
+    return new Promise((resolve, reject) => {
+      const t = d.transaction(store, mode);
+      const req = fn(t.objectStore(store));
+      let result;
+      if (req) req.onsuccess = () => (result = req.result);
+      t.oncomplete = () => resolve(result);
+      t.onerror = () => reject(t.error);
+      t.onabort = () => reject(t.error || new Error('IndexedDB ტრანზაქცია გაუქმდა'));
+    });
+  }
+
+  const kvGet = (key) => tx('kv', 'readonly', (s) => s.get(key));
+  const kvPut = (key, value) => tx('kv', 'readwrite', (s) => s.put(value, key));
+  const imgGet = (id) => tx('images', 'readonly', (s) => s.get(id));
+  const imgPut = (id, blob) => tx('images', 'readwrite', (s) => s.put(blob, id));
+  const imgDel = (id) => tx('images', 'readwrite', (s) => s.delete(id));
+  const imgKeys = () => tx('images', 'readonly', (s) => s.getAllKeys());
+  const kmlGet = (file) => tx('kml', 'readonly', (s) => s.get(file));
+  const kmlPut = (rec) => tx('kml', 'readwrite', (s) => s.put(rec));
+  const kmlAll = () => tx('kml', 'readonly', (s) => s.getAll());
+
+  /* ---------------- მდგომარეობა ---------------- */
+  let data = null;
+  // dirty — გამოუქვეყნებელი ცვლილებები; user — ვინ ცვლის (Drive-ის ანგარიში); role — owner | editor | viewer
+  // drive — არჩეული კრების საქაღალდე Google Drive-ზე { id, name, dbId, imagesId }
+  // lastPullAt / lastPushAt — ბოლო სინქრონიზაცია ამ მოწყობილობაზე (ჩვენებისთვის)
+  let meta = { dirty: false, user: null, role: 'editor', drive: null, lastPullAt: null, lastPushAt: null };
+  const urls = new Map(); // image id → blob URL
+
+  const ready = (async () => {
+    data = domain.normalize(await kvGet('data'));
+    meta = { ...meta, ...((await kvGet('meta')) || {}) };
+    await refreshUrls();
+  })();
+
+  const ctx = () => domain.makeCtx({ user: meta.user });
+
+  async function save() {
+    await kvPut('data', data);
+  }
+
+  async function markDirty() {
+    if (!meta.dirty) {
+      meta.dirty = true;
+      await kvPut('meta', meta);
+    }
+  }
+
+  /** მუტაცია + შენახვა; domain-ის შეცდომას app.js-ის api()-ს გასაგებ Error-ად აქცევს. */
+  async function mutate(fn) {
+    let result;
+    try {
+      result = fn();
+    } catch (e) {
+      throw new Error(e.message || 'შეცდომა');
+    }
+    await save();
+    await markDirty();
+    return result;
+  }
+
+  /* ---------------- სინქრონიზაციის ფენისთვის (sync.js) ----------------
+     base — ბოლოს სინქრონიზებული ასლი (შერწყმის საყრდენი); dirty — ლოკალური ცვლილებები,
+     რომლებიც base-ში არ არის. */
+  const clone = (x) => JSON.parse(JSON.stringify(x));
+
+  const sync = {
+    async getBase() {
+      await ready;
+      const b = await kvGet('base');
+      return b ? domain.normalize(b) : null;
+    },
+
+    async getPrevBase() {
+      await ready;
+      const b = await kvGet('prevBase');
+      return b ? domain.normalize(b) : null;
+    },
+
+    /** მონაცემების სრული ჩანაცვლება (pull/merge-ის შემდეგ). */
+    async replace(next, { base, dirty }) {
+      await ready;
+      data = domain.normalize(next);
+      await save();
+      if (base !== undefined) {
+        await kvPut('base', base ? clone(base) : null);
+        if (base) meta.lastPullAt = new Date().toISOString();
+      }
+      if (dirty !== undefined) meta.dirty = dirty;
+      await kvPut('meta', meta);
+      await refreshUrls();
+    },
+
+    /** წარმატებული push-ის შემდეგ: base = ახლანდელი მონაცემები, ცვლილებები აღარ არის. */
+    async markSynced() {
+      await ready;
+      await save();
+      // წინა საერთო ასლი რჩება: თუ ჩვენს გამოქვეყნებას ვინმე იმავე rev-ით გადაფარავს, ამით აღვადგენთ (sync.js)
+      await kvPut('prevBase', (await kvGet('base')) || null);
+      await kvPut('base', clone(data));
+      meta.lastWid = data.wid || null;
+      meta.dirty = false;
+      meta.lastPushAt = new Date().toISOString();
+      meta.lastPullAt = meta.lastPushAt;
+      await kvPut('meta', meta);
+    },
+
+    /** გამოუქვეყნებელი ცვლილებების რაოდენობა (ჩანაწერები, რომლებიც base-ისგან განსხვავდება). */
+    async pendingCount() {
+      await ready;
+      const base = await kvGet('base');
+      if (!base) return null;
+      const same = (a, b) => JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b);
+      let n = 0;
+      for (const col of domain.COLLECTIONS) {
+        const B = new Map((base[col] || []).map((x) => [x.id, x]));
+        const L = new Map((data[col] || []).map((x) => [x.id, x]));
+        for (const id of new Set([...B.keys(), ...L.keys()])) if (!same(B.get(id), L.get(id))) n++;
+      }
+      if (!same(base.settings, data.settings)) n++;
+      return n;
+    },
+
+    async setDirty(v) {
+      await ready;
+      meta.dirty = !!v;
+      await kvPut('meta', meta);
+    },
+
+    async setRole(role) {
+      await ready;
+      meta.role = ['owner', 'editor', 'viewer'].includes(role) ? role : 'editor';
+      await kvPut('meta', meta);
+    },
+
+    async setDrive(drive) {
+      await ready;
+      meta.drive = drive || null;
+      await kvPut('meta', meta);
+    },
+
+    async setUser(email) {
+      await ready;
+      meta.user = email || null;
+      await kvPut('meta', meta);
+    },
+
+    /** ადგილზე შეცვლილი data-ს შენახვა (მაგ. სურათების ინდექსი ატვირთვის შემდეგ). */
+    async save() {
+      await ready;
+      await save();
+    },
+
+    images: {
+      keys: () => imgKeys(),
+      get: (id) => imgGet(id),
+      put: (id, blob) => imgPut(id, blob).then(() => refreshUrls()),
+    },
+  };
+
+  /* ---------------- სურათები ---------------- */
+  async function refreshUrls() {
+    const wanted = new Set(data.territories.map((t) => t.image).filter(Boolean));
+    for (const id of wanted) {
+      if (urls.has(id)) continue;
+      const blob = await imgGet(id);
+      if (blob) urls.set(id, URL.createObjectURL(blob));
+    }
+    for (const [id, url] of urls) {
+      if (!wanted.has(id)) {
+        URL.revokeObjectURL(url);
+        urls.delete(id);
+      }
+    }
+  }
+
+  const imageUrl = (id) => urls.get(id) || null;
+
+  /** დიდი სურათი პატარავდება (JPEG, გრძელი მხარე ≤ 1600px); თუ ვერ მოხერხდა — ორიგინალი რჩება. */
+  async function shrinkImage(file) {
+    try {
+      const bmp = await createImageBitmap(file);
+      const scale = Math.min(1, IMAGE_MAX_SIDE / Math.max(bmp.width, bmp.height));
+      if (scale === 1 && file.size < 600 * 1024) return file;
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(bmp.width * scale);
+      canvas.height = Math.round(bmp.height * scale);
+      canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', IMAGE_QUALITY));
+      return blob || file;
+    } catch (e) {
+      return file;
+    }
+  }
+
+  async function storeImage(file) {
+    const id = `${crypto.randomUUID ? crypto.randomUUID() : domain.makeCtx().uuid()}.jpg`;
+    await imgPut(id, await shrinkImage(file));
+    return id;
+  }
+
+  async function removeImage(id) {
+    if (!id) return;
+    await imgDel(id).catch(() => {});
+    const url = urls.get(id);
+    if (url) {
+      URL.revokeObjectURL(url);
+      urls.delete(id);
+    }
+  }
+
+  /** უბნების მიერ აღარ გამოყენებული სურათების წაშლა (იმპორტის შემდეგ). */
+  async function collectGarbage() {
+    const used = new Set(data.territories.map((t) => t.image).filter(Boolean));
+    for (const id of await imgKeys()) if (!used.has(id)) await removeImage(id);
+  }
+
+  const fileOf = (fd, name) => {
+    const f = fd.get(name);
+    return f instanceof File && f.size > 0 ? f : null;
+  };
+
+  function fieldsOf(fd) {
+    const out = {};
+    for (const [k, v] of fd.entries()) if (!(v instanceof File)) out[k] = v;
+    return out;
+  }
+
+  /* ---------------- KML ---------------- */
+  function freeKmlName(original, taken) {
+    let name = kml.safeName(original) || 'territory.kml';
+    if (!/\.kml$/i.test(name)) name += '.kml';
+    const stem = name.replace(/\.kml$/i, '');
+    let candidate = name;
+    for (let i = 2; taken.has(candidate); i++) candidate = `${stem}-${i}.kml`;
+    return candidate;
+  }
+
+  async function kmlList() {
+    const all = await kmlAll();
+    return all
+      .sort((a, b) => a.file.localeCompare(b.file))
+      .map((r) => ({ file: r.file, size: r.size, modifiedAt: r.modifiedAt, names: r.names || [] }));
+  }
+
+  async function putKml(name, text) {
+    const names = kml.polygonFeatures(text).map((f) => f.properties.name || '—');
+    await kmlPut({ file: name, text, size: text.length, modifiedAt: new Date().toISOString(), names });
+    return names.length;
+  }
+
+  async function uploadKml(fd) {
+    const file = fileOf(fd, 'kml');
+    if (!file) throw new Error('ფაილი არ აირჩა');
+    if (!/\.kml$/i.test(file.name)) throw new Error('მხოლოდ KML ფაილის ატვირთვაა შესაძლებელი');
+    const text = await file.text();
+    if (!kml.polygonFeatures(text).length) throw new Error('ფაილში საზღვარი (Polygon) ვერ მოიძებნა');
+    const taken = new Set((await kmlAll()).map((r) => r.file));
+    const name = freeKmlName(file.name, taken);
+    const shapes = await putKml(name, text);
+    return { file: name, shapes };
+  }
+
+  async function importKml(body) {
+    const rec = await kmlGet(kml.safeName(body && body.file));
+    if (!rec) throw new Error('ფაილი ვერ მოიძებნა');
+    const indexes = Array.isArray(body.indexes) ? body.indexes.map(Number).filter(Number.isInteger) : null;
+    const features = kml.polygonFeatures(rec.text);
+    const added = await mutate(() => domain.congregation.importFeatures(data, features, rec.file, indexes, ctx()));
+    return { added };
+  }
+
+  async function downloadKml(file) {
+    const rec = await kmlGet(file);
+    if (!rec) throw new Error('ფაილი ვერ მოიძებნა');
+    downloadBlob(new Blob([rec.text], { type: 'application/vnd.google-earth.kml+xml' }), rec.file);
+  }
+
+  /* ---------------- ექსპორტი / იმპორტი ---------------- */
+  function downloadBlob(blob, filename) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }
+
+  async function exportFile() {
+    await ready;
+    downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `ubnebi-backup-${dates.localDate()}.json`);
+  }
+
+  async function importJson(raw) {
+    let next;
+    try {
+      next = domain.importData(raw, ctx(), data);
+    } catch (e) {
+      throw new Error(e.message);
+    }
+    data = next;
+    await save();
+    await markDirty();
+    await collectGarbage();
+    await refreshUrls();
+    return { ok: true };
+  }
+
+  /**
+   * მიგრაცია ძველი (სერვერული) ვერსიიდან: მომხმარებელი ირჩევს მთელ `data` საქაღალდეს
+   * (db.json + uploads/ + congregation/). აბრუნებს სტატისტიკას.
+   */
+  async function importFolder(fileList) {
+    await ready;
+    const files = Array.from(fileList || []);
+    const dbFile = files
+      .filter((f) => f.name === 'db.json')
+      .sort((a, b) => (a.webkitRelativePath || '').length - (b.webkitRelativePath || '').length)[0];
+    if (!dbFile) throw new Error('საქაღალდეში db.json ვერ მოიძებნა');
+    let raw;
+    try {
+      raw = JSON.parse(await dbFile.text());
+    } catch (e) {
+      throw new Error('db.json ვერ წაიკითხა — არასწორი JSON');
+    }
+    let next;
+    try {
+      next = domain.importData(raw, ctx(), data);
+    } catch (e) {
+      throw new Error(e.message);
+    }
+    const byName = new Map(files.map((f) => [f.name, f]));
+    let images = 0;
+    let missing = 0;
+    for (const t of next.territories) {
+      if (!t.image) continue;
+      const f = byName.get(t.image);
+      if (f) {
+        await imgPut(t.image, await shrinkImage(f));
+        images++;
+      } else missing++;
+    }
+    let kmls = 0;
+    for (const f of files) {
+      if (!/\.kml$/i.test(f.name)) continue;
+      await putKml(kml.safeName(f.name), await f.text());
+      kmls++;
+    }
+    data = next;
+    await save();
+    await markDirty();
+    await collectGarbage();
+    await refreshUrls();
+    return {
+      territories: data.territories.length,
+      members: data.members.length,
+      assignments: data.assignments.length,
+      images,
+      missing,
+      kmls,
+    };
+  }
+
+  /* ---------------- უბნები (FormData) ---------------- */
+  async function createTerritory(fd) {
+    const file = fileOf(fd, 'image');
+    const image = file ? await storeImage(file) : null;
+    try {
+      return await mutate(() => domain.territories.create(data, { ...fieldsOf(fd), image }, ctx()));
+    } catch (e) {
+      await removeImage(image);
+      throw e;
+    } finally {
+      await refreshUrls();
+    }
+  }
+
+  async function updateTerritory(id, fd) {
+    const file = fileOf(fd, 'image');
+    const image = file ? await storeImage(file) : undefined;
+    let before = null;
+    try {
+      before = domain.territories.get(data, id).image;
+      const t = await mutate(() => domain.territories.update(data, id, { ...fieldsOf(fd), image }, ctx()));
+      if (before && before !== t.image) await removeImage(before);
+      return t;
+    } catch (e) {
+      await removeImage(image);
+      throw e;
+    } finally {
+      await refreshUrls();
+    }
+  }
+
+  async function deleteTerritory(id) {
+    const t = await mutate(() => domain.territories.remove(data, id, ctx()));
+    await removeImage(t.image);
+    return { ok: true };
+  }
+
+  /* ---------------- მარშრუტები ---------------- */
+  const ok = () => ({ ok: true });
+  const routes = [
+    ['GET', /^\/api\/data$/, () => domain.snapshot(data, { imageUrl })],
+    ['GET', /^\/api\/log$/, () => ({ entries: [...data.log].reverse() })],
+    ['GET', /^\/api\/reminders$/, () => domain.reminders(data, { imageUrl })],
+    ['GET', /^\/api\/congregation$/, () => domain.congregationGeoJson(data)],
+    ['GET', /^\/api\/congregation\/files$/, async () => ({ files: await kmlList() })],
+    ['POST', /^\/api\/congregation\/upload$/, (m, b) => uploadKml(b)],
+    ['POST', /^\/api\/congregation\/import$/, (m, b) => importKml(b)],
+    ['POST', /^\/api\/congregation$/, (m, b) => mutate(() => domain.congregation.create(data, b, ctx()))],
+    ['PUT', /^\/api\/congregation\/([^/]+)$/, (m, b) => mutate(() => domain.congregation.update(data, m[1], b, ctx()))],
+    ['DELETE', /^\/api\/congregation\/([^/]+)$/, (m) => mutate(() => domain.congregation.remove(data, m[1], ctx())).then(ok)],
+
+    ['POST', /^\/api\/notes$/, (m, b) => mutate(() => domain.notes.create(data, b, ctx()))],
+    ['PUT', /^\/api\/notes\/([^/]+)$/, (m, b) => mutate(() => domain.notes.update(data, m[1], b, ctx()))],
+    ['DELETE', /^\/api\/notes\/([^/]+)$/, (m) => mutate(() => domain.notes.remove(data, m[1], ctx())).then(ok)],
+
+    ['POST', /^\/api\/members$/, (m, b) => mutate(() => domain.members.create(data, b, ctx()))],
+    ['PUT', /^\/api\/members\/([^/]+)$/, (m, b) => mutate(() => domain.members.update(data, m[1], b, ctx()))],
+    ['DELETE', /^\/api\/members\/([^/]+)$/, (m) => mutate(() => domain.members.remove(data, m[1], ctx())).then(ok)],
+
+    ['POST', /^\/api\/territories$/, (m, b) => createTerritory(b)],
+    ['PUT', /^\/api\/territories\/([^/]+)\/geometry$/, (m, b) => mutate(() => domain.territories.setGeometry(data, m[1], b ? b.geometry : null, ctx()))],
+    ['PUT', /^\/api\/territories\/([^/]+)$/, (m, b) => updateTerritory(m[1], b)],
+    ['DELETE', /^\/api\/territories\/([^/]+)$/, (m) => deleteTerritory(m[1])],
+
+    ['POST', /^\/api\/assignments$/, (m, b) => mutate(() => domain.assignments.create(data, b, ctx()))],
+    ['POST', /^\/api\/assignments\/([^/]+)\/return$/, (m, b) => mutate(() => domain.assignments.returnTerritory(data, m[1], b, ctx()))],
+    ['POST', /^\/api\/assignments\/([^/]+)\/reminded$/, (m) => mutate(() => domain.assignments.markReminded(data, m[1], ctx()))],
+    ['PUT', /^\/api\/assignments\/([^/]+)$/, (m, b) => mutate(() => domain.assignments.update(data, m[1], b, ctx()))],
+    ['DELETE', /^\/api\/assignments\/([^/]+)$/, (m) => mutate(() => domain.assignments.remove(data, m[1], ctx())).then(ok)],
+
+    ['GET', /^\/api\/cards\/([^/]+)$/, (m) => domain.cards.get(data, m[1])],
+    ['PUT', /^\/api\/cards\/([^/]+)$/, (m, b) => mutate(() => domain.cards.put(data, m[1], b, ctx()))],
+    ['DELETE', /^\/api\/cards\/([^/]+)$/, (m) => mutate(() => domain.cards.remove(data, m[1], ctx())).then(ok)],
+
+    ['PUT', /^\/api\/settings$/, (m, b) => mutate(() => domain.settings.update(data, b, ctx()))],
+    ['POST', /^\/api\/import$/, (m, b) => importJson(b)],
+  ];
+
+  /* ---------------- უფლებები (როლები) ---------------- */
+  /** რომელი უფლება სჭირდება ცვლილებას; 'owner' — მხოლოდ მფლობელს. */
+  function capFor(method, path, body) {
+    if (/^\/api\/assignments$/.test(path) || /^\/api\/assignments\/[^/]+\/(return|reminded)$/.test(path)) return 'assign';
+    if (/^\/api\/assignments\//.test(path)) return 'history';
+    if (/^\/api\/members/.test(path)) return 'members';
+    if (/^\/api\/territories/.test(path)) return 'territories';
+    if (/^\/api\/cards/.test(path)) return 'cards';
+    if (/^\/api\/(notes|congregation)/.test(path)) return 'map';
+    if (/^\/api\/settings$/.test(path)) {
+      const keys = Object.keys(body || {});
+      if (keys.some((k) => k === 'roles' || k === 'roleOf')) return 'owner';
+      if (keys.length && keys.every((k) => k === 'paperMarkAt')) return 'assign';
+      return 'settings';
+    }
+    return 'settings';
+  }
+
+  /** ამ მომხმარებლის უფლებები: მფლობელს და Drive-ის გარეშე — ყველა; მნახველს — არცერთი. */
+  function capabilities() {
+    if (meta.role === 'viewer') return [];
+    if (meta.role === 'owner' || !meta.drive) return [...domain.ALL_CAPS, 'owner'];
+    return domain.capsOf(data.settings, meta.user);
+  }
+  const can = (cap) => capabilities().includes(cap);
+
+  async function request(method, url, body) {
+    await ready;
+    if (method !== 'GET' && meta.role === 'viewer') {
+      throw new Error('მხოლოდ ნახვის უფლება გაქვთ — ცვლილება მფლობელმა ან რედაქტორმა უნდა შეიტანოს');
+    }
+    if (method !== 'GET') {
+      const cap = capFor(method, url.split('?')[0], body instanceof FormData ? null : body);
+      if (!can(cap)) {
+        throw new Error(cap === 'owner' ? 'როლებს მხოლოდ კრების მფლობელი ცვლის' : `თქვენს როლს ეს არ შეუძლია (საჭიროა: ${domain.CAPS[cap] || cap})`);
+      }
+    }
+    const path = url.split('?')[0];
+    for (const [m, re, fn] of routes) {
+      if (m !== method) continue;
+      const match = re.exec(path);
+      if (match) return fn(match, body);
+    }
+    throw new Error('გვერდი ვერ მოიძებნა');
+  }
+
+  window.LocalStore = {
+    ready,
+    request,
+    exportFile,
+    importFolder,
+    capabilities,
+    can,
+    downloadKml,
+    sync,
+    get meta() {
+      return meta;
+    },
+    /** მხოლოდ სინქრონიზაციის ფენისთვის — ნედლი მონაცემები. */
+    get data() {
+      return data;
+    },
+  };
+})();

@@ -1,0 +1,260 @@
+'use strict';
+
+/* =========================================================
+   ბარათების ბეჭდვა (print.html): არჩეული უბნების ბარათები A4-ზე ორ-ორად, ბრაუზერის
+   „ბეჭდვა → PDF“; პაკეტური გენერაცია (ბარათი ყველა საზღვრიან უბანს) და სურათებად შენახვა.
+   ბარათი მოდელიდან იხატება (card/render.js) — იგივე კოდი, რაც რედაქტორში.
+   ========================================================= */
+(function () {
+  const SERVER_MODE = window.UBNEBI_MODE === 'server';
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+  async function api(method, url, body, isForm = false) {
+    if (!SERVER_MODE) return LocalStore.request(method, url, body);
+    const opts = { method, headers: {} };
+    if (body !== undefined) {
+      if (isForm) opts.body = body;
+      else {
+        opts.headers['Content-Type'] = 'application/json';
+        opts.body = JSON.stringify(body);
+      }
+    }
+    const res = await fetch(url, opts);
+    let json = null;
+    try {
+      json = await res.json();
+    } catch (e) {
+      /* no body */
+    }
+    if (!res.ok) throw new Error((json && json.error) || `შეცდომა (${res.status})`);
+    return json;
+  }
+
+  let toastTimer = null;
+  function toast(msg, type = 'ok') {
+    const el = $('#toast');
+    el.textContent = msg;
+    el.className = `show ${type}`;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => (el.className = ''), 3500);
+  }
+
+  let data = null;
+  let rendered = new Map(); // territoryId → { canvas, blobUrl }
+  let busy = false;
+  const selected = new Set(); // არჩეული უბნები — სიის გადახატვისას (ძებნა) არ იკარგება
+
+  const terrTitle = (t) => `№${t.number}${t.name ? ' · ' + t.name : ''}`;
+  const numCmp = (a, b) => String(a.number).localeCompare(String(b.number), undefined, { numeric: true, sensitivity: 'base' });
+  const setState = (text) => ($('#printState').textContent = text);
+
+  // დასაბეჭდად მზადაა: ბარათს ჩარჩო აქვს, ან საზღვარი აქვს — მაშინ ბარათი დახატვისას თავად შეიქმნება
+  const printable = (t) => (t.hasCard && t.cardFrame) || !!t.geometry;
+  const suffix = (t) => {
+    if (!printable(t)) return ' — საზღვარი არ აქვს';
+    if (t.hasCard && t.cardFrame) return '';
+    return t.hasCard ? ' <small>(ჩარჩო თავად მოერგება)</small>' : ' <small>(ბარათი თავად შეიქმნება)</small>';
+  };
+
+  /* ---------- სია ---------- */
+  function renderList() {
+    const q = $('#terrFilter').value.trim().toLowerCase();
+    const list = data.territories
+      .filter((t) => !q || `№${t.number} ${t.name || ''}`.toLowerCase().includes(q))
+      .sort(numCmp);
+    $('#terrList').innerHTML = list
+      .map(
+        (t) =>
+          `<label class="${printable(t) ? '' : 'nocard'}"><input type="checkbox" value="${t.id}" ${printable(t) ? '' : 'disabled'} ${selected.has(t.id) && printable(t) ? 'checked' : ''} title="${printable(t) ? '' : 'საზღვარი არ აქვს — ჯერ რუკაზე დახაზეთ'}"> ${esc(terrTitle(t))}${suffix(t)}</label>`
+      )
+      .join('');
+    const ready = data.territories.filter((t) => t.hasCard && t.cardFrame).length;
+    const auto = data.territories.filter((t) => printable(t) && !(t.hasCard && t.cardFrame)).length;
+    const none = data.territories.length - ready - auto;
+    $('#terrInfo').textContent = `ბარათი მზადაა: ${ready} / ${data.territories.length}${auto ? ` · თავად შეიქმნება: ${auto}` : ''}${none ? ` · საზღვრის გარეშე: ${none}` : ''}`;
+  }
+
+  const selectedIds = () => data.territories.filter((t) => printable(t) && selected.has(t.id)).sort(numCmp).map((t) => t.id);
+
+  function setAll(on) {
+    document.querySelectorAll('#terrList input:not(:disabled)').forEach((i) => {
+      i.checked = on;
+      if (on) selected.add(i.value);
+      else selected.delete(i.value);
+    });
+  }
+
+  /* ---------- დახატვა და ფურცლები ---------- */
+  async function renderCards() {
+    const ids = selectedIds();
+    if (!ids.length) return toast('აირჩიეთ მაინც ერთი უბანი', 'error');
+    if (busy) return;
+    busy = true;
+    $('#btnRender').disabled = true;
+    $('#btnPrint').disabled = true;
+    const scale = Number($('#scaleSel').value) || 1;
+    const stage = $('#sheets');
+    for (const r of rendered.values()) URL.revokeObjectURL(r.blobUrl);
+    rendered = new Map();
+    stage.innerHTML = '';
+    let sheet = null;
+    let pos = 0;
+    let failed = 0;
+    for (let i = 0; i < ids.length; i++) {
+      const t = data.territories.find((x) => x.id === ids[i]);
+      setState(`იხატება ${i + 1}/${ids.length}: ${terrTitle(t)}`);
+      try {
+        let card = null;
+        if (t.hasCard) {
+          try {
+            card = await api('GET', `/api/cards/${t.id}`);
+          } catch (e) {
+            card = null;
+          }
+        }
+        // ბარათი ჯერ არ არის, ან ჩარჩო არ დაუფიქსირებიათ (მაგ. მხოლოდ რენტგენი შეცვალეს) — საზღვარზე მოვარგოთ და შევინახოთ
+        if (!card || !card.frame) {
+          card = await completeCard(t, card);
+          if (!card || !card.frame) throw new Error('საზღვარი არ აქვს — ჯერ რუკაზე დახაზეთ ან რედაქტორში ჩარჩო დააფიქსირეთ');
+        }
+        const canvas = await CardRender.render(card, { territory: t, settings: data.settings, scale });
+        const blob = await CardRender.toBlob(canvas, 'image/jpeg', 0.92);
+        const blobUrl = URL.createObjectURL(blob);
+        rendered.set(t.id, { canvas, blob, blobUrl });
+        if (pos === 0) {
+          sheet = document.createElement('div');
+          sheet.className = 'sheet';
+          stage.appendChild(sheet);
+        }
+        const div = document.createElement('div');
+        div.className = `card pos${pos}`;
+        div.innerHTML = `<span class="cap">${esc(terrTitle(t))}</span><img alt=""><span class="m3"></span>`;
+        div.querySelector('img').src = blobUrl;
+        sheet.appendChild(div);
+        pos = (pos + 1) % 2;
+      } catch (e) {
+        failed++;
+        toast(`${terrTitle(t)}: ${e.message}`, 'error');
+      }
+    }
+    setState(`დახატულია ${rendered.size} ბარათი${failed ? ` (ვერ დაიხატა ${failed})` : ''}`);
+    $('#btnRender').disabled = false;
+    $('#btnPrint').disabled = !rendered.size;
+    busy = false;
+  }
+
+  /* ---------- პაკეტური გენერაცია ---------- */
+
+  /** ბარათის შევსება იმით, რაც აკლია: ჩარჩო საზღვარზე მორგებით, QR შუაში, კორპუსი სახელიდან; ინახავს. */
+  async function completeCard(t, existing) {
+    if (!t.geometry) return existing;
+    const card = { ...CardModel.defaults(data.settings), ...(existing || {}) };
+    if (!card.building) card.building = CardModel.buildingFromName(t.name);
+    if (!card.frame) card.frame = CardModel.fit(t.geometry, { mapW: CardModel.layout(card).mapW });
+    if (!card.qr) {
+      const p = CardModel.innerPoint(t.geometry);
+      if (p) card.qr = { lat: p.lat, lng: p.lng, mode: 'gmaps' };
+    }
+    const saved = await api('PUT', `/api/cards/${t.id}`, card);
+    t.hasCard = true;
+    t.cardFrame = !!saved.frame;
+    return saved;
+  }
+
+  async function batchCreate() {
+    const todo = data.territories.filter((t) => t.geometry && (!t.hasCard || !t.cardFrame));
+    if (!todo.length) return toast('ყველა საზღვრიან უბანს ბარათი უკვე აქვს');
+    if (!confirm(`შეიქმნას ბარათი ${todo.length} უბნისთვის? (ჩარჩო საზღვარზე მორგებით, QR შუაში)`)) return;
+    if (busy) return;
+    busy = true;
+    let done = 0;
+    for (const t of todo) {
+      $('#batchInfo').textContent = `იქმნება ${done + 1}/${todo.length}: ${terrTitle(t)}`;
+      try {
+        let existing = null;
+        if (t.hasCard) {
+          try {
+            existing = await api('GET', `/api/cards/${t.id}`);
+          } catch (e) {
+            existing = null;
+          }
+        }
+        await completeCard(t, existing);
+        done++;
+      } catch (e) {
+        toast(`${terrTitle(t)}: ${e.message}`, 'error');
+      }
+    }
+    $('#batchInfo').textContent = `შეიქმნა ${done} ბარათი`;
+    busy = false;
+    renderList();
+  }
+
+  /** დახატული ბარათები → უბნების სურათები (ძველი სკანები იცვლება). */
+  async function saveAllImages() {
+    const ids = selectedIds().filter((id) => rendered.has(id));
+    if (!ids.length) return toast('ჯერ დახატეთ არჩეული ბარათები („🖼 დახატვა“)', 'error');
+    if (!confirm(`${ids.length} უბნის სურათი ჩანაცვლდეს დახატული ბარათით? ძველი სურათი წაიშლება.`)) return;
+    if (busy) return;
+    busy = true;
+    let done = 0;
+    for (const id of ids) {
+      const t = data.territories.find((x) => x.id === id);
+      $('#batchInfo').textContent = `ინახება ${done + 1}/${ids.length}: ${terrTitle(t)}`;
+      try {
+        const { canvas } = rendered.get(id);
+        // უბნის სურათი — 1×; დიდი (2×) სურათი ბრაუზერულ რეჟიმში ისედაც პატარავდება
+        let blob;
+        if (canvas.width > CardModel.CARD.W) {
+          const c = document.createElement('canvas');
+          c.width = CardModel.CARD.W;
+          c.height = CardModel.CARD.H;
+          c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height);
+          blob = await CardRender.toBlob(c, 'image/jpeg', 0.9);
+        } else blob = await CardRender.toBlob(canvas, 'image/jpeg', 0.9);
+        const fd = new FormData();
+        fd.append('image', blob, `ubani-${String(t.number).replace(/[^\w-]+/g, '_')}.jpg`);
+        await api('PUT', `/api/territories/${id}`, fd, true);
+        done++;
+      } catch (e) {
+        toast(`${terrTitle(t)}: ${e.message}`, 'error');
+      }
+    }
+    $('#batchInfo').textContent = `შენახულია ${done} სურათი`;
+    busy = false;
+  }
+
+  /* ---------- init ---------- */
+  async function init() {
+    try {
+      if (!SERVER_MODE) await LocalStore.ready;
+      data = await api('GET', '/api/data');
+    } catch (e) {
+      return toast(`მონაცემები ვერ ჩაიტვირთა: ${e.message}`, 'error');
+    }
+    if (!SERVER_MODE && LocalStore.meta.role === 'viewer') document.body.classList.add('viewer');
+    renderList();
+    const params = new URLSearchParams(location.search);
+    const ids = (params.get('ids') || '').split(',').filter(Boolean);
+    if (ids.length) {
+      ids.forEach((id) => selected.add(id));
+      renderList();
+    } else if (params.get('all')) setAll(true);
+    $('#terrList').addEventListener('change', (e) => {
+      if (e.target.type !== 'checkbox') return;
+      if (e.target.checked) selected.add(e.target.value);
+      else selected.delete(e.target.value);
+    });
+    $('#terrFilter').addEventListener('input', renderList);
+    $('#selAll').addEventListener('click', () => setAll(true));
+    $('#selNone').addEventListener('click', () => setAll(false));
+    $('#btnRender').addEventListener('click', renderCards);
+    $('#btnPrint').addEventListener('click', () => window.print());
+    $('#btnBatch').addEventListener('click', batchCreate);
+    $('#btnSaveAll').addEventListener('click', saveAllImages);
+    if (ids.length || params.get('all')) renderCards();
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();

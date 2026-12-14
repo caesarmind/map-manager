@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>უბნის ბარათები — ბეჭდვა</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' fill='%23e36600'/%3E%3Cpath d='M12 14l7-3 10 3 7-3v22l-7 3-10-3-7 3z M19 11v22 M29 14v22' fill='none' stroke='%23fff' stroke-width='2.5' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <meta name="theme-color" content="#373433">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="fonts.css">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="print.css">
+  <script>
+    // თემა — იგივე, რაც მთავარ გვერდზე (localStorage "theme": auto | light | dark)
+    (function () { try { var t = localStorage.getItem('theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {} })();
+  </script>
+</head>
+<body class="print-page">
+  <header class="top-nav print-topbar">
+    <div class="top-nav__start">
+    <a class="top-nav__brand" href="./" title="უბნების მენეჯერზე დაბრუნება" aria-label="უბნების მენეჯერზე დაბრუნება"><svg class="ico"><use href="#i-map"/></svg></a>
+    <span class="top-nav__title print-title">ბარათების ბეჭდვა</span>
+    </div>
+    <div class="print-actions top-nav__end">
+      <span id="printState" class="save-state"></span>
+      <label class="inline-light">ხარისხი
+        <select id="scaleSel" title="1× — ეკრანისთვის, 2× — ბეჭდვისთვის (3496×2244)">
+          <option value="1">1× (სწრაფი)</option>
+          <option value="2" selected>2× (ბეჭდვა)</option>
+        </select>
+      </label>
+      <button class="btn sm" id="btnRender"><svg class="ico"><use href="#i-image"/></svg>დახატვა</button>
+      <button class="btn sm primary" id="btnPrint" disabled><svg class="ico"><use href="#i-print"/></svg>ბეჭდვა / PDF</button>
+      <button type="button" class="top-nav__icon-btn" data-theme-toggle title="მუქი/ნათელი თემა"></button>
+    </div>
+  </header>
+
+  <main class="print-main">
+    <aside class="print-panel">
+      <section class="panel-sec">
+        <h3>უბნები</h3>
+        <div class="row">
+          <button class="btn sm" id="selAll">ყველა</button>
+          <button class="btn sm" id="selNone">არცერთი</button>
+        </div>
+        <input id="terrFilter" type="search" placeholder="ძებნა № ან სახელით">
+        <div id="terrList" class="terr-list"></div>
+        <p class="hint" id="terrInfo"></p>
+      </section>
+      <section class="panel-sec">
+        <h3>პაკეტური გენერაცია</h3>
+        <p class="hint">დახატვისას ბარათი, რომელიც ჯერ არ არის, თავად იქმნება (ჩარჩო საზღვარზე მორგებით, QR შუაში, კორპუსის სქემა სახელიდან). „ბარათები ყველასთვის“ იმავეს ერთბაშად აკეთებს ყველა საზღვრიანი უბნისთვის — შემდეგ რედაქტორში იხვეწება.</p>
+        <div class="row">
+          <button class="btn sm" id="btnBatch"><svg class="ico"><use href="#i-sparkles"/></svg>ბარათები ყველასთვის</button>
+          <button class="btn sm" id="btnSaveAll" title="არჩეული უბნების სურათები დახატული ბარათებით ჩანაცვლდება"><svg class="ico"><use href="#i-save"/></svg>სურათებად შენახვა</button>
+        </div>
+        <p class="hint" id="batchInfo"></p>
+      </section>
+      <section class="panel-sec">
+        <p class="hint">ფურცელი A4 პორტრეტი, ორი ბარათი (148×95 მმ) ჭრის ნიშნებით. ბრაუზერის ბეჭდვის ფანჯარაში: მინდვრები — „არა“, მასშტაბი — 100%, ფონის გრაფიკა — ჩართული; „PDF-ად შენახვა“ საბეჭდად.</p>
+      </section>
+    </aside>
+
+    <div class="print-stage" id="sheets">
+      <p class="hint" id="emptyHint">აირჩიეთ უბნები და დააჭირეთ „დახატვა“.</p>
+    </div>
+  </main>
+
+  <div id="toast"></div>
+
+  <script src="icons.js"></script>
+  <script src="theme.js"></script>
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="vendor/qrcode/qrcode.js"></script>
+  <script src="config.js"></script>
+  <script src="mapkit.js"></script>
+  <script src="src/dates.js"></script>
+  <script src="src/kml-parse.js"></script>
+  <script src="src/domain.js"></script>
+  <script src="store.js"></script>
+  <script src="card/model.js"></script>
+  <script src="card/render.js"></script>
+  <script src="card/print.js"></script>
+</body>
+</html>
