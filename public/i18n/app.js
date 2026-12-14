@@ -862,4 +862,5 @@ I18N.add({
   "ზემო სოფელი": { ru: "Верхнее село", en: "Upper village" },
   "ქვემო სოფელი": { ru: "Нижнее село", en: "Lower village" },
   "მდინარის პირი": { ru: "Набережная", en: "Riverside" },
+  'აწყობა: {build}': { ru: 'Сборка: {build}', en: 'Build: {build}' },
 });

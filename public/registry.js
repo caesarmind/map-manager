@@ -59,7 +59,7 @@
         mode: 'no-cors',
         keepalive: true,
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ id, name, version: window.UBNEBI_VERSION || '' }),
+        body: JSON.stringify({ id, name, version: (window.UBNEBI_APP && window.UBNEBI_APP.version) || window.UBNEBI_VERSION || '' }),
       });
       log[id] = { name, at: Date.now() };
       localStorage.setItem(KEY, JSON.stringify(log));

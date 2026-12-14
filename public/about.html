@@ -78,6 +78,7 @@
     }
     @media print { .top, .lang-sel, .btns, nav.toc { display: none; } body { background: #fff; } }
   </style>
+  <script src="version.js"></script>
   <script src="i18n.js"></script>
   <script src="i18n/common.js"></script>
   <script src="i18n/about.js"></script>
@@ -279,6 +280,10 @@
       a.href = 'mai' + 'lto:' + m;
     });
     document.querySelectorAll('a[data-elders]').forEach(function (a) { a.href = 'elders/' + ({ ru: 'ru.html', en: 'en.html' }[I18N.lang] || ''); });
+    (function () {
+      var a = window.UBNEBI_APP, f = document.querySelector('footer .in');
+      if (a && f) f.insertAdjacentHTML('beforeend', ' · <a href="' + a.changelog + '" target="_blank" rel="noopener">v' + a.version + '</a> · © ' + a.year);
+    })();
     document.getElementById('langPick').innerHTML = I18N.langSelect('langSel');
     I18N.bindLangSelect(document.getElementById('langSel'));
     (function () {

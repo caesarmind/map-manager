@@ -80,6 +80,8 @@ function daysLeftText(n) {
 const terrTitle = (t) => `№${t.number}${t.name ? ' · ' + t.name : ''}`;
 
 /* ---------------- api ---------------- */
+// პროგრამის ვერსია — public/version.js
+const APP = window.UBNEBI_APP || {};
 // სერვერული რეჟიმი — Node-სერვერი (config.js); სხვაგვარად მონაცემები ბრაუზერშია (store.js)
 const SERVER_MODE = window.UBNEBI_MODE === 'server';
 
@@ -819,7 +821,7 @@ function renderWelcome() {
   }
   // შეუსვლელს სრული ბლოკი უკვე აქვს (welcomeInfo); დანარჩენ ნაბიჯებზე — მოკლე ბმულები
   const about = !welcome.busy && !Drive.signedIn() ? '' : `<p class="welcome__about"><a href="about.html">${_t('პროგრამის შესახებ')}</a> · <a href="about.html#data">${_t('რა ინფორმაცია ინახება')}</a> · <a href="about.html#privacy">${_t('კონფიდენციალურობა')}</a></p>`;
-  const langPick = `<p class="welcome__lang" style="margin-top:16px;text-align:center">${ico('globe')} <label>${_t('ენა')} ${I18N.langSelect('wcLang')}</label></p>`;
+  const langPick = `<p class="welcome__lang" style="margin-top:16px;text-align:center">${ico('globe')} <label>${_t('ენა')} ${I18N.langSelect('wcLang')}</label></p>${APP.version ? `<p class="welcome__ver muted small" style="text-align:center">${_t('უბნების მენეჯერი')}${appVersionHtml()}</p>` : ''}`;
   el.innerHTML = `<div class="welcome__inner">${body}${about}${langPick}</div>`;
   bindWelcome(el);
   if (Drive.signedIn() && welcome.list === null && !welcome.busy && !pendingInvite()) loadWelcomeList();
@@ -962,6 +964,13 @@ function renderDemoBar() {
   $('#demoExit', bar).addEventListener('click', () => LocalStore.exitDemo());
 }
 
+/** ქვედა ზოლისთვის: · v2.10.0 (ისტორიის ბმული, აწყობის დრო მინიშნებაში) · © 2026 */
+function appVersionHtml() {
+  if (!APP.version) return '';
+  const build = window.UBNEBI_VERSION ? ` title="${esc(_t('აწყობა: {build}', { build: window.UBNEBI_VERSION }))}"` : '';
+  return ` · <a href="${APP.changelog}" target="_blank" rel="noopener"${build}>v${APP.version}</a> · © ${APP.year}`;
+}
+
 function render() {
   document.body.classList.toggle('viewer', isViewer());
   applyCapStyle();
@@ -969,7 +978,7 @@ function render() {
   $('#congName').textContent = name ? `${name} — ${_t('უბნები')}` : _t('უბნების მენეჯერი');
   document.title = name ? `${name} — ${_t('უბნების მენეჯერი')}` : _t('უბნების მენეჯერი');
   const foot = $('#footerText');
-  if (foot) foot.textContent = `${_t('უბნების მენეჯერი')}${name ? ' · ' + name : ''}${window.UBNEBI_VERSION ? ' · ' + window.UBNEBI_VERSION : ''}`;
+  if (foot) foot.innerHTML = `${_t('უბნების მენეჯერი')}${name ? ' · ' + esc(name) : ''}${appVersionHtml()}`;
   const overdue = state.territories.filter((t) => t.status === 'overdue').length;
   const badge = $('#badgeOverdue');
   badge.hidden = !overdue;
@@ -2673,7 +2682,7 @@ function renderSettings() {
         <label class="btn">${ico('upload')}${_t('იმპორტი (JSON)')} <input type="file" id="importFile" accept="application/json,.json" hidden></label>
         ${SERVER_MODE ? '' : `<label class="btn">${ico('folder')}${_t('გადმოტანა data საქაღალდიდან')} <input type="file" id="importDir" webkitdirectory multiple hidden></label>`}
       </div>
-      ${window.UBNEBI_VERSION ? `<p class="hint small">${_t('პროგრამის ვერსია: {version}', { version: esc(window.UBNEBI_VERSION) })}</p>` : ''}
+      ${APP.version ? `<p class="hint small">${_t('პროგრამის ვერსია: {version}', { version: `<a href="${APP.changelog}" target="_blank" rel="noopener">${APP.version}</a>` })}${window.UBNEBI_VERSION ? ` · ${_t('აწყობა: {build}', { build: esc(window.UBNEBI_VERSION) })}` : ''}</p>` : ''}
       <p class="hint small"><a href="about.html">${_t('პროგრამის შესახებ')}</a> · <a href="about.html#data">${_t('რა ინფორმაცია ინახება და სად')}</a> · <a href="about.html#privacy">${_t('კონფიდენციალურობის პოლიტიკა')}</a></p>
     </section>`;
   I18N.bindLangSelect($('#langSel'));
