@@ -3,7 +3,10 @@
 
    მუშაობს ნებისმიერ „remote“-ზე, რომელსაც აქვს:
      name                          — ჩვენებისთვის
-     fetch()                       → { rev, data } ან null (ჯერ არაფერია)
+     fetch(head?)                  → { rev, data, sig } ან null (ჯერ არაფერია)
+     head?()                       → { rev, sig } ან null — მხოლოდ ვერსია, ფაილის ჩამოტვირთვის გარეშე.
+                                     sig იცვლება ყოველ ჩაწერაზე (Drive-ში ვერსიის აღდგენაზეც);
+                                     თუ ბოლოს ნანახს ემთხვევა, fetch აღარ სჭირდება
      store(data, expectedRev)      → { rev }; თუ remote-ის rev ≠ expectedRev, აგდებს
                                      Sync.Conflict-ს (ვინმემ ჩვენზე ადრე გამოაქვეყნა)
      uploadImage?(id, blob)        → ref (სტრიქონი, რომლითაც სურათი მერე ჩამოიტვირთება)
@@ -25,7 +28,7 @@
 
   class Conflict extends Error {
     constructor(message) {
-      super(message || 'remote შეიცვალა');
+      super(message || _t('remote შეიცვალა'));
       this.name = 'SyncConflict';
     }
   }
@@ -48,7 +51,7 @@
   const ctx = () => domain.makeCtx({ user: LocalStore.meta.user });
 
   async function run(text, fn) {
-    if (state.busy) throw new Error('სინქრონიზაცია უკვე მიმდინარეობს');
+    if (state.busy) throw new Error(_t('სინქრონიზაცია უკვე მიმდინარეობს'));
     state.busy = true;
     state.busyText = text;
     state.error = null;
@@ -119,15 +122,18 @@
       else if (idx[id]) lost.push(id); // Drive-ზეა, ჩვენთან ვერ ჩამოვიდა — პაკეტიდან არ უნდა ამოვარდეს
     }
     if (lost.length) {
-      throw new Error(`${lost.length} სურათი Drive-იდან ვერ ჩამოვიდა. პაკეტი რომ არ დაზიანდეს, გამოქვეყნება შეჩერდა — ცვლილებები ამ მოწყობილობაზე შენახულია, სცადეთ ცოტა ხანში`);
+      throw new Error(_t('{n} სურათი Drive-იდან ვერ ჩამოვიდა. პაკეტი რომ არ დაზიანდეს, გამოქვეყნება შეჩერდა — ცვლილებები ამ მოწყობილობაზე შენახულია, სცადეთ ცოტა ხანში', { n: lost.length }));
     }
     state.images = { done: 0, total: entries.length, failed: 0, direction: 'up' };
     notify();
     try {
       await remote.writeImages(entries);
-      data.images = {};
-      for (const e of entries) data.images[e.id] = { size: e.blob.size };
-      await LocalStore.sync.save();
+      const images = {};
+      for (const e of entries) images[e.id] = { size: e.blob.size };
+      await LocalStore.sync.atomic(async () => {
+        LocalStore.data.images = images;
+        await LocalStore.sync.save();
+      });
     } finally {
       state.images = null;
       notify();
@@ -173,13 +179,13 @@
   async function mergeIn(base, r) {
     const incoming = incomingOf(r);
     const { data, report } = domain.merge(base, LocalStore.data, incoming, ctx());
-    await LocalStore.sync.replace(data, { base: incoming, dirty: true });
+    await LocalStore.sync.replace(data, { base: incoming, dirty: true, sig: r.sig });
     return report;
   }
 
   async function takeRemote(r) {
     const incoming = incomingOf(r);
-    await LocalStore.sync.replace(incoming, { base: incoming, dirty: false });
+    await LocalStore.sync.replace(incoming, { base: incoming, dirty: false, sig: r.sig });
   }
 
   const widOf = (x) => (x && typeof x.wid === 'string' ? x.wid : null);
@@ -192,10 +198,18 @@
    * მეორე შემთხვევაში დაფარული მხარე თავის ცვლილებას ბოლოს წინა საერთო ასლთან (prevBase) ადარებს
    * და ხელახლა ერწყმის, რომ არაფერი დაიკარგოს.
    */
-  async function integrate(r) {
+  function integrate(r) {
+    // ბლოკში: სანამ ვერწყმით, ამ მოწყობილობის სხვა გვერდმა ლოკალური ასლი არ უნდა შეცვალოს
+    return LocalStore.sync.atomic(() => integrateNow(r));
+  }
+
+  async function integrateNow(r) {
     const base = await LocalStore.sync.getBase();
     const remoteWid = widOf(r.data);
-    if (base && base.rev === r.rev && widOf(base) === remoteWid) return { status: 'current', rev: r.rev };
+    if (base && base.rev === r.rev && widOf(base) === remoteWid) {
+      await LocalStore.sync.noteRemote(r.sig);
+      return { status: 'current', rev: r.rev };
+    }
     const contentRev = Number((r.data && r.data.rev) || 0);
     const restored = contentRev !== r.rev; // შიგთავსი სხვა ვერსიისაა, ვიდრე rev — აღდგენილია Drive-ის ისტორიიდან
     const mine = LocalStore.meta.lastWid;
@@ -219,10 +233,28 @@
    * განახლება: remote-ის ახალი ვერსია ჩამოდის. თუ ლოკალური ცვლილება არ არის — უბრალოდ იცვლება;
    * თუ არის — ერწყმის (ლოკალური ცვლილებები რჩება გამოუქვეყნებელი).
    */
+  /**
+   * remote-ის ვერსია ისევ ის არის, რაც ბოლოს ვნახეთ? მაშინ db.json-ის ჩამოტვირთვა არ სჭირდება.
+   * აბრუნებს head-ს (fetch-ს გადაეცემა, რომ იგივე მოთხოვნები არ გაიმეოროს) და unchanged-ს.
+   */
+  async function peek() {
+    if (!remote.head) return { head: null, unchanged: false };
+    const head = await remote.head();
+    if (!head || !head.sig) return { head, unchanged: false };
+    const unchanged = await LocalStore.sync.atomic(async () => LocalStore.meta.remoteSig === head.sig && !!(await LocalStore.sync.getBase()));
+    return { head, unchanged };
+  }
+
   function pull() {
     if (!remote) return Promise.resolve({ status: 'no-remote' });
-    return run('განახლება…', async () => {
-      const r = await remote.fetch();
+    return run(_t('განახლება…'), async () => {
+      const { head, unchanged } = await peek();
+      if (unchanged) {
+        state.lastPullAt = new Date().toISOString();
+        pullImages();
+        return { status: 'current', rev: head.rev };
+      }
+      const r = await remote.fetch(head);
       state.lastPullAt = new Date().toISOString();
       if (!r) return { status: 'empty' };
       const res = await integrate(r);
@@ -237,11 +269,14 @@
    */
   function push() {
     if (!remote) return Promise.resolve({ status: 'no-remote' });
-    return run('გამოქვეყნება…', async () => {
+    return run(_t('გამოქვეყნება…'), async () => {
       let report = null;
       for (let attempt = 0; attempt < 2; attempt++) {
-        const r = await remote.fetch();
-        const remoteRev = r ? r.rev : 0;
+        // remote არ შეცვლილა ბოლო ნახვის შემდეგ → db.json-ს აღარ ვტვირთავთ
+        const { head, unchanged } = await peek();
+        const r = unchanged ? null : await remote.fetch(head);
+        const exists = unchanged || !!r;
+        const remoteRev = unchanged ? head.rev : r ? r.rev : 0;
         let behind = false;
         if (r) {
           const res = await integrate(r);
@@ -254,15 +289,17 @@
           }
           if (res.report) report = report ? mergeReports(report, res.report) : res.report;
         }
-        const data = LocalStore.data;
         // სურათები ყოველთვის მოწმდება — თუ პაკეტს რამე აკლია, აღდგება (მონაცემები არც კი უნდა იყოს შეცვლილი)
-        await pushImages(data);
-        if (!LocalStore.meta.dirty && r) return { status: 'nothing', rev: remoteRev, report };
+        await pushImages(LocalStore.data);
+        // ატვირთვა ასლით: ატვირთვისას შეტანილი ახალი ცვლილება არ უნდა ჩაითვალოს გამოქვეყნებულად
+        const snap = await LocalStore.sync.atomic(() => LocalStore.sync.snapshot());
+        if (!snap.dirty && exists) return { status: 'nothing', rev: remoteRev, report };
+        const data = snap.data;
         data.rev = remoteRev + 1;
         data.wid = domain.makeCtx().uuid();
         try {
           const res = await remote.store(data, remoteRev);
-          await LocalStore.sync.markSynced();
+          await LocalStore.sync.atomic(() => LocalStore.sync.markSynced(data, snap.stamp, res.sig));
           state.lastPushAt = new Date().toISOString();
           if (behind) pullImages();
           return { status: 'pushed', rev: res.rev, report };

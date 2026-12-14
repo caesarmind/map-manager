@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>უბნების მენეჯერი — პროგრამის შესახებ და კონფიდენციალურობა</title>
+  <meta name="description" content="კრების უბნების, გაცემა/დაბრუნების და უბნის ბარათების პროგრამა. რა ინფორმაცია ინახება, სად და ვინ ხედავს.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' fill='%23e36600'/%3E%3Cpath d='M12 14l7-3 10 3 7-3v22l-7 3-10-3-7 3z M19 11v22 M29 14v22' fill='none' stroke='%23fff' stroke-width='2.5' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <meta name="theme-color" content="#373433">
+  <link rel="stylesheet" href="fonts.css">
+  <link rel="stylesheet" href="tokens.css">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    :root { --accent: #e36600; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: var(--font-family, 'Noto Sans Georgian', system-ui, sans-serif); background: var(--bg-page, #f7f7f7); color: var(--text-default, #222); line-height: 1.6; font-size: 1rem; }
+    a { color: var(--text-link, #4a6da7); }
+    .top { background: var(--bg-top-nav, #373433); color: #fff; }
+    .top__in, main, footer .in { max-width: 860px; margin: 0 auto; padding: 0 1.25rem; }
+    .top__in { display: flex; align-items: center; gap: .75rem; height: 56px; }
+    .top__logo { width: 32px; height: 32px; background: var(--accent); display: grid; place-items: center; flex: none; }
+    .top__name { font-weight: 700; flex: 1; }
+    .top a { color: #fff; text-decoration: none; font-size: .9375rem; }
+    .lang-sel { font: inherit; font-size: .875rem; color: #fff; background: transparent; border: 1px solid rgba(255,255,255,.45); padding: .2rem .35rem; cursor: pointer; }
+    .lang-sel option { color: #222; background: #fff; }
+    .hero { padding: 3rem 0 2rem; }
+    .hero h1 { font-size: 2rem; line-height: 1.25; margin: 0 0 .75rem; }
+    .hero p { font-size: 1.125rem; color: var(--text-subdued, #555); margin: 0 0 1.5rem; max-width: 40rem; }
+    .btns { display: flex; flex-wrap: wrap; gap: .75rem; }
+    .btn { display: inline-block; padding: .7rem 1.25rem; text-decoration: none; font-weight: 500; border: 1px solid var(--border-input, #aaa); color: var(--text-default, #222); background: var(--bg-card, #fff); }
+    .btn.primary { background: var(--button-primary, #4a6da7); border-color: transparent; color: #fff; }
+    .notice { border-left: 4px solid var(--accent); background: var(--bg-card, #fff); padding: 1rem 1.25rem; margin: 0 0 2rem; }
+    .notice p { margin: .25rem 0; }
+    nav.toc { background: var(--bg-card, #fff); border: 1px solid var(--border-card, #ddd); padding: 1rem 1.25rem; margin-bottom: 2rem; }
+    nav.toc ol { margin: .25rem 0 0; padding-left: 1.25rem; columns: 2; column-gap: 2rem; }
+    nav.toc li { break-inside: avoid; }
+    section { margin: 0 0 2.5rem; scroll-margin-top: 1rem; }
+    h2 { font-size: 1.375rem; margin: 0 0 .75rem; padding-top: .5rem; border-top: 1px solid var(--border-subtle, #ddd); }
+    h3 { font-size: 1.0625rem; margin: 1.25rem 0 .25rem; }
+    ul.plain { padding-left: 1.25rem; }
+    ul.plain li { margin: .25rem 0; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
+    .card { background: var(--bg-card, #fff); border: 1px solid var(--border-card, #ddd); padding: 1rem 1.125rem; }
+    .card h3 { margin-top: 0; }
+    .card p { margin: 0; color: var(--text-subdued, #555); font-size: .9375rem; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; background: var(--bg-card, #fff); font-size: .9375rem; }
+    th, td { text-align: left; vertical-align: top; padding: .6rem .75rem; border: 1px solid var(--border-card, #ddd); }
+    th { background: var(--bg-control, #eee); font-weight: 600; }
+    .muted { color: var(--text-subdued, #555); }
+    .small { font-size: .875rem; }
+    details { background: var(--bg-card, #fff); border: 1px solid var(--border-card, #ddd); padding: .75rem 1rem; margin: .5rem 0; }
+    summary { cursor: pointer; font-weight: 500; }
+    details p { margin: .5rem 0 0; }
+    .fill { background: #fff3cd; color: #5c4400; padding: 0 .25rem; }
+    footer { border-top: 1px solid var(--border-subtle, #ddd); padding: 1.5rem 0 3rem; font-size: .875rem; }
+    @media (max-width: 600px) {
+      .top__in { gap: .5rem; }
+      .top a { font-size: .875rem; }
+      .hero h1 { font-size: 1.5rem; }
+      nav.toc ol { columns: 1; }
+      /* ცხრილი — ბარათებად: სტრიქონი ერთ ბლოკში, პირველი უჯრა სათაურად */
+      table, tbody, tr, td { display: block; }
+      thead { display: none; }
+      table { background: none; }
+      tr { background: var(--bg-card, #fff); border: 1px solid var(--border-card, #ddd); margin: 0 0 .5rem; padding: .5rem .75rem; }
+      td { border: 0; padding: .125rem 0; }
+      td:first-child { font-weight: 600; }
+      td:nth-child(3) { color: var(--text-subdued, #555); font-size: .875rem; }
+      td:empty { display: none; }
+    }
+    @media print { .top, .lang-sel, .btns, nav.toc { display: none; } body { background: #fff; } }
+  </style>
+  <script src="i18n.js"></script>
+  <script src="i18n/common.js"></script>
+  <script src="i18n/about.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="top__in">
+      <div class="top__logo" aria-hidden="true"><svg width="20" height="20" viewBox="12 10 26 28"><path d="M12 14l7-3 10 3 7-3v22l-7 3-10-3-7 3z M19 11v22 M29 14v22" fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg></div>
+      <span class="top__name">უბნების მენეჯერი</span>
+      <span id="langPick"></span>
+      <a href="./">პროგრამის გახსნა →</a>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <h1>კრების უბნები, გაცემა-დაბრუნება და უბნის ბარათები — ერთ ადგილას</h1>
+      <p>უფასო პროგრამა უბნებზე პასუხისმგებელი ძმებისთვის. მუშაობს ტელეფონზე, პლანშეტსა და კომპიუტერზე, ინტერნეტის გარეშეც. კრების მონაცემები ინახება კრების საკუთარ Google Drive-ზე — არა ჩვენთან.</p>
+      <div class="btns">
+        <a class="btn primary" href="./">პროგრამის გახსნა</a>
+        <a class="btn" href="#privacy">კონფიდენციალურობის პოლიტიკა</a>
+        <a class="btn" href="#source">წყარო კოდი</a>
+      </div>
+    </div>
+
+    <div class="notice">
+      <p data-i18n><b>ეს არ არის jw.org-ის ან Watch Tower-ის ოფიციალური პროგრამა.</b> ის შექმნა მოხალისემ კრების უბნების აღრიცხვის გასამარტივებლად; არც ორგანიზაციასთანაა დაკავშირებული და არც მისი მოწონება აქვს.</p>
+      <p>პროგრამა ქაღალდის ჩანაწერს არ ცვლის — ის ეხმარება მის წარმოებას. გამოიყენეთ კრების უხუცესთა საბჭოს გადაწყვეტილებით და ორგანიზაციის მითითებების შესაბამისად, მათ შორის პირადი ინფორმაციის დაცვის მითითებების.</p>
+    </div>
+
+    <nav class="toc" aria-label="შინაარსი">
+      <b>შინაარსი</b>
+      <ol>
+        <li><a href="#what">რას აკეთებს პროგრამა</a></li>
+        <li><a href="#roles">ვინ რას ხედავს და ცვლის</a></li>
+        <li><a href="#data">რა ინფორმაცია ინახება</a></li>
+        <li><a href="#where">სად ინახება</a></li>
+        <li><a href="#google">Google-ის ანგარიში და უფლებები</a></li>
+        <li><a href="#third">გარე სერვისები</a></li>
+        <li><a href="#backup">ასლები და აღდგენა</a></li>
+        <li><a href="#delete">მონაცემების წაშლა</a></li>
+        <li><a href="#privacy">კონფიდენციალურობის პოლიტიკა</a></li>
+        <li><a href="#source">წყარო კოდი და კონტაქტი</a></li>
+        <li><a href="#faq">ხშირი კითხვები</a></li>
+      </ol>
+    </nav>
+
+    <section id="what">
+      <h2>1. რას აკეთებს პროგრამა</h2>
+      <div class="grid">
+        <div class="card"><h3>უბნები რუკაზე</h3><p>საზღვრების დახაზვა ან KML-ით შემოტანა, კრების ტერიტორია, შენიშვნები რუკაზე.</p></div>
+        <div class="card"><h3>გაცემა და დაბრუნება</h3><p>ვის აქვს რომელი უბანი, რამდენი ხანია, რომელი არ დამუშავებულა დიდხანს. შეხსენება SMS-ით, WhatsApp-ით ან Viber-ით.</p></div>
+        <div class="card"><h3>ქაღალდის ჩანაწერისთვის</h3><p>ჟურნალი აჩვენებს ყველა გაცემა-დაბრუნებას თარიღებით — ქაღალდის ჩანაწერში (მაგ. S-13) გადასატანად. გადატანილი ინიშნება, შემდეგ ჯერზე მხოლოდ ახალი ჩანს.</p></div>
+        <div class="card"><h3>უბნის ბარათები</h3><p>ბარათის დამხაზველი: ქუჩები და სახლები OSM-იდან, ხაზები, წარწერები; ბეჭდვისთვის მზა ბარათი (დაახლ. 148×95 მმ) QR-კოდით.</p></div>
+        <div class="card"><h3>სტატისტიკა</h3><p>დამუშავებული უბნები, საშუალო ვადები, შედარება წინა პერიოდთან, ამონაბეჭდი ზედამხედველისთვის.</p></div>
+        <div class="card"><h3>ერთობლივი მუშაობა</h3><p>რამდენიმე ძმა ერთ კრებაზე: ცვლილებები ერწყმის, ჟურნალი აჩვენებს ვინ რა შეცვალა და როდის.</p></div>
+      </div>
+    </section>
+
+    <section id="roles">
+      <h2>2. ვინ რას ხედავს და ცვლის</h2>
+      <ul class="plain">
+        <li data-i18n><b>მფლობელი</b> — ვინც კრება შექმნა. კრების საქაღალდე მის Google Drive-ზეა. იწვევს სხვებს, ცვლის მათ უფლებებს, ხსნის წვდომას.</li>
+        <li data-i18n><b>რედაქტორი</b> — ცვლის მონაცემებს. მფლობელს შეუძლია უფლებები შეუზღუდოს, მაგ. „უბნების გამცემი“ — მხოლოდ გაცემა/დაბრუნება.</li>
+        <li data-i18n><b>მნახველი</b> — ხედავს, მაგრამ ვერაფერს ცვლის (ამას Google Drive-იც ამოწმებს და არა მხოლოდ პროგრამა).</li>
+      </ul>
+      <p data-i18n>მოწვევა ხდება მფლობელის მიერ, Google Drive-ის გაზიარებით — მოწვეულს წერილს Google აგზავნის. ვინც მოწვეული არ არის, კრების მონაცემებს ვერ ნახავს. <b>პროგრამის ავტორი კრებების მონაცემებს ვერ ხედავს.</b></p>
+    </section>
+
+    <section id="data">
+      <h2>3. რა ინფორმაცია ინახება</h2>
+      <p data-i18n>მხოლოდ ის, რასაც კრება თვითონ შეიყვანს. ყველაფერი ინახება კრების საკუთარ ასლში (იხ. <a href="#where">სად ინახება</a>).</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>რა</th><th>მაგალითი</th><th>შენიშვნა</th></tr></thead>
+          <tbody>
+            <tr><td>უბნები</td><td>ნომერი, სახელი, საზღვარი რუკაზე, სურათი, შენიშვნა</td><td>მისამართები ცალკე არ ინახება — მხოლოდ ის, რაც რუკასა და ბარათზე დაიხატება</td></tr>
+            <tr><td>წევრები (მაუწყებლები)</td><td>სახელი; სურვილისამებრ ტელეფონი, ელფოსტა, შენიშვნა</td><td>ტელეფონი საჭიროა მხოლოდ შეხსენების გასაგზავნად; შეგიძლიათ არ შეიყვანოთ</td></tr>
+            <tr><td>გაცემა/დაბრუნება</td><td>რომელი უბანი, ვის, როდის გაიცა და დაბრუნდა</td><td>ქაღალდის ჩანაწერის ციფრული ასლი</td></tr>
+            <tr><td>უბნის ბარათები</td><td>რუკის ჩარჩო, ხაზები, წარწერები, სახლის ნომრები</td><td></td></tr>
+            <tr><td>შენიშვნები რუკაზე</td><td>„ძაღლი“, „არ დააკაკუნოთ“ და მისთ.</td><td>ფრთხილად: არ ჩაწეროთ ზედმეტი პირადი ინფორმაცია</td></tr>
+            <tr><td>ჟურნალი</td><td>ვინ (Google-ის ელფოსტა), როდის, რა შეცვალა</td><td>ბოლო 5000 ჩანაწერი</td></tr>
+            <tr><td>პარამეტრები და როლები</td><td>კრების სახელი, რედაქტორების ელფოსტები და მათი უფლებები</td><td></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="muted small">პროგრამა არ აგროვებს მდებარეობას (GPS), კონტაქტებს, ფოტოებს თქვენი ნებართვის გარეშე და არ იყენებს რეკლამას ან მომხმარებლის თვალთვალს.</p>
+    </section>
+
+    <section id="where">
+      <h2>4. სად ინახება</h2>
+      <div class="grid">
+        <div class="card"><h3>თქვენს მოწყობილობაზე</h3><p>ყველა მომხმარებლის ბრაუზერში ინახება კრების მონაცემების ასლი (IndexedDB) — ამიტომ პროგრამა ინტერნეტის გარეშეც მუშაობს.</p></div>
+        <div class="card"><h3>კრების მფლობელის Google Drive-ზე</h3><p data-i18n>საქაღალდე „უბნები — ‹კრება›“ ორი ფაილით: <code>db.json</code> (მონაცემები) და <code>images.pack</code> (სურათები). ეს არის საერთო ასლი, რომლითაც ცვლილებები ვრცელდება.</p></div>
+        <div class="card"><h3>ჩვენს სერვერზე — არაფერი</h3><p>საიტის ჰოსტინგი (Vercel) მხოლოდ პროგრამის ფაილებს აწვდის. კრების მონაცემები იქ არ გადის და არ ინახება.</p></div>
+      </div>
+      <h3>რას იგებს პროგრამის ავტორი</h3>
+      <p data-i18n>მხოლოდ კრებების სიას სტატისტიკისთვის: <b>კრების სახელი</b>, ანონიმური კოდი (Drive-ის საქაღალდიდან გამოთვლილი, საიდანაც საქაღალდე ვერ მოიძებნება), <b>პროგრამის ვერსია</b> და <b>ბოლო აქტივობის თარიღი</b> — დღეში ერთხელ. ელფოსტა, წევრები, უბნები და სხვა მონაცემები არ იგზავნება.</p>
+    </section>
+
+    <section id="google">
+      <h2>5. Google-ის ანგარიში და უფლებები</h2>
+      <p>შესვლა ხდება Google-ით. პროგრამა ითხოვს მხოლოდ:</p>
+      <ul class="plain">
+        <li data-i18n><b>ელფოსტა და სახელი</b> — რომ ჟურნალში ჩანდეს, ვინ შეცვალა რამე, და რომ მოწვევა სწორ ანგარიშს მიება;</li>
+        <li data-i18n><b>„მხოლოდ ამ პროგრამით გამოყენებული ფაილები“</b> (<code>drive.file</code>) — პროგრამა ხედავს მხოლოდ იმ ფაილებს, რომლებიც თვითონ შექმნა ან თქვენ აირჩიეთ. თქვენს სხვა ფაილებს Drive-ზე ის <b>ვერ ხედავს</b>.</li>
+      </ul>
+      <p data-i18n>პროგრამის წვდომის მოხსნა ნებისმიერ დროს: <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">myaccount.google.com/permissions</a>. Google-ის მონაცემების გამოყენება შეესაბამება <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">Google API Services User Data Policy</a>-ს, მათ შორის Limited Use მოთხოვნებს: მონაცემები გამოიყენება მხოლოდ პროგრამის ფუნქციებისთვის, არ გადაეცემა მესამე პირებს და არ გამოიყენება რეკლამისთვის.</p>
+      <p class="muted small">შესაძლებელია პროგრამის გამოყენება Google-ის გარეშეც („სცადეთ ანგარიშის გარეშე“) — მაშინ მონაცემები მხოლოდ ამ მოწყობილობაზეა და სხვებთან არ ზიარდება.</p>
+    </section>
+
+    <section id="third">
+      <h2>6. გარე სერვისები</h2>
+      <p>პროგრამა ბრაუზერიდან პირდაპირ მიმართავს ამ სერვისებს. ისინი ხედავენ თქვენს IP მისამართს და რა მოითხოვეთ (მაგ. რუკის რომელი უბანი), მაგრამ კრების მონაცემებს — არა.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>სერვისი</th><th>რისთვის</th></tr></thead>
+          <tbody>
+            <tr><td>Google (შესვლა, Drive)</td><td>ანგარიში და კრების საერთო ასლი</td></tr>
+            <tr><td>რუკის ფენები: OpenStreetMap, Esri, Google Maps, Yandex</td><td>რუკისა და თანამგზავრული სურათის ჩვენება — არჩეული ფენის მიხედვით</td></tr>
+            <tr><td>Overpass API (OpenStreetMap)</td><td>ქუჩებისა და შენობების მოტანა ბარათის დამხაზველში</td></tr>
+            <tr><td>Google Apps Script</td><td>კრებების აღრიცხვა (სახელი, ანონიმური კოდი, ვერსია)</td></tr>
+            <tr><td>Vercel</td><td>საიტის ფაილების მიწოდება</td></tr>
+            <tr><td>SMS / WhatsApp / Viber</td><td>მხოლოდ მაშინ, როცა თვითონ აჭერთ „შეხსენებას“ — იხსნება შესაბამისი პროგრამა მზა ტექსტით</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="backup">
+      <h2>7. ასლები და აღდგენა</h2>
+      <ul class="plain">
+        <li>ყველა მომხმარებლის მოწყობილობაზე მონაცემების სრული ასლია — თუ Drive-ზე რამე დაიკარგა, ნებისმიერი ასლიდან კრება ხელახლა ქვეყნდება.</li>
+        <li data-i18n>Google Drive ინახავს <code>db.json</code>-ის წინა ვერსიებს (ჩვეულებრივ 30 დღე ან ბოლო 100 ვერსია). ძველი ვერსიის დასაბრუნებლად: Drive-ში „Manage versions“ → გადმოწერა → პროგრამაში „იმპორტი“ → „გამოქვეყნება“.</li>
+        <li data-i18n>პარამეტრები → „სარეზერვო ასლი“ — ნებისმიერ დროს გადმოწერთ მონაცემების ფაილს (JSON). <span class="muted">სურათები მასში არ შედის.</span></li>
+        <li>ერთდროული ცვლილებები ავტომატურად ერწყმის; თუ ორმა ერთი და იგივე ჩანაწერი შეცვალა, რჩება უფრო ახალი და ეს ანგარიშში ჩანს.</li>
+      </ul>
+    </section>
+
+    <section id="delete">
+      <h2>8. მონაცემების წაშლა</h2>
+      <ul class="plain">
+        <li data-i18n><b>მოწყობილობიდან:</b> პარამეტრები → „ამ მოწყობილობაზე კრების მოხსნა“, ან ბრაუზერის საიტის მონაცემების წაშლა.</li>
+        <li data-i18n><b>კრების საერთო ასლი:</b> მფლობელი შლის საქაღალდეს „უბნები — ‹კრება›“ თავის Google Drive-ზე (ნაგავში 30 დღე ინახება).</li>
+        <li data-i18n><b>წევრის წვდომა:</b> მფლობელი ხსნის პარამეტრებში. ყურადღება: მოხსნილის მოწყობილობაზე ადრე ჩამოსული ასლი რჩება, სანამ თვითონ არ წაშლის.</li>
+        <li data-i18n><b>კრებების აღრიცხვიდან</b> კრების ამოსაშლელად მიწერეთ ავტორს (იხ. <a href="#source">კონტაქტი</a>).</li>
+      </ul>
+    </section>
+
+    <section id="privacy">
+      <h2>9. კონფიდენციალურობის პოლიტიკა</h2>
+      <p class="muted small">ბოლო განახლება: 2026 წლის 14 დეკემბერი</p>
+      <p data-i18n><b>ვინ ვართ.</b> „უბნების მენეჯერი“ არის უფასო, არაკომერციული პროგრამა, რომელიც შექმნა მოხალისემ. ის არ არის დაკავშირებული jw.org-თან ან Watch Tower Bible and Tract Society-სთან.</p>
+      <p data-i18n><b>რა მონაცემებს ამუშავებს პროგრამა.</b> კრების მიერ შეყვანილ მონაცემებს (<a href="#data">სექცია 3</a>) და შესული მომხმარებლის Google-ის ელფოსტასა და სახელს.</p>
+      <p data-i18n><b>სად ინახება.</b> მომხმარებლის მოწყობილობაზე და კრების მფლობელის Google Drive-ზე. პროგრამის ავტორი ამ მონაცემებზე წვდომას არ იღებს. ავტორს ეგზავნება მხოლოდ კრების სახელი, ანონიმური კოდი, პროგრამის ვერსია და აქტივობის თარიღი — კრებების სტატისტიკისთვის.</p>
+      <p data-i18n><b>Google-ის მომხმარებლის მონაცემები.</b> პროგრამა იყენებს მხოლოდ <code>drive.file</code>, <code>email</code>, <code>profile</code> და <code>openid</code> უფლებებს. მათით მიღებული მონაცემები გამოიყენება მხოლოდ პროგრამის ფუნქციებისთვის (კრების ფაილების წაკითხვა/ჩაწერა, ჟურნალი, მოწვევა), არ იყიდება, არ გადაეცემა მესამე პირს, არ გამოიყენება რეკლამისთვის და არ გამოიყენება ხელოვნური ინტელექტის მოდელების გასაწვრთნელად. პროგრამა შეესაბამება Google API Services User Data Policy-ს, მათ შორის Limited Use მოთხოვნებს.</p>
+      <p data-i18n><b>გაზიარება.</b> კრების მონაცემებს ხედავენ მხოლოდ კრების მფლობელის მიერ მოწვეული ადამიანები. გარე სერვისები ჩამოთვლილია <a href="#third">სექცია 6</a>-ში.</p>
+      <p data-i18n><b>შენახვის ვადა.</b> მონაცემები ინახება, სანამ კრება მათ თვითონ არ წაშლის (<a href="#delete">სექცია 8</a>). ჟურნალში რჩება ბოლო 5000 ჩანაწერი.</p>
+      <p data-i18n><b>უსაფრთხოება.</b> კავშირი დაშიფრულია (HTTPS). წვდომას აკონტროლებს Google Drive-ის გაზიარება. მოწყობილობის დაცვა (ეკრანის საკეტი) მომხმარებლის პასუხისმგებლობაა.</p>
+      <p data-i18n><b>ბავშვები.</b> პროგრამა განკუთვნილია კრების პასუხისმგებელი ზრდასრული პირებისთვის.</p>
+      <p data-i18n><b>ცვლილებები.</b> პოლიტიკის ცვლილება გამოქვეყნდება ამ გვერდზე, თარიღის მითითებით.</p>
+      <p><b>კონტაქტი.</b> <span class="fill" data-fill="contact">[საკონტაქტო ელფოსტა]</span></p>
+    </section>
+
+    <section id="source">
+      <h2>10. წყარო კოდი და კონტაქტი</h2>
+      <p>პროგრამის კოდი ღიაა — ნებისმიერს შეუძლია ნახოს, რას აკეთებს ის მონაცემებთან:</p>
+      <p><a class="btn" data-fill="repo" href="#source">GitHub — <span class="fill">[რეპოზიტორიის ბმული]</span></a></p>
+      <ul class="plain">
+        <li>ხარვეზი ან იდეა — GitHub-ის Issues-ში ან ელფოსტით: <span class="fill" data-fill="contact">[საკონტაქტო ელფოსტა]</span></li>
+        <li>პროგრამა უფასოა და ასეთად დარჩება. შემოწირულობა არ მიიღება.</li>
+      </ul>
+    </section>
+
+    <section id="faq">
+      <h2>11. ხშირი კითხვები</h2>
+      <details><summary>რა ღირს?</summary><p>უფასოა. კრების მონაცემებს Google Drive-ის უფასო სივრცე სრულად ჰყოფნის (ჩვეულებრივ რამდენიმე მეგაბაიტი).</p></details>
+      <details><summary>ტელეფონზე როგორ დავაყენო?</summary><p>გახსენით საიტი Chrome-ში (Android) ან Safari-ში (iPhone) → მენიუ → „მთავარ ეკრანზე დამატება“. შემდეგ ჩვეულებრივი პროგრამასავით იხსნება, ინტერნეტის გარეშეც.</p></details>
+      <details><summary>ინტერნეტის გარეშე მუშაობს?</summary><p>დიახ — ცვლილებები ინახება მოწყობილობაზე და „გამოქვეყნებით“ გაიგზავნება, როცა კავშირი იქნება. რუკის ფონი ოფლაინ მხოლოდ ადრე ნანახ ადგილებში ჩანს.</p></details>
+      <details><summary>მფლობელი ძმა სხვა კრებაში გადავიდა — რა ვქნათ?</summary><p>ახალი პასუხისმგებელი ჯერ განაახლებს თავის ასლს, მერე თავისი Google-ით ქმნის ახალ კრებას — მის მოწყობილობაზე არსებული მონაცემები მაშინვე ქვეყნდება — და ხელახლა იწვევს სხვებს. ძველი საქაღალდე ძველმა მფლობელმა შეიძლება წაშალოს.</p></details>
+      <details><summary>შეიძლება ორმა ერთდროულად ვიმუშაოთ?</summary><p>დიახ. ცვლილებები ერწყმის; ერთი და იგივე უბნის ორჯერ გაცემისას პროგრამა ერთს ავტომატურად აბრუნებს და გაჩვენებთ.</p></details>
+      <details><summary>ქაღალდის ჩანაწერი კვლავ საჭიროა?</summary><p>პროგრამა ქაღალდის ჩანაწერს არ ცვლის. ჟურნალის „უბნების მოძრაობა“ ჩანართი ზუსტად იმას აჩვენებს, რაც ქაღალდზე ჯერ არ გადაგიტანიათ.</p></details>
+      <details><summary>ძველი, სერვერული ვერსიიდან როგორ გადმოვიტანო?</summary><p data-i18n>„ძველი ვერსიიდან“ → აირჩიეთ ძველი პროგრამის <code>data</code> საქაღალდე ან JSON ასლი.</p></details>
+    </section>
+  </main>
+
+  <footer>
+    <div class="in muted" data-i18n>
+      უბნების მენეჯერი · არაოფიციალური, არაკომერციული პროგრამა · <a href="./">პროგრამის გახსნა</a> · <a href="#privacy">კონფიდენციალურობა</a>
+    </div>
+  </footer>
+  <script>
+    document.getElementById('langPick').innerHTML = I18N.langSelect('langSel');
+    I18N.bindLangSelect(document.getElementById('langSel'));
+    (function () {
+      var m = document.querySelector('meta[name="description"]');
+      if (m) m.content = _t(m.content);
+    })();
+  </script>
+</body>
+</html>

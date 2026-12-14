@@ -16,6 +16,10 @@
     // თემა — იგივე, რაც მთავარ გვერდზე (localStorage "theme": auto | light | dark)
     (function () { try { var t = localStorage.getItem('theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {} })();
   </script>
+  <script src="i18n.js"></script>
+  <script src="i18n/common.js"></script>
+  <script src="i18n/views.js"></script>
+  <script src="i18n/card.js"></script>
 </head>
 <body class="card-page">
   <header class="top-nav card-topbar">
@@ -112,8 +116,8 @@
           <button class="btn sm" id="btnBoundaryCancel" hidden><svg class="ico"><use href="#i-close"/></svg>გაუქმება</button>
         </div>
         <p class="hint" id="toolHint">აირჩიეთ ინსტრუმენტი. ნახაზზე დაწკაპუნებით მისი პარამეტრები იხსნება.</p>
-        <p class="hint">რედაქტირებისას: დაწკაპუნება — მონიშვნა, გადათრევა — გადატანა; <b>Shift</b> — რამდენიმე, <b>Shift+გადათრევა</b> ცარიელზე — ჩარჩოთი, <b>Ctrl+A</b> — ყველა; კუთხის სახელურები — გადიდება (Alt — ცენტრიდან); <b>Ctrl+G</b> — ჯგუფი; ისრები — წანაცვლება; Delete — წაშლა.</p>
-        <p class="hint">ზომა: <b>Ctrl+ბორბალი</b> ან <b>[ ]</b> — სისქე/რადიუსი/შრიფტი ბარათის მასშტაბში, მონიშნულებზე ერთდროულად; Ctrl+Z — უკან.</p>
+        <p class="hint" data-i18n>რედაქტირებისას: დაწკაპუნება — მონიშვნა, გადათრევა — გადატანა; <b>Shift</b> — რამდენიმე, <b>Shift+გადათრევა</b> ცარიელზე — ჩარჩოთი, <b>Ctrl+A</b> — ყველა; კუთხის სახელურები — გადიდება (Alt — ცენტრიდან); <b>Ctrl+G</b> — ჯგუფი; ისრები — წანაცვლება; Delete — წაშლა.</p>
+        <p class="hint" data-i18n>ზომა: <b>Ctrl+ბორბალი</b> ან <b>[ ]</b> — სისქე/რადიუსი/შრიფტი ბარათის მასშტაბში, მონიშნულებზე ერთდროულად; Ctrl+Z — უკან.</p>
       </section>
 
       <section class="panel-sec">

@@ -148,12 +148,14 @@ class Browser {
    * ახალი გვერდი. isolated — ცალკე ბრაუზერის პროფილი (საკუთარი IndexedDB/localStorage: სხვა „ადამიანი“).
    * route(url, request) → { status, headers, body(base64) } ან null (null — ფილა, Overpass ან უარი).
    */
-  async newPage({ isolated = false, route = null } = {}) {
-    let browserContextId;
-    if (isolated) ({ browserContextId } = await this.send('Target.createBrowserContext', { disposeOnDetach: true }));
+  async newPage({ isolated = false, route = null, sameProfileAs = null } = {}) {
+    let browserContextId = sameProfileAs ? sameProfileAs.browserContextId : undefined;
+    if (isolated && !sameProfileAs) ({ browserContextId } = await this.send('Target.createBrowserContext', { disposeOnDetach: true }));
     const { targetId } = await this.send('Target.createTarget', { url: 'about:blank', ...(browserContextId ? { browserContextId } : {}) });
     const { sessionId } = await this.send('Target.attachToTarget', { targetId, flatten: true });
     const page = new Page(this, sessionId);
+    page.browserContextId = browserContextId;
+    page.targetId = targetId;
     this.sessions.set(sessionId, page);
     await page.send('Page.enable');
     await page.send('Runtime.enable');

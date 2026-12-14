@@ -10,14 +10,14 @@
 (function () {
   const RED = '#e53935';
   const TOOLS = [
-    { key: 'house', icon: 'circle-dot', label: 'სახლი', hint: 'დააწკაპუნეთ სახლზე — წერტილი დაისმება (OSM-ის შენობაზე — მის ცენტრში). Esc — დასრულება.' },
-    { key: 'building', icon: 'square', label: 'შენობა', hint: 'შემოხაზეთ შენობა კუთხეებზე დაწკაპუნებით; დასასრულებლად პირველ წერტილზე დააწკაპუნეთ.' },
-    { key: 'area', icon: 'shape', label: 'არე', hint: 'დამატებითი არე (მაგ. უბნის მეორე ნაწილი) — პოლიგონი წითელი კონტურით.' },
-    { key: 'road', icon: 'minus', label: 'გზა', hint: 'გზა წერტილებით; ბოლო წერტილზე ორჯერ დააწკაპუნეთ.' },
-    { key: 'path', icon: 'dashed', label: 'ბილიკი', hint: 'წყვეტილი ხაზი — ბილიკი, საველე გზა.' },
-    { key: 'river', icon: 'waves', label: 'მდინარე', hint: 'ლურჯი ხაზი — მდინარე, არხი.' },
-    { key: 'label', icon: 'text', label: 'წარწერა', hint: 'დააწკაპუნეთ, სადაც წარწერა უნდა იყოს — ტექსტს იქვე შეიყვანთ.' },
-    { key: 'arrow', icon: 'arrow-right', label: 'ისარი', hint: 'ისარი: საწყისიდან ბოლომდე წერტილებით; ბოლოზე ორჯერ დააწკაპუნეთ.' },
+    { key: 'house', icon: 'circle-dot', label: _t('სახლი'), hint: _t('დააწკაპუნეთ სახლზე — წერტილი დაისმება (OSM-ის შენობაზე — მის ცენტრში). Esc — დასრულება.') },
+    { key: 'building', icon: 'square', label: _t('შენობა'), hint: _t('შემოხაზეთ შენობა კუთხეებზე დაწკაპუნებით; დასასრულებლად პირველ წერტილზე დააწკაპუნეთ.') },
+    { key: 'area', icon: 'shape', label: _t('არე'), hint: _t('დამატებითი არე (მაგ. უბნის მეორე ნაწილი) — პოლიგონი წითელი კონტურით.') },
+    { key: 'road', icon: 'minus', label: _t('გზა'), hint: _t('გზა წერტილებით; ბოლო წერტილზე ორჯერ დააწკაპუნეთ.') },
+    { key: 'path', icon: 'dashed', label: _t('ბილიკი'), hint: _t('წყვეტილი ხაზი — ბილიკი, საველე გზა.') },
+    { key: 'river', icon: 'waves', label: _t('მდინარე'), hint: _t('ლურჯი ხაზი — მდინარე, არხი.') },
+    { key: 'label', icon: 'text', label: _t('წარწერა'), hint: _t('დააწკაპუნეთ, სადაც წარწერა უნდა იყოს — ტექსტს იქვე შეიყვანთ.') },
+    { key: 'arrow', icon: 'arrow-right', label: _t('ისარი'), hint: _t('ისარი: საწყისიდან ბოლომდე წერტილებით; ბოლოზე ორჯერ დააწკაპუნეთ.') },
   ];
   const LINE_KINDS = ['road', 'path', 'river', 'arrow'];
   const LABEL_SIZES = { S: 28, M: 40, L: 56 }; // ბარათის პიქსელები (იგივე, რაც render.js)
@@ -227,7 +227,7 @@
   const toScreen = (latlng) => map.layerPointToContainerPoint(map.project(L.latLng(latlng)).subtract(map.getPixelOrigin()));
   const kindLabel = (f) => {
     const k = TOOLS.find((x) => x.key === f.properties.kind);
-    return k ? k.label : 'ნახაზი';
+    return k ? k.label : _t('ნახაზი');
   };
   const groupOf = (i) => {
     const f = overlays()[i];
@@ -336,7 +336,7 @@
     const scales = new Set(fs.map((f) => Math.round(scaleOf(f) * 100)));
     const groups = new Set(fs.map((f) => f.properties.group).filter(Boolean));
     const oneGroup = groups.size === 1 && fs.every((f) => f.properties.group);
-    selBar.querySelector('.sel-count').textContent = fs.length === 1 ? kindLabel(fs[0]) : `${fs.length} ნახაზი${oneGroup ? ' · ჯგუფი' : ''}`;
+    selBar.querySelector('.sel-count').textContent = fs.length === 1 ? kindLabel(fs[0]) : _t('{n} ნახაზი', { n: fs.length }) + (oneGroup ? ' · ' + _t('ჯგუფი') : '');
     selBar.querySelector('.sel-scale').textContent = scales.size === 1 ? `${[...scales][0]}%` : '—';
     selBar.querySelector('[data-act="group"]').hidden = fs.length < 2 || oneGroup;
     selBar.querySelector('[data-act="ungroup"]').hidden = !groups.size;
@@ -464,7 +464,7 @@
       return applyTransform((x, y) => L.point(x + dx, y + dy));
     }
     const s = scaleFn(drag, pt, e.altKey);
-    $('#toolHint').textContent = s.sx === s.sy ? `ზომა: ${Math.round(s.sx * 100)}%` : `ზომა: ${Math.round(s.sx * 100)}% × ${Math.round(s.sy * 100)}%`;
+    $('#toolHint').textContent = _t('ზომა: {pct}', { pct: s.sx === s.sy ? `${Math.round(s.sx * 100)}%` : `${Math.round(s.sx * 100)}% × ${Math.round(s.sy * 100)}%` });
     applyTransform(s.fn);
   }
   function endDrag() {
@@ -552,7 +552,7 @@
       if (f) f.properties.group = id;
     });
     afterModelChange();
-    $('#toolHint').textContent = `დაჯგუფდა ${selected.size} ნახაზი — ერთზე დაწკაპუნებით ყველა მოინიშნება (Alt+დაწკაპუნება — მხოლოდ ერთი). დაშლა — Ctrl+Shift+G.`;
+    $('#toolHint').textContent = _t('დაჯგუფდა {n} ნახაზი — ერთზე დაწკაპუნებით ყველა მოინიშნება (Alt+დაწკაპუნება — მხოლოდ ერთი). დაშლა — Ctrl+Shift+G.', { n: selected.size });
   }
   function ungroupSelected() {
     const fs = [...selected].map((i) => overlays()[i]).filter((f) => f && f.properties.group);
@@ -611,10 +611,10 @@
     $('#toolHint').textContent = t
       ? t.hint
       : tool === 'edit'
-        ? 'დაწკაპუნება — მონიშვნა, გადათრევა — გადატანა (Shift — რამდენიმე; Shift+გადათრევა ცარიელზე — ჩარჩოთი; Ctrl+A — ყველა). წერტილები — მარკერებით, კუთხის სახელურები — გადიდება. მარჯვენა ღილაკი — პარამეტრები. Esc — დასრულება.'
+        ? _t('დაწკაპუნება — მონიშვნა, გადათრევა — გადატანა (Shift — რამდენიმე; Shift+გადათრევა ცარიელზე — ჩარჩოთი; Ctrl+A — ყველა). წერტილები — მარკერებით, კუთხის სახელურები — გადიდება. მარჯვენა ღილაკი — პარამეტრები. Esc — დასრულება.')
         : tool === 'remove'
-          ? 'დააწკაპუნეთ ნახაზზე წასაშლელად. Esc — დასრულება.'
-          : 'აირჩიეთ ინსტრუმენტი. ნახაზზე დაწკაპუნებით მისი პარამეტრები იხსნება.';
+          ? _t('დააწკაპუნეთ ნახაზზე წასაშლელად. Esc — დასრულება.')
+          : _t('აირჩიეთ ინსტრუმენტი. ნახაზზე დაწკაპუნებით მისი პარამეტრები იხსნება.');
     if (!tool) return;
     if (tool === 'edit') {
       map.pm.enableGlobalEditMode(EDIT_OPTS);
@@ -706,7 +706,7 @@
     afterModelChange();
     const lo = Math.round(Math.min(...next) * 100);
     const hi = Math.round(Math.max(...next) * 100);
-    $('#toolHint').textContent = lo === hi ? `ზომა: ${lo}%` : `ზომა: ${lo}–${hi}%`;
+    $('#toolHint').textContent = _t('ზომა: {pct}', { pct: lo === hi ? `${lo}%` : `${lo}–${hi}%` });
   }
   /** ზომის სამიზნე: მონიშნულები, თუ არა — კურსორქვეშა ნახაზი. */
   const scaleTargets = () => (selected.size ? [...selected] : hovered && hovered._ov !== undefined ? [hovered._ov] : []);
@@ -743,12 +743,12 @@
 
   async function importRoads() {
     const bbox = ctx.snapshotFrameBbox();
-    if (!bbox) return ctx.toast('ჯერ ჩარჩო დააფიქსირეთ — გზები ჩარჩოს არეში შემოვა', 'error');
+    if (!bbox) return ctx.toast(_t('ჯერ ჩარჩო დააფიქსირეთ — გზები ჩარჩოს არეში შემოვა'), 'error');
     const km2 = CardXray.areaKm2(bbox);
-    if (km2 > 6) return ctx.toast(`ჩარჩო ძალიან დიდია (${km2.toFixed(1)} კმ²) — მოაახლოვეთ`, 'error');
+    if (km2 > 6) return ctx.toast(_t('ჩარჩო ძალიან დიდია ({area} კმ²) — მოაახლოვეთ', { area: km2.toFixed(1) }), 'error');
     const btn = $('#btnImportRoads');
     btn.disabled = true;
-    $('#toolHint').textContent = 'გზები OSM-იდან იტვირთება…';
+    $('#toolHint').textContent = _t('გზები OSM-იდან იტვირთება…');
     try {
       const roads = await CardXray.fetchRoads(bbox);
       const have = new Set(overlays().map((f) => f.properties.osm).filter(Boolean));
@@ -792,7 +792,7 @@
       }
       if (!added.length) {
         $('#toolHint').textContent = '';
-        return ctx.toast(roads.length ? 'ახალი გზა არ არის — ყველა უკვე შემოტანილია' : 'OSM-ს ამ არეში გზები არ აქვს — ხელით დახაზეთ', 'error');
+        return ctx.toast(roads.length ? _t('ახალი გზა არ არის — ყველა უკვე შემოტანილია') : _t('OSM-ს ამ არეში გზები არ აქვს — ხელით დახაზეთ'), 'error');
       }
       snapshot();
       // შემოსული გზები ერთი ჯგუფია და მაშინვე მონიშნულია — მთელი ქსელი ერთად გადაითრევა/გადიდდება
@@ -804,10 +804,13 @@
       if (tool !== 'edit') setTool('edit');
       select(added.map((_, k) => from + k));
       const nRoads = added.filter((f) => f.properties.kind !== 'label').length;
-      $('#toolHint').textContent = `შემოვიდა ${nRoads} გზა/ბილიკი და ${added.length - nRoads} სახელი — ერთ ჯგუფად მონიშნულია: გადაათრიეთ, კუთხის სახელურით გაზარდეთ, Ctrl+ბორბალი — სისქე. ზედმეტი — Alt+დაწკაპუნება და Delete.`;
+      $('#toolHint').textContent = _t('შემოვიდა {roads} გზა/ბილიკი და {names} სახელი — ერთ ჯგუფად მონიშნულია: გადაათრიეთ, კუთხის სახელურით გაზარდეთ, Ctrl+ბორბალი — სისქე. ზედმეტი — Alt+დაწკაპუნება და Delete.', {
+        roads: nRoads,
+        names: added.length - nRoads,
+      });
     } catch (e) {
       $('#toolHint').textContent = '';
-      ctx.toast(`გზები ვერ ჩაიტვირთა: ${e.message}`, 'error');
+      ctx.toast(_t('გზები ვერ ჩაიტვირთა: {error}', { error: e.message }), 'error');
     } finally {
       btn.disabled = false;
     }
@@ -874,21 +877,21 @@
     const latlng = at || (g.type === 'Point' ? L.latLng(g.coordinates[1], g.coordinates[0]) : layers[i].getBounds().getCenter());
     let html = '';
     if (p.kind === 'label') {
-      html = `<label>ტექსტი<input name="text" value="${esc(p.text || '')}" maxlength="120" autofocus></label>
-        <div class="row2"><label>ზომა<select name="size">${['S', 'M', 'L'].map((k) => `<option value="${k}"${(p.size || 'M') === k ? ' selected' : ''}>${k}</option>`).join('')}</select></label>
-        <label>მობრუნება <output>${Math.round(p.rotation || 0)}°</output><input type="range" name="rotation" min="-90" max="90" value="${Math.round(p.rotation || 0)}"></label></div>`;
+      html = `<label>${_t('ტექსტი')}<input name="text" value="${esc(p.text || '')}" maxlength="120" autofocus></label>
+        <div class="row2"><label>${_t('ზომა')}<select name="size">${['S', 'M', 'L'].map((k) => `<option value="${k}"${(p.size || 'M') === k ? ' selected' : ''}>${k}</option>`).join('')}</select></label>
+        <label>${_t('მობრუნება')} <output>${Math.round(p.rotation || 0)}°</output><input type="range" name="rotation" min="-90" max="90" value="${Math.round(p.rotation || 0)}"></label></div>`;
     } else if (p.kind === 'house') {
-      html = `<label>ნომერი (არჩევით)<input name="label" value="${esc(p.label || '')}" maxlength="20" autofocus></label>`;
+      html = `<label>${_t('ნომერი (არჩევით)')}<input name="label" value="${esc(p.label || '')}" maxlength="20" autofocus></label>`;
     } else if (LINE_KINDS.includes(p.kind)) {
-      html = `<label>სახეობა<select name="kind">${LINE_KINDS.map((k) => `<option value="${k}"${p.kind === k ? ' selected' : ''}>${TOOLS.find((t) => t.key === k).label}</option>`).join('')}</select></label>
-        <label class="ov-check"><input type="checkbox" name="smooth" value="1"${p.smooth ? ' checked' : ''}> გლუვი (კუთხეების გარეშე)</label>`;
+      html = `<label>${_t('სახეობა')}<select name="kind">${LINE_KINDS.map((k) => `<option value="${k}"${p.kind === k ? ' selected' : ''}>${TOOLS.find((t) => t.key === k).label}</option>`).join('')}</select></label>
+        <label class="ov-check"><input type="checkbox" name="smooth" value="1"${p.smooth ? ' checked' : ''}> ${_t('გლუვი (კუთხეების გარეშე)')}</label>`;
     } else {
-      html = `<label>სახეობა<select name="kind"><option value="area"${p.kind === 'area' ? ' selected' : ''}>არე</option><option value="building"${p.kind === 'building' ? ' selected' : ''}>შენობა</option></select></label>`;
+      html = `<label>${_t('სახეობა')}<select name="kind"><option value="area"${p.kind === 'area' ? ' selected' : ''}>${_t('არე')}</option><option value="building"${p.kind === 'building' ? ' selected' : ''}>${_t('შენობა')}</option></select></label>`;
     }
-    html += `<label>ზომა, % <input type="number" name="scale" min="30" max="400" step="10" value="${Math.round(scaleOf(f) * 100)}"></label>`;
+    html += `<label>${_t('ზომა, %')} <input type="number" name="scale" min="30" max="400" step="10" value="${Math.round(scaleOf(f) * 100)}"></label>`;
     const el = document.createElement('form');
     el.className = 'ov-form';
-    el.innerHTML = `${html}<div class="ov-form-actions"><button type="submit" class="btn sm primary" title="შენახვა">${ico('check', '', 'შენახვა')}</button><button type="button" class="btn sm danger" data-del="1" title="წაშლა">${ico('trash', '', 'წაშლა')}</button><button type="button" class="btn sm" data-cancel="1" title="გაუქმება">${ico('close', '', 'გაუქმება')}</button></div>`;
+    el.innerHTML = `${html}<div class="ov-form-actions"><button type="submit" class="btn sm primary" title="${_t('შენახვა')}">${ico('check', '', _t('შენახვა'))}</button><button type="button" class="btn sm danger" data-del="1" title="${_t('წაშლა')}">${ico('trash', '', _t('წაშლა'))}</button><button type="button" class="btn sm" data-cancel="1" title="${_t('გაუქმება')}">${ico('close', '', _t('გაუქმება'))}</button></div>`;
     const before = JSON.stringify(f);
     const applyLive = () => {
       const fd = new FormData(el);
@@ -959,11 +962,11 @@
       const layer = L.geoJSON({ type: 'Feature', geometry: t.geometry }, { style: { color: '#db2777', weight: 3, dashArray: '6 4', fillColor: '#db2777', fillOpacity: 0.1 } }).addTo(map);
       layer.eachLayer((l) => l.pm.enable({ allowSelfIntersection: false }));
       boundaryEdit = { layer, mode: 'edit' };
-      $('#toolHint').textContent = 'გადაათრიეთ საზღვრის წერტილები, მერე „საზღვარი“.';
+      $('#toolHint').textContent = _t('გადაათრიეთ საზღვრის წერტილები, მერე „საზღვარი“.');
     } else {
       boundaryEdit = { layer: null, mode: 'draw' };
       map.pm.enableDraw('Polygon', { allowSelfIntersection: false, pathOptions: { color: '#db2777', weight: 3, fillColor: '#db2777', fillOpacity: 0.1 } });
-      $('#toolHint').textContent = 'დახაზეთ უბნის საზღვარი; დასასრულებლად პირველ წერტილზე დააწკაპუნეთ.';
+      $('#toolHint').textContent = _t('დახაზეთ უბნის საზღვარი; დასასრულებლად პირველ წერტილზე დააწკაპუნეთ.');
     }
     ctx.setBoundaryVisible(false);
     updateBoundaryUi();
@@ -1004,7 +1007,7 @@
     const on = !!boundaryEdit;
     const t = ctx.territory();
     $('#btnBoundaryEdit').hidden = on;
-    $('#btnBoundaryEdit').innerHTML = ico('pen-tool') + (t && t.geometry ? 'საზღვრის რედაქტირება' : 'საზღვრის დახაზვა');
+    $('#btnBoundaryEdit').innerHTML = ico('pen-tool') + (t && t.geometry ? _t('საზღვრის რედაქტირება') : _t('საზღვრის დახაზვა'));
     $('#btnBoundarySave').hidden = !on || boundaryEdit.mode !== 'edit';
     $('#btnBoundaryCancel').hidden = !on;
     document.querySelectorAll('[data-tool]').forEach((b) => (b.disabled = on));
@@ -1055,12 +1058,12 @@
     selBar.className = 'sel-bar';
     selBar.hidden = true;
     selBar.innerHTML = `<span class="sel-count"></span><span class="sel-sep"></span>
-      <button type="button" class="btn sm" data-act="thin" title="სისქე/ზომა − ( [ )">${ico('minus', '', 'უფრო თხელი')}</button><output class="sel-scale">100%</output><button type="button" class="btn sm" data-act="thick" title="სისქე/ზომა + ( ] )">${ico('plus', '', 'უფრო სქელი')}</button>
+      <button type="button" class="btn sm" data-act="thin" title="${_t('სისქე/ზომა')} − ( [ )">${ico('minus', '', _t('უფრო თხელი'))}</button><output class="sel-scale">100%</output><button type="button" class="btn sm" data-act="thick" title="${_t('სისქე/ზომა')} + ( ] )">${ico('plus', '', _t('უფრო სქელი'))}</button>
       <span class="sel-sep"></span>
-      <button type="button" class="btn sm" data-act="group" title="დაჯგუფება (Ctrl+G) — ერთად მოინიშნება და გადაითრევა">${ico('layers')}ჯგუფი</button>
-      <button type="button" class="btn sm" data-act="ungroup" title="ჯგუფის დაშლა (Ctrl+Shift+G)">${ico('x-square')}დაშლა</button>
-      <button type="button" class="btn sm" data-act="params" title="პარამეტრები (ან მარჯვენა ღილაკი ნახაზზე)">${ico('settings', '', 'პარამეტრები')}</button>
-      <button type="button" class="btn sm danger" data-act="delete" title="წაშლა (Delete)">${ico('trash', '', 'წაშლა')}</button>`;
+      <button type="button" class="btn sm" data-act="group" title="${_t('დაჯგუფება (Ctrl+G) — ერთად მოინიშნება და გადაითრევა')}">${ico('layers')}${_t('ჯგუფი')}</button>
+      <button type="button" class="btn sm" data-act="ungroup" title="${_t('ჯგუფის დაშლა (Ctrl+Shift+G)')}">${ico('x-square')}${_t('დაშლა')}</button>
+      <button type="button" class="btn sm" data-act="params" title="${_t('პარამეტრები (ან მარჯვენა ღილაკი ნახაზზე)')}">${ico('settings', '', _t('პარამეტრები'))}</button>
+      <button type="button" class="btn sm danger" data-act="delete" title="${_t('წაშლა (Delete)')}">${ico('trash', '', _t('წაშლა'))}</button>`;
     selBar.addEventListener('click', onSelBarClick);
     L.DomEvent.disableClickPropagation(selBar);
     L.DomEvent.disableScrollPropagation(selBar);
@@ -1104,11 +1107,11 @@
       'ka',
       {
         tooltips: {
-          placeMarker: 'დააწკაპუნეთ წერტილის დასასმელად',
-          firstVertex: 'დააწკაპუნეთ პირველი წერტილის დასასმელად',
-          continueLine: 'დააწკაპუნეთ შემდეგი წერტილის დასასმელად',
-          finishLine: 'დასასრულებლად დააწკაპუნეთ ბოლო წერტილზე',
-          finishPoly: 'დასასრულებლად დააწკაპუნეთ პირველ წერტილზე',
+          placeMarker: _t('დააწკაპუნეთ წერტილის დასასმელად'),
+          firstVertex: _t('დააწკაპუნეთ პირველი წერტილის დასასმელად'),
+          continueLine: _t('დააწკაპუნეთ შემდეგი წერტილის დასასმელად'),
+          finishLine: _t('დასასრულებლად დააწკაპუნეთ ბოლო წერტილზე'),
+          finishPoly: _t('დასასრულებლად დააწკაპუნეთ პირველ წერტილზე'),
         },
       },
       'en'

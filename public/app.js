@@ -5,10 +5,10 @@
    ========================================================= */
 
 const STATUS = {
-  available: { label: 'გასაცემი' },
-  assigned: { label: 'გაცემული' },
-  dueSoon: { label: 'ვადა ახლოვდება' },
-  overdue: { label: 'ვადაგადაცილებული' },
+  available: { label: _t('გასაცემი') },
+  assigned: { label: _t('გაცემული') },
+  dueSoon: { label: _t('ვადა ახლოვდება') },
+  overdue: { label: _t('ვადაგადაცილებული') },
 };
 /** ფერები tokens.css/style.css-ის ცვლადებიდან — თემის მიხედვით იცვლება (ბრენდ-ბუქი: სტატუსი = სიტყვა + ფერი). */
 const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#888';
@@ -17,8 +17,8 @@ const DEFAULT_CENTER = [42.5088, 41.8709]; // ზუგდიდი
 const DEFAULT_ZOOM = 14;
 const congColor = () => cssVar('--cong'); // კრების ტერიტორიის საზღვარი — ნეიტრალური ტონი
 const NOTE_KINDS = {
-  info: { label: 'შენიშვნა', icon: 'info' },
-  issue: { label: 'ხარვეზი საზღვარში', icon: 'alert' },
+  info: { label: _t('შენიშვნა'), icon: 'info' },
+  issue: { label: _t('ხარვეზი საზღვარში'), icon: 'alert' },
 };
 const DRAW_OPTS = { allowSelfIntersection: false, snappable: true };
 // ჯერ შეუნახავი, დახაზული ნაწილი
@@ -72,9 +72,9 @@ function addMonths(iso, months) {
 }
 
 function daysLeftText(n) {
-  if (n < 0) return `${-n} დღით გადაცილებული`;
-  if (n === 0) return 'ვადა დღეს იწურება';
-  return `დარჩა ${n} დღე`;
+  if (n < 0) return _t('{n} დღით გადაცილებული', { n: -n });
+  if (n === 0) return _t('ვადა დღეს იწურება');
+  return _t('დარჩა {n} დღე', { n });
 }
 
 const terrTitle = (t) => `№${t.number}${t.name ? ' · ' + t.name : ''}`;
@@ -100,7 +100,7 @@ async function api(method, url, body, isForm = false) {
   } catch (e) {
     /* no body */
   }
-  if (!res.ok) throw new Error((json && json.error) || `შეცდომა (${res.status})`);
+  if (!res.ok) throw new Error((json && json.error) || _t('შეცდომა ({status})', { status: res.status }));
   return json;
 }
 
@@ -124,10 +124,10 @@ function renderSync() {
       el.hidden = false;
       const st = Drive.state;
       el.innerHTML = st.folder && !Drive.signedIn()
-        ? `<span class="sync-status" title="შესვლა საჭიროა"><span class="sync-dot"></span><span class="sync-text">${esc(st.folder.name)}</span></span>
-           <button class="top-nav__icon-btn sync-btn primary" id="driveLogin" title="შესვლა Google-ით">${ico('cloud', '', 'შესვლა')}</button>`
-        : `<span class="sync-status"><span class="sync-dot"></span><span class="sync-text">კრება არ არის არჩეული</span></span>
-           <button class="top-nav__icon-btn sync-btn" id="driveSetup" title="Google Drive — პარამეტრები">${ico('cloud', '', 'Drive')}</button>`;
+        ? `<span class="sync-status" title="${_t('შესვლა საჭიროა')}"><span class="sync-dot"></span><span class="sync-text">${esc(st.folder.name)}</span></span>
+           <button class="top-nav__icon-btn sync-btn google" id="driveLogin" title="${_t('შესვლა Google-ით')}">${googleG()}<span class="sr-only">${_t('შესვლა')}</span></button>`
+        : `<span class="sync-status"><span class="sync-dot"></span><span class="sync-text">${_t('კრება არ არის არჩეული')}</span></span>
+           <button class="top-nav__icon-btn sync-btn" id="driveSetup" title="${_t('Google Drive — პარამეტრები')}">${ico('cloud', '', 'Drive')}</button>`;
       const login = $('#driveLogin', el);
       if (login) login.addEventListener('click', () => driveSignInAndSync('select_account'));
       const setup = $('#driveSetup', el);
@@ -146,29 +146,31 @@ function renderSync() {
   const lastSync = [meta.lastPullAt, meta.lastPushAt].filter(Boolean).sort().pop();
   const pending = pendingCount === null ? '' : `: ${pendingCount}`;
   const text = img
-    ? `სურათები ${img.direction === 'up' ? 'იტვირთება' : 'ჩამოდის'} ${img.done + img.failed}/${img.total}`
+    ? img.direction === 'up'
+      ? _t('სურათები იტვირთება {done}/{total}', { done: img.done + img.failed, total: img.total })
+      : _t('სურათები ჩამოდის {done}/{total}', { done: img.done + img.failed, total: img.total })
     : st.busy
       ? st.busyText
       : st.error
-        ? 'შეცდომა'
+        ? _t('შეცდომა')
         : dirty
-          ? `გამოუქვეყნებელი ცვლილება${pending}`
+          ? `${_t('გამოუქვეყნებელი ცვლილება')}${pending}`
           : isViewer()
-            ? `მხოლოდ ნახვა${lastSync ? ' · ' + fmtWhen(lastSync) : ''}`
-            : `სინქრონიზებულია${lastSync ? ' · ' + fmtWhen(lastSync) : ''}`;
+            ? `${_t('მხოლოდ ნახვა')}${lastSync ? ' · ' + fmtWhen(lastSync) : ''}`
+            : `${_t('სინქრონიზებულია')}${lastSync ? ' · ' + fmtWhen(lastSync) : ''}`;
   const tip = st.error
     ? st.error
     : [
-        baseInfo ? `საერთო ასლი: ვერსია ${baseInfo.rev}${baseInfo.updatedAt ? ', ბოლო ცვლილება ' + fmtWhen(baseInfo.updatedAt, true) : ''}${baseInfo.updatedBy ? ' — ' + baseInfo.updatedBy : ''}` : 'საერთო ასლი ჯერ არ ჩამოსულა',
-        meta.lastPullAt ? `ბოლო განახლება ამ მოწყობილობაზე: ${fmtWhen(meta.lastPullAt, true)}` : 'ჯერ არ განახლებულა',
-        meta.lastPushAt ? `ბოლო გამოქვეყნება: ${fmtWhen(meta.lastPushAt, true)}` : '',
+        baseInfo ? `${_t('საერთო ასლი: ვერსია {rev}', { rev: baseInfo.rev })}${baseInfo.updatedAt ? ', ' + _t('ბოლო ცვლილება {when}', { when: fmtWhen(baseInfo.updatedAt, true) }) : ''}${baseInfo.updatedBy ? ' — ' + baseInfo.updatedBy : ''}` : _t('საერთო ასლი ჯერ არ ჩამოსულა'),
+        meta.lastPullAt ? _t('ბოლო განახლება ამ მოწყობილობაზე: {when}', { when: fmtWhen(meta.lastPullAt, true) }) : _t('ჯერ არ განახლებულა'),
+        meta.lastPushAt ? _t('ბოლო გამოქვეყნება: {when}', { when: fmtWhen(meta.lastPushAt, true) }) : '',
       ]
         .filter(Boolean)
         .join('\n');
   el.hidden = false;
   el.innerHTML = `<span class="sync-status" title="${esc(tip)}"><span class="sync-dot ${kind}"></span><span class="sync-text">${esc(text)}</span></span>
-    <button class="top-nav__icon-btn sync-btn" id="syncPull" ${st.busy ? 'disabled' : ''} title="განახლება — სხვების ცვლილებების მიღება">${ico('download', '', 'განახლება')}</button>
-    <button class="top-nav__icon-btn sync-btn ${dirty ? 'primary' : ''}" id="syncPush" ${st.busy || !dirty ? 'disabled' : ''} title="გამოქვეყნება — ჩემი ცვლილებების გაგზავნა">${ico('upload', '', 'გამოქვეყნება')}</button>`;
+    <button class="top-nav__icon-btn sync-btn" id="syncPull" ${st.busy ? 'disabled' : ''} title="${_t('განახლება — სხვების ცვლილებების მიღება')}">${ico('download', '', _t('განახლება'))}</button>
+    <button class="top-nav__icon-btn sync-btn ${dirty ? 'primary' : ''}" id="syncPush" ${st.busy || !dirty ? 'disabled' : ''} title="${_t('გამოქვეყნება — ჩემი ცვლილებების გაგზავნა')}">${ico('upload', '', _t('გამოქვეყნება'))}</button>`;
   $('#syncPull', el).addEventListener('click', () => runSync('pull'));
   $('#syncPush', el).addEventListener('click', () => runSync('push'));
   renderSyncBanner(dirty && !working);
@@ -196,8 +198,8 @@ function renderSyncBanner(show) {
   el.hidden = !show;
   if (!show) return;
   const n = pendingCount === null ? '' : ` (${pendingCount})`;
-  el.innerHTML = `${ico('alert')}<div class="notification__body">ცვლილებები${n} ჯერ მხოლოდ ამ მოწყობილობაზეა შენახული — სხვები ვერ ხედავენ, სანამ არ გამოაქვეყნებთ.</div>
-    <button class="btn sm primary" id="bannerPush">${ico('upload')}გამოქვეყნება</button>`;
+  el.innerHTML = `${ico('alert')}<div class="notification__body">${_t('ცვლილებები{count} ჯერ მხოლოდ ამ მოწყობილობაზეა შენახული — სხვები ვერ ხედავენ, სანამ არ გამოაქვეყნებთ.', { count: n })}</div>
+    <button class="btn sm primary" id="bannerPush">${ico('upload')}${_t('გამოქვეყნება')}</button>`;
   $('#bannerPush', el).addEventListener('click', () => runSync('push'));
 }
 
@@ -211,7 +213,7 @@ function fmtWhen(iso, full = false) {
   const today = new Date();
   const isToday = d.toDateString() === today.toDateString();
   if (!full && isToday) return time;
-  return `${isToday ? 'დღეს' : date} ${time}`;
+  return `${isToday ? _t('დღეს') : date} ${time}`;
 }
 
 /** pull/push + შედეგის ჩვენება. */
@@ -220,22 +222,22 @@ async function runSync(kind) {
   try {
     r = await (kind === 'pull' ? Sync.pull() : Sync.push());
   } catch (e) {
-    toast(`სინქრონიზაცია ვერ მოხერხდა: ${e.message}`, 'error');
+    toast(_t('სინქრონიზაცია ვერ მოხერხდა: {error}', { error: e.message }), 'error');
     renderSync();
     return null;
   }
   const messages = {
-    empty: 'საერთო მონაცემები ჯერ არ არის — „გამოქვეყნება“ შექმნის',
-    current: 'უკვე უახლესი ვერსია გაქვთ',
-    updated: 'მონაცემები განახლდა',
-    merged: 'სხვების ცვლილებები შეერწყა თქვენსას — გამოაქვეყნეთ, რომ სხვებმაც ნახონ',
-    pushed: 'ცვლილებები გამოქვეყნდა',
-    nothing: 'გამოსაქვეყნებელი ცვლილება არ არის',
+    empty: _t('საერთო მონაცემები ჯერ არ არის — „გამოქვეყნება“ შექმნის'),
+    current: _t('უკვე უახლესი ვერსია გაქვთ'),
+    updated: _t('მონაცემები განახლდა'),
+    merged: _t('სხვების ცვლილებები შეერწყა თქვენსას — გამოაქვეყნეთ, რომ სხვებმაც ნახონ'),
+    pushed: _t('ცვლილებები გამოქვეყნდა'),
+    nothing: _t('გამოსაქვეყნებელი ცვლილება არ არის'),
   };
   await refresh();
   if (view === 'settings') renderSettings(); // თარიღები/ვერსია პანელშიც განახლდეს
   if (r.status === 'empty' && hasDrive() && Drive.state.folder && Drive.state.folder.role !== 'owner') {
-    toast('კრების ფაილები ჯერ არ არის არჩეული — პარამეტრებში დააჭირეთ „ფაილების არჩევა“', 'error');
+    toast(_t('კრების ფაილები ჯერ არ არის არჩეული — პარამეტრებში დააჭირეთ „ფაილების არჩევა“'), 'error');
   } else if (messages[r.status]) toast(messages[r.status]);
   if (r.report && r.report.notable) showSyncReport(r.report);
   if (window.Registry) Registry.ping(); // კრებების აღრიცხვა ადმინისტრატორისთვის — დღეში ერთხელ, ფონურად
@@ -264,20 +266,23 @@ async function driveSignInAndSync(prompt) {
 function showSyncReport(report) {
   const rows = [];
   if (report.recovered) {
-    rows.push(`<li>${ico('alert')} <b>თქვენი წინა გამოქვეყნება</b> — სხვამ იმავე წამს გამოაქვეყნა და Drive-ზე თქვენი ცვლილებები დაიფარა. ისინი აღდგა და ხელახლა შეერწყა — გამოაქვეყნეთ, რომ სხვებმაც ნახონ</li>`);
+    rows.push(`<li>${ico('alert')} <b>${_t('თქვენი წინა გამოქვეყნება')}</b> — ${_t('სხვამ იმავე წამს გამოაქვეყნა და Drive-ზე თქვენი ცვლილებები დაიფარა. ისინი აღდგა და ხელახლა შეერწყა — გამოაქვეყნეთ, რომ სხვებმაც ნახონ')}</li>`);
   }
   for (const c of report.conflicts) {
-    const who = c.resolution === 'local' ? 'თქვენი' : 'სხვისი';
-    rows.push(`<li>${ico('bolt')} <b>${esc(c.label)}</b> — ორივემ შეცვალა (თქვენ: ${esc(c.local)}, სხვამ: ${esc(c.remote)}); დარჩა ${who}, უფრო ახალი ვერსია</li>`);
+    const vars = { local: esc(c.local), remote: esc(c.remote) };
+    const what = c.resolution === 'local'
+      ? _t('ორივემ შეცვალა (თქვენ: {local}, სხვამ: {remote}); დარჩა თქვენი, უფრო ახალი ვერსია', vars)
+      : _t('ორივემ შეცვალა (თქვენ: {local}, სხვამ: {remote}); დარჩა სხვისი, უფრო ახალი ვერსია', vars);
+    rows.push(`<li>${ico('bolt')} <b>${esc(c.label)}</b> — ${what}</li>`);
   }
-  for (const a of report.autoReturned) rows.push(`<li>${ico('return')} <b>${esc(a.label)}</b> — უბანი პარალელურად სხვაზეც გაიცა; ეს გაცემა ავტომატურად დაბრუნებულია</li>`);
+  for (const a of report.autoReturned) rows.push(`<li>${ico('return')} <b>${esc(a.label)}</b> — ${_t('უბანი პარალელურად სხვაზეც გაიცა; ეს გაცემა ავტომატურად დაბრუნებულია')}</li>`);
   for (const d of report.dropped) rows.push(`<li>${ico('trash')} <b>${esc(d.label)}</b> — ${esc(d.reason)}</li>`);
-  for (const r of report.renamed) rows.push(`<li>${ico('hash')} <b>${esc(r.label)}</b> — ეს ნომერი სხვამაც დაამატა</li>`);
+  for (const r of report.renamed) rows.push(`<li>${ico('hash')} <b>${esc(r.label)}</b> — ${_t('ეს ნომერი სხვამაც დაამატა')}</li>`);
   openModal({
-    title: 'შერწყმის ანგარიში',
-    body: `<p class="hint">თქვენი და სხვების ცვლილებები ერთმანეთს შეერწყა. ეს ჩანაწერები ორივე მხარეს იყო შეცვლილი — გადაამოწმეთ:</p>
+    title: _t('შერწყმის ანგარიში'),
+    body: `<p class="hint">${_t('თქვენი და სხვების ცვლილებები ერთმანეთს შეერწყა. ეს ჩანაწერები ორივე მხარეს იყო შეცვლილი — გადაამოწმეთ:')}</p>
       <ul class="sync-report">${rows.join('')}</ul>
-      <div class="form-actions"><button class="btn primary" data-close>გასაგებია</button></div>`,
+      <div class="form-actions"><button class="btn primary" data-close>${_t('გასაგებია')}</button></div>`,
   });
 }
 
@@ -287,7 +292,7 @@ async function act(fn, successMsg) {
     await fn();
     await refresh();
     // საერთო ასლთან მიბმულ კრებაში ცვლილება ჯერ მხოლოდ აქ არის — შევახსენოთ
-    if (successMsg) toast(hasSync() && LocalStore.meta.dirty ? `${successMsg} · გამოაქვეყნეთ, რომ სხვებმაც ნახონ` : successMsg);
+    if (successMsg) toast(hasSync() && LocalStore.meta.dirty ? `${successMsg} · ${_t('გამოაქვეყნეთ, რომ სხვებმაც ნახონ')}` : successMsg);
     return true;
   } catch (e) {
     toast(e.message, 'error');
@@ -312,7 +317,7 @@ function openModal({ title, body, wide = false, onMount, onClose }) {
   if (map) map.closePopup();
   const root = $('#modal-root');
   root.innerHTML = `<div class="overlay"><div class="modal ${wide ? 'wide' : ''}" role="dialog" aria-modal="true">
-      <div class="modal-head"><h2>${esc(title)}</h2><button class="icon-btn" data-close aria-label="დახურვა">${ico('close')}</button></div>
+      <div class="modal-head"><h2>${esc(title)}</h2><button class="icon-btn" data-close aria-label="${_t('დახურვა')}">${ico('close')}</button></div>
       <div class="modal-body">${body}</div></div></div>`;
   modalOnClose = onClose || null;
   const overlay = $('.overlay', root);
@@ -335,7 +340,7 @@ function closeModal(byUser = true) {
   if (cb) cb();
 }
 
-function confirmDialog(text, { okLabel = 'დიახ', danger = false } = {}) {
+function confirmDialog(text, { okLabel = _t('დიახ'), danger = false } = {}) {
   return new Promise((resolve) => {
     let done = false;
     const finish = (v) => {
@@ -345,8 +350,8 @@ function confirmDialog(text, { okLabel = 'დიახ', danger = false } = {}) 
     };
     const ctx = detailCtx;
     const m = openModal({
-      title: 'დადასტურება',
-      body: `<p>${esc(text)}</p><div class="form-actions"><button class="btn" id="cfNo">გაუქმება</button><button class="btn ${danger ? 'danger' : 'primary'}" id="cfYes">${esc(okLabel)}</button></div>`,
+      title: _t('დადასტურება'),
+      body: `<p>${esc(text)}</p><div class="form-actions"><button class="btn" id="cfNo">${_t('გაუქმება')}</button><button class="btn ${danger ? 'danger' : 'primary'}" id="cfYes">${esc(okLabel)}</button></div>`,
       onClose: () => finish(false),
     });
     detailCtx = ctx;
@@ -378,14 +383,14 @@ function openLightbox(src, caption = '') {
   el.innerHTML = `<div class="lb-bar">
       <span class="lb-caption">${esc(caption)}</span>
       <span class="lb-tools">
-        <button class="lb-btn" data-lb="out" aria-label="დაშორება">${ico('zoom-out')}</button>
-        <button class="lb-btn lb-level" data-lb="reset" title="საწყისი ზომა">100%</button>
-        <button class="lb-btn" data-lb="in" aria-label="დაახლოება">${ico('zoom-in')}</button>
-        <button class="lb-btn" data-lb="close" aria-label="დახურვა">${ico('close')}</button>
+        <button class="lb-btn" data-lb="out" aria-label="${_t('დაშორება')}">${ico('zoom-out')}</button>
+        <button class="lb-btn lb-level" data-lb="reset" title="${_t('საწყისი ზომა')}">100%</button>
+        <button class="lb-btn" data-lb="in" aria-label="${_t('დაახლოება')}">${ico('zoom-in')}</button>
+        <button class="lb-btn" data-lb="close" aria-label="${_t('დახურვა')}">${ico('close')}</button>
       </span>
     </div>
     <img class="lb-img" src="${src}" alt="${esc(caption)}" draggable="false">
-    <div class="lb-hint">${touch ? 'შეეხეთ სურათს დასაახლოებლად · ორი თითით — მასშტაბი' : 'დააწკაპუნეთ სურათზე დასაახლოებლად · გადაათრიეთ გადასაადგილებლად · Esc — დახურვა'}</div>`;
+    <div class="lb-hint">${touch ? _t('შეეხეთ სურათს დასაახლოებლად · ორი თითით — მასშტაბი') : _t('დააწკაპუნეთ სურათზე დასაახლოებლად · გადაათრიეთ გადასაადგილებლად · Esc — დახურვა')}</div>`;
   document.body.appendChild(el);
 
   const img = $('.lb-img', el);
@@ -555,12 +560,12 @@ function sendMenu(t, cls = 'sm') {
   const intl = phoneIntl(c.memberPhone);
   const smsSep = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) ? '&' : '?'; // iOS: sms:…&body=
   return `<details class="send-menu">
-      <summary class="btn ${cls}" title="შეხსენების გაგზავნა — ${esc(c.memberName)}, ${esc(c.memberPhone)}">${ico('message')}გაგზავნა</summary>
+      <summary class="btn ${cls}" title="${_t('შეხსენების გაგზავნა — {name}, {phone}', { name: esc(c.memberName), phone: esc(c.memberPhone) })}">${ico('message')}${_t('გაგზავნა')}</summary>
       <div class="send-menu__list" role="menu">
         <a role="menuitem" href="https://wa.me/${intl}?text=${text}" target="_blank" rel="noopener">${ico('message')}WhatsApp</a>
         <a role="menuitem" href="#" data-action="send-viber" data-id="${t.id}">${ico('message')}Viber</a>
         <a role="menuitem" href="sms:${esc(c.memberPhone)}${smsSep}body=${text}">${ico('message')}SMS</a>
-        <a role="menuitem" href="#" data-action="copy-text" data-id="${t.id}">${ico('copy')}ტექსტის კოპირება</a>
+        <a role="menuitem" href="#" data-action="copy-text" data-id="${t.id}">${ico('copy')}${_t('ტექსტის კოპირება')}</a>
       </div>
     </details>`;
 }
@@ -572,7 +577,7 @@ async function sendViber(territoryId) {
   const text = reminderText(t);
   try {
     await navigator.clipboard.writeText(text);
-    toast('ტექსტი დაკოპირდა — თუ Viber-ში თვითონ არ ჩაჯდა, ჩასვით');
+    toast(_t('ტექსტი დაკოპირდა — თუ Viber-ში თვითონ არ ჩაჯდა, ჩასვით'));
   } catch (e) {
     /* კოპირება ვერ მოხერხდა — draft-ით მაინც ვცდით */
   }
@@ -585,9 +590,9 @@ async function copyReminder(territoryId) {
   const text = reminderText(t);
   try {
     await navigator.clipboard.writeText(text);
-    toast('შეხსენების ტექსტი დაკოპირდა');
+    toast(_t('შეხსენების ტექსტი დაკოპირდა'));
   } catch (e) {
-    window.prompt('დააკოპირეთ ტექსტი:', text);
+    window.prompt(_t('დააკოპირეთ ტექსტი:'), text);
   }
 }
 
@@ -684,6 +689,26 @@ function needsWelcome() {
   return !state.territories.length && !state.members.length;
 }
 
+/** საწყის ეკრანზე, შესვლამდე: რა არის პროგრამა, სად ინახება მონაცემები, ბმულები about.html-ზე. */
+function welcomeInfo() {
+  const fact = (icon, title, text) => `<li>${ico(icon)}<span><b>${title}</b> — ${text}</span></li>`;
+  return `<section class="welcome__info" aria-labelledby="wcInfoTitle">
+      <h2 id="wcInfoTitle" class="welcome__h2">${_t('რა არის ეს პროგრამა?')}</h2>
+      <ul class="welcome__facts">
+        ${fact('check-circle', _t('უფასო და არაოფიციალური'), _t('შექმნა მოხალისემ უბნების აღრიცხვის გასამარტივებლად; jw.org-თან დაკავშირებული არ არის.'))}
+        ${fact('cloud', _t('მონაცემები კრებისაა'), _t('ინახება კრების მფლობელის Google Drive-ზე და თქვენს მოწყობილობაზე — არა ჩვენს სერვერზე. ავტორი მათ ვერ ხედავს.'))}
+        ${fact('lock', _t('Drive-ზე მხოლოდ საკუთარ ფაილებს ხედავს'), _t('პროგრამა თქვენს სხვა ფაილებს ვერ კითხულობს; წვდომის მოხსნა ნებისმიერ დროს შეგიძლიათ.'))}
+        ${fact('users', _t('მხოლოდ მოწვეულები'), _t('კრების მონაცემებს ხედავენ ის ძმები, ვინც მფლობელმა მოიწვია — რედაქტორად ან მხოლოდ სანახავად.'))}
+      </ul>
+      <nav class="welcome__links" aria-label="${_t('პროექტის შესახებ')}">
+        <a class="btn" href="about.html">${ico('info')}${_t('პროგრამის შესახებ')}</a>
+        <a class="btn" href="about.html#data">${ico('doc')}${_t('რა ინფორმაცია ინახება')}</a>
+        <a class="btn" href="about.html#privacy">${ico('lock')}${_t('კონფიდენციალურობა')}</a>
+        <a class="btn" href="about.html#faq">${ico('list')}${_t('ხშირი კითხვები')}</a>
+      </nav>
+    </section>`;
+}
+
 function renderWelcome() {
   const el = $('#welcome');
   if (!el) return;
@@ -691,62 +716,66 @@ function renderWelcome() {
   document.body.classList.toggle('welcome-mode', show);
   el.hidden = !show;
   if (!show) return;
-  const brand = `<div class="welcome__brand">${ico('map')}</div><h1 class="welcome__title">უბნების მენეჯერი</h1>`;
+  const brand = `<div class="welcome__brand">${ico('map')}</div><h1 class="welcome__title">${_t('უბნების მენეჯერი')}</h1>`;
   const who = () =>
-    `<p class="welcome__who">შესული ხართ როგორც <b>${esc(Drive.state.email || '')}</b> · <button class="link-btn" id="wcSwitch">სხვა ანგარიში</button></p>`;
+    `<p class="welcome__who">${_t('შესული ხართ როგორც {email}', { email: `<b>${esc(Drive.state.email || '')}</b>` })} · <button class="link-btn" id="wcSwitch">${_t('სხვა ანგარიში')}</button></p>`;
   let body;
   if (welcome.busy) {
     body = `${brand}<p class="welcome__lead"><span class="spinner"></span>${esc(welcome.busy)}</p>`;
   } else if (!Drive.signedIn()) {
     const inv = pendingInvite();
     body = `${brand}
-      <p class="welcome__lead">${inv ? `თქვენ მოგიწვიეს კრებაში${inv.name ? ` <b>${esc(inv.name)}</b>` : ''}. შედით Google-ით იმ ანგარიშით, რომელზეც მოწვევა მოვიდა.` : 'კრების უბნები, წევრები და ბარათები ერთ ადგილას.'}</p>
-      <button class="btn primary lg" id="wcLogin">${ico('cloud')}შესვლა Google-ით</button>
-      <p class="welcome__note">კრების მონაცემები მფლობელის Google Drive-ზე ინახება. შედით იმ ანგარიშით, რომლითაც კრება შექმენით ან მოწვევა მიიღეთ.</p>
-      <p class="welcome__alt"><button class="link-btn" id="wcLocal">სცადეთ ანგარიშის გარეშე</button> — მონაცემები მხოლოდ ამ მოწყობილობაზე</p>`;
+      <p class="welcome__lead">${inv ? (inv.name ? _t('თქვენ მოგიწვიეს კრებაში {name}. შედით Google-ით იმ ანგარიშით, რომელზეც მოწვევა მოვიდა.', { name: `<b>${esc(inv.name)}</b>` }) : _t('თქვენ მოგიწვიეს კრებაში. შედით Google-ით იმ ანგარიშით, რომელზეც მოწვევა მოვიდა.')) : _t('კრების უბნები, წევრები და ბარათები ერთ ადგილას.')}</p>
+      <button class="btn btn-google lg" id="wcLogin">${googleG()}${_t('შესვლა Google-ით')}</button>
+      <p class="welcome__note">${_t('კრების მონაცემები მფლობელის Google Drive-ზე ინახება. შედით იმ ანგარიშით, რომლითაც კრება შექმენით ან მოწვევა მიიღეთ.')}</p>
+      <p class="welcome__alt"><button class="link-btn" id="wcLocal">${_t('სცადეთ ანგარიშის გარეშე')}</button> — ${_t('მონაცემები მხოლოდ ამ მოწყობილობაზე')}</p>
+      ${welcomeInfo()}`;
   } else if (pendingInvite()) {
     const inv = pendingInvite();
     body = `${brand}
       <section class="welcome__card welcome__invite">
-        <h2>${ico('mail')}მოწვევა კრებაში${inv.name ? `: ${esc(inv.name)}` : ''}</h2>
-        <p>გაიხსნება Google-ის ფანჯარა კრების საქაღალდით და ორი ფაილით. <b>მონიშნეთ სამივე</b> და დააჭირეთ „Select“ — პროგრამა კრების მონაცემებს ჩამოიტანს.</p>
-        <button class="btn primary lg" id="wcAccept">${ico('check')}მოწვევის მიღება</button>
-        <button class="link-btn" id="wcIgnore">ეს მოწვევა არ მინდა</button>
+        <h2>${ico('mail')}${_t('მოწვევა კრებაში')}${inv.name ? `: ${esc(inv.name)}` : ''}</h2>
+        <p>${_t('გაიხსნება Google-ის ფანჯარა კრების საქაღალდით და ორი ფაილით. <b>მონიშნეთ სამივე</b> და დააჭირეთ „Select“ — პროგრამა კრების მონაცემებს ჩამოიტანს.')}</p>
+        <button class="btn primary lg" id="wcAccept">${ico('check')}${_t('მოწვევის მიღება')}</button>
+        <button class="link-btn" id="wcIgnore">${_t('ეს მოწვევა არ მინდა')}</button>
       </section>
       ${who()}`;
   } else if (welcome.list === null) {
-    body = `${brand}<p class="welcome__lead"><span class="spinner"></span>ვეძებთ თქვენს კრებებს…</p>${who()}`;
+    body = `${brand}<p class="welcome__lead"><span class="spinner"></span>${_t('ვეძებთ თქვენს კრებებს…')}</p>${who()}`;
   } else {
     const list = welcome.list.length
-      ? `<h2 class="welcome__h2">თქვენი კრებები</h2>
+      ? `<h2 class="welcome__h2">${_t('თქვენი კრებები')}</h2>
         <ul class="link-block welcome__list">${welcome.list
           .map(
             (f) => `<li class="link-block__item"><div class="link-block__main"><b>${esc(f.name)}</b>
               <div class="link-block__meta">${esc((f.owners || []).map((o) => o.emailAddress).join(', '))}</div></div>
-              <div class="link-block__side"><button class="btn primary" data-wc-open="${esc(f.id)}">გახსნა</button></div></li>`
+              <div class="link-block__side"><button class="btn primary" data-wc-open="${esc(f.id)}">${_t('გახსნა')}</button></div></li>`
           )
           .join('')}</ul>
-        <h2 class="welcome__h2">ან</h2>`
-      : `<p class="welcome__lead">ამ ანგარიშით კრება ჯერ არ მოიძებნა. რას აპირებთ?</p>`;
+        <h2 class="welcome__h2">${_t('ან')}</h2>`
+      : `<p class="welcome__lead">${_t('ამ ანგარიშით კრება ჯერ არ მოიძებნა. რას აპირებთ?')}</p>`;
     body = `${brand}${list}
       <div class="welcome__cards">
         <section class="welcome__card">
-          <h2>${ico('mail')}მოწვევა მივიღე</h2>
-          <p>კრების მფლობელმა Google Drive-ით გაგიზიარათ საქაღალდე „უბნები — …“. აირჩიეთ ის და პროგრამა კრების მონაცემებს ჩამოიტანს.</p>
-          <button class="btn primary" id="wcJoin">${ico('folder')}საქაღალდის არჩევა</button>
+          <h2>${ico('mail')}${_t('მოწვევა მივიღე')}</h2>
+          <p>${_t('კრების მფლობელმა Google Drive-ით გაგიზიარათ საქაღალდე „უბნები — …“. აირჩიეთ ის და პროგრამა კრების მონაცემებს ჩამოიტანს.')}</p>
+          <button class="btn primary" id="wcJoin">${ico('folder')}${_t('საქაღალდის არჩევა')}</button>
         </section>
         <section class="welcome__card">
-          <h2>${ico('plus')}ახალი კრების შექმნა</h2>
-          <p>კრებისთვის სისტემას პირველად აწყობთ. საქაღალდე თქვენს Google Drive-ში შეიქმნება, მერე სხვებს მოიწვევთ.</p>
+          <h2>${ico('plus')}${_t('ახალი კრების შექმნა')}</h2>
+          <p>${_t('კრებისთვის სისტემას პირველად აწყობთ. საქაღალდე თქვენს Google Drive-ში შეიქმნება, მერე სხვებს მოიწვევთ.')}</p>
           <form id="wcCreate" class="form">
-            <label>კრების დასახელება<input name="name" required placeholder="მაგ. ზუგდიდი სამხრეთი"></label>
-            <button class="btn primary" type="submit">შექმნა</button>
+            <label>${_t('კრების დასახელება')}<input name="name" required placeholder="${_t('მაგ. ზუგდიდი სამხრეთი')}"></label>
+            <button class="btn primary" type="submit">${_t('შექმნა')}</button>
           </form>
         </section>
       </div>
       ${who()}`;
   }
-  el.innerHTML = `<div class="welcome__inner">${body}</div>`;
+  // შეუსვლელს სრული ბლოკი უკვე აქვს (welcomeInfo); დანარჩენ ნაბიჯებზე — მოკლე ბმულები
+  const about = !welcome.busy && !Drive.signedIn() ? '' : `<p class="welcome__about"><a href="about.html">${_t('პროგრამის შესახებ')}</a> · <a href="about.html#data">${_t('რა ინფორმაცია ინახება')}</a> · <a href="about.html#privacy">${_t('კონფიდენციალურობა')}</a></p>`;
+  const langPick = `<p class="welcome__lang" style="margin-top:16px;text-align:center">${ico('globe')} <label>${_t('ენა')} ${I18N.langSelect('wcLang')}</label></p>`;
+  el.innerHTML = `<div class="welcome__inner">${body}${about}${langPick}</div>`;
   bindWelcome(el);
   if (Drive.signedIn() && welcome.list === null && !welcome.busy && !pendingInvite()) loadWelcomeList();
 }
@@ -772,7 +801,7 @@ async function loadWelcomeList() {
   try {
     list = await Drive.listMine();
   } catch (e) {
-    toast(`კრებების სია ვერ ჩამოვიდა: ${e.message}`, 'error');
+    toast(_t('კრებების სია ვერ ჩამოვიდა: {error}', { error: e.message }), 'error');
   }
   welcome.loading = false;
   welcome.list = list;
@@ -782,7 +811,7 @@ async function loadWelcomeList() {
 }
 
 function openWelcomeCongregation(f) {
-  return welcomeStep(`${f.name} — ჩამოდის მონაცემები…`, async () => {
+  return welcomeStep(_t('{name} — ჩამოდის მონაცემები…', { name: f.name }), async () => {
     await Drive.connect(f.id);
     if (Drive.filesMissing()) await Drive.pickFiles();
     Sync.configure(Drive.remote);
@@ -796,6 +825,7 @@ function bindWelcome(el) {
     const x = $(sel, el);
     if (x) x.addEventListener(ev, fn);
   };
+  I18N.bindLangSelect($('#wcLang', el));
   on('#wcLogin', 'click', async (e) => {
     e.currentTarget.disabled = true;
     try {
@@ -813,7 +843,7 @@ function bindWelcome(el) {
     } catch (e) {
       /* ignore */
     }
-    toast('მონაცემები ამ მოწყობილობაზე ინახება. Drive-ზე გადატანა: პარამეტრები → „კრება Google Drive-ზე“');
+    toast(_t('მონაცემები ამ მოწყობილობაზე ინახება. Drive-ზე გადატანა: პარამეტრები → „კრება Google Drive-ზე“'));
     render();
     renderSync();
   });
@@ -829,12 +859,12 @@ function bindWelcome(el) {
   );
   on('#wcAccept', 'click', () => {
     const inv = pendingInvite();
-    welcomeStep('კრებას ვუერთდებით…', async () => {
+    welcomeStep(_t('კრებას ვუერთდებით…'), async () => {
       const folder = await Drive.joinByLink(inv.id, inv.files);
       if (!folder) return;
       clearInvite();
       Sync.configure(Drive.remote);
-      welcome.busy = `${folder.name} — ჩამოდის მონაცემები…`;
+      welcome.busy = _t('{name} — ჩამოდის მონაცემები…', { name: folder.name });
       renderWelcome();
       await runSync('pull');
       view = 'dashboard';
@@ -846,11 +876,11 @@ function bindWelcome(el) {
     renderWelcome();
   });
   on('#wcJoin', 'click', () =>
-    welcomeStep('კრებას ვუერთდებით…', async () => {
+    welcomeStep(_t('კრებას ვუერთდებით…'), async () => {
       const folder = await Drive.joinByPicker();
       if (!folder) return;
       Sync.configure(Drive.remote);
-      welcome.busy = `${folder.name} — ჩამოდის მონაცემები…`;
+      welcome.busy = _t('{name} — ჩამოდის მონაცემები…', { name: folder.name });
       renderWelcome();
       await runSync('pull');
       view = 'dashboard';
@@ -860,7 +890,7 @@ function bindWelcome(el) {
     e.preventDefault();
     const name = e.target.name.value.trim();
     if (!name) return;
-    welcomeStep(`„${name}“ — კრება იქმნება Drive-ზე…`, async () => {
+    welcomeStep(_t('„{name}“ — კრება იქმნება Drive-ზე…', { name }), async () => {
       await Drive.createCongregation(name);
       await LocalStore.sync.setDirty(true);
       await api('PUT', '/api/settings', { congregationName: name });
@@ -875,10 +905,10 @@ function render() {
   document.body.classList.toggle('viewer', isViewer());
   applyCapStyle();
   const name = state.settings.congregationName;
-  $('#congName').textContent = name ? `${name} — უბნები` : 'უბნების მენეჯერი';
-  document.title = name ? `${name} — უბნების მენეჯერი` : 'უბნების მენეჯერი';
+  $('#congName').textContent = name ? `${name} — ${_t('უბნები')}` : _t('უბნების მენეჯერი');
+  document.title = name ? `${name} — ${_t('უბნების მენეჯერი')}` : _t('უბნების მენეჯერი');
   const foot = $('#footerText');
-  if (foot) foot.textContent = `უბნების მენეჯერი${name ? ' · ' + name : ''}${window.UBNEBI_VERSION ? ' · ' + window.UBNEBI_VERSION : ''}`;
+  if (foot) foot.textContent = `${_t('უბნების მენეჯერი')}${name ? ' · ' + name : ''}${window.UBNEBI_VERSION ? ' · ' + window.UBNEBI_VERSION : ''}`;
   const overdue = state.territories.filter((t) => t.status === 'overdue').length;
   const badge = $('#badgeOverdue');
   badge.hidden = !overdue;
@@ -941,45 +971,45 @@ function renderDashboard() {
   const start =
     !T.length && !isViewer() && (canT || canM)
       ? `<section class="home-section start-hint">
-      ${homeHead('დაიწყეთ კრების შევსებით', 'sparkles')}
+      ${homeHead(_t('დაიწყეთ კრების შევსებით'), 'sparkles')}
       <ul class="link-block">
-        ${canT ? `<li class="link-block__item"><div class="link-block__main"><b>უბნები</b><div class="link-block__meta">ნომერი, დასახელება, საზღვარი რუკაზე, სურათი</div></div>
-          <div class="link-block__side"><button class="btn primary sm" data-action="terr-add">${ico('plus')}უბნის დამატება</button><a class="btn sm" href="card.html?new=1">${ico('card')}ბარათის შედგენა</a></div></li>` : ''}
-        ${canM ? `<li class="link-block__item"><div class="link-block__main"><b>წევრები</b><div class="link-block__meta">ვისაც უბნებს გასცემთ; სია შეგიძლიათ Excel-იდან ჩასვათ</div></div>
-          <div class="link-block__side"><button class="btn sm" data-action="member-import">${ico('list')}სიის ჩასმა</button><button class="btn sm" data-action="member-add">${ico('plus')}წევრის დამატება</button></div></li>` : ''}
-        ${can('settings') ? `<li class="link-block__item"><div class="link-block__main"><b>ძველი ვერსიიდან</b><div class="link-block__meta">სერვერული ვერსიის <code>data</code> საქაღალდე ან JSON ასლი</div></div>
-          <div class="link-block__side"><button class="btn sm" data-action="goto-view" data-id="settings">${ico('upload')}გადმოტანა</button></div></li>` : ''}
+        ${canT ? `<li class="link-block__item"><div class="link-block__main"><b>${_t('უბნები')}</b><div class="link-block__meta">${_t('ნომერი, დასახელება, საზღვარი რუკაზე, სურათი')}</div></div>
+          <div class="link-block__side"><button class="btn primary sm" data-action="terr-add">${ico('plus')}${_t('უბნის დამატება')}</button><a class="btn sm" href="card.html?new=1">${ico('card')}${_t('ბარათის შედგენა')}</a></div></li>` : ''}
+        ${canM ? `<li class="link-block__item"><div class="link-block__main"><b>${_t('წევრები')}</b><div class="link-block__meta">${_t('ვისაც უბნებს გასცემთ; სია შეგიძლიათ Excel-იდან ჩასვათ')}</div></div>
+          <div class="link-block__side"><button class="btn sm" data-action="member-import">${ico('list')}${_t('სიის ჩასმა')}</button><button class="btn sm" data-action="member-add">${ico('plus')}${_t('წევრის დამატება')}</button></div></li>` : ''}
+        ${can('settings') ? `<li class="link-block__item"><div class="link-block__main"><b>${_t('ძველი ვერსიიდან')}</b><div class="link-block__meta">${_t('სერვერული ვერსიის <code>data</code> საქაღალდე ან JSON ასლი')}</div></div>
+          <div class="link-block__side"><button class="btn sm" data-action="goto-view" data-id="settings">${ico('upload')}${_t('გადმოტანა')}</button></div></li>` : ''}
       </ul>
     </section>`
       : '';
   $('#view-dashboard').innerHTML = `
     ${pageHead(
-      'დაფა',
-      `${congName ? esc(congName) + ' · ' : ''}${T.length} უბანი · ${activeMembers} აქტიური წევრი`,
-      `<button class="btn" data-action="quick-assign">${ico('hand-out')}გაცემა</button>
-       <button class="btn primary" data-action="quick-return">${ico('return')}დაბრუნება</button>`
+      _t('დაფა'),
+      `${congName ? esc(congName) + ' · ' : ''}${_t('{n} უბანი', { n: T.length })} · ${_t('{n} აქტიური წევრი', { n: activeMembers })}`,
+      `<button class="btn" data-action="quick-assign">${ico('hand-out')}${_t('გაცემა')}</button>
+       <button class="btn primary" data-action="quick-return">${ico('return')}${_t('დაბრუნება')}</button>`
     )}
     <div class="stats">
-      ${stat('სულ უბანი', T.length, '', 'all')}
-      ${stat('გასაცემი', count('available'), 'available', 'available')}
-      ${stat('გაცემული', T.filter(isAssigned).length, 'assigned', 'assigned')}
-      ${stat('ვადა ახლოვდება', count('dueSoon'), 'dueSoon', 'assigned')}
-      ${stat('ვადაგადაცილებული', count('overdue'), 'overdue', 'overdue')}
-      <div class="stat" data-action="goto-members"><div class="stat-value">${activeMembers}</div><div class="stat-label">აქტიური წევრი</div></div>
+      ${stat(_t('სულ უბანი'), T.length, '', 'all')}
+      ${stat(_t('გასაცემი'), count('available'), 'available', 'available')}
+      ${stat(_t('გაცემული'), T.filter(isAssigned).length, 'assigned', 'assigned')}
+      ${stat(_t('ვადა ახლოვდება'), count('dueSoon'), 'dueSoon', 'assigned')}
+      ${stat(_t('ვადაგადაცილებული'), count('overdue'), 'overdue', 'overdue')}
+      <div class="stat" data-action="goto-members"><div class="stat-value">${activeMembers}</div><div class="stat-label">${_t('აქტიური წევრი')}</div></div>
     </div>
     ${start}
     ${start ? '' : `<section class="home-section">
-      ${homeHead('შეხსენებები', 'bell')}
+      ${homeHead(_t('შეხსენებები'), 'bell')}
       ${
         overdue.length + soon.length === 0
-          ? `<div class="notification notification--success">${ico('check-circle')}<div class="notification__body">ყველაფერი რიგზეა — ვადაგადაცილებული ან ვადამოახლოებული უბანი არ არის.</div></div>`
+          ? `<div class="notification notification--success">${ico('check-circle')}<div class="notification__body">${_t('ყველაფერი რიგზეა — ვადაგადაცილებული ან ვადამოახლოებული უბანი არ არის.')}</div></div>`
           : ''
       }
-      ${overdue.length ? `${homeSub('ვადაგადაცილებული', overdue.length, 'overdue', 'უნდა დაბრუნდეს')}${reminderList(overdue)}` : ''}
-      ${soon.length ? `${homeSub('ვადა ახლოვდება', soon.length, 'dueSoon', 'შეახსენე წინასწარ')}${reminderList(soon)}` : ''}
+      ${overdue.length ? `${homeSub(_t('ვადაგადაცილებული'), overdue.length, 'overdue', _t('უნდა დაბრუნდეს'))}${reminderList(overdue)}` : ''}
+      ${soon.length ? `${homeSub(_t('ვადა ახლოვდება'), soon.length, 'dueSoon', _t('შეახსენე წინასწარ'))}${reminderList(soon)}` : ''}
     </section>
     <section class="home-section">
-      ${homeHead('ყველაზე დიდხანს გაუცემელი უბნები', 'clock')}
+      ${homeHead(_t('ყველაზე დიდხანს გაუცემელი უბნები'), 'clock')}
       ${
         idle.length
           ? `<ul class="link-block">${idle
@@ -988,14 +1018,14 @@ function renderDashboard() {
                 <div class="link-block__main">
                   <a class="link-block__title" href="#" data-action="terr-show" data-id="${t.id}">${esc(terrTitle(t))}</a>
                   <div class="link-block__meta">${
-                    t.lastReturnedAt ? `ბოლოს დაბრუნდა ${fmtDate(t.lastReturnedAt)}${t.lastMemberName ? ' · ' + esc(t.lastMemberName) : ''}` : 'ჯერ არასდროს გაცემულა'
+                    t.lastReturnedAt ? `${_t('ბოლოს დაბრუნდა {date}', { date: fmtDate(t.lastReturnedAt) })}${t.lastMemberName ? ' · ' + esc(t.lastMemberName) : ''}` : _t('ჯერ არასდროს გაცემულა')
                   }</div>
                 </div>
-                <div class="link-block__side"><button class="btn sm primary" data-action="assign" data-id="${t.id}">${ico('hand-out')}გაცემა</button></div>
+                <div class="link-block__side"><button class="btn sm primary" data-action="assign" data-id="${t.id}">${ico('hand-out')}${_t('გაცემა')}</button></div>
               </li>`
               )
               .join('')}</ul>`
-          : '<p class="empty">გასაცემი უბანი არ არის</p>'
+          : `<p class="empty">${_t('გასაცემი უბანი არ არის')}</p>`
       }
     </section>`}`;
 }
@@ -1019,16 +1049,16 @@ function reminderList(list) {
             ${c.memberPhone ? `<span class="line">${ico('phone')}<a class="nowrap" href="tel:${esc(c.memberPhone)}">${esc(c.memberPhone)}</a></span>` : ''}
           </div>
           <div class="link-block__meta">
-            <span>გაცემა ${fmtDate(c.assignedAt)}</span><span>ვადა ${fmtDate(c.dueAt)}</span>
-            <span>${c.remindedAt ? `შეხსენება ${fmtDate(c.remindedAt)}` : 'შეხსენება არ გაგზავნილა'}</span>
+            <span>${_t('გაცემა {date}', { date: fmtDate(c.assignedAt) })}</span><span>${_t('ვადა {date}', { date: fmtDate(c.dueAt) })}</span>
+            <span>${c.remindedAt ? _t('შეხსენება {date}', { date: fmtDate(c.remindedAt) }) : _t('შეხსენება არ გაგზავნილა')}</span>
           </div>
         </div>
         <div class="link-block__side">
           <span class="status-pill ${t.status}">${daysLeftText(c.daysLeft)}</span>
           <span class="tool-group actions">
-            ${c.memberPhone ? sendMenu(t) : `<button class="btn sm" data-action="copy-text" data-id="${t.id}" title="შეხსენების ტექსტის კოპირება">${ico('copy', '', 'ტექსტის კოპირება')}</button>`}
-            <button class="btn sm" data-action="reminded" data-id="${c.id}" title="შეხსენება გაგზავნილად მონიშვნა">${ico('check', '', 'შეხსენებულია')}</button>
-            <button class="btn sm primary" data-action="return" data-id="${c.id}" title="უბნის დაბრუნება">${ico('return')}დაბრუნება</button>
+            ${c.memberPhone ? sendMenu(t) : `<button class="btn sm" data-action="copy-text" data-id="${t.id}" title="${_t('შეხსენების ტექსტის კოპირება')}">${ico('copy', '', _t('ტექსტის კოპირება'))}</button>`}
+            <button class="btn sm" data-action="reminded" data-id="${c.id}" title="${_t('შეხსენება გაგზავნილად მონიშვნა')}">${ico('check', '', _t('შეხსენებულია'))}</button>
+            <button class="btn sm primary" data-action="return" data-id="${c.id}" title="${_t('უბნის დაბრუნება')}">${ico('return')}${_t('დაბრუნება')}</button>
           </span>
         </div>
       </li>`;
@@ -1040,17 +1070,17 @@ function reminderList(list) {
 function renderTerritories() {
   $('#view-territories').innerHTML = `
     ${pageHead(
-      'უბნები',
-      `${state.territories.length} უბანი`,
-      `<a class="btn" href="print.html" title="ბარათების დახატვა A4-ზე ორ-ორად და ბეჭდვა/PDF; პაკეტური გენერაცია">${ico('print')}ბარათები</a>
-       <a class="btn" href="card.html?new=1" title="ბარათის შედგენა უბნის გარეშე — უბანი ბარათიდან შეიქმნება">${ico('card')}ახალი ბარათი</a>
-       <button class="btn primary" data-action="terr-add">${ico('plus')}უბნის დამატება</button>`
+      _t('უბნები'),
+      _t('{n} უბანი', { n: state.territories.length }),
+      `<a class="btn" href="print.html" title="${_t('ბარათების დახატვა A4-ზე ორ-ორად და ბეჭდვა/PDF; პაკეტური გენერაცია')}">${ico('print')}${_t('ბარათები')}</a>
+       <a class="btn" href="card.html?new=1" title="${_t('ბარათის შედგენა უბნის გარეშე — უბანი ბარათიდან შეიქმნება')}">${ico('card')}${_t('ახალი ბარათი')}</a>
+       <button class="btn primary" data-action="terr-add">${ico('plus')}${_t('უბნის დამატება')}</button>`
     )}
     <div class="toolbar">
-      <label class="search"><span class="sr-only">ძებნა</span>${ico('search')}<input type="search" id="terrSearch" placeholder="ძებნა: ნომერი, დასახელება, წევრი…" value="${esc(terrSearch)}"></label>
-      <span class="tool-group actions" role="group" aria-label="ხედის ჩვენება">
-        <button class="btn sm" id="terrViewGrid" aria-pressed="${terrView === 'grid'}" title="ბარათებად ჩვენება, სურათებით">${ico('grid', '', 'ბარათები')}</button>
-        <button class="btn sm" id="terrViewList" aria-pressed="${terrView === 'list'}" title="სიად ჩვენება, სურათების გარეშე">${ico('list', '', 'სია')}</button>
+      <label class="search"><span class="sr-only">${_t('ძებნა')}</span>${ico('search')}<input type="search" id="terrSearch" placeholder="${_t('ძებნა: ნომერი, დასახელება, წევრი…')}" value="${esc(terrSearch)}"></label>
+      <span class="tool-group actions" role="group" aria-label="${_t('ხედის ჩვენება')}">
+        <button class="btn sm" id="terrViewGrid" aria-pressed="${terrView === 'grid'}" title="${_t('ბარათებად ჩვენება, სურათებით')}">${ico('grid', '', _t('ბარათები'))}</button>
+        <button class="btn sm" id="terrViewList" aria-pressed="${terrView === 'list'}" title="${_t('სიად ჩვენება, სურათების გარეშე')}">${ico('list', '', _t('სია'))}</button>
       </span>
     </div>
     <div class="subtabs" id="terrTabs"></div>
@@ -1073,10 +1103,10 @@ function renderTerrList() {
     all: T.length,
   };
   $('#terrTabs').innerHTML = [
-    ['available', 'გასაცემი'],
-    ['assigned', 'გაცემული'],
-    ['overdue', 'ვადაგადაცილებული'],
-    ['all', 'ყველა'],
+    ['available', _t('გასაცემი')],
+    ['assigned', _t('გაცემული')],
+    ['overdue', _t('ვადაგადაცილებული')],
+    ['all', _t('ყველა')],
   ]
     .map(
       ([k, l]) =>
@@ -1111,7 +1141,7 @@ function renderTerrList() {
       ? `<ul class="link-block">${list.map(terrRow).join('')}</ul>`
       : `<div class="grid">${list.map(terrCard).join('')}</div>`
     : `<p class="empty">${
-        T.length ? 'უბნები ვერ მოიძებნა' : 'ჯერ არცერთი უბანი არ არის დამატებული. დააჭირეთ „+ უბნის დამატება“.'
+        T.length ? _t('უბნები ვერ მოიძებნა') : _t('ჯერ არცერთი უბანი არ არის დამატებული. დააჭირეთ „+ უბნის დამატება“.')
       }</p>`;
 }
 
@@ -1131,10 +1161,10 @@ function terrRow(t) {
       <div class="link-block__meta ${c ? 'link-block__meta--strong' : ''}">
         ${
           c
-            ? `<span class="line">${ico('user')}${esc(c.memberName)}</span><span>ვადა: ${fmtDate(c.dueAt)} · ${daysLeftText(c.daysLeft)}</span>`
-            : `<span>${t.lastReturnedAt ? `ბოლოს დაბრუნდა: ${fmtDate(t.lastReturnedAt)}` : 'ჯერ არ გაცემულა'}</span>`
+            ? `<span class="line">${ico('user')}${esc(c.memberName)}</span><span>${_t('ვადა: {date}', { date: fmtDate(c.dueAt) })} · ${daysLeftText(c.daysLeft)}</span>`
+            : `<span>${t.lastReturnedAt ? _t('ბოლოს დაბრუნდა: {date}', { date: fmtDate(t.lastReturnedAt) }) : _t('ჯერ არ გაცემულა')}</span>`
         }
-        ${t.geometry ? '' : `<span class="line">${ico('alert')}რუკაზე საზღვარი არ არის</span>`}
+        ${t.geometry ? '' : `<span class="line">${ico('alert')}${_t('რუკაზე საზღვარი არ არის')}</span>`}
       </div>
     </div>
     <div class="link-block__side">
@@ -1142,11 +1172,11 @@ function terrRow(t) {
       <span class="tool-group actions">
         ${
           c
-            ? `<button class="btn sm primary" data-action="return" data-id="${c.id}">${ico('return')}დაბრუნება</button>`
-            : `<button class="btn sm primary" data-action="assign" data-id="${t.id}">${ico('hand-out')}გაცემა</button>`
+            ? `<button class="btn sm primary" data-action="return" data-id="${c.id}">${ico('return')}${_t('დაბრუნება')}</button>`
+            : `<button class="btn sm primary" data-action="assign" data-id="${t.id}">${ico('hand-out')}${_t('გაცემა')}</button>`
         }
-        <button class="btn sm" data-action="terr-show" data-id="${t.id}">დეტალები</button>
-        <button class="btn sm" data-action="terr-map" data-id="${t.id}" title="რუკაზე ნახვა">${ico('map', '', 'რუკაზე')}</button>
+        <button class="btn sm" data-action="terr-show" data-id="${t.id}">${_t('დეტალები')}</button>
+        <button class="btn sm" data-action="terr-map" data-id="${t.id}" title="${_t('რუკაზე ნახვა')}">${ico('map', '', _t('რუკაზე'))}</button>
       </span>
     </div>
   </li>`;
@@ -1163,18 +1193,18 @@ function terrCard(t) {
       <span class="status-pill ${t.status}">${STATUS[t.status].label}</span>
       ${
         c
-          ? `<div class="small line">${ico('user')}${esc(c.memberName)}</div><div class="small c-${t.status}">ვადა: ${fmtDate(c.dueAt)} · ${daysLeftText(c.daysLeft)}</div>`
-          : `<div class="small muted">${t.lastReturnedAt ? `ბოლოს დაბრუნდა: ${fmtDate(t.lastReturnedAt)}` : 'ჯერ არ გაცემულა'}</div>`
+          ? `<div class="small line">${ico('user')}${esc(c.memberName)}</div><div class="small c-${t.status}">${_t('ვადა: {date}', { date: fmtDate(c.dueAt) })} · ${daysLeftText(c.daysLeft)}</div>`
+          : `<div class="small muted">${t.lastReturnedAt ? _t('ბოლოს დაბრუნდა: {date}', { date: fmtDate(t.lastReturnedAt) }) : _t('ჯერ არ გაცემულა')}</div>`
       }
-      ${t.geometry ? '' : `<div class="small muted line">${ico('alert')}რუკაზე საზღვარი არ არის</div>`}
+      ${t.geometry ? '' : `<div class="small muted line">${ico('alert')}${_t('რუკაზე საზღვარი არ არის')}</div>`}
       <div class="btn-row">
         ${
           c
-            ? `<button class="btn sm primary" data-action="return" data-id="${c.id}">${ico('return')}დაბრუნება</button>`
-            : `<button class="btn sm primary" data-action="assign" data-id="${t.id}">${ico('hand-out')}გაცემა</button>`
+            ? `<button class="btn sm primary" data-action="return" data-id="${c.id}">${ico('return')}${_t('დაბრუნება')}</button>`
+            : `<button class="btn sm primary" data-action="assign" data-id="${t.id}">${ico('hand-out')}${_t('გაცემა')}</button>`
         }
-        <button class="btn sm" data-action="terr-show" data-id="${t.id}">დეტალები</button>
-        <button class="btn sm" data-action="terr-map" data-id="${t.id}" title="რუკაზე ნახვა">${ico('map', '', 'რუკაზე')}</button>
+        <button class="btn sm" data-action="terr-show" data-id="${t.id}">${_t('დეტალები')}</button>
+        <button class="btn sm" data-action="terr-map" data-id="${t.id}" title="${_t('რუკაზე ნახვა')}">${ico('map', '', _t('რუკაზე'))}</button>
       </div>
     </div></div>`;
 }
@@ -1194,8 +1224,8 @@ function showTerritory(id) {
     <div class="detail">
       <div class="detail-media">${
         t.imageUrl
-          ? `<button type="button" class="media-zoom" data-action="img-zoom" data-id="${t.id}" title="დაახლოება"><img src="${t.imageUrl}" alt="უბნის სურათი"><span class="zoom-badge">${ico('zoom-in')}დაახლოება</span></button>`
-          : '<div class="no-image">სურათი არ არის ატვირთული</div>'
+          ? `<button type="button" class="media-zoom" data-action="img-zoom" data-id="${t.id}" title="${_t('დაახლოება')}"><img src="${t.imageUrl}" alt="${_t('უბნის სურათი')}"><span class="zoom-badge">${ico('zoom-in')}${_t('დაახლოება')}</span></button>`
+          : `<div class="no-image">${_t('სურათი არ არის ატვირთული')}</div>`
       }</div>
       <div class="detail-info">
         <span class="status-pill ${t.status}">${STATUS[t.status].label}</span>
@@ -1207,47 +1237,47 @@ function showTerritory(id) {
                 <div class="line">${ico('user')}<b><a href="#" data-action="member-show" data-id="${c.memberId}">${esc(c.memberName)}</a></b>${
                   c.memberPhone ? ` · <a href="tel:${esc(c.memberPhone)}">${esc(c.memberPhone)}</a>` : ''
                 }</div>
-                <div>გაცემის თარიღი: ${fmtDate(c.assignedAt)}</div>
-                <div>დაბრუნების ვადა: ${fmtDate(c.dueAt)} · <b class="c-${t.status}">${daysLeftText(c.daysLeft)}</b></div>
-                ${c.remindedAt ? `<div class="muted small">ბოლო შეხსენება: ${fmtDate(c.remindedAt)}</div>` : ''}
+                <div>${_t('გაცემის თარიღი: {date}', { date: fmtDate(c.assignedAt) })}</div>
+                <div>${_t('დაბრუნების ვადა: {date}', { date: fmtDate(c.dueAt) })} · <b class="c-${t.status}">${daysLeftText(c.daysLeft)}</b></div>
+                ${c.remindedAt ? `<div class="muted small">${_t('ბოლო შეხსენება: {date}', { date: fmtDate(c.remindedAt) })}</div>` : ''}
               </div>`
             : `<p class="muted">${
-                t.lastReturnedAt ? `ბოლოს დაბრუნდა ${fmtDate(t.lastReturnedAt)} (${esc(t.lastMemberName)})` : 'ჯერ არასდროს გაცემულა'
+                t.lastReturnedAt ? `${_t('ბოლოს დაბრუნდა {date}', { date: fmtDate(t.lastReturnedAt) })} (${esc(t.lastMemberName)})` : _t('ჯერ არასდროს გაცემულა')
               }</p>`
         }
         <div class="btn-row">
           ${
             c
-              ? `<button class="btn primary" data-action="return" data-id="${c.id}">${ico('return')}დაბრუნება</button>${sendMenu(t, '')}`
-              : `<button class="btn primary" data-action="assign" data-id="${t.id}">${ico('hand-out')}გაცემა</button>`
+              ? `<button class="btn primary" data-action="return" data-id="${c.id}">${ico('return')}${_t('დაბრუნება')}</button>${sendMenu(t, '')}`
+              : `<button class="btn primary" data-action="assign" data-id="${t.id}">${ico('hand-out')}${_t('გაცემა')}</button>`
           }
           ${
             t.geometry
-              ? `<button class="btn" data-action="terr-map" data-id="${t.id}">${ico('map')}რუკაზე</button>
-                 <button class="btn" data-action="terr-geom" data-id="${t.id}">${ico('pen-tool')}საზღვრის რედაქტირება</button>`
-              : `<button class="btn" data-action="terr-geom" data-id="${t.id}">${ico('pen-tool')}საზღვრის დახაზვა</button>`
+              ? `<button class="btn" data-action="terr-map" data-id="${t.id}">${ico('map')}${_t('რუკაზე')}</button>
+                 <button class="btn" data-action="terr-geom" data-id="${t.id}">${ico('pen-tool')}${_t('საზღვრის რედაქტირება')}</button>`
+              : `<button class="btn" data-action="terr-geom" data-id="${t.id}">${ico('pen-tool')}${_t('საზღვრის დახაზვა')}</button>`
           }
-          <a class="btn" href="card.html?t=${t.id}" title="უბნის ბარათის რედაქტორი — ჩარჩო, ნახაზები, QR, ამობეჭდვა">${ico('card')}ბარათი${t.hasCard ? ico('check') : ''}</a>
-          <button class="btn" data-action="terr-edit" data-id="${t.id}">${ico('edit')}რედაქტირება</button>
-          <button class="btn danger" data-action="terr-delete" data-id="${t.id}">${ico('trash')}წაშლა</button>
+          <a class="btn" href="card.html?t=${t.id}" title="${_t('უბნის ბარათის რედაქტორი — ჩარჩო, ნახაზები, QR, ამობეჭდვა')}">${ico('card')}${_t('ბარათი')}${t.hasCard ? ico('check') : ''}</a>
+          <button class="btn" data-action="terr-edit" data-id="${t.id}">${ico('edit')}${_t('რედაქტირება')}</button>
+          <button class="btn danger" data-action="terr-delete" data-id="${t.id}">${ico('trash')}${_t('წაშლა')}</button>
         </div>
       </div>
     </div>
-    <h3>შენიშვნები და ხარვეზები რუკაზე</h3>
+    <h3>${_t('შენიშვნები და ხარვეზები რუკაზე')}</h3>
     ${terrNotesHtml(id)}
-    <h3>გაცემის ისტორია</h3>
+    <h3>${_t('გაცემის ისტორია')}</h3>
     ${
       history.length
-        ? `<div class="table-wrap"><table class="table"><thead><tr><th>წევრი</th><th>გაცემა</th><th>ვადა</th><th>დაბრუნება</th><th>შენიშვნა</th><th></th></tr></thead><tbody>${history
+        ? `<div class="table-wrap"><table class="table"><thead><tr><th>${_t('წევრი')}</th><th>${_t('გაცემა')}</th><th>${_t('ვადა')}</th><th>${_t('დაბრუნება')}</th><th>${_t('შენიშვნა')}</th><th></th></tr></thead><tbody>${history
             .map(
               (a) => `<tr>
               <td>${esc(a.memberName)}</td><td>${fmtDate(a.assignedAt)}</td><td>${fmtDate(a.dueAt)}</td>
-              <td>${a.returnedAt ? fmtDate(a.returnedAt) : '<span class="c-assigned">გაცემულია</span>'}</td>
+              <td>${a.returnedAt ? fmtDate(a.returnedAt) : `<span class="c-assigned">${_t('გაცემულია')}</span>`}</td>
               <td class="small">${esc(a.notes || '')}</td>
-              <td class="nowrap"><button class="icon-btn" data-action="asg-edit" data-id="${a.id}" title="რედაქტირება">${ico('edit', '', 'რედაქტირება')}</button><button class="icon-btn" data-action="asg-delete" data-id="${a.id}" title="ჩანაწერის წაშლა">${ico('trash', '', 'წაშლა')}</button></td></tr>`
+              <td class="nowrap"><button class="icon-btn" data-action="asg-edit" data-id="${a.id}" title="${_t('რედაქტირება')}">${ico('edit', '', _t('რედაქტირება'))}</button><button class="icon-btn" data-action="asg-delete" data-id="${a.id}" title="${_t('ჩანაწერის წაშლა')}">${ico('trash', '', _t('წაშლა'))}</button></td></tr>`
             )
             .join('')}</tbody></table></div>`
-        : '<p class="empty">ისტორია ცარიელია</p>'
+        : `<p class="empty">${_t('ისტორია ცარიელია')}</p>`
     }`,
   });
 }
@@ -1264,17 +1294,17 @@ function terrNotesHtml(id) {
           String(n.createdAt).slice(0, 10)
         )}</span></span>
         <span class="nowrap">
-          <button class="icon-btn" data-action="note-show" data-id="${n.id}" title="რუკაზე ჩვენება">${ico('map', '', 'რუკაზე ჩვენება')}</button>
-          <button class="icon-btn" data-action="note-edit" data-id="${n.id}" title="რედაქტირება">${ico('edit', '', 'რედაქტირება')}</button>
-          <button class="icon-btn" data-action="note-delete" data-id="${n.id}" title="წაშლა">${ico('trash', '', 'წაშლა')}</button>
+          <button class="icon-btn" data-action="note-show" data-id="${n.id}" title="${_t('რუკაზე ჩვენება')}">${ico('map', '', _t('რუკაზე ჩვენება'))}</button>
+          <button class="icon-btn" data-action="note-edit" data-id="${n.id}" title="${_t('რედაქტირება')}">${ico('edit', '', _t('რედაქტირება'))}</button>
+          <button class="icon-btn" data-action="note-delete" data-id="${n.id}" title="${_t('წაშლა')}">${ico('trash', '', _t('წაშლა'))}</button>
         </span>
       </li>`;
     })
     .join('');
-  return `${list.length ? `<ul class="note-list">${rows}</ul>` : '<p class="empty">ხარვეზები და შენიშვნები არ არის</p>'}
+  return `${list.length ? `<ul class="note-list">${rows}</ul>` : `<p class="empty">${_t('ხარვეზები და შენიშვნები არ არის')}</p>`}
     <div class="btn-row">
-      <button class="btn sm" data-action="note-add" data-id="issue">${ico('alert')}საზღვრის ხარვეზის მონიშვნა</button>
-      <button class="btn sm" data-action="note-add" data-id="info">${ico('info')}შენიშვნის დამატება</button>
+      <button class="btn sm" data-action="note-add" data-id="issue">${ico('alert')}${_t('საზღვრის ხარვეზის მონიშვნა')}</button>
+      <button class="btn sm" data-action="note-add" data-id="info">${ico('info')}${_t('შენიშვნის დამატება')}</button>
     </div>`;
 }
 
@@ -1282,21 +1312,21 @@ function territoryForm(t) {
   const isEdit = !!t;
   const ctx = detailCtx;
   openModal({
-    title: isEdit ? `უბნის რედაქტირება — ${terrTitle(t)}` : 'ახალი უბანი',
+    title: isEdit ? _t('უბნის რედაქტირება — {title}', { title: terrTitle(t) }) : _t('ახალი უბანი'),
     body: `<form id="terrForm" class="form">
       <div class="row2">
-        <label>ნომერი *<input name="number" required value="${esc(t ? t.number : '')}" placeholder="მაგ. 12"></label>
-        <label>დასახელება<input name="name" value="${esc(t ? t.name : '')}" placeholder="მაგ. ვაკე, ჭავჭავაძის გამზ."></label>
+        <label>${_t('ნომერი')} *<input name="number" required value="${esc(t ? t.number : '')}" placeholder="${_t('მაგ. 12')}"></label>
+        <label>${_t('დასახელება')}<input name="name" value="${esc(t ? t.name : '')}" placeholder="${_t('მაგ. ვაკე, ჭავჭავაძის გამზ.')}"></label>
       </div>
-      <label>აღწერა<textarea name="description" rows="3" placeholder="ქუჩები, საზღვრები, კორპუსები…">${esc(t ? t.description : '')}</textarea></label>
-      <label>შენიშვნა<textarea name="notes" rows="2">${esc(t ? t.notes : '')}</textarea></label>
-      <label>უბნის სურათი (რუკის ფოტო / სკანი)<input type="file" name="image" accept="image/*"></label>
+      <label>${_t('აღწერა')}<textarea name="description" rows="3" placeholder="${_t('ქუჩები, საზღვრები, კორპუსები…')}">${esc(t ? t.description : '')}</textarea></label>
+      <label>${_t('შენიშვნა')}<textarea name="notes" rows="2">${esc(t ? t.notes : '')}</textarea></label>
+      <label>${_t('უბნის სურათი (რუკის ფოტო / სკანი)')}<input type="file" name="image" accept="image/*"></label>
       <div class="img-preview" id="imgPreview">${
         t && t.imageUrl
-          ? `<img src="${t.imageUrl}" alt=""><label class="check"><input type="checkbox" name="removeImage" value="1"> სურათის წაშლა</label>`
+          ? `<img src="${t.imageUrl}" alt=""><label class="check"><input type="checkbox" name="removeImage" value="1"> ${_t('სურათის წაშლა')}</label>`
           : ''
       }</div>
-      <div class="form-actions"><button type="button" class="btn" data-close>გაუქმება</button><button type="submit" class="btn primary">შენახვა</button></div>
+      <div class="form-actions"><button type="button" class="btn" data-close>${_t('გაუქმება')}</button><button type="submit" class="btn primary">${_t('შენახვა')}</button></div>
     </form>`,
     onMount(el) {
       const form = $('#terrForm', el);
@@ -1311,7 +1341,7 @@ function territoryForm(t) {
           if (isEdit) await api('PUT', `/api/territories/${t.id}`, fd, true);
           else await api('POST', '/api/territories', fd, true);
           closeModal(false);
-        }, 'უბანი შენახულია');
+        }, _t('უბანი შენახულია'));
         if (ok) reopenDetail(ctx);
       });
     },
@@ -1321,40 +1351,40 @@ function territoryForm(t) {
 async function deleteTerritory(id) {
   const t = byId(state.territories, id);
   if (!t) return;
-  if (t.current) return toast('უბანი გაცემულია — ჯერ დააბრუნეთ', 'error');
-  const ok = await confirmDialog(`წავშალოთ უბანი ${terrTitle(t)}? წაიშლება მისი სურათი, საზღვარი და მთელი ისტორია.`, {
-    okLabel: 'წაშლა',
+  if (t.current) return toast(_t('უბანი გაცემულია — ჯერ დააბრუნეთ'), 'error');
+  const ok = await confirmDialog(_t('წავშალოთ უბანი {title}? წაიშლება მისი სურათი, საზღვარი და მთელი ისტორია.', { title: terrTitle(t) }), {
+    okLabel: _t('წაშლა'),
     danger: true,
   });
   if (!ok) return;
   detailCtx = null;
-  await act(() => api('DELETE', `/api/territories/${id}`), 'უბანი წაიშალა');
+  await act(() => api('DELETE', `/api/territories/${id}`), _t('უბანი წაიშალა'));
 }
 
 /* ---------- assignments ---------- */
 function assignForm(territoryId) {
   const t = byId(state.territories, territoryId);
   if (!t) return;
-  if (t.current) return toast('ეს უბანი უკვე გაცემულია', 'error');
+  if (t.current) return toast(_t('ეს უბანი უკვე გაცემულია'), 'error');
   const members = state.members.filter((m) => m.active);
-  if (!members.length) return toast('ჯერ დაამატეთ კრების წევრები', 'error');
+  if (!members.length) return toast(_t('ჯერ დაამატეთ კრების წევრები'), 'error');
   const ctx = detailCtx;
   const today = state.today;
   openModal({
-    title: `უბნის გაცემა — ${terrTitle(t)}`,
+    title: _t('უბნის გაცემა — {title}', { title: terrTitle(t) }),
     body: `<form id="assignForm" class="form">
-      <label>წევრი *<select name="memberId" required><option value="">— აირჩიეთ წევრი —</option>${members
+      <label>${_t('წევრი')} *<select name="memberId" required><option value="">${_t('— აირჩიეთ წევრი —')}</option>${members
         .map(
           (m) =>
-            `<option value="${m.id}">${esc(m.name)}${m.activeCount ? ` (უკვე აქვს ${m.activeCount} უბანი)` : ''}</option>`
+            `<option value="${m.id}">${esc(m.name)}${m.activeCount ? ` (${_t('უკვე აქვს {n} უბანი', { n: m.activeCount })})` : ''}</option>`
         )
         .join('')}</select></label>
       <div class="row2">
-        <label>გაცემის თარიღი *<input type="date" name="assignedAt" value="${today}" required></label>
-        <label>დაბრუნების ვადა *<input type="date" name="dueAt" value="${addMonths(today, state.settings.defaultMonths)}" required></label>
+        <label>${_t('გაცემის თარიღი')} *<input type="date" name="assignedAt" value="${today}" required></label>
+        <label>${_t('დაბრუნების ვადა')} *<input type="date" name="dueAt" value="${addMonths(today, state.settings.defaultMonths)}" required></label>
       </div>
-      <label>შენიშვნა<input name="notes" placeholder="არასავალდებულო"></label>
-      <div class="form-actions"><button type="button" class="btn" data-close>გაუქმება</button><button type="submit" class="btn primary">${ico('hand-out')}გაცემა</button></div>
+      <label>${_t('შენიშვნა')}<input name="notes" placeholder="${_t('არასავალდებულო')}"></label>
+      <div class="form-actions"><button type="button" class="btn" data-close>${_t('გაუქმება')}</button><button type="submit" class="btn primary">${ico('hand-out')}${_t('გაცემა')}</button></div>
     </form>`,
     onMount(el) {
       const form = $('#assignForm', el);
@@ -1373,7 +1403,7 @@ function assignForm(territoryId) {
         const ok = await act(async () => {
           await api('POST', '/api/assignments', body);
           closeModal(false);
-        }, `უბანი ${terrTitle(t)} გაიცა`);
+        }, _t('უბანი {title} გაიცა', { title: terrTitle(t) }));
         if (ok) reopenDetail(ctx);
       });
     },
@@ -1382,15 +1412,15 @@ function assignForm(territoryId) {
 
 function returnForm(assignmentId) {
   const a = byId(state.assignments, assignmentId);
-  if (!a || a.returnedAt) return toast('ჩანაწერი ვერ მოიძებნა', 'error');
+  if (!a || a.returnedAt) return toast(_t('ჩანაწერი ვერ მოიძებნა'), 'error');
   const ctx = detailCtx;
   openModal({
-    title: `უბნის დაბრუნება — №${a.territoryNumber}`,
+    title: _t('უბნის დაბრუნება — №{number}', { number: a.territoryNumber }),
     body: `<form id="returnForm" class="form">
-      <p class="line">${ico('user')}<b>${esc(a.memberName)}</b> · გაცემულია ${fmtDate(a.assignedAt)}, ვადა ${fmtDate(a.dueAt)}</p>
-      <label>დაბრუნების თარიღი *<input type="date" name="returnedAt" value="${state.today}" min="${a.assignedAt}" required></label>
-      <label>შენიშვნა<input name="notes" placeholder="მაგ. სრულად დამუშავდა"></label>
-      <div class="form-actions"><button type="button" class="btn" data-close>გაუქმება</button><button type="submit" class="btn primary">${ico('return')}დაბრუნება</button></div>
+      <p class="line">${ico('user')}<b>${esc(a.memberName)}</b> · ${_t('გაცემულია {assigned}, ვადა {due}', { assigned: fmtDate(a.assignedAt), due: fmtDate(a.dueAt) })}</p>
+      <label>${_t('დაბრუნების თარიღი')} *<input type="date" name="returnedAt" value="${state.today}" min="${a.assignedAt}" required></label>
+      <label>${_t('შენიშვნა')}<input name="notes" placeholder="${_t('მაგ. სრულად დამუშავდა')}"></label>
+      <div class="form-actions"><button type="button" class="btn" data-close>${_t('გაუქმება')}</button><button type="submit" class="btn primary">${ico('return')}${_t('დაბრუნება')}</button></div>
     </form>`,
     onMount(el) {
       const form = $('#returnForm', el);
@@ -1402,7 +1432,7 @@ function returnForm(assignmentId) {
             notes: form.notes.value,
           });
           closeModal(false);
-        }, `უბანი №${a.territoryNumber} დაბრუნდა`);
+        }, _t('უბანი №{number} დაბრუნდა', { number: a.territoryNumber }));
         if (ok) reopenDetail(ctx);
       });
     },
@@ -1431,7 +1461,7 @@ function quickPickModal({ title, items, query, meta, action, onPick, emptyText }
   openModal({
     title,
     wide: true,
-    body: `<label class="search"><span class="sr-only">ძებნა</span>${ico('search')}<input type="search" id="qpSearch" placeholder="ძებნა: ნომერი, დასახელება, წევრი…" autocomplete="off"></label>
+    body: `<label class="search"><span class="sr-only">${_t('ძებნა')}</span>${ico('search')}<input type="search" id="qpSearch" placeholder="${_t('ძებნა: ნომერი, დასახელება, წევრი…')}" autocomplete="off"></label>
       <div id="qpList">${draw()}</div>`,
     onMount(el) {
       const bind = () =>
@@ -1453,34 +1483,34 @@ function quickPickModal({ title, items, query, meta, action, onPick, emptyText }
 
 function quickAssignPicker() {
   const items = state.territories.filter((t) => !isAssigned(t));
-  if (!items.length) return toast('გასაცემი უბანი არ არის', 'error');
+  if (!items.length) return toast(_t('გასაცემი უბანი არ არის'), 'error');
   quickPickModal({
-    title: 'უბნის გაცემა — აირჩიეთ უბანი',
+    title: _t('უბნის გაცემა — აირჩიეთ უბანი'),
     items,
     query: (t, s) => [t.number, t.name].some((v) => String(v || '').toLowerCase().includes(s)),
     meta: (t) =>
       t.lastReturnedAt
-        ? `ბოლოს დაბრუნდა: ${fmtDate(t.lastReturnedAt)}${t.lastMemberName ? ' · ' + esc(t.lastMemberName) : ''}`
-        : 'ჯერ არ გაცემულა',
-    action: `${ico('hand-out')}გაცემა`,
+        ? `${_t('ბოლოს დაბრუნდა: {date}', { date: fmtDate(t.lastReturnedAt) })}${t.lastMemberName ? ' · ' + esc(t.lastMemberName) : ''}`
+        : _t('ჯერ არ გაცემულა'),
+    action: `${ico('hand-out')}${_t('გაცემა')}`,
     onPick: (t) => assignForm(t.id),
-    emptyText: 'უბანი ვერ მოიძებნა',
+    emptyText: _t('უბანი ვერ მოიძებნა'),
   });
 }
 
 function quickReturnPicker() {
   const items = state.territories.filter(isAssigned);
-  if (!items.length) return toast('გაცემული უბანი არ არის', 'error');
+  if (!items.length) return toast(_t('გაცემული უბანი არ არის'), 'error');
   quickPickModal({
-    title: 'უბნის დაბრუნება — აირჩიეთ უბანი',
+    title: _t('უბნის დაბრუნება — აირჩიეთ უბანი'),
     items,
     query: (t, s) =>
       [t.number, t.name, t.current && t.current.memberName].some((v) => String(v || '').toLowerCase().includes(s)),
     meta: (t) =>
-      `<span class="line">${ico('user')}${esc(t.current.memberName)}</span><span>ვადა: ${fmtDate(t.current.dueAt)} · ${daysLeftText(t.current.daysLeft)}</span>`,
-    action: `${ico('return')}დაბრუნება`,
+      `<span class="line">${ico('user')}${esc(t.current.memberName)}</span><span>${_t('ვადა: {date}', { date: fmtDate(t.current.dueAt) })} · ${daysLeftText(t.current.daysLeft)}</span>`,
+    action: `${ico('return')}${_t('დაბრუნება')}`,
     onPick: (t) => returnForm(t.current.id),
-    emptyText: 'უბანი ვერ მოიძებნა',
+    emptyText: _t('უბანი ვერ მოიძებნა'),
   });
 }
 
@@ -1491,21 +1521,21 @@ function assignmentForm(id) {
   const members = state.members;
   const hasMember = members.some((m) => m.id === a.memberId);
   openModal({
-    title: `ჩანაწერის რედაქტირება — №${a.territoryNumber}`,
+    title: _t('ჩანაწერის რედაქტირება — №{number}', { number: a.territoryNumber }),
     body: `<form id="asgForm" class="form">
-      <label>წევრი<select name="memberId">${
-        hasMember ? '' : `<option value="${a.memberId}" selected>${esc(a.memberName)} (წაშლილი წევრი)</option>`
+      <label>${_t('წევრი')}<select name="memberId">${
+        hasMember ? '' : `<option value="${a.memberId}" selected>${esc(a.memberName)} (${_t('წაშლილი წევრი')})</option>`
       }${members
         .map((m) => `<option value="${m.id}" ${m.id === a.memberId ? 'selected' : ''}>${esc(m.name)}</option>`)
         .join('')}</select></label>
       <div class="row3">
-        <label>გაცემა *<input type="date" name="assignedAt" value="${a.assignedAt}" required></label>
-        <label>ვადა *<input type="date" name="dueAt" value="${a.dueAt}" required></label>
-        <label>დაბრუნება<input type="date" name="returnedAt" value="${a.returnedAt || ''}"></label>
+        <label>${_t('გაცემა')} *<input type="date" name="assignedAt" value="${a.assignedAt}" required></label>
+        <label>${_t('ვადა')} *<input type="date" name="dueAt" value="${a.dueAt}" required></label>
+        <label>${_t('დაბრუნება')}<input type="date" name="returnedAt" value="${a.returnedAt || ''}"></label>
       </div>
-      <p class="hint">დაბრუნების თარიღი ცარიელი = უბანი ისევ გაცემულია.</p>
-      <label>შენიშვნა<input name="notes" value="${esc(a.notes || '')}"></label>
-      <div class="form-actions"><button type="button" class="btn" data-close>გაუქმება</button><button type="submit" class="btn primary">შენახვა</button></div>
+      <p class="hint">${_t('დაბრუნების თარიღი ცარიელი = უბანი ისევ გაცემულია.')}</p>
+      <label>${_t('შენიშვნა')}<input name="notes" value="${esc(a.notes || '')}"></label>
+      <div class="form-actions"><button type="button" class="btn" data-close>${_t('გაუქმება')}</button><button type="submit" class="btn primary">${_t('შენახვა')}</button></div>
     </form>`,
     onMount(el) {
       const form = $('#asgForm', el);
@@ -1521,7 +1551,7 @@ function assignmentForm(id) {
         const ok = await act(async () => {
           await api('PUT', `/api/assignments/${id}`, body);
           closeModal(false);
-        }, 'ჩანაწერი შენახულია');
+        }, _t('ჩანაწერი შენახულია'));
         if (ok) reopenDetail(ctx);
       });
     },
@@ -1533,11 +1563,11 @@ async function deleteAssignment(id) {
   if (!a) return;
   const ctx = detailCtx;
   const ok = await confirmDialog(
-    `წავშალოთ ჩანაწერი: №${a.territoryNumber} — ${a.memberName}, ${fmtDate(a.assignedAt)}?`,
-    { okLabel: 'წაშლა', danger: true }
+    _t('წავშალოთ ჩანაწერი: №{number} — {name}, {date}?', { number: a.territoryNumber, name: a.memberName, date: fmtDate(a.assignedAt) }),
+    { okLabel: _t('წაშლა'), danger: true }
   );
   if (!ok) return reopenDetail(ctx);
-  const done = await act(() => api('DELETE', `/api/assignments/${id}`), 'ჩანაწერი წაიშალა');
+  const done = await act(() => api('DELETE', `/api/assignments/${id}`), _t('ჩანაწერი წაიშალა'));
   if (done) reopenDetail(ctx);
 }
 
@@ -1545,13 +1575,13 @@ async function deleteAssignment(id) {
 function renderMembers() {
   $('#view-members').innerHTML = `
     ${pageHead(
-      'წევრები',
-      `${state.members.filter((m) => m.active).length} აქტიური · ${state.members.length} სულ`,
-      `<button class="btn" data-action="member-import" title="სიის ჩასმა Excel-იდან ან CSV ფაილიდან">${ico('list')}სიის ჩასმა</button>
-       <button class="btn primary" data-action="member-add">${ico('plus')}წევრის დამატება</button>`
+      _t('წევრები'),
+      `${_t('{n} აქტიური', { n: state.members.filter((m) => m.active).length })} · ${_t('{n} სულ', { n: state.members.length })}`,
+      `<button class="btn" data-action="member-import" title="${_t('სიის ჩასმა Excel-იდან ან CSV ფაილიდან')}">${ico('list')}${_t('სიის ჩასმა')}</button>
+       <button class="btn primary" data-action="member-add">${ico('plus')}${_t('წევრის დამატება')}</button>`
     )}
     <div class="toolbar">
-      <label class="search"><span class="sr-only">ძებნა</span>${ico('search')}<input type="search" id="memberSearch" placeholder="ძებნა სახელით ან ტელეფონით…" value="${esc(memberSearch)}"></label>
+      <label class="search"><span class="sr-only">${_t('ძებნა')}</span>${ico('search')}<input type="search" id="memberSearch" placeholder="${_t('ძებნა სახელით ან ტელეფონით…')}" value="${esc(memberSearch)}"></label>
     </div>
     <div id="memberList"></div>`;
   $('#memberSearch').addEventListener('input', (e) => {
@@ -1567,20 +1597,20 @@ function renderMemberList() {
     (m) => !q || m.name.toLowerCase().includes(q) || String(m.phone || '').includes(q)
   );
   $('#memberList').innerHTML = list.length
-    ? `<div class="panel flush"><div class="table-wrap"><table class="table"><thead><tr><th>სახელი</th><th>ტელეფონი</th><th>უბნები</th><th>სტატუსი</th><th></th></tr></thead><tbody>${list
+    ? `<div class="panel flush"><div class="table-wrap"><table class="table"><thead><tr><th>${_t('სახელი')}</th><th>${_t('ტელეფონი')}</th><th>${_t('უბნები')}</th><th>${_t('სტატუსი')}</th><th></th></tr></thead><tbody>${list
         .map(
           (m) => `<tr class="${m.active ? '' : 'inactive'}">
           <td><a href="#" data-action="member-show" data-id="${m.id}"><b>${esc(m.name)}</b></a></td>
           <td>${m.phone ? `<a href="tel:${esc(m.phone)}">${esc(m.phone)}</a>` : '<span class="muted">—</span>'}</td>
           <td>${m.activeCount || '<span class="muted">0</span>'}${
-            m.overdueCount ? ` <span class="pill overdue">${m.overdueCount} ვადაგადაცილებული</span>` : ''
+            m.overdueCount ? ` <span class="pill overdue">${_t('{n} ვადაგადაცილებული', { n: m.overdueCount })}</span>` : ''
           }</td>
-          <td>${m.active ? 'აქტიური' : '<span class="muted">არააქტიური</span>'}</td>
-          <td class="nowrap"><button class="icon-btn" data-action="member-edit" data-id="${m.id}" title="რედაქტირება">${ico('edit', '', 'რედაქტირება')}</button><button class="icon-btn" data-action="member-delete" data-id="${m.id}" title="წაშლა">${ico('trash', '', 'წაშლა')}</button></td>
+          <td>${m.active ? _t('აქტიური') : `<span class="muted">${_t('არააქტიური')}</span>`}</td>
+          <td class="nowrap"><button class="icon-btn" data-action="member-edit" data-id="${m.id}" title="${_t('რედაქტირება')}">${ico('edit', '', _t('რედაქტირება'))}</button><button class="icon-btn" data-action="member-delete" data-id="${m.id}" title="${_t('წაშლა')}">${ico('trash', '', _t('წაშლა'))}</button></td>
         </tr>`
         )
         .join('')}</tbody></table></div></div>`
-    : `<p class="empty">${state.members.length ? 'წევრი ვერ მოიძებნა' : 'ჯერ არცერთი წევრი არ არის დამატებული. დააჭირეთ „+ წევრის დამატება“.'}</p>`;
+    : `<p class="empty">${state.members.length ? _t('წევრი ვერ მოიძებნა') : _t('ჯერ არცერთი წევრი არ არის დამატებული. დააჭირეთ „+ წევრის დამატება“.')}</p>`;
 }
 
 function showMember(id) {
@@ -1599,37 +1629,37 @@ function showMember(id) {
         ${m.phone ? `<div class="line">${ico('phone')}<a href="tel:${esc(m.phone)}" class="nowrap">${esc(m.phone)}</a></div>` : ''}
         ${m.email ? `<div class="line">${ico('mail')}<a href="mailto:${esc(m.email)}">${esc(m.email)}</a></div>` : ''}
         ${m.notes ? `<div class="muted line">${ico('note')}${esc(m.notes)}</div>` : ''}
-        <div>${m.active ? '<span class="c-available"><span class="dot available"></span>აქტიური</span>' : '<span class="muted"><span class="dot"></span>არააქტიური</span>'}</div>
+        <div>${m.active ? `<span class="c-available"><span class="dot available"></span>${_t('აქტიური')}</span>` : `<span class="muted"><span class="dot"></span>${_t('არააქტიური')}</span>`}</div>
       </div>
       <div class="btn-row">
-        <button class="btn" data-action="member-edit" data-id="${m.id}">${ico('edit')}რედაქტირება</button>
-        <button class="btn danger" data-action="member-delete" data-id="${m.id}">${ico('trash')}წაშლა</button>
+        <button class="btn" data-action="member-edit" data-id="${m.id}">${ico('edit')}${_t('რედაქტირება')}</button>
+        <button class="btn danger" data-action="member-delete" data-id="${m.id}">${ico('trash')}${_t('წაშლა')}</button>
       </div>
-      <h3>მიმდინარე უბნები (${current.length})</h3>
+      <h3>${_t('მიმდინარე უბნები ({count})', { count: current.length })}</h3>
       ${
         current.length
-          ? `<div class="table-wrap"><table class="table"><thead><tr><th>უბანი</th><th>სტატუსი</th><th>გაცემა</th><th>ვადა</th><th></th></tr></thead><tbody>${current
+          ? `<div class="table-wrap"><table class="table"><thead><tr><th>${_t('უბანი')}</th><th>${_t('სტატუსი')}</th><th>${_t('გაცემა')}</th><th>${_t('ვადა')}</th><th></th></tr></thead><tbody>${current
               .map(
                 (t) => `<tr>
                 <td><a href="#" data-action="terr-show" data-id="${t.id}"><b>${esc(terrTitle(t))}</b></a></td>
                 <td><span class="status-pill ${t.status}">${STATUS[t.status].label}</span></td>
                 <td>${fmtDate(t.current.assignedAt)}</td>
                 <td class="c-${t.status}">${fmtDate(t.current.dueAt)}<div class="small">${daysLeftText(t.current.daysLeft)}</div></td>
-                <td class="nowrap"><button class="btn sm primary" data-action="return" data-id="${t.current.id}">${ico('return')}დაბრუნება</button></td></tr>`
+                <td class="nowrap"><button class="btn sm primary" data-action="return" data-id="${t.current.id}">${ico('return')}${_t('დაბრუნება')}</button></td></tr>`
               )
               .join('')}</tbody></table></div>`
-          : '<p class="empty">ამჟამად უბანი არ აქვს</p>'
+          : `<p class="empty">${_t('ამჟამად უბანი არ აქვს')}</p>`
       }
-      <h3>ისტორია (${history.length})</h3>
+      <h3>${_t('ისტორია ({count})', { count: history.length })}</h3>
       ${
         history.length
-          ? `<div class="table-wrap"><table class="table"><thead><tr><th>უბანი</th><th>გაცემა</th><th>ვადა</th><th>დაბრუნება</th><th>შენიშვნა</th></tr></thead><tbody>${history
+          ? `<div class="table-wrap"><table class="table"><thead><tr><th>${_t('უბანი')}</th><th>${_t('გაცემა')}</th><th>${_t('ვადა')}</th><th>${_t('დაბრუნება')}</th><th>${_t('შენიშვნა')}</th></tr></thead><tbody>${history
               .map(
                 (a) => `<tr><td>№${esc(a.territoryNumber)}</td><td>${fmtDate(a.assignedAt)}</td><td>${fmtDate(a.dueAt)}</td>
-                <td>${a.returnedAt ? fmtDate(a.returnedAt) : '<span class="c-assigned">გაცემულია</span>'}</td><td class="small">${esc(a.notes || '')}</td></tr>`
+                <td>${a.returnedAt ? fmtDate(a.returnedAt) : `<span class="c-assigned">${_t('გაცემულია')}</span>`}</td><td class="small">${esc(a.notes || '')}</td></tr>`
               )
               .join('')}</tbody></table></div>`
-          : '<p class="empty">ისტორია ცარიელია</p>'
+          : `<p class="empty">${_t('ისტორია ცარიელია')}</p>`
       }`,
   });
 }
@@ -1638,16 +1668,16 @@ function memberForm(m) {
   const isEdit = !!m;
   const ctx = detailCtx;
   openModal({
-    title: isEdit ? `წევრის რედაქტირება — ${m.name}` : 'ახალი წევრი',
+    title: isEdit ? _t('წევრის რედაქტირება — {name}', { name: m.name }) : _t('ახალი წევრი'),
     body: `<form id="memberForm" class="form">
-      <label>სახელი, გვარი *<input name="name" required value="${esc(m ? m.name : '')}"></label>
+      <label>${_t('სახელი, გვარი')} *<input name="name" required value="${esc(m ? m.name : '')}"></label>
       <div class="row2">
-        <label>ტელეფონი<input name="phone" value="${esc(m ? m.phone : '')}" placeholder="5XX XX XX XX"></label>
-        <label>ელფოსტა<input name="email" type="email" value="${esc(m ? m.email : '')}"></label>
+        <label>${_t('ტელეფონი')}<input name="phone" value="${esc(m ? m.phone : '')}" placeholder="5XX XX XX XX"></label>
+        <label>${_t('ელფოსტა')}<input name="email" type="email" value="${esc(m ? m.email : '')}"></label>
       </div>
-      <label>შენიშვნა<textarea name="notes" rows="2">${esc(m ? m.notes : '')}</textarea></label>
-      <label class="check"><input type="checkbox" name="active" ${!m || m.active ? 'checked' : ''}> აქტიური (შეუძლია უბნის აღება)</label>
-      <div class="form-actions"><button type="button" class="btn" data-close>გაუქმება</button><button type="submit" class="btn primary">შენახვა</button></div>
+      <label>${_t('შენიშვნა')}<textarea name="notes" rows="2">${esc(m ? m.notes : '')}</textarea></label>
+      <label class="check"><input type="checkbox" name="active" ${!m || m.active ? 'checked' : ''}> ${_t('აქტიური (შეუძლია უბნის აღება)')}</label>
+      <div class="form-actions"><button type="button" class="btn" data-close>${_t('გაუქმება')}</button><button type="submit" class="btn primary">${_t('შენახვა')}</button></div>
     </form>`,
     onMount(el) {
       const form = $('#memberForm', el);
@@ -1664,7 +1694,7 @@ function memberForm(m) {
           if (isEdit) await api('PUT', `/api/members/${m.id}`, body);
           else await api('POST', '/api/members', body);
           closeModal(false);
-        }, 'წევრი შენახულია');
+        }, _t('წევრი შენახულია'));
         if (ok) reopenDetail(ctx);
       });
     },
@@ -1674,10 +1704,10 @@ function memberForm(m) {
 /* ---------- წევრების ჯგუფურად დამატება: Excel-ის მსგავსი ცხრილი (ჩასმა, აკრეფა, მონიშვნა, ფაილი) ---------- */
 function memberImportForm() {
   const TP = window.Ubnebi && Ubnebi.tableParse;
-  if (!TP) return toast('სიის გარჩევის მოდული ვერ ჩაიტვირთა', 'error');
+  if (!TP) return toast(_t('სიის გარჩევის მოდული ვერ ჩაიტვირთა'), 'error');
   const COLS = ['name', 'phone', 'email', 'notes', 'active'];
-  const COL_LABEL = { name: 'სახელი, გვარი', phone: 'ტელეფონი', email: 'ელფოსტა', notes: 'შენიშვნა', active: 'აქტიური' };
-  const STATUS_LABEL = { ok: '', empty: 'სახელი ცარიელია', exists: 'უკვე არსებობს', duplicate: 'სიაში ორჯერაა' };
+  const COL_LABEL = { name: _t('სახელი, გვარი'), phone: _t('ტელეფონი'), email: _t('ელფოსტა'), notes: _t('შენიშვნა'), active: _t('აქტიური') };
+  const STATUS_LABEL = { ok: '', empty: _t('სახელი ცარიელია'), exists: _t('უკვე არსებობს'), duplicate: _t('სიაში ორჯერაა') };
   const MIN_ROWS = 8;
   const LAST = COLS.length - 1;
   const existing = state.members.map((m) => m.name);
@@ -1688,43 +1718,43 @@ function memberImportForm() {
   const cellHtml = (col, value) => {
     const c = COLS.indexOf(col);
     return col === 'active'
-      ? `<td class="sheet__check" data-c="${c}"><input type="checkbox" data-col="${col}" ${value === false ? '' : 'checked'} aria-label="აქტიური"></td>`
+      ? `<td class="sheet__check" data-c="${c}"><input type="checkbox" data-col="${col}" ${value === false ? '' : 'checked'} aria-label="${_t('აქტიური')}"></td>`
       : `<td data-c="${c}"><input type="text" data-col="${col}" value="${esc(value || '')}" aria-label="${COL_LABEL[col]}" autocomplete="off" spellcheck="false"></td>`;
   };
   const rowHtml = (n, r = {}) =>
-    `<tr><td class="sheet__n" title="სტრიქონის მონიშვნა">${n}</td>${COLS.map((c) => cellHtml(c, r[c])).join('')}<td class="sheet__status"></td><td class="sheet__del"><button type="button" class="icon-btn" data-del title="სტრიქონის წაშლა">${ico('trash', '', 'სტრიქონის წაშლა')}</button></td></tr>`;
+    `<tr><td class="sheet__n" title="${_t('სტრიქონის მონიშვნა')}">${n}</td>${COLS.map((c) => cellHtml(c, r[c])).join('')}<td class="sheet__status"></td><td class="sheet__del"><button type="button" class="icon-btn" data-del title="${_t('სტრიქონის წაშლა')}">${ico('trash', '', _t('სტრიქონის წაშლა'))}</button></td></tr>`;
 
   openModal({
-    title: 'წევრების სიის ჩასმა',
+    title: _t('წევრების სიის ჩასმა'),
     wide: true,
     onClose: () => {
       if (onMouseUp) document.removeEventListener('mouseup', onMouseUp);
       if (onMouseMove) document.removeEventListener('mousemove', onMouseMove);
     },
     body: `<form id="importForm" class="form">
-      <p class="hint">ცხრილი Excel-ივით მუშაობს: დააწკაპუნეთ უჯრაზე და ჩასვით (Ctrl+V) Excel-ში დაკოპირებული სტრიქონები — ისინი სვეტებად დალაგდება; სათაურის სტრიქონი (სახელი / ტელეფონი / ელფოსტა…) თავად ამოიცნობა. მონიშვნა — გადათრევით, Shift+დაწკაპუნებით ან Shift+ისრებით; № — მთელი სტრიქონი, სვეტის სათაური — მთელი სვეტი; Ctrl+C / Ctrl+X / Ctrl+V — კოპირება, ამოჭრა, ჩასმა; Delete — გასუფთავება.</p>
+      <p class="hint">${_t('ცხრილი Excel-ივით მუშაობს: დააწკაპუნეთ უჯრაზე და ჩასვით (Ctrl+V) Excel-ში დაკოპირებული სტრიქონები — ისინი სვეტებად დალაგდება; სათაურის სტრიქონი (სახელი / ტელეფონი / ელფოსტა…) თავად ამოიცნობა. მონიშვნა — გადათრევით, Shift+დაწკაპუნებით ან Shift+ისრებით; № — მთელი სტრიქონი, სვეტის სათაური — მთელი სვეტი; Ctrl+C / Ctrl+X / Ctrl+V — კოპირება, ამოჭრა, ჩასმა; Delete — გასუფთავება.')}</p>
       <div class="sheet-head">
-        <label class="sheet-count">რამდენი წევრი დაემატება<input type="number" id="sheetCount" min="1" max="500" step="1" value="${MIN_ROWS}"></label>
-        <span class="hint">ცხრილს ზუსტად ამდენი სტრიქონი ექნება; ჩასმისას ან Enter-ზე საჭიროებისამებრ ემატება.</span>
+        <label class="sheet-count">${_t('რამდენი წევრი დაემატება')}<input type="number" id="sheetCount" min="1" max="500" step="1" value="${MIN_ROWS}"></label>
+        <span class="hint">${_t('ცხრილს ზუსტად ამდენი სტრიქონი ექნება; ჩასმისას ან Enter-ზე საჭიროებისამებრ ემატება.')}</span>
       </div>
       <div class="sheet-wrap">
         <table class="sheet" id="sheet">
-          <thead><tr><th class="sheet__n" title="ყველას მონიშვნა">#</th>${COLS.map((c, i) => `<th data-c="${i}" title="სვეტის მონიშვნა">${COL_LABEL[c]}</th>`).join('')}<th>სტატუსი</th><th class="sheet__del"></th></tr></thead>
+          <thead><tr><th class="sheet__n" title="${_t('ყველას მონიშვნა')}">#</th>${COLS.map((c, i) => `<th data-c="${i}" title="${_t('სვეტის მონიშვნა')}">${COL_LABEL[c]}</th>`).join('')}<th>${_t('სტატუსი')}</th><th class="sheet__del"></th></tr></thead>
           <tbody id="sheetBody">${Array.from({ length: MIN_ROWS }, (_, i) => rowHtml(i + 1)).join('')}</tbody>
         </table>
       </div>
       <div class="btn-row sheet-tools" style="margin:0;padding:0">
-        <button type="button" class="btn sm" id="sheetAddRow">${ico('plus')}სტრიქონი</button>
-        <label class="btn sm">${ico('upload')}ფაილიდან (CSV, TSV)<input type="file" name="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" hidden></label>
-        <button type="button" class="btn sm" id="sheetDelRows" hidden>${ico('trash')}სტრიქონების წაშლა</button>
-        <button type="button" class="btn sm" id="sheetClear">${ico('close')}გასუფთავება</button>
+        <button type="button" class="btn sm" id="sheetAddRow">${ico('plus')}${_t('სტრიქონი')}</button>
+        <label class="btn sm">${ico('upload')}${_t('ფაილიდან (CSV, TSV)')}<input type="file" name="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" hidden></label>
+        <button type="button" class="btn sm" id="sheetDelRows" hidden>${ico('trash')}${_t('სტრიქონების წაშლა')}</button>
+        <button type="button" class="btn sm" id="sheetClear">${ico('close')}${_t('გასუფთავება')}</button>
         <span class="hint" id="sheetSel"></span>
         <span class="import-summary" id="importSummary"></span>
       </div>
-      <p class="hint">Excel-ის .xlsx ფაილი პირდაპირ არ იკითხება — ან დააკოპირეთ უჯრები, ან შეინახეთ CSV-ად (ფაილი → შენახვა როგორც → CSV UTF-8).</p>
+      <p class="hint">${_t('Excel-ის .xlsx ფაილი პირდაპირ არ იკითხება — ან დააკოპირეთ უჯრები, ან შეინახეთ CSV-ად (ფაილი → შენახვა როგორც → CSV UTF-8).')}</p>
       <div class="form-actions">
-        <button type="button" class="btn" data-close>გაუქმება</button>
-        <button type="submit" class="btn primary" id="importSubmit" disabled>${ico('plus')}დამატება</button>
+        <button type="button" class="btn" data-close>${_t('გაუქმება')}</button>
+        <button type="submit" class="btn primary" id="importSubmit" disabled>${ico('plus')}${_t('დამატება')}</button>
       </div>
     </form>`,
     onMount(el) {
@@ -1769,7 +1799,7 @@ function memberImportForm() {
           trs[trs.length - 1].remove();
           trs = rowsEl();
         }
-        if (trs.length > n) toast(`ბოლო შევსებული სტრიქონი ${trs.length}-ეა — ${n}-მდე ვერ შემცირდება, ჯერ გაასუფთავეთ`, 'warning');
+        if (trs.length > n) toast(_t('ბოლო შევსებული სტრიქონი {last}-ეა — {count}-მდე ვერ შემცირდება, ჯერ გაასუფთავეთ', { last: trs.length, count: n }), 'warning');
         syncCount();
         renumber();
         clearSel();
@@ -1802,9 +1832,9 @@ function memberImportForm() {
         $$('td.sel', body).forEach((td) => td.classList.remove('sel'));
         if (sel) for (let r = sel.r1; r <= sel.r2; r++) for (let c = sel.c1; c <= sel.c2; c++) cellAt(r, c)?.classList.add('sel');
         const n = selSize();
-        selInfo.textContent = n > 1 ? `მონიშნულია ${sel.r2 - sel.r1 + 1}×${sel.c2 - sel.c1 + 1} · Ctrl+C კოპირება · Delete გასუფთავება` : '';
+        selInfo.textContent = n > 1 ? _t('მონიშნულია {rows}×{cols} · Ctrl+C კოპირება · Delete გასუფთავება', { rows: sel.r2 - sel.r1 + 1, cols: sel.c2 - sel.c1 + 1 }) : '';
         delRowsBtn.hidden = !(fullRows() && n);
-        if (!delRowsBtn.hidden) delRowsBtn.innerHTML = `${ico('trash')}სტრიქონების წაშლა (${sel.r2 - sel.r1 + 1})`;
+        if (!delRowsBtn.hidden) delRowsBtn.innerHTML = `${ico('trash')}${_t('სტრიქონების წაშლა')} (${sel.r2 - sel.r1 + 1})`;
       };
       const setRange = (a, b) => {
         sel = { r1: Math.min(a.r, b.r), c1: Math.min(a.c, b.c), r2: Math.max(a.r, b.r), c2: Math.max(a.c, b.c) };
@@ -1853,14 +1883,14 @@ function memberImportForm() {
           tr.classList.toggle('sheet__row--skip', !blank && m.status !== 'ok');
           if (blank) cell.innerHTML = '';
           else if (m.status === 'ok') {
-            cell.innerHTML = `<span class="status-pill available">${m.active ? 'დაემატება' : 'დაემატება · არააქტიური'}</span>`;
+            cell.innerHTML = `<span class="status-pill available">${m.active ? _t('დაემატება') : _t('დაემატება · არააქტიური')}</span>`;
             members.push(m);
           } else cell.innerHTML = `<span class="status-pill dueSoon">${STATUS_LABEL[m.status]}</span>`;
         });
         const skipped = all.filter((m, i) => !isBlank(trs[i]) && m.status !== 'ok').length;
-        summary.innerHTML = members.length || skipped ? `<span class="status-pill available">${members.length} დაემატება</span>${skipped ? `<span class="status-pill">${skipped} გამოტოვდება</span>` : ''}` : '';
+        summary.innerHTML = members.length || skipped ? `<span class="status-pill available">${_t('{n} დაემატება', { n: members.length })}</span>${skipped ? `<span class="status-pill">${_t('{n} გამოტოვდება', { n: skipped })}</span>` : ''}` : '';
         submit.disabled = !members.length;
-        submit.innerHTML = `${ico('plus')}დამატება${members.length ? ` (${members.length})` : ''}`;
+        submit.innerHTML = `${ico('plus')}${_t('დამატება')}${members.length ? ` (${members.length})` : ''}`;
       };
       let timer;
       const schedule = () => {
@@ -2142,11 +2172,11 @@ function memberImportForm() {
             done++;
           }
           closeModal(false);
-        }, `დაემატა ${ok.length} წევრი`);
+        }, _t('დაემატა {n} წევრი', { n: ok.length }));
         if (!success) {
           submit.disabled = false;
-          submit.innerHTML = `${ico('plus')}დამატება (${ok.length - done})`;
-          if (done) toast(`დაემატა ${done}, დანარჩენი ვერა — შეასწორეთ და სცადეთ ისევ`, 'warning');
+          submit.innerHTML = `${ico('plus')}${_t('დამატება')} (${ok.length - done})`;
+          if (done) toast(_t('დაემატა {n}, დანარჩენი ვერა — შეასწორეთ და სცადეთ ისევ', { n: done }), 'warning');
         }
       });
       recompute();
@@ -2159,33 +2189,33 @@ function memberImportForm() {
 async function deleteMember(id) {
   const m = byId(state.members, id);
   if (!m) return;
-  if (m.activeCount) return toast('წევრს გაცემული უბანი აქვს — ჯერ დააბრუნეთ', 'error');
-  const ok = await confirmDialog(`წავშალოთ წევრი „${m.name}“? ისტორიაში სახელი შენარჩუნდება.`, {
-    okLabel: 'წაშლა',
+  if (m.activeCount) return toast(_t('წევრს გაცემული უბანი აქვს — ჯერ დააბრუნეთ'), 'error');
+  const ok = await confirmDialog(_t('წავშალოთ წევრი „{name}“? ისტორიაში სახელი შენარჩუნდება.', { name: m.name }), {
+    okLabel: _t('წაშლა'),
     danger: true,
   });
   if (!ok) return;
   detailCtx = null;
-  await act(() => api('DELETE', `/api/members/${id}`), 'წევრი წაიშალა');
+  await act(() => api('DELETE', `/api/members/${id}`), _t('წევრი წაიშალა'));
 }
 
 /* ---------- settings ---------- */
 /* ---------------- კრება Google Drive-ზე (პარამეტრები) ---------------- */
-const ROLE_LABEL = { owner: 'მფლობელი', editor: 'რედაქტორი', viewer: 'მნახველი', writer: 'რედაქტორი', reader: 'მნახველი' };
+const ROLE_LABEL = { owner: _t('მფლობელი'), editor: _t('რედაქტორი'), viewer: _t('მნახველი'), writer: _t('რედაქტორი'), reader: _t('მნახველი') };
 
 function driveConfigForm() {
   const c = Drive.config() || {};
   const fromBuild = !!window.UBNEBI_GOOGLE;
   return `<details class="drive-cfg" ${c.clientId ? '' : 'open'}>
-    <summary>Google Cloud-ის კონფიგურაცია ${c.clientId ? '(მითითებულია)' : '— საჭიროა ერთხელ'}</summary>
-    <p class="hint">როგორ შეიქმნას — <code>spike/README.md</code>, 1-ლი პუნქტი. ${fromBuild ? 'აწყობისას ჩაწერილია; აქ შეყვანილი მას გადაფარავს.' : 'ინახება ამ ბრაუზერში.'}</p>
+    <summary>${_t('Google Cloud-ის კონფიგურაცია')} ${c.clientId ? _t('(მითითებულია)') : _t('— საჭიროა ერთხელ')}</summary>
+    <p class="hint">${_t('როგორ შეიქმნას — <code>spike/README.md</code>, 1-ლი პუნქტი.')} ${fromBuild ? _t('აწყობისას ჩაწერილია; აქ შეყვანილი მას გადაფარავს.') : _t('ინახება ამ ბრაუზერში.')}</p>
     <form id="drvCfg" class="form">
       <label>OAuth Client ID<input name="clientId" value="${esc(c.clientId || '')}" placeholder="….apps.googleusercontent.com"></label>
       <div class="row2">
         <label>API key (Picker)<input name="apiKey" value="${esc(c.apiKey || '')}" placeholder="AIza…"></label>
         <label>Project number<input name="appId" value="${esc(c.appId || '')}" placeholder="123456789012"></label>
       </div>
-      <div class="btn-row"><button class="btn" type="submit">შენახვა</button><button class="btn" type="button" id="drvCfgClear">წაშლა</button></div>
+      <div class="btn-row"><button class="btn" type="submit">${_t('შენახვა')}</button><button class="btn" type="button" id="drvCfgClear">${_t('წაშლა')}</button></div>
     </form></details>`;
 }
 
@@ -2205,27 +2235,27 @@ function renderDrivePanel() {
   const appUrl = location.origin + location.pathname;
   let body;
   if (!cfg) {
-    body = `<p>კრების საერთო მონაცემები Google Drive-ზე ინახება — მფლობელის ანგარიშში; სხვები მოწვევით უერთდებიან. ჯერ Google Cloud-ის კონფიგურაცია მიუთითეთ.</p>${driveConfigForm()}`;
+    body = `<p>${_t('კრების საერთო მონაცემები Google Drive-ზე ინახება — მფლობელის ანგარიშში; სხვები მოწვევით უერთდებიან. ჯერ Google Cloud-ის კონფიგურაცია მიუთითეთ.')}</p>${driveConfigForm()}`;
   } else if (!Drive.signedIn()) {
-    body = `<p>კრების საერთო მონაცემები Google Drive-ზე ინახება — მფლობელის ანგარიშში. შედით Google-ით, რომ კრება შექმნათ ან მოწვევას დაეთანხმოთ.</p>
-      ${st.folder ? `<p>არჩეული კრება: <b>${esc(st.folder.name)}</b></p>` : ''}
-      <div class="btn-row"><button class="btn primary" id="drvLogin">${ico('cloud')}შესვლა Google-ით</button>${st.email ? `<span class="muted small">ბოლოს: ${esc(st.email)}</span>` : ''}</div>
+    body = `<p>${_t('კრების საერთო მონაცემები Google Drive-ზე ინახება — მფლობელის ანგარიშში. შედით Google-ით, რომ კრება შექმნათ ან მოწვევას დაეთანხმოთ.')}</p>
+      ${st.folder ? `<p>${_t('არჩეული კრება: {name}', { name: `<b>${esc(st.folder.name)}</b>` })}</p>` : ''}
+      <div class="btn-row"><button class="btn btn-google" id="drvLogin">${googleG()}${_t('შესვლა Google-ით')}</button>${st.email ? `<span class="muted small">${_t('ბოლოს: {email}', { email: esc(st.email) })}</span>` : ''}</div>
       ${driveConfigForm()}`;
   } else if (!st.folder) {
-    body = `<p>შესული ხართ როგორც <b>${esc(st.email)}</b> <button class="btn sm" id="drvLogout">გასვლა</button></p>
+    body = `<p>${_t('შესული ხართ როგორც {email}', { email: `<b>${esc(st.email)}</b>` })} <button class="btn sm" id="drvLogout">${_t('გასვლა')}</button></p>
       <div class="row2">
         <div>
-          <h3>ახალი კრება</h3>
-          <p class="hint">საქაღალდე თქვენს Drive-ში შეიქმნება, ახლანდელი მონაცემები მაშინვე გამოქვეყნდება.</p>
+          <h3>${_t('ახალი კრება')}</h3>
+          <p class="hint">${_t('საქაღალდე თქვენს Drive-ში შეიქმნება, ახლანდელი მონაცემები მაშინვე გამოქვეყნდება.')}</p>
           <form id="drvCreate" class="form">
-            <label>კრების დასახელება<input name="name" value="${esc(state.settings.congregationName)}" required placeholder="მაგ. ზუგდიდი სამხრეთი"></label>
-            <button class="btn primary" type="submit">შექმნა</button>
+            <label>${_t('კრების დასახელება')}<input name="name" value="${esc(state.settings.congregationName)}" required placeholder="${_t('მაგ. ზუგდიდი სამხრეთი')}"></label>
+            <button class="btn primary" type="submit">${_t('შექმნა')}</button>
           </form>
         </div>
         <div>
-          <h3>შეერთება</h3>
-          <p class="hint">თუ მოწვევა მიიღეთ (წერილი Drive-იდან), აირჩიეთ გაზიარებული საქაღალდე „უბნები — …“.</p>
-          <button class="btn" id="drvJoin">${ico('folder')}საქაღალდის არჩევა</button>
+          <h3>${_t('შეერთება')}</h3>
+          <p class="hint">${_t('თუ მოწვევა მიიღეთ (წერილი Drive-იდან), აირჩიეთ გაზიარებული საქაღალდე „უბნები — …“.')}</p>
+          <button class="btn" id="drvJoin">${ico('folder')}${_t('საქაღალდის არჩევა')}</button>
         </div>
       </div>
       <div id="drvMine"></div>
@@ -2233,41 +2263,41 @@ function renderDrivePanel() {
   } else {
     const f = st.folder;
     const owner = f.role === 'owner';
-    body = `<p><b>${esc(f.name)}</b>${f.webViewLink ? ` <a href="${esc(f.webViewLink)}" target="_blank" rel="noopener">Drive-ში ნახვა ${ico('external')}</a>` : ''}<br>
-        <span class="muted">თქვენ: ${esc(st.email)} — ${ROLE_LABEL[f.role] || f.role}${f.ownerEmail && !owner ? ` · მფლობელი: ${esc(f.ownerEmail)}` : ''}</span></p>
+    body = `<p><b>${esc(f.name)}</b>${f.webViewLink ? ` <a href="${esc(f.webViewLink)}" target="_blank" rel="noopener">${_t('Drive-ში ნახვა')} ${ico('external')}</a>` : ''}<br>
+        <span class="muted">${_t('თქვენ: {email} — {role}', { email: esc(st.email), role: ROLE_LABEL[f.role] || f.role })}${f.ownerEmail && !owner ? ` · ${_t('მფლობელი: {email}', { email: esc(f.ownerEmail) })}` : ''}</span></p>
       <table class="table sync-info"><tbody>
-        <tr><td>საერთო ასლი (Drive)</td><td>${
+        <tr><td>${_t('საერთო ასლი (Drive)')}</td><td>${
           baseInfo
-            ? `ვერსია ${baseInfo.rev}${baseInfo.updatedAt ? ` · ბოლო ცვლილება <b>${esc(fmtWhen(baseInfo.updatedAt, true))}</b>` : ''}${baseInfo.updatedBy ? ` — ${esc(baseInfo.updatedBy)}` : ''}`
-            : 'ჯერ არ ჩამოსულა'
+            ? `${_t('ვერსია {rev}', { rev: baseInfo.rev })}${baseInfo.updatedAt ? ` · ${_t('ბოლო ცვლილება {when}', { when: `<b>${esc(fmtWhen(baseInfo.updatedAt, true))}</b>` })}` : ''}${baseInfo.updatedBy ? ` — ${esc(baseInfo.updatedBy)}` : ''}`
+            : _t('ჯერ არ ჩამოსულა')
         }</td></tr>
-        <tr><td>ბოლო განახლება ამ მოწყობილობაზე</td><td>${LocalStore.meta.lastPullAt ? esc(fmtWhen(LocalStore.meta.lastPullAt, true)) : '—'}</td></tr>
-        <tr><td>ბოლო გამოქვეყნება აქედან</td><td>${LocalStore.meta.lastPushAt ? esc(fmtWhen(LocalStore.meta.lastPushAt, true)) : '—'}</td></tr>
-        <tr><td>გამოუქვეყნებელი ცვლილება</td><td>${LocalStore.meta.dirty ? `<b>${pendingCount === null ? 'არის' : pendingCount}</b> — ზოლში „გამოქვეყნება“` : 'არ არის'}</td></tr>
+        <tr><td>${_t('ბოლო განახლება ამ მოწყობილობაზე')}</td><td>${LocalStore.meta.lastPullAt ? esc(fmtWhen(LocalStore.meta.lastPullAt, true)) : '—'}</td></tr>
+        <tr><td>${_t('ბოლო გამოქვეყნება აქედან')}</td><td>${LocalStore.meta.lastPushAt ? esc(fmtWhen(LocalStore.meta.lastPushAt, true)) : '—'}</td></tr>
+        <tr><td>${_t('გამოუქვეყნებელი ცვლილება')}</td><td>${LocalStore.meta.dirty ? `<b>${pendingCount === null ? _t('არის') : pendingCount}</b> — ${_t('ზოლში „გამოქვეყნება“')}` : _t('არ არის')}</td></tr>
       </tbody></table>
       <div class="btn-row">
-        <button class="btn sm" id="drvLeave">ამ მოწყობილობაზე კრების მოხსნა</button>
-        <button class="btn sm" id="drvLogout">Google-იდან გასვლა</button>
-        ${Drive.filesMissing() ? `<button class="btn sm primary" id="drvPickFiles">${ico('file')}ფაილების არჩევა (db.json, images.pack)</button>` : ''}
+        <button class="btn sm" id="drvLeave">${_t('ამ მოწყობილობაზე კრების მოხსნა')}</button>
+        <button class="btn sm" id="drvLogout">${_t('Google-იდან გასვლა')}</button>
+        ${Drive.filesMissing() ? `<button class="btn sm primary" id="drvPickFiles">${ico('file')}${_t('ფაილების არჩევა')} (db.json, images.pack)</button>` : ''}
       </div>
-      <div id="drvMembers"><p class="hint">წევრების სია იტვირთება…</p></div>
+      <div id="drvMembers"><p class="hint">${_t('წევრების სია იტვირთება…')}</p></div>
       ${owner ? '<div id="drvRoles"></div>' : ''}
       ${
         owner
-          ? `<h3>მოწვევა</h3>
+          ? `<h3>${_t('მოწვევა')}</h3>
         <form id="drvInvite" class="form">
           <div class="row2">
             <label>Gmail<input name="email" type="email" required placeholder="name@gmail.com"></label>
-            <label>როლი<select name="role">${roleOptions('writer:editor')}<option value="reader">მნახველი — მხოლოდ ნახვა</option></select></label>
+            <label>${_t('როლი')}<select name="role">${roleOptions('writer:editor')}<option value="reader">${_t('მნახველი — მხოლოდ ნახვა')}</option></select></label>
           </div>
-          <label>შეტყობინება წერილში<textarea name="message" rows="3">${esc(`გიწვევთ კრების უბნების პროგრამაში. გახსენით ეს ბმული და შედით Google-ით: ${inviteLink(f, appUrl)}`)}</textarea></label>
-          <button class="btn primary" type="submit">მოწვევის გაგზავნა</button>
+          <label>${_t('შეტყობინება წერილში')}<textarea name="message" rows="3">${esc(_t('გიწვევთ კრების უბნების პროგრამაში. გახსენით ეს ბმული და შედით Google-ით: {link}', { link: inviteLink(f, appUrl) }))}</textarea></label>
+          <button class="btn primary" type="submit">${_t('მოწვევის გაგზავნა')}</button>
         </form>`
           : ''
       }
       ${driveConfigForm()}`;
   }
-  box.innerHTML = `${panelHead('კრება Google Drive-ზე', 'cloud')}${body}`;
+  box.innerHTML = `${panelHead(_t('კრება Google Drive-ზე'), 'cloud')}${body}`;
   bindDrivePanel(box);
 }
 
@@ -2292,7 +2322,7 @@ function bindDrivePanel(box) {
     e.preventDefault();
     const f = e.target;
     Drive.saveConfig({ clientId: f.clientId.value.trim(), apiKey: f.apiKey.value.trim(), appId: f.appId.value.trim() });
-    toast('კონფიგურაცია შენახულია');
+    toast(_t('კონფიგურაცია შენახულია'));
     renderSettings();
     renderSync();
   });
@@ -2316,7 +2346,7 @@ function bindDrivePanel(box) {
       await LocalStore.sync.setDirty(true); // ლოკალური მონაცემები ახლავე უნდა გამოქვეყნდეს
       if (!state.settings.congregationName) await api('PUT', '/api/settings', { congregationName: name });
       Sync.configure(Drive.remote);
-      toast('კრება შეიქმნა Drive-ზე — ქვეყნდება…');
+      toast(_t('კრება შეიქმნა Drive-ზე — ქვეყნდება…'));
       await runSync('push');
     });
   });
@@ -2325,7 +2355,7 @@ function bindDrivePanel(box) {
       const folder = await Drive.joinByPicker();
       if (!folder) return;
       Sync.configure(Drive.remote);
-      toast(`შეუერთდით: ${folder.name}`);
+      toast(_t('შეუერთდით: {name}', { name: folder.name }));
       await runSync('pull');
     })
   );
@@ -2336,8 +2366,8 @@ function bindDrivePanel(box) {
   );
   on('#drvLeave', 'click', async (e) => {
     const ok = await confirmDialog(
-      'კრება ამ მოწყობილობაზე მოიხსნება; მონაცემები ლოკალურად რჩება, Drive-ზე — ხელუხლებელი. თავიდან შეერთება ნებისმიერ დროს შეგიძლიათ.',
-      { okLabel: 'მოხსნა', danger: true }
+      _t('კრება ამ მოწყობილობაზე მოიხსნება; მონაცემები ლოკალურად რჩება, Drive-ზე — ხელუხლებელი. თავიდან შეერთება ნებისმიერ დროს შეგიძლიათ.'),
+      { okLabel: _t('მოხსნა'), danger: true }
     );
     if (!ok) return;
     busy(e.target, async () => {
@@ -2352,7 +2382,7 @@ function bindDrivePanel(box) {
       const [driveRole, appRole] = f.role.value.split(':');
       await Drive.invite(f.email.value, driveRole, f.message.value);
       if (driveRole === 'writer') await setAppRole(f.email.value, appRole);
-      toast(`მოწვევა გაიგზავნა: ${f.email.value.trim()}`);
+      toast(_t('მოწვევა გაიგზავნა: {email}', { email: f.email.value.trim() }));
     });
   });
   if ($('#drvMine', box)) loadMyCongregations(box);
@@ -2388,23 +2418,23 @@ function renderRolesEditor(el) {
           `<label class="check"><input type="checkbox" data-cap="${k}" ${role.caps.includes(k) ? 'checked' : ''} ${disabled ? 'disabled' : ''}> ${esc(label)}</label>`
       )
       .join('');
-  el.innerHTML = `<h3>როლები</h3>
-    <p class="hint">რედაქტორს (Drive-ზე „რედაქტირების“ უფლებით) აპში შეგიძლიათ როლით შეუზღუდოთ, რისი გაკეთება შეუძლია — მაგ. მხოლოდ უბნების გაცემა/დაბრუნება. როლი ვინმეს წევრების სიაში ან მოწვევისას მიანიჭეთ. მნახველს არაფრის შეცვლა არ შეუძლია.</p>
+  el.innerHTML = `<h3>${_t('როლები')}</h3>
+    <p class="hint">${_t('რედაქტორს (Drive-ზე „რედაქტირების“ უფლებით) აპში შეგიძლიათ როლით შეუზღუდოთ, რისი გაკეთება შეუძლია — მაგ. მხოლოდ უბნების გაცემა/დაბრუნება. როლი ვინმეს წევრების სიაში ან მოწვევისას მიანიჭეთ. მნახველს არაფრის შეცვლა არ შეუძლია.')}</p>
     <div class="roles-list">
-      ${Ubnebi.domain.BUILTIN_ROLES.map((r) => `<div class="role-card"><b>${esc(r.name)}</b> <span class="muted small">ჩაშენებული</span><div class="role-caps">${capBoxes(r, true)}</div></div>`).join('')}
+      ${Ubnebi.domain.BUILTIN_ROLES.map((r) => `<div class="role-card"><b>${esc(r.name)}</b> <span class="muted small">${_t('ჩაშენებული')}</span><div class="role-caps">${capBoxes(r, true)}</div></div>`).join('')}
       ${custom
         .map(
           (r) => `<div class="role-card" data-role="${esc(r.id)}">
-            <div class="role-head"><input type="text" class="role-name" value="${esc(r.name)}" aria-label="როლის სახელი">
-              <button class="btn sm danger" data-role-del="${esc(r.id)}" title="როლის წაშლა">${ico('trash', '', 'წაშლა')}</button></div>
+            <div class="role-head"><input type="text" class="role-name" value="${esc(r.name)}" aria-label="${_t('როლის სახელი')}">
+              <button class="btn sm danger" data-role-del="${esc(r.id)}" title="${_t('როლის წაშლა')}">${ico('trash', '', _t('წაშლა'))}</button></div>
             <div class="role-caps">${capBoxes(r, false)}</div>
           </div>`
         )
         .join('')}
     </div>
     <div class="btn-row">
-      <button class="btn" id="roleAdd">${ico('plus')}ახალი როლი</button>
-      <button class="btn primary" id="roleSave" ${custom.length ? '' : 'hidden'}>როლების შენახვა</button>
+      <button class="btn" id="roleAdd">${ico('plus')}${_t('ახალი როლი')}</button>
+      <button class="btn primary" id="roleSave" ${custom.length ? '' : 'hidden'}>${_t('როლების შენახვა')}</button>
     </div>`;
   const collect = () =>
     $$('.role-card[data-role]', el).map((c) => ({
@@ -2423,12 +2453,12 @@ function renderRolesEditor(el) {
       toast(e.message, 'error');
     }
   };
-  $('#roleAdd', el).addEventListener('click', () => save([...collect(), { name: `ახალი როლი ${custom.length + 1}`, caps: ['assign'] }], 'როლი დაემატა — მონიშნეთ უფლებები და შეინახეთ'));
-  $('#roleSave', el).addEventListener('click', () => save(collect(), 'როლები შეინახა'));
+  $('#roleAdd', el).addEventListener('click', () => save([...collect(), { name: _t('ახალი როლი {n}', { n: custom.length + 1 }), caps: ['assign'] }], _t('როლი დაემატა — მონიშნეთ უფლებები და შეინახეთ')));
+  $('#roleSave', el).addEventListener('click', () => save(collect(), _t('როლები შეინახა')));
   $$('[data-role-del]', el).forEach((b) =>
     b.addEventListener('click', async () => {
-      const ok = await confirmDialog('როლი წაიშლება; ვისაც ეს როლი ჰქონდა, „რედაქტორი — ყველაფერი“ გახდება. გავაგრძელოთ?', { okLabel: 'წაშლა', danger: true });
-      if (ok) save(collect().filter((r) => r.id !== b.dataset.roleDel), 'როლი წაიშალა');
+      const ok = await confirmDialog(_t('როლი წაიშლება; ვისაც ეს როლი ჰქონდა, „რედაქტორი — ყველაფერი“ გახდება. გავაგრძელოთ?'), { okLabel: _t('წაშლა'), danger: true });
+      if (ok) save(collect().filter((r) => r.id !== b.dataset.roleDel), _t('როლი წაიშალა'));
     })
   );
 }
@@ -2442,10 +2472,10 @@ async function loadMyCongregations(box) {
     return;
   }
   if (!el.isConnected || !mine.length) return;
-  el.innerHTML = `<h3>თქვენი კრებები</h3><div class="table-wrap"><table class="table"><tbody>${mine
+  el.innerHTML = `<h3>${_t('თქვენი კრებები')}</h3><div class="table-wrap"><table class="table"><tbody>${mine
     .map(
       (f) => `<tr><td><b>${esc(f.name)}</b><div class="small muted">${esc((f.owners || []).map((o) => o.emailAddress).join(', '))}</div></td>
-        <td class="nowrap"><button class="btn sm primary" data-folder="${esc(f.id)}">არჩევა</button></td></tr>`
+        <td class="nowrap"><button class="btn sm primary" data-folder="${esc(f.id)}">${_t('არჩევა')}</button></td></tr>`
     )
     .join('')}</tbody></table></div>`;
   $$('button[data-folder]', el).forEach((b) =>
@@ -2454,7 +2484,7 @@ async function loadMyCongregations(box) {
       try {
         const folder = await Drive.connect(b.dataset.folder);
         Sync.configure(Drive.remote);
-        toast(`არჩეულია: ${folder.name}`);
+        toast(_t('არჩეულია: {name}', { name: folder.name }));
         await runSync('pull');
       } catch (e) {
         toast(e.message, 'error');
@@ -2477,7 +2507,7 @@ async function loadDriveMembers(box) {
   if (!el.isConnected) return;
   const owner = Drive.state.folder.role === 'owner';
   const me = Drive.state.email;
-  el.innerHTML = `<h3>ვის აქვს წვდომა</h3><div class="table-wrap"><table class="table"><tbody>${list
+  el.innerHTML = `<h3>${_t('ვის აქვს წვდომა')}</h3><div class="table-wrap"><table class="table"><tbody>${list
     .map((p) => {
       const isMe = p.emailAddress === me;
       const label = ROLE_LABEL[p.role] || p.role;
@@ -2485,12 +2515,12 @@ async function loadDriveMembers(box) {
       const roleName = (allRoles().find((r) => r.id === appRole) || {}).name || '';
       const control =
         owner && p.role !== 'owner'
-          ? `<select data-perm="${esc(p.id)}" data-email="${esc(p.emailAddress || '')}" aria-label="როლი">${roleOptions(p.role === 'writer' ? `writer:${appRole}` : '')}<option value="reader" ${p.role === 'reader' ? 'selected' : ''}>მნახველი — მხოლოდ ნახვა</option></select>
-             <button class="btn sm danger" data-revoke="${esc(p.id)}" title="წვდომის მოხსნა">${ico('trash', '', 'წვდომის მოხსნა')}</button>`
+          ? `<select data-perm="${esc(p.id)}" data-email="${esc(p.emailAddress || '')}" aria-label="${_t('როლი')}">${roleOptions(p.role === 'writer' ? `writer:${appRole}` : '')}<option value="reader" ${p.role === 'reader' ? 'selected' : ''}>${_t('მნახველი — მხოლოდ ნახვა')}</option></select>
+             <button class="btn sm danger" data-revoke="${esc(p.id)}" title="${_t('წვდომის მოხსნა')}">${ico('trash', '', _t('წვდომის მოხსნა'))}</button>`
           : p.role === 'writer'
             ? esc(roleName)
             : label;
-      return `<tr><td>${esc(p.displayName || p.emailAddress)}${isMe ? ' <span class="muted">(თქვენ)</span>' : ''}<div class="small muted">${esc(p.emailAddress || '')}</div></td><td class="nowrap">${control}</td></tr>`;
+      return `<tr><td>${esc(p.displayName || p.emailAddress)}${isMe ? ` <span class="muted">(${_t('თქვენ')})</span>` : ''}<div class="small muted">${esc(p.emailAddress || '')}</div></td><td class="nowrap">${control}</td></tr>`;
     })
     .join('')}</tbody></table></div>`;
   $$('select[data-perm]', el).forEach((s) =>
@@ -2499,7 +2529,7 @@ async function loadDriveMembers(box) {
         const [driveRole, appRole] = s.value.split(':');
         await Drive.changeRole(s.dataset.perm, driveRole);
         if (driveRole === 'writer') await setAppRole(s.dataset.email, appRole);
-        toast('როლი შეიცვალა');
+        toast(_t('როლი შეიცვალა'));
       } catch (e) {
         toast(e.message, 'error');
       }
@@ -2507,11 +2537,11 @@ async function loadDriveMembers(box) {
   );
   $$('button[data-revoke]', el).forEach((b) =>
     b.addEventListener('click', async () => {
-      const ok = await confirmDialog('წვდომა მოეხსნება — ის ვეღარ ნახავს კრების მონაცემებს Drive-ზე. გავაგრძელოთ?', { okLabel: 'მოხსნა', danger: true });
+      const ok = await confirmDialog(_t('წვდომა მოეხსნება — ის ვეღარ ნახავს კრების მონაცემებს Drive-ზე. გავაგრძელოთ?'), { okLabel: _t('მოხსნა'), danger: true });
       if (!ok) return;
       try {
         await Drive.revoke(b.dataset.revoke);
-        toast('წვდომა მოიხსნა');
+        toast(_t('წვდომა მოიხსნა'));
         loadDriveMembers(box);
       } catch (e) {
         toast(e.message, 'error');
@@ -2524,62 +2554,67 @@ function renderSettings() {
   const s = state.settings;
   const notif = 'Notification' in window ? Notification.permission : 'unsupported';
   $('#view-settings').innerHTML = `
-    ${pageHead('პარამეტრები', 'კრება, შეხსენებები, იერსახე, სარეზერვო ასლი')}
+    ${pageHead(_t('პარამეტრები'), _t('კრება, შეხსენებები, იერსახე, სარეზერვო ასლი'))}
     ${SERVER_MODE ? '' : '<section class="panel" id="drivePanel"></section>'}
     <section class="panel">
-      ${panelHead('კრება და ვადები', 'settings')}
+      ${panelHead(_t('კრება და ვადები'), 'settings')}
       <form id="settingsForm" class="form">
-        <label>კრების დასახელება<input name="congregationName" value="${esc(s.congregationName)}" placeholder="მაგ. თბილისი-ვაკე"></label>
+        <label>${_t('კრების დასახელება')}<input name="congregationName" value="${esc(s.congregationName)}" placeholder="${_t('მაგ. თბილისი-ვაკე')}"></label>
         <div class="row2">
-          <label>უბნის სტანდარტული ვადა (თვე)<input type="number" name="defaultMonths" min="1" max="24" value="${s.defaultMonths}" required></label>
-          <label>გაფრთხილება ვადის გასვლამდე (დღე)<input type="number" name="warnDays" min="0" max="120" value="${s.warnDays}" required></label>
+          <label>${_t('უბნის სტანდარტული ვადა (თვე)')}<input type="number" name="defaultMonths" min="1" max="24" value="${s.defaultMonths}" required></label>
+          <label>${_t('გაფრთხილება ვადის გასვლამდე (დღე)')}<input type="number" name="warnDays" min="0" max="120" value="${s.warnDays}" required></label>
         </div>
-        <label>შეხსენების ტექსტი — ვადაგადაცილებული<textarea name="reminderOverdue" rows="3">${esc(s.reminderOverdue)}</textarea></label>
-        <label>შეხსენების ტექსტი — ვადა ახლოვდება<textarea name="reminderSoon" rows="3">${esc(s.reminderSoon)}</textarea></label>
-        <p class="hint">ცვლადები: {name} — წევრი, {number} — უბნის №, {territory} — დასახელება, {assignedAt} — გაცემის თარიღი, {dueAt} — ვადა, {days} — დღეები.</p>
-        <h3>უბნის ბარათები</h3>
+        <label>${_t('შეხსენების ტექსტი — ვადაგადაცილებული')}<textarea name="reminderOverdue" rows="3">${esc(s.reminderOverdue)}</textarea></label>
+        <label>${_t('შეხსენების ტექსტი — ვადა ახლოვდება')}<textarea name="reminderSoon" rows="3">${esc(s.reminderSoon)}</textarea></label>
+        <p class="hint">${_t('ცვლადები: {name} — წევრი, {number} — უბნის №, {territory} — დასახელება, {assignedAt} — გაცემის თარიღი, {dueAt} — ვადა, {days} — დღეები.')}</p>
+        <h3>${_t('უბნის ბარათები')}</h3>
         <div class="row2">
-          <label>ცენტრი — განედი (lat)<input type="number" name="cardCenterLat" step="0.000001" min="-90" max="90" value="${s.cardCenter ? s.cardCenter.lat : ''}" required></label>
-          <label>ცენტრი — გრძედი (lng)<input type="number" name="cardCenterLng" step="0.000001" min="-180" max="180" value="${s.cardCenter ? s.cardCenter.lng : ''}" required></label>
+          <label>${_t('ცენტრი — განედი (lat)')}<input type="number" name="cardCenterLat" step="0.000001" min="-90" max="90" value="${s.cardCenter ? s.cardCenter.lat : ''}" required></label>
+          <label>${_t('ცენტრი — გრძედი (lng)')}<input type="number" name="cardCenterLng" step="0.000001" min="-180" max="180" value="${s.cardCenter ? s.cardCenter.lng : ''}" required></label>
         </div>
-        <label>დასახლება სათაურში (ნაგულისხმევი ახალი ბარათისთვის)<input name="cardLocality" value="${esc(s.cardLocality || '')}" placeholder="მაგ. ზუგდიდი"></label>
-        <p class="hint">ბარათზე კომპასის ისარი ცენტრისკენ იყურება (მაგ. ქალაქის ცენტრი ან სამეფო დარბაზი). კოორდინატები Google Maps-იდან: მარჯვენა ღილაკი წერტილზე → პირველი სტრიქონი.</p>
-        <div class="form-actions"><button type="submit" class="btn primary">შენახვა</button></div>
+        <label>${_t('დასახლება სათაურში (ნაგულისხმევი ახალი ბარათისთვის)')}<input name="cardLocality" value="${esc(s.cardLocality || '')}" placeholder="${_t('მაგ. ზუგდიდი')}"></label>
+        <p class="hint">${_t('ბარათზე კომპასის ისარი ცენტრისკენ იყურება (მაგ. ქალაქის ცენტრი ან სამეფო დარბაზი). კოორდინატები Google Maps-იდან: მარჯვენა ღილაკი წერტილზე → პირველი სტრიქონი.')}</p>
+        <div class="form-actions"><button type="submit" class="btn primary">${_t('შენახვა')}</button></div>
       </form>
     </section>
     <section class="panel">
-      ${panelHead('იერსახე', 'palette')}
-      <div class="form"><label>თემა
+      ${panelHead(_t('იერსახე'), 'palette')}
+      <div class="form"><div class="row2"><label>${_t('თემა')}
         <select id="themeSel">
-          <option value="auto">სისტემის მიხედვით</option>
-          <option value="light">ნათელი</option>
-          <option value="dark">მუქი</option>
+          <option value="auto">${_t('სისტემის მიხედვით')}</option>
+          <option value="light">${_t('ნათელი')}</option>
+          <option value="dark">${_t('მუქი')}</option>
         </select>
-      </label></div>
-      <p class="hint">იერსახე JW Hub-ის ბრენდ-ბუქს მიჰყვება: თბილი ნაცრისფრები, ლურჯი ღილაკები და ბმულები, Noto Sans Georgian. მუქ თემაში პალიტრა ბრუნდება. არჩევანი ამ ბრაუზერში ინახება (ბმულითაც: <code>?theme=dark</code>).</p>
+      </label>
+      <label>${_t('ენა')}
+        ${I18N.langSelect('langSel')}
+      </label></div></div>
+      <p class="hint">${_t('იერსახე JW Hub-ის ბრენდ-ბუქს მიჰყვება: თბილი ნაცრისფრები, ლურჯი ღილაკები და ბმულები, Noto Sans Georgian. მუქ თემაში პალიტრა ბრუნდება. არჩევანი ამ ბრაუზერში ინახება (ბმულითაც: <code>?theme=dark</code>).')}</p>
     </section>
     <section class="panel">
-      ${panelHead('შეხსენებები', 'bell')}
-      <p>ვადაგადაცილებული უბნები ყოველთვის ჩანს „დაფაზე“ და მენიუში წითელი ნიშნით. დამატებით, ბრაუზერს შეუძლია დღეში ერთხელ შეტყობინება გაჩვენოთ, როცა პროგრამას გახსნით.</p>
-      <p>ბრაუზერის შეტყობინებები: <b id="notifStatus">${
-        notif === 'granted' ? 'ჩართულია' : notif === 'denied' ? 'დაბლოკილია ბრაუზერში' : notif === 'unsupported' ? 'ბრაუზერი არ უჭერს მხარს' : 'გამორთულია'
+      ${panelHead(_t('შეხსენებები'), 'bell')}
+      <p>${_t('ვადაგადაცილებული უბნები ყოველთვის ჩანს „დაფაზე“ და მენიუში წითელი ნიშნით. დამატებით, ბრაუზერს შეუძლია დღეში ერთხელ შეტყობინება გაჩვენოთ, როცა პროგრამას გახსნით.')}</p>
+      <p>${_t('ბრაუზერის შეტყობინებები:')} <b id="notifStatus">${
+        notif === 'granted' ? _t('ჩართულია') : notif === 'denied' ? _t('დაბლოკილია ბრაუზერში') : notif === 'unsupported' ? _t('ბრაუზერი არ უჭერს მხარს') : _t('გამორთულია')
       }</b></p>
-      ${notif === 'default' ? `<button class="btn" id="btnNotify">${ico('bell')}შეტყობინებების ჩართვა</button>` : ''}
+      ${notif === 'default' ? `<button class="btn" id="btnNotify">${ico('bell')}${_t('შეტყობინებების ჩართვა')}</button>` : ''}
     </section>
     <section class="panel">
-      ${panelHead('სარეზერვო ასლი', 'save')}
+      ${panelHead(_t('სარეზერვო ასლი'), 'save')}
       ${
         SERVER_MODE
-          ? '<p class="hint">ყველა მონაცემი ინახება პროგრამის საქაღალდეში: <code>data/db.json</code> (სია, განაწილება, საზღვრები, კრების ტერიტორია), <code>data/uploads/</code> (სურათები) და <code>data/congregation/</code> (კრების ტერიტორიის KML ფაილები). ყოველდღიური ავტომატური ასლები: <code>data/backups/</code>. სრული ასლისთვის დააკოპირეთ მთელი <code>data</code> საქაღალდე.</p>'
-          : '<p class="hint">მონაცემები ამ ბრაუზერშია შენახული. ექსპორტი აძლევს JSON ფაილს (სია, განაწილება, საზღვრები — სურათების გარეშე). ძველი, სერვერული ვერსიიდან გადმოსატანად აირჩიეთ მისი მთელი <code>data</code> საქაღალდე — სურათებიც და KML ფაილებიც გადმოვა.</p>'
+          ? `<p class="hint">${_t('ყველა მონაცემი ინახება პროგრამის საქაღალდეში: <code>data/db.json</code> (სია, განაწილება, საზღვრები, კრების ტერიტორია), <code>data/uploads/</code> (სურათები) და <code>data/congregation/</code> (კრების ტერიტორიის KML ფაილები). ყოველდღიური ავტომატური ასლები: <code>data/backups/</code>. სრული ასლისთვის დააკოპირეთ მთელი <code>data</code> საქაღალდე.')}</p>`
+          : `<p class="hint">${_t('მონაცემები ამ ბრაუზერშია შენახული. ექსპორტი აძლევს JSON ფაილს (სია, განაწილება, საზღვრები — სურათების გარეშე). ძველი, სერვერული ვერსიიდან გადმოსატანად აირჩიეთ მისი მთელი <code>data</code> საქაღალდე — სურათებიც და KML ფაილებიც გადმოვა.')}</p>`
       }
       <div class="btn-row">
-        <button class="btn" id="btnExport">${ico('download')}ექსპორტი (JSON)</button>
-        <label class="btn">${ico('upload')}იმპორტი (JSON) <input type="file" id="importFile" accept="application/json,.json" hidden></label>
-        ${SERVER_MODE ? '' : `<label class="btn">${ico('folder')}გადმოტანა data საქაღალდიდან <input type="file" id="importDir" webkitdirectory multiple hidden></label>`}
+        <button class="btn" id="btnExport">${ico('download')}${_t('ექსპორტი (JSON)')}</button>
+        <label class="btn">${ico('upload')}${_t('იმპორტი (JSON)')} <input type="file" id="importFile" accept="application/json,.json" hidden></label>
+        ${SERVER_MODE ? '' : `<label class="btn">${ico('folder')}${_t('გადმოტანა data საქაღალდიდან')} <input type="file" id="importDir" webkitdirectory multiple hidden></label>`}
       </div>
-      ${window.UBNEBI_VERSION ? `<p class="hint small">პროგრამის ვერსია: ${esc(window.UBNEBI_VERSION)}</p>` : ''}
+      ${window.UBNEBI_VERSION ? `<p class="hint small">${_t('პროგრამის ვერსია: {version}', { version: esc(window.UBNEBI_VERSION) })}</p>` : ''}
+      <p class="hint small"><a href="about.html">${_t('პროგრამის შესახებ')}</a> · <a href="about.html#data">${_t('რა ინფორმაცია ინახება და სად')}</a> · <a href="about.html#privacy">${_t('კონფიდენციალურობის პოლიტიკა')}</a></p>
     </section>`;
+  I18N.bindLangSelect($('#langSel'));
 
   $('#btnExport').addEventListener('click', () => {
     if (SERVER_MODE) location.href = '/api/export';
@@ -2592,14 +2627,21 @@ function renderSettings() {
       e.target.value = '';
       if (!files.length) return;
       const ok = await confirmDialog(
-        `გადმოტანა ჩაანაცვლებს ყველა არსებულ მონაცემს ამ ბრაუზერში (წევრები, უბნები, ისტორია, სურათები). არჩეულია ${files.length} ფაილი. გავაგრძელოთ?`,
-        { okLabel: 'გადმოტანა', danger: true }
+        _t('გადმოტანა ჩაანაცვლებს ყველა არსებულ მონაცემს ამ ბრაუზერში (წევრები, უბნები, ისტორია, სურათები). არჩეულია {n} ფაილი. გავაგრძელოთ?', { n: files.length }),
+        { okLabel: _t('გადმოტანა'), danger: true }
       );
       if (!ok) return;
       try {
         const r = await LocalStore.importFolder(files);
         toast(
-          `გადმოტანილია: ${r.territories} უბანი, ${r.members} წევრი, ${r.assignments} ჩანაწერი, ${r.images} სურათი${r.missing ? ` (${r.missing} ვერ მოიძებნა)` : ''}, ${r.kmls} KML`
+          _t('გადმოტანილია: {territories} უბანი, {members} წევრი, {assignments} ჩანაწერი, {images} სურათი{missing}, {kmls} KML', {
+            territories: r.territories,
+            members: r.members,
+            assignments: r.assignments,
+            images: r.images,
+            missing: r.missing ? ` (${_t('{n} ვერ მოიძებნა', { n: r.missing })})` : '',
+            kmls: r.kmls,
+          })
         );
         await refresh();
       } catch (err) {
@@ -2623,7 +2665,7 @@ function renderSettings() {
           cardCenter: { lat: Number(f.cardCenterLat.value), lng: Number(f.cardCenterLng.value) },
           cardLocality: f.cardLocality.value,
         }),
-      'პარამეტრები შენახულია'
+      _t('პარამეტრები შენახულია')
     );
   });
   const themeSel = $('#themeSel');
@@ -2632,7 +2674,7 @@ function renderSettings() {
   themeSel.addEventListener('change', () => {
     localStorage.setItem('theme', themeSel.value);
     if (window.applyTheme) applyTheme(themeSel.value);
-    toast('იერსახე შეიცვალა');
+    toast(_t('იერსახე შეიცვალა'));
   });
   const btnNotify = $('#btnNotify');
   if (btnNotify) {
@@ -2640,7 +2682,7 @@ function renderSettings() {
       const p = await Notification.requestPermission();
       renderSettings();
       if (p === 'granted') {
-        toast('შეტყობინებები ჩართულია');
+        toast(_t('შეტყობინებები ჩართულია'));
         checkNotifications(true);
       }
     });
@@ -2652,16 +2694,16 @@ function renderSettings() {
     try {
       parsed = JSON.parse(await file.text());
     } catch (err) {
-      return toast('ფაილი ვერ წაიკითხა — არასწორი JSON', 'error');
+      return toast(_t('ფაილი ვერ წაიკითხა — არასწორი JSON'), 'error');
     }
     const ok = await confirmDialog(
       SERVER_MODE
-        ? 'იმპორტი ჩაანაცვლებს ყველა არსებულ მონაცემს (წევრები, უბნები, ისტორია). არსებული მონაცემების ასლი შეინახება data/backups-ში. გავაგრძელოთ?'
-        : 'იმპორტი ჩაანაცვლებს ყველა არსებულ მონაცემს (წევრები, უბნები, ისტორია). გავაგრძელოთ?',
-      { okLabel: 'იმპორტი', danger: true }
+        ? _t('იმპორტი ჩაანაცვლებს ყველა არსებულ მონაცემს (წევრები, უბნები, ისტორია). არსებული მონაცემების ასლი შეინახება data/backups-ში. გავაგრძელოთ?')
+        : _t('იმპორტი ჩაანაცვლებს ყველა არსებულ მონაცემს (წევრები, უბნები, ისტორია). გავაგრძელოთ?'),
+      { okLabel: _t('იმპორტი'), danger: true }
     );
     if (!ok) return;
-    await act(() => api('POST', '/api/import', parsed), 'მონაცემები აღდგენილია');
+    await act(() => api('POST', '/api/import', parsed), _t('მონაცემები აღდგენილია'));
   });
 }
 
@@ -2695,7 +2737,7 @@ function initMap() {
       div.innerHTML =
         Object.entries(STATUS)
           .map(([k, s]) => `<span><i class="${k}"></i>${s.label}</span>`)
-          .join('') + `<span><i class="cong-swatch"></i>კრების ტერიტორია</span>`;
+          .join('') + `<span><i class="cong-swatch"></i>${_t('კრების ტერიტორია')}</span>`;
       return div;
     },
   });
@@ -2736,9 +2778,9 @@ function initMap() {
     'ka',
     {
       tooltips: {
-        firstVertex: 'დააწკაპუნეთ პირველი წერტილის დასასმელად',
-        continueLine: 'დააწკაპუნეთ შემდეგი წერტილის დასასმელად',
-        finishPoly: 'დასასრულებლად დააწკაპუნეთ პირველ წერტილზე',
+        firstVertex: _t('დააწკაპუნეთ პირველი წერტილის დასასმელად'),
+        continueLine: _t('დააწკაპუნეთ შემდეგი წერტილის დასასმელად'),
+        finishPoly: _t('დასასრულებლად დააწკაპუნეთ პირველ წერტილზე'),
       },
     },
     'en'
@@ -2814,7 +2856,7 @@ function setCongVisible(on) {
 
 function fitCongregation() {
   if (!congGroup || !congGroup.getLayers().length) {
-    return toast('კრების ტერიტორია ჯერ არ არის — გახსენით „კრების ტერიტორიის მართვა“ და დახაზეთ ან ატვირთეთ KML', 'error');
+    return toast(_t('კრების ტერიტორია ჯერ არ არის — გახსენით „კრების ტერიტორიის მართვა“ და დახაზეთ ან ატვირთეთ KML'), 'error');
   }
   if (!congVisible) setCongVisible(true);
   map.fitBounds(congGroup.getBounds(), { padding: [24, 24] });
@@ -2824,7 +2866,7 @@ function focusCongPart(id) {
   goToMapView();
   if (!congVisible) setCongVisible(true);
   const layer = congLayerById[id];
-  if (!layer) return toast('ამ ნაწილს საზღვარი ჯერ არ აქვს — დააჭირეთ „საზღვრის დახაზვას“', 'error');
+  if (!layer) return toast(_t('ამ ნაწილს საზღვარი ჯერ არ აქვს — დააჭირეთ „საზღვრის დახაზვას“'), 'error');
   map.fitBounds(layer.getBounds(), { padding: [30, 30], maxZoom: 17 });
 }
 
@@ -2843,13 +2885,13 @@ function goToMapView() {
 function congForm(part) {
   const isEdit = !!part;
   openModal({
-    title: isEdit ? `ნაწილის რედაქტირება — ${part.name}` : 'კრების ტერიტორიის ახალი ნაწილი',
+    title: isEdit ? _t('ნაწილის რედაქტირება — {name}', { name: part.name }) : _t('კრების ტერიტორიის ახალი ნაწილი'),
     body: `<form id="congForm" class="form">
-      <label>დასახელება *<input name="name" required maxlength="120" placeholder="მაგ. ოფაჩხაფუ" value="${esc(part ? part.name : '')}"></label>
-      <label>შენიშვნა<input name="notes" maxlength="500" placeholder="არასავალდებულო" value="${esc(part ? part.notes || '' : '')}"></label>
-      ${isEdit ? '' : '<p class="hint">შენახვის შემდეგ რუკაზე დახაზავთ საზღვარს: დააწკაპუნეთ წერტილების დასასმელად, დასასრულებლად კი — პირველ წერტილზე.</p>'}
-      <div class="form-actions"><button type="button" class="btn" data-close>გაუქმება</button>
-        <button type="submit" class="btn primary">${isEdit ? ico('save') + 'შენახვა' : ico('pen-tool') + 'დახაზვაზე გადასვლა'}</button></div>
+      <label>${_t('დასახელება')} *<input name="name" required maxlength="120" placeholder="${_t('მაგ. ოფაჩხაფუ')}" value="${esc(part ? part.name : '')}"></label>
+      <label>${_t('შენიშვნა')}<input name="notes" maxlength="500" placeholder="${_t('არასავალდებულო')}" value="${esc(part ? part.notes || '' : '')}"></label>
+      ${isEdit ? '' : `<p class="hint">${_t('შენახვის შემდეგ რუკაზე დახაზავთ საზღვარს: დააწკაპუნეთ წერტილების დასასმელად, დასასრულებლად კი — პირველ წერტილზე.')}</p>`}
+      <div class="form-actions"><button type="button" class="btn" data-close>${_t('გაუქმება')}</button>
+        <button type="submit" class="btn primary">${isEdit ? ico('save') + _t('შენახვა') : ico('pen-tool') + _t('დახაზვაზე გადასვლა')}</button></div>
     </form>`,
     onMount(el) {
       $('#congForm', el).addEventListener('submit', async (e) => {
@@ -2861,7 +2903,7 @@ function congForm(part) {
           const ok = await act(async () => {
             await api('PUT', `/api/congregation/${part.id}`, body);
             closeModal(false);
-          }, 'შენახულია');
+          }, _t('შენახულია'));
           if (ok) congregationManager();
         } else {
           closeModal(false);
@@ -2876,31 +2918,31 @@ function congForm(part) {
 function congregationManager() {
   const list = congParts();
   openModal({
-    title: 'კრების ტერიტორია',
+    title: _t('კრების ტერიტორია'),
     wide: true,
-    body: `<p class="hint">კრების საზღვარი ნაწილებისგან შედგება. ნაწილი შეგიძლიათ რუკაზე თავად დახაზოთ, გადაასწოროთ ან KML ფაილიდან ატვირთოთ.</p>
+    body: `<p class="hint">${_t('კრების საზღვარი ნაწილებისგან შედგება. ნაწილი შეგიძლიათ რუკაზე თავად დახაზოთ, გადაასწოროთ ან KML ფაილიდან ატვირთოთ.')}</p>
       ${
         list.length
-          ? `<div class="table-wrap"><table class="table"><thead><tr><th>დასახელება</th><th>წყარო</th><th></th></tr></thead><tbody>${list
+          ? `<div class="table-wrap"><table class="table"><thead><tr><th>${_t('დასახელება')}</th><th>${_t('წყარო')}</th><th></th></tr></thead><tbody>${list
               .map(
                 (c) => `<tr>
           <td><b>${esc(c.name)}</b>${c.notes ? `<div class="small muted">${esc(c.notes)}</div>` : ''}${
-            c.geometry ? '' : `<div class="small muted line">${ico('alert')}საზღვარი არ არის დახაზული</div>`
+            c.geometry ? '' : `<div class="small muted line">${ico('alert')}${_t('საზღვარი არ არის დახაზული')}</div>`
           }</td>
-          <td class="small muted">${esc(c.source || 'ხელით დახაზული')}</td>
+          <td class="small muted">${esc(c.source || _t('ხელით დახაზული'))}</td>
           <td class="nowrap">
-            <button class="icon-btn" data-action="cong-go" data-id="${c.id}" title="რუკაზე ნახვა">${ico('search', '', 'რუკაზე ნახვა')}</button>
-            <button class="icon-btn" data-action="cong-rename" data-id="${c.id}" title="დასახელების შეცვლა">${ico('edit', '', 'დასახელების შეცვლა')}</button>
-            <button class="icon-btn" data-action="cong-geom" data-id="${c.id}" title="საზღვრის დახაზვა/რედაქტირება">${ico('pen-tool', '', 'საზღვრის რედაქტირება')}</button>
-            <button class="icon-btn" data-action="cong-delete" data-id="${c.id}" title="ნაწილის წაშლა">${ico('trash', '', 'წაშლა')}</button>
+            <button class="icon-btn" data-action="cong-go" data-id="${c.id}" title="${_t('რუკაზე ნახვა')}">${ico('search', '', _t('რუკაზე ნახვა'))}</button>
+            <button class="icon-btn" data-action="cong-rename" data-id="${c.id}" title="${_t('დასახელების შეცვლა')}">${ico('edit', '', _t('დასახელების შეცვლა'))}</button>
+            <button class="icon-btn" data-action="cong-geom" data-id="${c.id}" title="${_t('საზღვრის დახაზვა/რედაქტირება')}">${ico('pen-tool', '', _t('საზღვრის რედაქტირება'))}</button>
+            <button class="icon-btn" data-action="cong-delete" data-id="${c.id}" title="${_t('ნაწილის წაშლა')}">${ico('trash', '', _t('წაშლა'))}</button>
           </td></tr>`
               )
               .join('')}</tbody></table></div>`
-          : '<p class="empty">ჯერ არცერთი ნაწილი არ არის დამატებული.</p>'
+          : `<p class="empty">${_t('ჯერ არცერთი ნაწილი არ არის დამატებული.')}</p>`
       }
       <div class="form-actions">
-        <label class="btn">${ico('upload')}KML ფაილის ატვირთვა<input type="file" id="congKml" accept=".kml,application/vnd.google-earth.kml+xml" hidden></label>
-        <button class="btn primary" data-action="cong-add">${ico('pen-tool')}ახალი ნაწილის დახაზვა</button>
+        <label class="btn">${ico('upload')}${_t('KML ფაილის ატვირთვა')}<input type="file" id="congKml" accept=".kml,application/vnd.google-earth.kml+xml" hidden></label>
+        <button class="btn primary" data-action="cong-add">${ico('pen-tool')}${_t('ახალი ნაწილის დახაზვა')}</button>
       </div>
       <div id="congFiles" class="cong-files"></div>`,
     onMount(el) {
@@ -2921,23 +2963,23 @@ async function renderCongFiles(root) {
     return;
   }
   if (!files.length) return;
-  box.innerHTML = `<h3>${SERVER_MODE ? 'ფაილები საქაღალდეში <code>data/congregation/</code>' : 'შენახული KML ფაილები'}</h3>
+  box.innerHTML = `<h3>${SERVER_MODE ? _t('ფაილები საქაღალდეში <code>data/congregation/</code>') : _t('შენახული KML ფაილები')}</h3>
     <p class="hint">${
       SERVER_MODE
-        ? 'აქ ჩაგდებული ნებისმიერი KML ფაილიდან შეგიძლიათ საზღვრები რუკაზე დაამატოთ.'
-        : 'ატვირთული KML ფაილები ინახება და ნებისმიერ დროს შეგიძლიათ მათგან საზღვრები რუკაზე დაამატოთ.'
+        ? _t('აქ ჩაგდებული ნებისმიერი KML ფაილიდან შეგიძლიათ საზღვრები რუკაზე დაამატოთ.')
+        : _t('ატვირთული KML ფაილები ინახება და ნებისმიერ დროს შეგიძლიათ მათგან საზღვრები რუკაზე დაამატოთ.')
     }</p>
     <div class="table-wrap"><table class="table"><tbody>${files
       .map(
         (f) => `<tr>
-        <td><b>${esc(f.file)}</b><div class="small muted">${f.names.length ? esc(f.names.join(', ')) : 'საზღვარი ვერ წაიკითხა'}</div></td>
+        <td><b>${esc(f.file)}</b><div class="small muted">${f.names.length ? esc(f.names.join(', ')) : _t('საზღვარი ვერ წაიკითხა')}</div></td>
         <td class="nowrap">
           ${
             SERVER_MODE
-              ? `<a class="btn sm" href="/congregation-kml/${encodeURIComponent(f.file)}" download title="ჩამოტვირთვა">${ico('download', '', 'ჩამოტვირთვა')}</a>`
-              : `<button class="btn sm" data-action="kml-download" data-id="${esc(f.file)}" title="ჩამოტვირთვა">${ico('download', '', 'ჩამოტვირთვა')}</button>`
+              ? `<a class="btn sm" href="/congregation-kml/${encodeURIComponent(f.file)}" download title="${_t('ჩამოტვირთვა')}">${ico('download', '', _t('ჩამოტვირთვა'))}</a>`
+              : `<button class="btn sm" data-action="kml-download" data-id="${esc(f.file)}" title="${_t('ჩამოტვირთვა')}">${ico('download', '', _t('ჩამოტვირთვა'))}</button>`
           }
-          <button class="btn sm" data-action="cong-import" data-id="${esc(f.file)}"${f.names.length ? '' : ' disabled'}>არჩევა და დამატება</button>
+          <button class="btn sm" data-action="cong-import" data-id="${esc(f.file)}"${f.names.length ? '' : ' disabled'}>${_t('არჩევა და დამატება')}</button>
         </td></tr>`
       )
       .join('')}</tbody></table></div>`;
@@ -2955,7 +2997,7 @@ async function uploadCongKml(e) {
   } catch (err) {
     return toast(err.message, 'error');
   }
-  toast(`ფაილი შენახულია: ${res.file}`);
+  toast(_t('ფაილი შენახულია: {file}', { file: res.file }));
   importCongFile(res.file);
 }
 
@@ -2968,33 +3010,33 @@ async function importCongFile(fileName) {
   try {
     info = ((await api('GET', '/api/congregation/files')).files || []).find((f) => f.file === fileName);
   } catch (e) {
-    return toast('ფაილის წაკითხვა ვერ მოხერხდა', 'error');
+    return toast(_t('ფაილის წაკითხვა ვერ მოხერხდა'), 'error');
   }
-  if (!info || !info.names.length) return toast('ფაილში საზღვარი ვერ მოიძებნა', 'error');
+  if (!info || !info.names.length) return toast(_t('ფაილში საზღვარი ვერ მოიძებნა'), 'error');
   const existing = congParts().map((c) => c.name);
   openModal({
-    title: `რომელი საზღვრები დავამატოთ? — ${fileName}`,
+    title: _t('რომელი საზღვრები დავამატოთ? — {file}', { file: fileName }),
     body: `<form id="congImportForm" class="form">
-      <p class="hint">მონიშნეთ მხოლოდ ის საზღვრები, რომლებიც კრების ტერიტორიაა. უკვე დამატებული სახელები თავიდან მოხსნილია, რომ არ გაორმაგდეს.</p>
+      <p class="hint">${_t('მონიშნეთ მხოლოდ ის საზღვრები, რომლებიც კრების ტერიტორიაა. უკვე დამატებული სახელები თავიდან მოხსნილია, რომ არ გაორმაგდეს.')}</p>
       <div class="check-list">${info.names
         .map((n, i) => {
           const dup = existing.includes(n);
           return `<label class="check"><input type="checkbox" name="idx" value="${i}"${dup ? '' : ' checked'}>
-            <span>${esc(n)}${dup ? ' <span class="small muted">— უკვე დამატებულია</span>' : ''}</span></label>`;
+            <span>${esc(n)}${dup ? ` <span class="small muted">— ${_t('უკვე დამატებულია')}</span>` : ''}</span></label>`;
         })
         .join('')}</div>
-      <div class="form-actions"><button type="button" class="btn" data-close>გაუქმება</button>
-        <button type="submit" class="btn primary">რუკაზე დამატება</button></div>
+      <div class="form-actions"><button type="button" class="btn" data-close>${_t('გაუქმება')}</button>
+        <button type="submit" class="btn primary">${_t('რუკაზე დამატება')}</button></div>
     </form>`,
     onMount(el) {
       $('#congImportForm', el).addEventListener('submit', async (e) => {
         e.preventDefault();
         const indexes = $$('input[name=idx]:checked', e.target).map((i) => Number(i.value));
-        if (!indexes.length) return toast('აირჩიეთ მაინც ერთი საზღვარი', 'error');
+        if (!indexes.length) return toast(_t('აირჩიეთ მაინც ერთი საზღვარი'), 'error');
         const ok = await act(async () => {
           await api('POST', '/api/congregation/import', { file: fileName, indexes });
           closeModal(false);
-        }, `დაემატა ${indexes.length} საზღვარი`);
+        }, _t('დაემატა {n} საზღვარი', { n: indexes.length }));
         if (ok) congregationManager();
       });
     },
@@ -3004,12 +3046,12 @@ async function importCongFile(fileName) {
 async function deleteCongPart(id) {
   const c = byId(congParts(), id);
   if (!c) return;
-  const ok = await confirmDialog(`წავშალოთ კრების ტერიტორიის ნაწილი „${c.name}“?`, {
-    okLabel: 'წაშლა',
+  const ok = await confirmDialog(_t('წავშალოთ კრების ტერიტორიის ნაწილი „{name}“?', { name: c.name }), {
+    okLabel: _t('წაშლა'),
     danger: true,
   });
   if (!ok) return;
-  const done = await act(() => api('DELETE', `/api/congregation/${id}`), 'ნაწილი წაიშალა');
+  const done = await act(() => api('DELETE', `/api/congregation/${id}`), _t('ნაწილი წაიშალა'));
   if (done) congregationManager();
 }
 
@@ -3038,7 +3080,7 @@ function startCongEditGeom(id) {
   try {
     layer = L.GeoJSON.geometryToLayer({ type: 'Feature', geometry: c.geometry });
   } catch (e) {
-    return toast('ამ ნაწილის საზღვარი ვერ წაიკითხა', 'error');
+    return toast(_t('ამ ნაწილის საზღვარი ვერ წაიკითხა'), 'error');
   }
   layer.setStyle({ color: congColor(), weight: 3, fillColor: congColor(), fillOpacity: 0.12 });
   layer.addTo(map);
@@ -3092,7 +3134,7 @@ function notePopupHtml(id) {
   return `<div class="popup">
     <div class="popup-head">
       <span class="note-badge ${n.type}">${ico(kind.icon)}${kind.label}</span>
-      ${n.resolvedAt ? `<span class="note-badge done">${ico('check')}მოგვარებული</span>` : ''}
+      ${n.resolvedAt ? `<span class="note-badge done">${ico('check')}${_t('მოგვარებული')}</span>` : ''}
     </div>
     <div class="popup-line note-text">${esc(n.text)}</div>
     <div class="popup-line muted small">${fmtDate(String(n.createdAt).slice(0, 10))}${
@@ -3101,34 +3143,34 @@ function notePopupHtml(id) {
     <div class="btn-row">
       ${
         t
-          ? `<button class="btn sm" data-action="terr-geom" data-id="${t.id}" title="ამ უბნის საზღვრის შესწორება">${ico('pen-tool')}საზღვრის შესწორება</button>`
+          ? `<button class="btn sm" data-action="terr-geom" data-id="${t.id}" title="${_t('ამ უბნის საზღვრის შესწორება')}">${ico('pen-tool')}${_t('საზღვრის შესწორება')}</button>`
           : ''
       }
       ${
         n.type === 'issue'
           ? `<button class="btn sm ${n.resolvedAt ? '' : 'primary'}" data-action="note-resolve" data-id="${n.id}">${
-              n.resolvedAt ? ico('return') + 'დაუბრუნე' : ico('check') + 'გასწორდა'
+              n.resolvedAt ? ico('return') + _t('დაუბრუნე') : ico('check') + _t('გასწორდა')
             }</button>`
           : ''
       }
-      <button class="btn sm" data-action="note-edit" data-id="${n.id}" title="ტექსტის შეცვლა">${ico('edit', '', 'ტექსტის შეცვლა')}</button>
-      <button class="btn sm" data-action="note-move" data-id="${n.id}" title="ადგილის შეცვლა">${ico('move', '', 'ადგილის შეცვლა')}</button>
-      <button class="btn sm danger" data-action="note-delete" data-id="${n.id}" title="წაშლა">${ico('trash', '', 'წაშლა')}</button>
+      <button class="btn sm" data-action="note-edit" data-id="${n.id}" title="${_t('ტექსტის შეცვლა')}">${ico('edit', '', _t('ტექსტის შეცვლა'))}</button>
+      <button class="btn sm" data-action="note-move" data-id="${n.id}" title="${_t('ადგილის შეცვლა')}">${ico('move', '', _t('ადგილის შეცვლა'))}</button>
+      <button class="btn sm danger" data-action="note-delete" data-id="${n.id}" title="${_t('წაშლა')}">${ico('trash', '', _t('წაშლა'))}</button>
     </div>
   </div>`;
 }
 
 /** რუკაზე დაწკაპუნებით ახალი შენიშვნის დასმა. */
 function startPlaceNote(type) {
-  if (editing) return toast('ჯერ დაასრულეთ საზღვრის რედაქტირება', 'error');
+  if (editing) return toast(_t('ჯერ დაასრულეთ საზღვრის რედაქტირება'), 'error');
   goToMapView();
   noteMode = { kind: 'place', type };
   $('#map').classList.add('picking');
   updateMapToolbar();
   toast(
-    `დააწკაპუნეთ რუკაზე იმ ადგილას, სადაც ${
-      type === 'issue' ? 'საზღვარია არასწორად დახაზული' : 'შენიშვნა გაქვთ'
-    } · Esc — გაუქმება`
+    type === 'issue'
+      ? _t('დააწკაპუნეთ რუკაზე იმ ადგილას, სადაც საზღვარია არასწორად დახაზული · Esc — გაუქმება')
+      : _t('დააწკაპუნეთ რუკაზე იმ ადგილას, სადაც შენიშვნა გაქვთ · Esc — გაუქმება')
   );
 }
 
@@ -3138,7 +3180,7 @@ function startMoveNote(id) {
   noteMode = { kind: 'move', id };
   $('#map').classList.add('picking');
   updateMapToolbar();
-  toast('დააწკაპუნეთ ახალ ადგილას · Esc — გაუქმება');
+  toast(_t('დააწკაპუნეთ ახალ ადგილას · Esc — გაუქმება'));
 }
 
 function cancelNoteMode() {
@@ -3158,7 +3200,7 @@ async function onNoteMapClick(latlng) {
     if (!n) return;
     await act(
       () => api('PUT', `/api/notes/${n.id}`, { lat: latlng.lat, lng: latlng.lng, territoryId: territoryIdAt(latlng) }),
-      'შენიშვნა გადატანილია'
+      _t('შენიშვნა გადატანილია')
     );
     return;
   }
@@ -3172,7 +3214,7 @@ function noteForm(note, latlng, type) {
   const t = byId(state.territories, note ? note.territoryId : territoryIdAt(pos));
   const ctx = detailCtx;
   openModal({
-    title: isEdit ? 'შენიშვნის რედაქტირება' : 'ახალი შენიშვნა რუკაზე',
+    title: isEdit ? _t('შენიშვნის რედაქტირება') : _t('ახალი შენიშვნა რუკაზე'),
     body: `<form id="noteForm" class="form">
       <div class="note-pick">
         ${Object.entries(NOTE_KINDS)
@@ -3184,11 +3226,11 @@ function noteForm(note, latlng, type) {
           )
           .join('')}
       </div>
-      <label>ტექსტი *<textarea name="text" rows="4" required placeholder="მაგ. საზღვარი აქ ქუჩის მეორე მხარეს უნდა გადიოდეს · ეს კორპუსი №12-ს ეკუთვნის · ეს ეზო არცერთ უბანში არ არის">${esc(
+      <label>${_t('ტექსტი')} *<textarea name="text" rows="4" required placeholder="${_t('მაგ. საზღვარი აქ ქუჩის მეორე მხარეს უნდა გადიოდეს · ეს კორპუსი №12-ს ეკუთვნის · ეს ეზო არცერთ უბანში არ არის')}">${esc(
         note ? note.text : ''
       )}</textarea></label>
-      <label>რომელ უბანს ეხება<select name="territoryId">
-        <option value="">— არცერთს —</option>
+      <label>${_t('რომელ უბანს ეხება')}<select name="territoryId">
+        <option value="">${_t('— არცერთს —')}</option>
         ${state.territories
           .map(
             (x) =>
@@ -3196,10 +3238,10 @@ function noteForm(note, latlng, type) {
           )
           .join('')}
       </select></label>
-      <p class="hint line">${ico('pin')}${t ? 'დაფიქსირდა უბანში ' + esc(terrTitle(t)) : 'წერტილი უბნის გარეთაა'} · ${pos.lat.toFixed(
+      <p class="hint line">${ico('pin')}${t ? _t('დაფიქსირდა უბანში {title}', { title: esc(terrTitle(t)) }) : _t('წერტილი უბნის გარეთაა')} · ${pos.lat.toFixed(
         5
       )}, ${pos.lng.toFixed(5)}</p>
-      <div class="form-actions"><button type="button" class="btn" data-close>გაუქმება</button><button type="submit" class="btn primary">შენახვა</button></div>
+      <div class="form-actions"><button type="button" class="btn" data-close>${_t('გაუქმება')}</button><button type="submit" class="btn primary">${_t('შენახვა')}</button></div>
     </form>`,
     onMount(el) {
       const form = $('#noteForm', el);
@@ -3214,7 +3256,7 @@ function noteForm(note, latlng, type) {
         };
         const ok = await act(
           () => api(isEdit ? 'PUT' : 'POST', isEdit ? `/api/notes/${note.id}` : '/api/notes', body),
-          isEdit ? 'შენიშვნა შენახულია' : 'შენიშვნა დაემატა'
+          isEdit ? _t('შენიშვნა შენახულია') : _t('შენიშვნა დაემატა')
         );
         if (ok) {
           closeModal(false);
@@ -3230,11 +3272,11 @@ function noteForm(note, latlng, type) {
 async function deleteNote(id) {
   const n = byId(notes(), id);
   if (!n) return;
-  const ok = await confirmDialog('წავშალოთ ეს შენიშვნა?', { okLabel: 'წაშლა', danger: true });
+  const ok = await confirmDialog(_t('წავშალოთ ეს შენიშვნა?'), { okLabel: _t('წაშლა'), danger: true });
   if (!ok) return;
   map.closePopup();
   const ctx = detailCtx;
-  await act(() => api('DELETE', `/api/notes/${id}`), 'შენიშვნა წაიშალა');
+  await act(() => api('DELETE', `/api/notes/${id}`), _t('შენიშვნა წაიშალა'));
   reopenDetail(ctx);
 }
 
@@ -3245,7 +3287,7 @@ async function toggleNoteResolved(id) {
   const ctx = detailCtx;
   await act(
     () => api('PUT', `/api/notes/${id}`, { resolved: !n.resolvedAt }),
-    n.resolvedAt ? 'შენიშვნა ისევ ღიაა' : 'შენიშვნა მოგვარებულად აღინიშნა'
+    n.resolvedAt ? _t('შენიშვნა ისევ ღიაა') : _t('შენიშვნა მოგვარებულად აღინიშნა')
   );
   reopenDetail(ctx);
 }
@@ -3375,17 +3417,17 @@ function popupHtml(id) {
     </div>
     ${
       c
-        ? `<div class="popup-line">${ico('user')}${esc(c.memberName)}</div><div class="popup-line c-${t.status}">ვადა: ${fmtDate(c.dueAt)} · ${daysLeftText(c.daysLeft)}</div>`
-        : `<div class="popup-line muted">${t.lastReturnedAt ? 'ბოლოს დაბრუნდა ' + fmtDate(t.lastReturnedAt) : 'ჯერ არ გაცემულა'}</div>`
+        ? `<div class="popup-line">${ico('user')}${esc(c.memberName)}</div><div class="popup-line c-${t.status}">${_t('ვადა: {date}', { date: fmtDate(c.dueAt) })} · ${daysLeftText(c.daysLeft)}</div>`
+        : `<div class="popup-line muted">${t.lastReturnedAt ? _t('ბოლოს დაბრუნდა {date}', { date: fmtDate(t.lastReturnedAt) }) : _t('ჯერ არ გაცემულა')}</div>`
     }
     ${
       notes().filter((n) => n.territoryId === t.id && n.type === 'issue' && !n.resolvedAt).length
-        ? `<div class="popup-line c-overdue">${ico('alert')}${
-            notes().filter((n) => n.territoryId === t.id && n.type === 'issue' && !n.resolvedAt).length
-          } ხარვეზი საზღვარში</div>`
+        ? `<div class="popup-line c-overdue">${ico('alert')}${_t('{n} ხარვეზი საზღვარში', {
+            n: notes().filter((n) => n.territoryId === t.id && n.type === 'issue' && !n.resolvedAt).length,
+          })}</div>`
         : ''
     }
-    <button class="btn sm primary popup-cta" data-action="terr-show" data-id="${t.id}">დეტალები</button>
+    <button class="btn sm primary popup-cta" data-action="terr-show" data-id="${t.id}">${_t('დეტალები')}</button>
   </div>`;
 }
 
@@ -3404,14 +3446,14 @@ function stackLabel(ts) {
 function stackPopupHtml(ids) {
   const ts = ids.map((id) => byId(state.territories, id)).filter(Boolean);
   return `<div class="popup">
-    <div class="popup-head"><span class="popup-title">${ts.length} უბანი ერთ შენობაში</span></div>
+    <div class="popup-head"><span class="popup-title">${_t('{n} უბანი ერთ შენობაში', { n: ts.length })}</span></div>
     ${ts
       .map((t) => {
         const c = t.current;
         return `<div class="popup-row">
           <a href="#" data-action="terr-show" data-id="${t.id}"><b>${esc(terrTitle(t))}</b></a>
           <span class="status-pill ${t.status}">${STATUS[t.status].label}</span>
-          ${c ? `<div class="popup-line small">${ico('user')}${esc(c.memberName)} · ვადა ${fmtDate(c.dueAt)}</div>` : ''}
+          ${c ? `<div class="popup-line small">${ico('user')}${esc(c.memberName)} · ${_t('ვადა {date}', { date: fmtDate(c.dueAt) })}</div>` : ''}
         </div>`;
       })
       .join('')}
@@ -3460,9 +3502,9 @@ function renderMap() {
   const sel = $('#mapSel');
   const prev = sel.value;
   sel.innerHTML =
-    '<option value="">— აირჩიეთ უბანი —</option>' +
+    `<option value="">${_t('— აირჩიეთ უბანი —')}</option>` +
     state.territories
-      .map((t) => `<option value="${t.id}">${esc(terrTitle(t))}${t.geometry ? '' : ' — რუკაზე არ არის'}</option>`)
+      .map((t) => `<option value="${t.id}">${esc(terrTitle(t))}${t.geometry ? '' : ` — ${_t('რუკაზე არ არის')}`}</option>`)
       .join('');
   if (prev && byId(state.territories, prev)) sel.value = prev;
   refreshCongLayers();
@@ -3500,7 +3542,7 @@ function updateMapToolbar() {
   const notesBtn = $('#mapNotesToggle');
   notesBtn.classList.toggle('active', notesVisible);
   notesBtn.setAttribute('aria-pressed', String(notesVisible));
-  notesBtn.title = `შენიშვნები: ${noteCount}${openIssues ? ' · ' + openIssues + ' შეცდომა' : ''} — ჩვენება/დამალვა`;
+  notesBtn.title = `${_t('შენიშვნები: {n}', { n: noteCount })}${openIssues ? ' · ' + _t('{n} შეცდომა', { n: openIssues }) : ''} — ${_t('ჩვენება/დამალვა')}`;
   $('#mapNoteCount').textContent = noteCount ? ' ' + noteCount : '';
   $('#mapNoteInfo').disabled = !!editing;
   $('#mapNoteIssue').disabled = !!editing;
@@ -3508,18 +3550,18 @@ function updateMapToolbar() {
   $('#mapNoteIssue').classList.toggle('active', !!noteMode && noteMode.type === 'issue');
   if (editing) {
     const part = editing.kind === 'cong' ? editing.part || byId(congParts(), editing.id) : null;
-    const what = editing.kind === 'cong' ? (part ? part.name : 'კრების ტერიტორია') : terrTitle(t);
+    const what = editing.kind === 'cong' ? (part ? part.name : _t('კრების ტერიტორია')) : terrTitle(t);
     const drawing = editing.mode === 'draw';
     const staging = drawing && editing.kind === 'terr';
     const n = staging ? editing.parts.length : 0;
     $('#mapHint').textContent = !drawing
-      ? `${what}: გადაათრიეთ წერტილები. შეცდომა გააუქმეთ „უკან“-ით, წერტილი წაშალეთ მასზე მარჯვენა დაწკაპუნებით.`
+      ? _t('{what}: გადაათრიეთ წერტილები. შეცდომა გააუქმეთ „უკან“-ით, წერტილი წაშალეთ მასზე მარჯვენა დაწკაპუნებით.', { what })
       : n
-        ? `${what}: მზადაა ${n} ნაწილი — დახაზეთ შემდეგი ნაწილი ან დააჭირეთ „შენახვა“.`
-        : `${what}: დააწკაპუნეთ რუკაზე წერტილების დასასმელად; ნაწილი დაასრულეთ პირველ წერტილზე ან „ნაწილი“.`;
+        ? _t('{what}: მზადაა {n} ნაწილი — დახაზეთ შემდეგი ნაწილი ან დააჭირეთ „შენახვა“.', { what, n })
+        : _t('{what}: დააწკაპუნეთ რუკაზე წერტილების დასასმელად; ნაწილი დაასრულეთ პირველ წერტილზე ან „ნაწილი“.', { what });
     $('#mapSave').hidden = drawing && !staging;
     $('#mapSave').disabled = staging && !n;
-    $('#mapSave').innerHTML = `${ico('save')}შენახვა${n > 1 ? ` (${n})` : ''}`;
+    $('#mapSave').innerHTML = `${ico('save')}${_t('შენახვა')}${n > 1 ? ` (${n})` : ''}`;
     $('#mapRedraw').hidden = drawing;
     $('#mapAddPart').hidden = drawing || editing.kind !== 'terr';
     $('#mapFinish').hidden = !drawing;
@@ -3564,10 +3606,10 @@ async function redrawGeometry() {
   const ed = editing;
   const part = ed.kind === 'cong' ? ed.part || byId(congParts(), ed.id) : null;
   const t = ed.kind === 'terr' ? byId(state.territories, ed.id) : null;
-  const what = ed.kind === 'cong' ? (part ? part.name : 'კრების ტერიტორია') : terrTitle(t);
+  const what = ed.kind === 'cong' ? (part ? part.name : _t('კრების ტერიტორია')) : terrTitle(t);
   const ok = await confirmDialog(
-    `გავაუქმოთ „${what}“-ის არსებული საზღვარი და დავხაზოთ ახალი წერტილებით? ძველი შენარჩუნდება მანამ, სანამ ახალს არ შეინახავთ.`,
-    { okLabel: 'თავიდან დახაზვა' }
+    _t('გავაუქმოთ „{what}“-ის არსებული საზღვარი და დავხაზოთ ახალი წერტილებით? ძველი შენარჩუნდება მანამ, სანამ ახალს არ შეინახავთ.', { what }),
+    { okLabel: _t('თავიდან დახაზვა') }
   );
   if (!ok || editing !== ed) return;
   if (ed.layer) {
@@ -3581,7 +3623,7 @@ async function redrawGeometry() {
   } else {
     beginPartsDraw(ed.id);
   }
-  toast('დააწკაპუნეთ რუკაზე ახალი წერტილების დასასმელად');
+  toast(_t('დააწკაპუნეთ რუკაზე ახალი წერტილების დასასმელად'));
 }
 
 /** „↶ უკან“ — რეჟიმის მიხედვით: დახაზვისას წერტილი/ნაწილი, რედაქტირებისას — ბოლო ცვლილება. */
@@ -3614,7 +3656,7 @@ function undoDrawStep() {
     const layer = ed.layers.pop();
     if (layer) map.removeLayer(layer);
     updateMapToolbar();
-    toast('ბოლო ნაწილი მოიხსნა');
+    toast(_t('ბოლო ნაწილი მოიხსნა'));
     return;
   }
   cancelEditing();
@@ -3624,7 +3666,7 @@ function undoDrawStep() {
 function undoEditStep() {
   const ed = editing;
   if (!ed || ed.mode !== 'edit' || !ed.layer) return;
-  if (!ed.history || !ed.history.length) return toast('დასაბრუნებელი ცვლილება არ არის');
+  if (!ed.history || !ed.history.length) return toast(_t('დასაბრუნებელი ცვლილება არ არის'));
   const prev = ed.history.pop();
   clearTimeout(ed.recordTimer);
   ed.restoring = true;
@@ -3633,7 +3675,7 @@ function undoEditStep() {
     ed.layer.setLatLngs(L.GeoJSON.coordsToLatLngs(prev.coordinates, prev.type === 'MultiPolygon' ? 2 : 1));
     ed.snapshot = JSON.parse(JSON.stringify(prev));
   } catch (e) {
-    toast('ცვლილების დაბრუნება ვერ მოხერხდა', 'error');
+    toast(_t('ცვლილების დაბრუნება ვერ მოხერხდა'), 'error');
   }
   // წერტილების ხელახლა ჩართვა მომდევნო ციკლში — მიმდინარე გადათრევა ჯერ უნდა დასრულდეს
   setTimeout(() => {
@@ -3658,11 +3700,11 @@ function finishDrawing() {
   const d = drawHandler();
   if (!editing || editing.mode !== 'draw' || !d || !d.enabled()) return;
   const pts = d._layer && d._layer.getLatLngs ? d._layer.getLatLngs().length : 0;
-  if (pts < 3) return toast('საზღვრისთვის სულ მცირე 3 წერტილია საჭირო', 'error');
+  if (pts < 3) return toast(_t('საზღვრისთვის სულ მცირე 3 წერტილია საჭირო'), 'error');
   try {
     d._finishShape();
   } catch (e) {
-    toast('დახაზვა ვერ დასრულდა — სცადეთ პირველ წერტილზე დაწკაპუნება', 'error');
+    toast(_t('დახაზვა ვერ დასრულდა — სცადეთ პირველ წერტილზე დაწკაპუნება'), 'error');
   }
 }
 
@@ -3723,9 +3765,9 @@ function beginPartsDraw(id, seed) {
 async function startDraw() {
   const id = $('#mapSel').value;
   const t = id && byId(state.territories, id);
-  if (!t) return toast('ჯერ აირჩიეთ უბანი სიიდან', 'error');
+  if (!t) return toast(_t('ჯერ აირჩიეთ უბანი სიიდან'), 'error');
   if (t.geometry) {
-    const ok = await confirmDialog('ამ უბანს უკვე აქვს საზღვარი. ახლის დახაზვა ძველს ჩაანაცვლებს. გავაგრძელოთ?');
+    const ok = await confirmDialog(_t('ამ უბანს უკვე აქვს საზღვარი. ახლის დახაზვა ძველს ჩაანაცვლებს. გავაგრძელოთ?'));
     if (!ok) return;
   }
   map.closePopup();
@@ -3742,7 +3784,7 @@ async function onPolygonCreated(e) {
     map.removeLayer(layer);
     stagePart(ed, geometry.coordinates);
     updateMapToolbar();
-    toast(`ნაწილი დახაზულია (სულ ${ed.parts.length}) — დახაზეთ შემდეგი ან დააჭირეთ „შენახვა“`);
+    toast(_t('ნაწილი დახაზულია (სულ {count}) — დახაზეთ შემდეგი ან დააჭირეთ „შენახვა“', { count: ed.parts.length }));
     return;
   }
   map.removeLayer(layer);
@@ -3751,12 +3793,12 @@ async function onPolygonCreated(e) {
   updateMapToolbar();
   if (!ed) return;
   if (ed.kind === 'cong') {
-    if (ed.id) await act(() => api('PUT', `/api/congregation/${ed.id}`, { geometry }), 'საზღვარი შენახულია');
-    else await act(() => api('POST', '/api/congregation', { ...ed.part, geometry }), `„${ed.part.name}“ დაემატა`);
+    if (ed.id) await act(() => api('PUT', `/api/congregation/${ed.id}`, { geometry }), _t('საზღვარი შენახულია'));
+    else await act(() => api('POST', '/api/congregation', { ...ed.part, geometry }), _t('„{name}“ დაემატა', { name: ed.part.name }));
     return;
   }
   if (!ed.id) return;
-  await act(() => api('PUT', `/api/territories/${ed.id}/geometry`, { geometry }), 'საზღვარი შენახულია');
+  await act(() => api('PUT', `/api/territories/${ed.id}/geometry`, { geometry }), _t('საზღვარი შენახულია'));
 }
 
 /** გეომეტრიის ასლი ისტორიისთვის. */
@@ -3795,7 +3837,7 @@ function recordEditStep(ed) {
 function startEdit() {
   const id = $('#mapSel').value;
   const layer = layerById[id];
-  if (!layer) return toast('ამ უბანს საზღვარი არ აქვს — ჯერ დახაზეთ', 'error');
+  if (!layer) return toast(_t('ამ უბანს საზღვარი არ აქვს — ჯერ დახაზეთ'), 'error');
   map.closePopup();
   map.fitBounds(layer.getBounds(), { padding: [40, 40], maxZoom: 17 });
   setHighlight(id);
@@ -3810,7 +3852,7 @@ function addGeometryPart() {
   pmDisable(ed.layer);
   dropLayer(ed.layer);
   beginPartsDraw(ed.id, geometryParts(g));
-  toast('დახაზეთ დამატებითი ნაწილი, შემდეგ — „შენახვა“');
+  toast(_t('დახაზეთ დამატებითი ნაწილი, შემდეგ — „შენახვა“'));
 }
 
 async function saveEdit() {
@@ -3824,14 +3866,14 @@ async function saveEdit() {
   if (kind === 'cong') map.removeLayer(layer);
   updateMapToolbar();
   const url = kind === 'cong' ? `/api/congregation/${id}` : `/api/territories/${id}/geometry`;
-  await act(() => api('PUT', url, { geometry }), 'საზღვარი შენახულია');
+  await act(() => api('PUT', url, { geometry }), _t('საზღვარი შენახულია'));
 }
 
 /** დახაზული ნაწილების შენახვა (ერთი — Polygon, რამდენიმე — MultiPolygon). */
 async function saveDrawnParts() {
   const ed = editing;
   if (!ed || ed.mode !== 'draw' || ed.kind !== 'terr') return;
-  if (!ed.parts.length) return toast('ჯერ დახაზეთ საზღვარი', 'error');
+  if (!ed.parts.length) return toast(_t('ჯერ დახაზეთ საზღვარი'), 'error');
   const geometry = partsToGeometry(ed.parts);
   const n = ed.parts.length;
   editing = null;
@@ -3841,7 +3883,7 @@ async function saveDrawnParts() {
   updateMapToolbar();
   await act(
     () => api('PUT', `/api/territories/${ed.id}/geometry`, { geometry }),
-    n > 1 ? `საზღვარი შენახულია (${n} ნაწილი)` : 'საზღვარი შენახულია'
+    n > 1 ? _t('საზღვარი შენახულია ({n} ნაწილი)', { n }) : _t('საზღვარი შენახულია')
   );
 }
 
@@ -3866,9 +3908,9 @@ async function deleteGeometry() {
   const id = $('#mapSel').value;
   const t = id && byId(state.territories, id);
   if (!t || !t.geometry) return;
-  const ok = await confirmDialog(`წავშალოთ უბნის ${terrTitle(t)} საზღვარი რუკიდან?`, { okLabel: 'წაშლა', danger: true });
+  const ok = await confirmDialog(_t('წავშალოთ უბნის {title} საზღვარი რუკიდან?', { title: terrTitle(t) }), { okLabel: _t('წაშლა'), danger: true });
   if (!ok) return;
-  await act(() => api('PUT', `/api/territories/${id}/geometry`, { geometry: null }), 'საზღვარი წაიშალა');
+  await act(() => api('PUT', `/api/territories/${id}/geometry`, { geometry: null }), _t('საზღვარი წაიშალა'));
 }
 
 function focusTerritory(id) {
@@ -3887,7 +3929,7 @@ function focusTerritory(id) {
     map.fitBounds(layer.getBounds(), { padding: [40, 40], maxZoom: 17 });
     setTimeout(() => layer.openPopup(), 250);
   } else {
-    toast(`უბანს ${terrTitle(t)} საზღვარი ჯერ არ აქვს — დააჭირეთ „დახაზვა“`);
+    toast(_t('უბანს {title} საზღვარი ჯერ არ აქვს — დააჭირეთ „დახაზვა“', { title: terrTitle(t) }));
   }
 }
 
@@ -3905,7 +3947,7 @@ function editTerritoryGeometry(id) {
   map.closePopup();
   if (t.geometry) {
     startEdit();
-    toast('გადაათრიეთ წერტილები, ან დააჭირეთ „თავიდან დახაზვა“');
+    toast(_t('გადაათრიეთ წერტილები, ან დააჭირეთ „თავიდან დახაზვა“'));
   } else {
     startDraw();
   }
@@ -3928,8 +3970,8 @@ function checkNotifications(force = false) {
       .slice(0, 5)
       .map((t) => `№${t.number} (${t.current.memberName})`)
       .join(', ');
-    new Notification('უბნების მენეჯერი — შეხსენება', {
-      body: `${overdue.length} უბანი ვადაგადაცილებულია და უნდა დაბრუნდეს: ${list}${overdue.length > 5 ? '…' : ''}`,
+    new Notification(_t('უბნების მენეჯერი — შეხსენება'), {
+      body: `${_t('{n} უბანი ვადაგადაცილებულია და უნდა დაბრუნდეს: {list}', { n: overdue.length, list })}${overdue.length > 5 ? '…' : ''}`,
     });
   } catch (e) {
     /* ignore */
@@ -3968,7 +4010,7 @@ const actions = {
   return: (id) => returnForm(id),
   'quick-assign': () => quickAssignPicker(),
   'quick-return': () => quickReturnPicker(),
-  reminded: (id) => act(() => api('POST', `/api/assignments/${id}/reminded`), 'შეხსენება აღინიშნა'),
+  reminded: (id) => act(() => api('POST', `/api/assignments/${id}/reminded`), _t('შეხსენება აღინიშნა')),
   'copy-text': (id) => copyReminder(id),
   'send-viber': (id) => sendViber(id),
   'asg-edit': (id) => assignmentForm(id),
@@ -3989,7 +4031,7 @@ const actions = {
 
 function dispatchAction(el) {
   const need = ACTION_CAP[el.dataset.action];
-  if (need && !can(need)) return toast('თქვენს როლს ეს არ შეუძლია', 'error');
+  if (need && !can(need)) return toast(_t('თქვენს როლს ეს არ შეუძლია'), 'error');
   const fn = actions[el.dataset.action];
   if (fn) fn(el.dataset.id, el);
 }
@@ -4064,9 +4106,11 @@ async function init() {
     await refresh();
     checkNotifications();
   } catch (e) {
-    $('#view-dashboard').innerHTML = `<p class="empty">${SERVER_MODE ? 'სერვერთან კავშირი ვერ მოხერხდა' : 'მონაცემები ვერ ჩაიტვირთა'}: ${esc(e.message)}</p>`;
+    $('#view-dashboard').innerHTML = `<p class="empty">${SERVER_MODE ? _t('სერვერთან კავშირი ვერ მოხერხდა') : _t('მონაცემები ვერ ჩაიტვირთა')}: ${esc(e.message)}</p>`;
     return;
   }
+  // სხვა ჩანართმა ან „უკან“ ღილაკით აღდგენილმა გვერდმა მონაცემები შეცვალა — ეკრანი ახლით
+  if (!SERVER_MODE && window.LocalStore) LocalStore.onExternalChange(() => refresh().catch(() => renderSync()));
   if (!SERVER_MODE && window.Sync) {
     Sync.onChange((st, event) => {
       // ფონურად ჩამოტვირთული სურათები — სია თავიდან უნდა დაიხატოს
@@ -4121,7 +4165,7 @@ function registerServiceWorker() {
   navigator.serviceWorker.register('sw.js').catch(() => {});
   let hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (hadController) toast('პროგრამის ახალი ვერსია ჩაიტვირთა — გადატვირთეთ გვერდი');
+    if (hadController) toast(_t('პროგრამის ახალი ვერსია ჩაიტვირთა — გადატვირთეთ გვერდი'));
     hadController = true;
   });
 }

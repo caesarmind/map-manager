@@ -178,6 +178,17 @@ async function startDrive() {
     return page;
   }
 
+  /** იმავე ადამიანის მეორე ჩანართი — იგივე პროფილი (IndexedDB, localStorage), ცალკე გვერდი. */
+  async function tab(of) {
+    const page = await browser.newPage({ sameProfileAs: of, route: driveRoute });
+    page.email = of.email;
+    await page.addInitScript(personScript(of.email));
+    await page.goto(`${base}/`);
+    await page.waitFor(`window.LocalStore && window.Drive && document.querySelector('#syncBar') && !document.querySelector('#syncBar').hidden`, { message: `${of.email}: მეორე ჩანართი ჩაიტვირთა` });
+    pages.push(page);
+    return page;
+  }
+
   // Drive-ის შიგთავსი Node-იდან (შემოწმებისთვის)
   const files = () => [...FD.files.values()];
   const byName = (name) => files().filter((f) => f.name === name && !f.trashed);
@@ -191,7 +202,7 @@ async function startDrive() {
     rmTmp(tmp);
   }
 
-  return { base, FD, hooks, person, files, byName, folder, readJson, doc, stop };
+  return { base, FD, hooks, person, tab, files, byName, folder, readJson, doc, stop };
 }
 
 module.exports = { startDrive };

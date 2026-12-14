@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>უბნების მენეჯერი</title>
+  <meta name="description" content="კრების უბნები, გაცემა-დაბრუნება და უბნის ბარათები — უფასო, არაოფიციალური პროგრამა. მონაცემები ინახება კრების საკუთარ Google Drive-ზე.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' fill='%23e36600'/%3E%3Cpath d='M12 14l7-3 10 3 7-3v22l-7 3-10-3-7 3z M19 11v22 M29 14v22' fill='none' stroke='%23fff' stroke-width='2.5' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#373433">
@@ -35,6 +36,10 @@
       } catch (e) {}
     })();
   </script>
+  <script src="i18n.js"></script>
+  <script src="i18n/common.js"></script>
+  <script src="i18n/app.js"></script>
+  <script src="i18n/views.js"></script>
 </head>
 <body>
   <header class="top-nav">
@@ -45,10 +50,14 @@
     </div>
     <div class="top-nav__end">
       <div id="syncBar" class="sync-bar" hidden></div>
+      <a class="top-nav__icon-btn" href="about.html" title="პროგრამის შესახებ — რა ინფორმაცია ინახება და სად" aria-label="პროგრამის შესახებ"><svg class="ico"><use href="#i-info"/></svg></a>
       <button type="button" class="top-nav__icon-btn" data-theme-toggle title="მუქი/ნათელი თემა"></button>
     </div>
   </header>
 
+  <noscript>
+    <p style="padding:1.5rem;max-width:40rem">„უბნების მენეჯერს“ JavaScript სჭირდება. პროგრამის შესახებ, რა ინფორმაცია ინახება და სად: <a href="about.html">პროგრამის შესახებ</a> · <a href="about.html#privacy">კონფიდენციალურობის პოლიტიკა</a></p>
+  </noscript>
   <div id="welcome" class="welcome" hidden></div>
 
   <div class="layout__content">
@@ -68,6 +77,13 @@
         <li><a class="side-nav__link" href="print.html"><svg class="ico"><use href="#i-print"/></svg>ბარათების ბეჭდვა</a></li>
         <li><a class="side-nav__link" href="card.html?new=1"><svg class="ico"><use href="#i-card"/></svg>ახალი ბარათი</a></li>
         <li><button type="button" class="side-nav__link tab" data-view="settings"><svg class="ico"><use href="#i-settings"/></svg>პარამეტრები</button></li>
+      </ul>
+      <p class="side-nav__header">პროექტი</p>
+      <ul class="side-nav__items">
+        <li><a class="side-nav__link" href="about.html"><svg class="ico"><use href="#i-info"/></svg>პროგრამის შესახებ</a></li>
+        <li><a class="side-nav__link" href="about.html#data"><svg class="ico"><use href="#i-doc"/></svg>რა ინფორმაცია ინახება</a></li>
+        <li><a class="side-nav__link" href="about.html#privacy"><svg class="ico"><use href="#i-lock"/></svg>კონფიდენციალურობა</a></li>
+        <li><a class="side-nav__link" href="about.html#faq"><svg class="ico"><use href="#i-list"/></svg>ხშირი კითხვები</a></li>
       </ul>
     </nav>
 
@@ -114,7 +130,7 @@
       </main>
       <footer class="layout__footer">
         <span id="footerText">უბნების მენეჯერი</span>
-        <span><a href="#" data-view="settings" class="tab-link">პარამეტრები</a></span>
+        <span class="layout__footer-links"><a href="about.html">პროგრამის შესახებ</a> · <a href="about.html#privacy">კონფიდენციალურობა</a> · <a href="#" data-view="settings" class="tab-link">პარამეტრები</a></span>
       </footer>
     </div>
   </div>

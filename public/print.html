@@ -15,6 +15,10 @@
     // თემა — იგივე, რაც მთავარ გვერდზე (localStorage "theme": auto | light | dark)
     (function () { try { var t = localStorage.getItem('theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {} })();
   </script>
+  <script src="i18n.js"></script>
+  <script src="i18n/common.js"></script>
+  <script src="i18n/views.js"></script>
+  <script src="i18n/card.js"></script>
 </head>
 <body class="print-page">
   <header class="top-nav print-topbar">

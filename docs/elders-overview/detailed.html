@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>უბნების პროგრამა — დეტალური სქემა</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;700&family=Noto+Sans+Georgian:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="hub.css">
+</head>
+<body>
+
+<div class="topnav"><span class="tile" aria-hidden="true"></span><span class="tt">უბნების პროგრამა</span><nav class="lang" aria-label="ენა"><a href="detailed.html" aria-current="page" lang="ka">ქართული</a><a href="en-detailed.html" lang="en">English</a><a href="ru-detailed.html" lang="ru">Русский</a></nav></div>
+
+<header class="band">
+  <div class="in">
+    <h1>სად ინახება ინფორმაცია და როგორ ახლდება</h1>
+    <p>ეს გვერდი მარტივი ახსნის დეტალური ვერსიაა: ზუსტად რა ფაილები არსებობს, რა იწერება ტელეფონზე და რა ხდება, როცა ორი ადამიანი ერთდროულად ცვლის ჩანაწერს.</p>
+  </div>
+</header>
+
+<nav class="scroll" aria-label="გვერდის ნაწილები">
+  <a href="#map">შენახვის რუკა</a><a href="#flow">განახლების გზა</a><a href="#both">ერთდროული ცვლილება</a><a href="#states">რას ხედავს მომხმარებელი</a><a href="#restore">აღდგენა</a>
+</nav>
+
+<section class="band" id="map">
+  <div class="in">
+    <h2>სამი ადგილი — და თითოეულში რა დევს</h2>
+    <figure class="wide">
+      <svg viewBox="0 0 1100 520" role="img" aria-label="ტელეფონში ინახება სრული ასლი, ბოლო საერთო ასლი და გამოუქვეყნებლობის ნიშანი; Drive-ის საქაღალდეში ორი ფაილი და ვერსიების ისტორია; ვებგვერდზე მხოლოდ პროგრამის კოდი.">
+        <defs>
+          <marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#4171ae"/></marker>
+          <marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8b8684"/></marker>
+        </defs>
+
+        <!-- ტელეფონი -->
+        <rect x="20" y="30" width="330" height="460" rx="28" class="s-pale"/>
+        <text x="185" y="70" text-anchor="middle" font-size="20" font-weight="800" class="s-ink">ტელეფონი (ბრაუზერი)</text>
+        <text x="185" y="94" text-anchor="middle" font-size="14" class="s-soft">ყველა მოწვეულს თავისი</text>
+        <rect x="44" y="116" width="282" height="76" rx="10" class="s-box"/>
+        <text x="60" y="144" font-size="16" font-weight="600" class="s-ink">სამუშაო ასლი</text>
+        <text x="60" y="168" font-size="14" class="s-soft">უბნები, მაუწყებლები, გაცემები, ჟურნალი</text>
+        <rect x="44" y="204" width="282" height="76" rx="10" class="s-box"/>
+        <text x="60" y="232" font-size="16" font-weight="600" class="s-ink">ბოლო საერთო ასლი</text>
+        <text x="60" y="256" font-size="14" class="s-soft">რაც ბოლოს Drive-იდან ჩამოვიდა</text>
+        <rect x="44" y="292" width="282" height="76" rx="10" class="s-box"/>
+        <text x="60" y="320" font-size="16" font-weight="600" class="s-ink">ნიშანი „გამოუქვეყნებელია“</text>
+        <text x="60" y="344" font-size="14" class="s-soft">ჩნდება ყოველი ცვლილებისას</text>
+        <rect x="44" y="380" width="282" height="76" rx="10" class="s-box"/>
+        <text x="60" y="408" font-size="16" font-weight="600" class="s-ink">სურათები + Google-ის შესვლა</text>
+        <text x="60" y="432" font-size="14" class="s-soft">შესვლა ~1 საათი მოქმედებს</text>
+
+        <!-- Drive -->
+        <path d="M486 60h110l20 24h244a16 16 0 0 1 16 16v374a16 16 0 0 1-16 16H486a16 16 0 0 1-16-16V76a16 16 0 0 1 16-16z" class="s-fold"/>
+        <text x="673" y="120" text-anchor="middle" font-size="20" font-weight="800" class="s-foldk">„უბნები — კრება“</text>
+        <text x="673" y="144" text-anchor="middle" font-size="14" class="s-foldk">საქაღალდე უხუცესის Google Drive-ზე</text>
+        <rect x="486" y="166" width="374" height="92" rx="10" class="s-box"/>
+        <text x="504" y="196" font-size="17" font-weight="800" class="s-ink">db.json</text>
+        <text x="504" y="220" font-size="14" class="s-soft">ყველა ჩანაწერი ერთ ფაილში</text>
+        <text x="504" y="242" font-size="14" class="s-soft">+ ვერსიის ნომერი და ჩაწერის ნიშანი</text>
+        <rect x="486" y="270" width="374" height="70" rx="10" class="s-box"/>
+        <text x="504" y="300" font-size="17" font-weight="800" class="s-ink">images.pack</text>
+        <text x="504" y="324" font-size="14" class="s-soft">უბნების ყველა სურათი ერთ ფაილში</text>
+        <rect x="486" y="352" width="374" height="70" rx="10" class="s-box" stroke-dasharray="6 5"/>
+        <text x="504" y="382" font-size="16" font-weight="600" class="s-ink">ვერსიების ისტორია</text>
+        <text x="504" y="406" font-size="14" class="s-soft">Drive ინახავს ძველ ვერსიებს (~30 დღე)</text>
+        <text x="673" y="458" text-anchor="middle" font-size="14" class="s-foldk">წვდომა: მფლობელი · რედაქტორი · მნახველი</text>
+
+        <!-- ვებგვერდი -->
+        <rect x="920" y="150" width="160" height="200" rx="14" class="s-pale"/>
+        <rect x="920" y="150" width="160" height="30" rx="14" class="s-blue"/>
+        <circle cx="940" cy="165" r="5" fill="#fff"/><circle cx="956" cy="165" r="5" fill="#fff" opacity=".6"/>
+        <text x="1000" y="220" text-anchor="middle" font-size="17" font-weight="800" class="s-ink">ვებგვერდი</text>
+        <text x="1000" y="246" text-anchor="middle" font-size="14" class="s-soft">მხოლოდ პროგრამის</text>
+        <text x="1000" y="266" text-anchor="middle" font-size="14" class="s-soft">კოდი</text>
+        <text x="1000" y="300" text-anchor="middle" font-size="14" class="s-soft">სახელები და</text>
+        <text x="1000" y="320" text-anchor="middle" font-size="14" class="s-soft">ნომრები აქ არ არის</text>
+
+        <!-- ისრები -->
+        <path d="M330 154C390 150 420 196 466 206" class="s-arrowacc" marker-end="url(#m1)"/>
+        <text x="410" y="132" text-anchor="middle" font-size="14" font-weight="600" class="s-acc">გამოქვეყნება</text>
+        <path d="M466 228C420 238 390 236 334 238" class="s-arrowacc" marker-end="url(#m1)"/>
+        <text x="410" y="264" text-anchor="middle" font-size="14" font-weight="600" class="s-acc">განახლება</text>
+        <path d="M466 306C420 320 380 410 334 418" class="s-arrowacc" marker-start="url(#m1)" marker-end="url(#m1)"/>
+        <text x="428" y="372" text-anchor="middle" font-size="14" class="s-acc">სურათები</text>
+        <path d="M920 300C700 520 300 520 200 470" stroke="#8b8684" stroke-width="2" stroke-dasharray="6 6" fill="none" marker-end="url(#m2)"/>
+        <text x="620" y="508" text-anchor="middle" font-size="14" class="s-soft">პროგრამა ერთხელ იტვირთება და ტელეფონში ინახება — შემდეგ ინტერნეტის გარეშეც იხსნება</text>
+      </svg>
+    </figure>
+    <div class="cols">
+      <div><h3>ტელეფონი</h3><p>მუშაობა ყოველთვის ტელეფონის ასლზე მიდის, ამიტომ ინტერნეტი მხოლოდ გამოქვეყნებისა და განახლებისთვის სჭირდება. ბრაუზერის მონაცემების წაშლა ამ ასლსაც შლის — ამიტომ მნიშვნელოვანია, ცვლილებები დროულად გამოქვეყნდეს.</p></div>
+      <div><h3>Drive-ის საქაღალდე</h3><p>ეს არის „მთავარი ასლი“. ვინ რას ხედავს და ცვლის, Drive-ის გაზიარება წყვეტს. პროგრამას Drive-ში მხოლოდ ამ საქაღალდის ფაილებზე აქვს წვდომა — დანარჩენ დოკუმენტებს ვერ ხედავს.</p></div>
+      <div><h3>ვებგვერდი</h3><p>ჩვეულებრივი სტატიკური გვერდია: იძლევა პროგრამას და მეტს არაფერს. მონაცემები ტელეფონიდან პირდაპირ Google-ში მიდის, შუაში არცერთი სხვა სერვერი არ დგას.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="flow">
+  <div class="in">
+    <h2>როგორ მიდის ცვლილება ერთი ტელეფონიდან მეორეზე</h2>
+    <p>ავტომატურად მხოლოდ <b>განახლება</b> ხდება — პროგრამის გახსნისას. <b>გამოქვეყნება</b> ღილაკით ხდება, რომ ადამიანმა იცოდეს, როდის გავიდა მისი ცვლილება.</p>
+    <figure class="wide">
+      <svg viewBox="0 0 1100 560" role="img" aria-label="ძმა ა უბანს გასცემს, ცვლილება ტელეფონში ინახება, გამოქვეყნებისას პროგრამა ამოწმებს Drive-ის ვერსიას 7, წერს ვერსიას 8; ძმა ბ პროგრამას ხსნის, ხედავს ვერსია 8-ს და ჩამოტვირთავს.">
+        <defs>
+          <marker id="f1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4171ae"/></marker>
+          <marker id="f2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8b8684"/></marker>
+        </defs>
+        <!-- სვეტების თავები -->
+        <rect x="40" y="20" width="260" height="56" rx="10" class="s-blue"/>
+        <text x="170" y="55" text-anchor="middle" font-size="18" font-weight="800" fill="#fff">ძმა ა — ტელეფონი</text>
+        <rect x="420" y="20" width="260" height="56" rx="10" class="s-fold"/>
+        <text x="550" y="55" text-anchor="middle" font-size="18" font-weight="800" class="s-foldk">Drive — db.json</text>
+        <rect x="800" y="20" width="260" height="56" rx="10" class="s-blue"/>
+        <text x="930" y="55" text-anchor="middle" font-size="18" font-weight="800" fill="#fff">ძმა ბ — ტელეფონი</text>
+        <line x1="170" y1="76" x2="170" y2="540" class="s-line" stroke-dasharray="4 6"/>
+        <line x1="550" y1="76" x2="550" y2="540" class="s-line" stroke-dasharray="4 6"/>
+        <line x1="930" y1="76" x2="930" y2="540" class="s-line" stroke-dasharray="4 6"/>
+
+        <!-- 1 -->
+        <rect x="50" y="100" width="240" height="64" rx="10" class="s-box"/>
+        <text x="66" y="126" font-size="15" font-weight="600" class="s-ink">1. გასცემს უბანს №12</text>
+        <text x="66" y="150" font-size="14" class="s-soft">ინახება ტელეფონში · „გამოუქვეყნებელი“</text>
+        <rect x="430" y="110" width="240" height="44" rx="10" class="s-box"/>
+        <text x="550" y="138" text-anchor="middle" font-size="15" class="s-ink">ვერსია 7</text>
+
+        <!-- 2 -->
+        <rect x="50" y="190" width="240" height="44" rx="10" class="s-box"/>
+        <text x="66" y="218" font-size="15" font-weight="600" class="s-ink">2. „გამოქვეყნება“</text>
+        <path d="M290 212H420" class="s-arrowacc" marker-end="url(#f1)"/>
+        <text x="355" y="202" text-anchor="middle" font-size="13" class="s-acc">რა ვერსიაა?</text>
+        <path d="M420 240H296" stroke="#8b8684" stroke-width="2" fill="none" marker-end="url(#f2)"/>
+        <text x="355" y="258" text-anchor="middle" font-size="13" class="s-soft">7 — ჩემი ბოლოც 7-ია</text>
+
+        <!-- 3 -->
+        <rect x="50" y="280" width="240" height="64" rx="10" class="s-box"/>
+        <text x="66" y="306" font-size="15" font-weight="600" class="s-ink">3. წერს ახალ ვერსიას</text>
+        <text x="66" y="330" font-size="14" class="s-soft">ჯერ ახალი სურათები, მერე ჩანაწერი</text>
+        <path d="M290 312H420" class="s-arrowacc" marker-end="url(#f1)"/>
+        <rect x="430" y="286" width="240" height="52" rx="10" class="s-fold"/>
+        <text x="550" y="318" text-anchor="middle" font-size="16" font-weight="800" class="s-foldk">ვერსია 8</text>
+        <text x="66" y="372" font-size="14" class="s-ok">„ცვლილებები გამოქვეყნდა“</text>
+
+        <!-- 4 -->
+        <rect x="810" y="400" width="240" height="64" rx="10" class="s-box"/>
+        <text x="826" y="426" font-size="15" font-weight="600" class="s-ink">4. ხსნის პროგრამას</text>
+        <text x="826" y="450" font-size="14" class="s-soft">ავტომატური განახლება</text>
+        <path d="M810 420H680" class="s-arrowacc" marker-end="url(#f1)"/>
+        <text x="745" y="410" text-anchor="middle" font-size="13" class="s-acc">რა ვერსიაა?</text>
+        <path d="M680 446C740 446 760 480 806 492" stroke="#8b8684" stroke-width="2" fill="none" marker-end="url(#f2)"/>
+        <text x="728" y="474" text-anchor="middle" font-size="13" class="s-soft">8 → ჩამოტვირთვა</text>
+        <text x="826" y="512" font-size="14" class="s-ok">„მონაცემები განახლდა“ · №12 ჩანს</text>
+      </svg>
+    </figure>
+    <div class="note"><p><b>რატომ ვერსიის ნომერი?</b> გამოქვეყნებამდე პროგრამა ჯერ ამოწმებს, Drive-ზე ისევ ის ვერსიაა, რაც მან ბოლოს ნახა. თუ ვინმემ შუაში უკვე გამოაქვეყნა, ჯერ მის ცვლილებებს შეურწყამს საკუთარს, და მხოლოდ მერე ჩაწერს — ასე არავის ცვლილება არ იფარება.</p></div>
+  </div>
+</section>
+
+<section class="band" id="both">
+  <div class="in">
+    <h2>ორი ადამიანი ერთდროულად ცვლის — არაფერი იკარგება</h2>
+    <figure class="wide">
+      <svg viewBox="0 0 1100 300" role="img" aria-label="ძმა ა ცვლის უბანს 5, ძმა ბ ცვლის უბანს 9; ბ გამოქვეყნებისას ხედავს ახალ ვერსიას, ერწყმის და ორივე ცვლილება ერთად იწერება ვერსიაში 9.">
+        <defs><marker id="b1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4171ae"/></marker></defs>
+        <rect x="20" y="40" width="230" height="70" rx="10" class="s-box"/>
+        <text x="36" y="68" font-size="15" font-weight="600" class="s-ink">ძმა ა: უბანი №5</text>
+        <text x="36" y="92" font-size="14" class="s-soft">აქვეყნებს პირველი → ვერსია 8</text>
+        <rect x="20" y="180" width="230" height="70" rx="10" class="s-box"/>
+        <text x="36" y="208" font-size="15" font-weight="600" class="s-ink">ძმა ბ: უბანი №9</text>
+        <text x="36" y="232" font-size="14" class="s-soft">აქვეყნებს მეორე</text>
+        <path d="M250 75C320 75 330 140 380 140" class="s-arrowacc" marker-end="url(#b1)"/>
+        <path d="M250 215C320 215 330 160 380 160" class="s-arrowacc" marker-end="url(#b1)"/>
+        <rect x="386" y="96" width="300" height="108" rx="12" class="s-pale"/>
+        <text x="536" y="126" text-anchor="middle" font-size="16" font-weight="800" class="s-ink">შერწყმა ბ-ს ტელეფონზე</text>
+        <text x="536" y="152" text-anchor="middle" font-size="14" class="s-soft">შედარება ჩანაწერ-ჩანაწერ:</text>
+        <text x="536" y="174" text-anchor="middle" font-size="14" class="s-soft">სხვადასხვა უბანი → ორივე რჩება</text>
+        <text x="536" y="194" text-anchor="middle" font-size="14" class="s-soft">ერთი და იგივე ველი → ბოლო იმარჯვებს</text>
+        <path d="M686 150H780" class="s-arrowacc" marker-end="url(#b1)"/>
+        <rect x="786" y="104" width="290" height="92" rx="12" class="s-fold"/>
+        <text x="931" y="138" text-anchor="middle" font-size="17" font-weight="800" class="s-foldk">ვერსია 9</text>
+        <text x="931" y="164" text-anchor="middle" font-size="14" class="s-foldk">№5 და №9 — ორივე</text>
+        <text x="931" y="184" text-anchor="middle" font-size="14" class="s-foldk">ჟურნალში ორივე ჩანაწერი</text>
+        <text x="536" y="260" text-anchor="middle" font-size="14" class="s-soft">თუ ერთი და იგივე ველი ორივემ შეცვალა, პროგრამა ამას ფანჯარაში აჩვენებს, რომ ადამიანმა გადაამოწმოს.</text>
+      </svg>
+    </figure>
+  </div>
+</section>
+
+<section class="band alt" id="states">
+  <div class="in">
+    <h2>რას ხედავს მომხმარებელი ეკრანზე</h2>
+    <div class="wide">
+      <table>
+        <thead><tr><th>შეტყობინება</th><th>რას ნიშნავს</th><th>რა უნდა გააკეთოს</th></tr></thead>
+        <tbody>
+          <tr><td>გამოუქვეყნებელი ცვლილებები</td><td>ცვლილება მხოლოდ ამ ტელეფონზეა</td><td>დააჭიროს „გამოქვეყნებას“</td></tr>
+          <tr><td>ცვლილებები გამოქვეყნდა</td><td>Drive-ზე ახალი ვერსია ჩაიწერა</td><td>არაფერი</td></tr>
+          <tr><td>მონაცემები განახლდა</td><td>სხვის ცვლილებები ჩამოვიდა</td><td>არაფერი</td></tr>
+          <tr><td>სხვების ცვლილებები შეერწყა</td><td>ორივე მხარის ცვლილება ერთადაა, ჯერ მხოლოდ ამ ტელეფონზე</td><td>გამოაქვეყნოს, რომ სხვებმაც ნახონ</td></tr>
+          <tr><td>უკვე უახლესი ვერსია გაქვთ</td><td>Drive-ზე ახალი არაფერია</td><td>არაფერი</td></tr>
+          <tr><td>სინქრონიზაცია ვერ მოხერხდა</td><td>ინტერნეტი ან Google-ის შესვლა</td><td>ხელახლა სცადოს; ცვლილება ტელეფონზე რჩება</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="margin-top:14px;color:var(--soft);font-size:15px">გამოუქვეყნებელი ცვლილებით გვერდის დახურვისას პროგრამა აფრთხილებს.</p>
+  </div>
+</section>
+
+<section class="band" id="restore">
+  <div class="in">
+    <h2>თუ რამე არასწორად წაიშალა</h2>
+    <div class="cols">
+      <div><h3>ერთი ჩანაწერი</h3><p>ჟურნალში ჩანს, ვინ და როდის შეცვალა, და რა იყო ძველი მნიშვნელობა — ხელით აღდგება.</p></div>
+      <div><h3>მთელი ფაილი</h3><p>Drive-ში db.json → „ვერსიების მართვა“ → ძველი ვერსია. პროგრამა ამას ამოიცნობს და აღდგენილ ასლს ყველა ტელეფონზე ჩამოიტანს.</p></div>
+      <div><h3>სარეზერვო ფაილი</h3><p>პარამეტრებში „ექსპორტი“ მონაცემებს ფაილად ინახავს (სურათების გარეშე), საჭიროებისას ისევ შემოიტანება. შემოტანა ჟურნალს არ შლის.</p></div>
+    </div>
+    <div class="note"><p>ტელეფონში დარჩენილი ასლიც სარეზერვოს ასრულებს: თუ Drive-ის ფაილი წაიშალა, მფლობელი თავისი ტელეფონიდან ხელახლა გამოაქვეყნებს.</p></div>
+  </div>
+</section>
+
+<footer class="band"><div class="in"><p>მარტივი ვერსია — <a href="index.html">„უბნების პროგრამა უხუცესებისთვის“</a>. ეს გვერდი აღწერს პროგრამის მიმდინარე ვერსიას (დეკემბერი 2026).</p></div></footer>
+</body>
+</html>

@@ -16,11 +16,13 @@ const VENDOR = {
   'leaflet-rotate/dist': ['leaflet-rotate.js'],
   '@geoman-io/leaflet-geoman-free/dist': ['leaflet-geoman.css', 'leaflet-geoman.min.js'],
   'qrcode-generator/dist': ['qrcode.js'],
-  // ბარათის შრიფტი — მხოლოდ ქართული და ლათინური ქვესიმრავლეები, 400/700 (public/fonts.css)
+  // ინტერფეისისა და ბარათის შრიფტი — მხოლოდ ქართული და ლათინური ქვესიმრავლეები, 400/500/700 (public/fonts.css)
   '@fontsource/noto-sans-georgian/files': [
     'noto-sans-georgian-georgian-400-normal.woff2',
+    'noto-sans-georgian-georgian-500-normal.woff2',
     'noto-sans-georgian-georgian-700-normal.woff2',
     'noto-sans-georgian-latin-400-normal.woff2',
+    'noto-sans-georgian-latin-500-normal.woff2',
     'noto-sans-georgian-latin-700-normal.woff2',
   ],
 };

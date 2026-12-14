@@ -1,0 +1,18 @@
+<!-- @dsCard group="გარსი" height=150 subtitle="ტაბები (pivot): 16px, არჩეული Bold + brand-accent ხაზი; ფონი bg-default" -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Georgian:wght@400;700&display=swap">
+<style>
+  html, body { margin: 0; background: var(--bg-content); color: var(--text-default); font-family: var(--font-ui); }
+  .tabs { display: flex; gap: 0; background: var(--bg-default); border-bottom: 1px solid var(--separator-default); padding: 0 14px; }
+  .tab { position: relative; padding: 14px 10px 12px; font-size: 16px; color: var(--text-tabs); cursor: pointer; background: none; border: 0; font: inherit; }
+  .tab:hover { color: var(--text-default); }
+  .tab[aria-selected="true"] { color: var(--text-default); font-weight: 700; }
+  .tab[aria-selected="true"]::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 0; height: 3px; background: var(--brand-accent); }
+  .tab:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: -2px; }
+  .panel { padding: 20px 24px; font-size: 14px; color: var(--text-subdued); }
+</style>
+<div class="tabs" role="tablist">
+  <button class="tab" role="tab" aria-selected="true">თავები</button>
+  <button class="tab" role="tab" aria-selected="false">შინაარსი</button>
+  <button class="tab" role="tab" aria-selected="false">მედია</button>
+</div>
+<div class="panel">ტაბის ტექსტი `tab`/`tab-selected`; სიგანე კონტენტის მიხედვით, გვერდითი ველი 10px.</div>

@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Программа учёта участков — подробная схема</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;700&family=Noto+Sans+Georgian:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="hub.css">
+</head>
+<body>
+
+<div class="topnav"><span class="tile" aria-hidden="true"></span><span class="tt">Учёт участков</span><nav class="lang" aria-label="Язык"><a href="detailed.html" lang="ka">ქართული</a><a href="en-detailed.html" lang="en">English</a><a href="ru-detailed.html" aria-current="page" lang="ru">Русский</a></nav></div>
+
+<header class="band">
+  <div class="in">
+    <h1>Где хранятся данные и как они обновляются</h1>
+    <p>Это подробная версия простого объяснения: какие именно файлы есть, что записывается в телефоне и что происходит, когда два человека одновременно меняют учёт.</p>
+  </div>
+</header>
+
+<nav class="scroll" aria-label="Разделы страницы">
+  <a href="#map">Карта хранения</a><a href="#flow">Путь обновления</a><a href="#both">Одновременные изменения</a><a href="#states">Что видит пользователь</a><a href="#restore">Восстановление</a>
+</nav>
+
+<section class="band" id="map">
+  <div class="in">
+    <h2>Три места — и что лежит в каждом</h2>
+    <figure class="wide">
+      <svg viewBox="0 0 1100 520" role="img" aria-label="В телефоне хранятся полная копия, последняя общая копия и отметка о неопубликованных изменениях; в папке Drive — два файла и история версий; на сайте — только код программы.">
+        <defs>
+          <marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#4171ae"/></marker>
+          <marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8b8684"/></marker>
+        </defs>
+
+        <!-- ტელეფონი -->
+        <rect x="20" y="30" width="330" height="460" rx="28" class="s-pale"/>
+        <text x="185" y="70" text-anchor="middle" font-size="20" font-weight="800" class="s-ink">Телефон (браузер)</text>
+        <text x="185" y="94" text-anchor="middle" font-size="14" class="s-soft">у каждого приглашённого свой</text>
+        <rect x="44" y="116" width="282" height="76" rx="10" class="s-box"/>
+        <text x="60" y="144" font-size="16" font-weight="600" class="s-ink">Рабочая копия</text>
+        <text x="60" y="168" font-size="13" class="s-soft">участки, возвещатели, выдачи, журнал</text>
+        <rect x="44" y="204" width="282" height="76" rx="10" class="s-box"/>
+        <text x="60" y="232" font-size="16" font-weight="600" class="s-ink">Последняя общая копия</text>
+        <text x="60" y="256" font-size="14" class="s-soft">что последним пришло с Drive</text>
+        <rect x="44" y="292" width="282" height="76" rx="10" class="s-box"/>
+        <text x="60" y="320" font-size="16" font-weight="600" class="s-ink">Отметка «не опубликовано»</text>
+        <text x="60" y="344" font-size="14" class="s-soft">появляется при каждом изменении</text>
+        <rect x="44" y="380" width="282" height="76" rx="10" class="s-box"/>
+        <text x="60" y="408" font-size="16" font-weight="600" class="s-ink">Снимки + вход в Google</text>
+        <text x="60" y="432" font-size="14" class="s-soft">вход действует ~1 час</text>
+
+        <!-- Drive -->
+        <path d="M486 60h110l20 24h244a16 16 0 0 1 16 16v374a16 16 0 0 1-16 16H486a16 16 0 0 1-16-16V76a16 16 0 0 1 16-16z" class="s-fold"/>
+        <text x="673" y="120" text-anchor="middle" font-size="20" font-weight="800" class="s-foldk">«Участки — собрание»</text>
+        <text x="673" y="144" text-anchor="middle" font-size="14" class="s-foldk">папка на Google Drive старейшины</text>
+        <rect x="486" y="166" width="374" height="92" rx="10" class="s-box"/>
+        <text x="504" y="196" font-size="17" font-weight="800" class="s-ink">db.json</text>
+        <text x="504" y="220" font-size="14" class="s-soft">все записи в одном файле</text>
+        <text x="504" y="242" font-size="14" class="s-soft">+ номер версии и отметка о записи</text>
+        <rect x="486" y="270" width="374" height="70" rx="10" class="s-box"/>
+        <text x="504" y="300" font-size="17" font-weight="800" class="s-ink">images.pack</text>
+        <text x="504" y="324" font-size="14" class="s-soft">все снимки участков в одном файле</text>
+        <rect x="486" y="352" width="374" height="70" rx="10" class="s-box" stroke-dasharray="6 5"/>
+        <text x="504" y="382" font-size="16" font-weight="600" class="s-ink">История версий</text>
+        <text x="504" y="406" font-size="14" class="s-soft">Drive хранит старые версии (~30 дней)</text>
+        <text x="673" y="458" text-anchor="middle" font-size="14" class="s-foldk">доступ: владелец · редактор · наблюдатель</text>
+
+        <!-- ვებგვერდი -->
+        <rect x="920" y="150" width="160" height="200" rx="14" class="s-pale"/>
+        <rect x="920" y="150" width="160" height="30" rx="14" class="s-blue"/>
+        <circle cx="940" cy="165" r="5" fill="#fff"/><circle cx="956" cy="165" r="5" fill="#fff" opacity=".6"/>
+        <text x="1000" y="220" text-anchor="middle" font-size="17" font-weight="800" class="s-ink">Сайт</text>
+        <text x="1000" y="246" text-anchor="middle" font-size="14" class="s-soft">только код</text>
+        <text x="1000" y="266" text-anchor="middle" font-size="14" class="s-soft">программы</text>
+        <text x="1000" y="300" text-anchor="middle" font-size="14" class="s-soft">имён и номеров</text>
+        <text x="1000" y="320" text-anchor="middle" font-size="14" class="s-soft">здесь нет</text>
+
+        <!-- ისრები -->
+        <path d="M330 154C390 150 420 196 466 206" class="s-arrowacc" marker-end="url(#m1)"/>
+        <text x="410" y="132" text-anchor="middle" font-size="14" font-weight="600" class="s-acc">Публикация</text>
+        <path d="M466 228C420 238 390 236 334 238" class="s-arrowacc" marker-end="url(#m1)"/>
+        <text x="410" y="264" text-anchor="middle" font-size="14" font-weight="600" class="s-acc">Обновление</text>
+        <path d="M466 306C420 320 380 410 334 418" class="s-arrowacc" marker-start="url(#m1)" marker-end="url(#m1)"/>
+        <text x="428" y="372" text-anchor="middle" font-size="14" class="s-acc">снимки</text>
+        <path d="M920 300C700 520 300 520 200 470" stroke="#8b8684" stroke-width="2" stroke-dasharray="6 6" fill="none" marker-end="url(#m2)"/>
+        <text x="620" y="508" text-anchor="middle" font-size="14" class="s-soft">Программа загружается один раз и хранится в телефоне — потом открывается и без интернета</text>
+      </svg>
+    </figure>
+    <div class="cols">
+      <div><h3>Телефон</h3><p>Работа всегда идёт с копией в телефоне, поэтому интернет нужен только для публикации и обновления. Если очистить данные браузера, эта копия тоже сотрётся. Поэтому важно вовремя публиковать изменения.</p></div>
+      <div><h3>Папка на Drive</h3><p>Это «главная копия». Кто что видит и может менять, решают настройки доступа в Drive. Программа видит на Drive только файлы этой папки, а остальных документов не видит.</p></div>
+      <div><h3>Сайт</h3><p>Это обычная статическая страница: она отдаёт программу, и больше ничего. Данные идут из телефона прямо в Google, никакого другого сервера посередине нет.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="flow">
+  <div class="in">
+    <h2>Как изменение попадает с одного телефона на другой</h2>
+    <p>Само по себе происходит только <b>обновление</b>, когда открывается программа. <b>Публикация</b> делается кнопкой, чтобы человек знал, когда его изменение ушло.</p>
+    <figure class="wide">
+      <svg viewBox="0 0 1100 560" role="img" aria-label="Брат А выдаёт участок, изменение сохраняется в телефоне; при публикации программа проверяет версию 7 на Drive и записывает версию 8; брат Б открывает программу, видит версию 8 и загружает её.">
+        <defs>
+          <marker id="f1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4171ae"/></marker>
+          <marker id="f2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8b8684"/></marker>
+        </defs>
+        <!-- სვეტების თავები -->
+        <rect x="40" y="20" width="260" height="56" rx="10" class="s-blue"/>
+        <text x="170" y="55" text-anchor="middle" font-size="18" font-weight="800" fill="#fff">Брат А — телефон</text>
+        <rect x="420" y="20" width="260" height="56" rx="10" class="s-fold"/>
+        <text x="550" y="55" text-anchor="middle" font-size="18" font-weight="800" class="s-foldk">Drive — db.json</text>
+        <rect x="800" y="20" width="260" height="56" rx="10" class="s-blue"/>
+        <text x="930" y="55" text-anchor="middle" font-size="18" font-weight="800" fill="#fff">Брат Б — телефон</text>
+        <line x1="170" y1="76" x2="170" y2="540" class="s-line" stroke-dasharray="4 6"/>
+        <line x1="550" y1="76" x2="550" y2="540" class="s-line" stroke-dasharray="4 6"/>
+        <line x1="930" y1="76" x2="930" y2="540" class="s-line" stroke-dasharray="4 6"/>
+
+        <!-- 1 -->
+        <rect x="50" y="100" width="240" height="64" rx="10" class="s-box"/>
+        <text x="66" y="126" font-size="15" font-weight="600" class="s-ink">1. Выдаёт участок №12</text>
+        <text x="66" y="150" font-size="13" class="s-soft">в телефоне · «не опубликовано»</text>
+        <rect x="430" y="110" width="240" height="44" rx="10" class="s-box"/>
+        <text x="550" y="138" text-anchor="middle" font-size="15" class="s-ink">Версия 7</text>
+
+        <!-- 2 -->
+        <rect x="50" y="190" width="240" height="44" rx="10" class="s-box"/>
+        <text x="66" y="218" font-size="15" font-weight="600" class="s-ink">2. «Опубликовать»</text>
+        <path d="M290 212H420" class="s-arrowacc" marker-end="url(#f1)"/>
+        <text x="355" y="202" text-anchor="middle" font-size="13" class="s-acc">Какая версия?</text>
+        <path d="M420 240H296" stroke="#8b8684" stroke-width="2" fill="none" marker-end="url(#f2)"/>
+        <text x="355" y="258" text-anchor="middle" font-size="13" class="s-soft">7 — и у меня 7</text>
+
+        <!-- 3 -->
+        <rect x="50" y="280" width="240" height="64" rx="10" class="s-box"/>
+        <text x="66" y="306" font-size="15" font-weight="600" class="s-ink">3. Пишет новую версию</text>
+        <text x="66" y="330" font-size="13" class="s-soft">сначала снимки, потом записи</text>
+        <path d="M290 312H420" class="s-arrowacc" marker-end="url(#f1)"/>
+        <rect x="430" y="286" width="240" height="52" rx="10" class="s-fold"/>
+        <text x="550" y="318" text-anchor="middle" font-size="16" font-weight="800" class="s-foldk">Версия 8</text>
+        <text x="66" y="372" font-size="14" class="s-ok">«Изменения опубликованы»</text>
+
+        <!-- 4 -->
+        <rect x="810" y="400" width="240" height="64" rx="10" class="s-box"/>
+        <text x="826" y="426" font-size="15" font-weight="600" class="s-ink">4. Открывает программу</text>
+        <text x="826" y="450" font-size="14" class="s-soft">автоматическое обновление</text>
+        <path d="M810 420H680" class="s-arrowacc" marker-end="url(#f1)"/>
+        <text x="745" y="410" text-anchor="middle" font-size="13" class="s-acc">Какая версия?</text>
+        <path d="M680 446C740 446 760 480 806 492" stroke="#8b8684" stroke-width="2" fill="none" marker-end="url(#f2)"/>
+        <text x="728" y="474" text-anchor="middle" font-size="13" class="s-soft">8 → загрузка</text>
+        <text x="826" y="512" font-size="14" class="s-ok">«Данные обновлены» · №12 виден</text>
+      </svg>
+    </figure>
+    <div class="note"><p><b>Зачем номер версии?</b> Перед публикацией программа сначала проверяет, лежит ли на Drive та же версия, которую она видела в последний раз. Если кто-то успел опубликовать раньше, программа сначала соединит его изменения со своими и только потом запишет. Так ничьи изменения не затираются.</p></div>
+  </div>
+</section>
+
+<section class="band" id="both">
+  <div class="in">
+    <h2>Два человека меняют одновременно — ничего не теряется</h2>
+    <figure class="wide">
+      <svg viewBox="0 0 1100 300" role="img" aria-label="Брат А меняет участок 5, брат Б меняет участок 9; при публикации Б видит новую версию, изменения соединяются, и оба записываются вместе в версию 9.">
+        <defs><marker id="b1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4171ae"/></marker></defs>
+        <rect x="20" y="40" width="230" height="70" rx="10" class="s-box"/>
+        <text x="36" y="68" font-size="15" font-weight="600" class="s-ink">Брат А: участок №5</text>
+        <text x="36" y="92" font-size="13" class="s-soft">публикует первым → версия 8</text>
+        <rect x="20" y="180" width="230" height="70" rx="10" class="s-box"/>
+        <text x="36" y="208" font-size="15" font-weight="600" class="s-ink">Брат Б: участок №9</text>
+        <text x="36" y="232" font-size="14" class="s-soft">публикует вторым</text>
+        <path d="M250 75C320 75 330 140 380 140" class="s-arrowacc" marker-end="url(#b1)"/>
+        <path d="M250 215C320 215 330 160 380 160" class="s-arrowacc" marker-end="url(#b1)"/>
+        <rect x="386" y="96" width="300" height="108" rx="12" class="s-pale"/>
+        <text x="536" y="126" text-anchor="middle" font-size="16" font-weight="800" class="s-ink">Слияние на телефоне Б</text>
+        <text x="536" y="152" text-anchor="middle" font-size="14" class="s-soft">сравнение запись за записью:</text>
+        <text x="536" y="174" text-anchor="middle" font-size="14" class="s-soft">разные участки → остаются оба</text>
+        <text x="536" y="194" text-anchor="middle" font-size="14" class="s-soft">одно поле → действует последнее</text>
+        <path d="M686 150H780" class="s-arrowacc" marker-end="url(#b1)"/>
+        <rect x="786" y="104" width="290" height="92" rx="12" class="s-fold"/>
+        <text x="931" y="138" text-anchor="middle" font-size="17" font-weight="800" class="s-foldk">Версия 9</text>
+        <text x="931" y="164" text-anchor="middle" font-size="14" class="s-foldk">№5 и №9 — оба</text>
+        <text x="931" y="184" text-anchor="middle" font-size="14" class="s-foldk">в журнале обе записи</text>
+        <text x="536" y="260" text-anchor="middle" font-size="14" class="s-soft">Если одно и то же поле изменили оба, программа покажет это в окне, чтобы человек проверил.</text>
+      </svg>
+    </figure>
+  </div>
+</section>
+
+<section class="band alt" id="states">
+  <div class="in">
+    <h2>Что пользователь видит на экране</h2>
+    <div class="wide">
+      <table>
+        <thead><tr><th>Сообщение</th><th>Что это значит</th><th>Что делать</th></tr></thead>
+        <tbody>
+          <tr><td>Неопубликованные изменения</td><td>Изменение есть только на этом телефоне</td><td>Нажать «Опубликовать»</td></tr>
+          <tr><td>Изменения опубликованы</td><td>На Drive записана новая версия</td><td>Ничего</td></tr>
+          <tr><td>Данные обновлены</td><td>Пришли изменения других</td><td>Ничего</td></tr>
+          <tr><td>Изменения других объединены</td><td>Изменения обеих сторон соединены, но пока только на этом телефоне</td><td>Опубликовать, чтобы увидели и другие</td></tr>
+          <tr><td>У вас уже последняя версия</td><td>На Drive нет ничего нового</td><td>Ничего</td></tr>
+          <tr><td>Не удалось синхронизировать</td><td>Интернет или вход в Google</td><td>Попробовать ещё раз; изменение остаётся в телефоне</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="margin-top:14px;color:var(--soft);font-size:15px">Если закрыть страницу с неопубликованными изменениями, программа предупредит.</p>
+  </div>
+</section>
+
+<section class="band" id="restore">
+  <div class="in">
+    <h2>Если что-то удалили по ошибке</h2>
+    <div class="cols">
+      <div><h3>Одна запись</h3><p>В журнале видно, кто и когда изменил запись и какое было прежнее значение. Её можно восстановить вручную.</p></div>
+      <div><h3>Весь файл</h3><p>На Drive: db.json → «Управление версиями» → старая версия. Программа это распознает и загрузит восстановленную копию на все телефоны.</p></div>
+      <div><h3>Резервный файл</h3><p>В настройках кнопка «Экспорт» сохраняет данные в файл (без снимков). При необходимости его можно загрузить обратно. Загрузка журнал не стирает.</p></div>
+    </div>
+    <div class="note"><p>Копия в телефоне тоже служит резервной: если файл на Drive удалят, владелец снова опубликует данные со своего телефона.</p></div>
+  </div>
+</section>
+
+<footer class="band"><div class="in"><p>Простая версия — <a href="ru.html">«Программа учёта участков для старейшин»</a>. Эта страница описывает текущую версию программы (декабрь 2026).</p></div></footer>
+</body>
+</html>

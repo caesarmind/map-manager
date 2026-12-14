@@ -1,0 +1,24 @@
+{
+ "v": 3,
+ "layout": "files",
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-09-16T18:49:02Z"
+ },
+ "title": "JW Library",
+ "namespace": "JWLibrary",
+ "libraries": [],
+ "sections": {},
+ "groups": [],
+ "assetGroups": {},
+ "blobs": {},
+ "docs": {
+  "readme": "project/README.md",
+  "sections": []
+ },
+ "lastChange": {
+  "by": "Archil Gogia",
+  "at": "2026-09-16T18:53:01Z",
+  "note": "ნავიგაციის ინდიკატორი და ყდის ზოლი — ორივე თემაში ხილული"
+ }
+}

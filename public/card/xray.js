@@ -19,16 +19,16 @@
   ];
   const MAX_AREA_KM2 = 4; // Overpass-ის მოთხოვნა ამაზე დიდ არეზე არ იგზავნება
   const SATS = [
-    { key: '', label: 'გამორთული' },
+    { key: '', label: _t('გამორთული') },
     { key: 'esriSat', label: 'Esri' },
     { key: 'googleSat', label: 'Google' },
     { key: 'yandexSat', label: 'Yandex' },
   ];
   const FILTERS = [
-    { key: 'none', label: 'ჩვეულებრივი', css: '' },
-    { key: 'contrast', label: 'კონტრასტი', css: 'contrast(1.7) saturate(0.5) brightness(1.05)' },
-    { key: 'gray', label: 'შავ-თეთრი', css: 'grayscale(1) contrast(1.9)' },
-    { key: 'edges', label: 'კონტურები', css: 'url(#xrayEdges)' },
+    { key: 'none', label: _t('ჩვეულებრივი'), css: '' },
+    { key: 'contrast', label: _t('კონტრასტი'), css: 'contrast(1.7) saturate(0.5) brightness(1.05)' },
+    { key: 'gray', label: _t('შავ-თეთრი'), css: 'grayscale(1) contrast(1.9)' },
+    { key: 'edges', label: _t('კონტურები'), css: 'url(#xrayEdges)' },
   ];
 
   let ctx = null; // { map, $, toast, card(), markDirty() }
@@ -139,7 +139,7 @@
         clearTimeout(timer);
       }
     }
-    throw new Error(`Overpass სერვერები არ პასუხობს (${lastErr ? lastErr.message : ''}) — სცადეთ ცოტა ხანში`);
+    throw new Error(_t('Overpass სერვერები არ პასუხობს ({error}) — სცადეთ ცოტა ხანში', { error: lastErr ? lastErr.message : '' }));
   }
 
   function centroidOf(ring) {
@@ -173,7 +173,7 @@
       }
     }
     osmGroup.addTo(ctx.map);
-    $('#xrayInfo').textContent = `OSM: ${osmFeatures.length} შენობა ამ არეში`;
+    $('#xrayInfo').textContent = 'OSM: ' + _t('{n} შენობა ამ არეში', { n: osmFeatures.length });
   }
 
   function addNumber(latlng, text) {
@@ -195,15 +195,15 @@
   async function loadBuildings() {
     const b = bboxOf(ctx.map);
     const km2 = areaKm2(b);
-    if (km2 > MAX_AREA_KM2) return ctx.toast(`არე ძალიან დიდია (${km2.toFixed(1)} კმ²) — მოაახლოვეთ რუკა`, 'error');
+    if (km2 > MAX_AREA_KM2) return ctx.toast(_t('არე ძალიან დიდია ({area} კმ²) — მოაახლოვეთ რუკა', { area: km2.toFixed(1) }), 'error');
     const btn = $('#btnOsmBuildings');
     btn.disabled = true;
-    $('#xrayInfo').textContent = 'OSM-იდან იტვირთება…';
+    $('#xrayInfo').textContent = _t('OSM-იდან იტვირთება…');
     try {
       renderOsm(await fetchOverpass(b));
     } catch (e) {
       $('#xrayInfo').textContent = '';
-      ctx.toast(`შენობები ვერ ჩაიტვირთა: ${e.message}`, 'error');
+      ctx.toast(_t('შენობები ვერ ჩაიტვირთა: {error}', { error: e.message }), 'error');
     } finally {
       btn.disabled = false;
     }

@@ -617,6 +617,81 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     assert.deepEqual(terrNumbers(await dataOf(g)), terrNumbers(await dataOf(owner)));
   });
 
+  it('UC22 ერთი მოწყობილობა, ორი ჩანართი: ძველი ასლი ახალს არ ფარავს, მეორე ჩანართის ეკრანი თავად ახლდება', async (t) => {
+    if (skip) return t.skip(skip);
+    const tab2 = await env.tab(owner);
+    await tab2.eval(`(switchView('members'), true)`);
+    // მეორე ჩანართი ამატებს; პირველს ეს მეხსიერებაში არ აქვს და მაინც ცვლის — მეორის ცვლილება არ უნდა დაიკარგოს
+    await apiCall(tab2, 'POST', '/api/members', { name: 'მეორე ჩანართიდან' });
+    await apiCall(owner, 'POST', '/api/members', { name: 'პირველი ჩანართიდან' });
+    const names = (await dataOf(owner)).members.map((m) => m.name);
+    assert.ok(names.includes('მეორე ჩანართიდან') && names.includes('პირველი ჩანართიდან'), `პირველ ჩანართში: ${names.join(', ')}`);
+    // მეორე ჩანართი გადატვირთვის გარეშე ხედავს პირველის ცვლილებას — ეკრანზეც
+    await tab2.waitFor(`document.querySelector('#view-members') && document.querySelector('#view-members').textContent.includes('პირველი ჩანართიდან')`, { message: 'მეორე ჩანართის სია განახლდა' });
+    const names2 = (await dataOf(tab2)).members.map((m) => m.name);
+    assert.ok(names2.includes('მეორე ჩანართიდან') && names2.includes('პირველი ჩანართიდან'), `მეორე ჩანართში: ${names2.join(', ')}`);
+    // ორივე გამოქვეყნდება
+    assert.equal((await syncRun(owner, 'push')).status, 'pushed');
+    const remote = (await env.readJson(env.byName('db.json')[0])).members.map((m) => m.name);
+    assert.ok(remote.includes('მეორე ჩანართიდან') && remote.includes('პირველი ჩანართიდან'), `Drive-ზე: ${remote.join(', ')}`);
+  });
+
+  it('UC23 განახლება Drive-იდან ჩამოტვირთვის გარეშე, როცა იქ არაფერი შეცვლილა', async (t) => {
+    if (skip) return t.skip(skip);
+    const dbId = env.byName('db.json')[0].id;
+    const downloads = () => env.FD.log.filter((l) => l.startsWith(`GET /drive/v3/files/${dbId}?`) && l.includes('alt=media')).length;
+    await syncRun(owner, 'pull');
+    let n = downloads();
+    assert.equal((await syncRun(owner, 'pull')).status, 'current');
+    assert.equal(downloads(), n, 'უცვლელი db.json აღარ ჩამოიტვირთა');
+    // სხვამ გამოაქვეყნა → ჩამოიტვირთება
+    await syncRun(viewer, 'pull');
+    await apiCall(viewer, 'POST', '/api/members', { name: 'ახალი ვერსიიდან' });
+    assert.equal((await syncRun(viewer, 'push')).status, 'pushed');
+    n = downloads();
+    const r = await syncRun(owner, 'pull');
+    assert.equal(r.status, 'updated');
+    assert.ok(downloads() > n, 'შეცვლილი db.json ჩამოიტვირთა');
+    assert.ok((await dataOf(owner)).members.some((m) => m.name === 'ახალი ვერსიიდან'));
+    // გამოქვეყნება, როცა Drive-ზე არაფერი შეცვლილა — წინასწარ ჩამოტვირთვის გარეშე
+    await apiCall(owner, 'POST', '/api/members', { name: 'პირდაპირ გამოქვეყნება' });
+    n = downloads();
+    assert.equal((await syncRun(owner, 'push')).status, 'pushed');
+    assert.equal(downloads(), n, 'გამოქვეყნებისას db.json არ ჩამოიტვირთა');
+    assert.equal((await syncRun(owner, 'pull')).status, 'current', 'საკუთარი გამოქვეყნების შემდეგ — უახლესი');
+  });
+
+  it('UC24 ატვირთვისას შეტანილი ცვლილება არ იკარგება და შემდეგ გამოქვეყნებაზე მიდის', async (t) => {
+    if (skip) return t.skip(skip);
+    await syncRun(owner, 'pull');
+    await apiCall(owner, 'POST', '/api/members', { name: 'ატვირთვამდე' });
+    let release;
+    const held = new Promise((r) => (release = r));
+    let writeHeld = false;
+    const dbId = env.byName('db.json')[0].id;
+    env.hooks.gate = async (i) => {
+      if (i.who === OWNER && i.method === 'PATCH' && i.url.includes(`/upload/drive/v3/files/${dbId}`)) {
+        writeHeld = true;
+        await held;
+      }
+    };
+    const push = syncRun(owner, 'push');
+    for (let i = 0; i < 100 && !writeHeld; i++) await sleep(50);
+    assert.ok(writeHeld, 'ტესტის პირობა: ჩაწერა შეჩერდა');
+    await apiCall(owner, 'POST', '/api/members', { name: 'ატვირთვისას' });
+    release();
+    assert.equal((await push).status, 'pushed');
+    env.hooks.gate = null;
+    let remote = (await env.readJson(env.byName('db.json')[0])).members.map((m) => m.name);
+    assert.ok(remote.includes('ატვირთვამდე') && !remote.includes('ატვირთვისას'), `Drive-ზე: ${remote.join(', ')}`);
+    assert.equal((await metaOf(owner)).dirty, true, 'ატვირთვისას შეტანილი ცვლილება გამოუქვეყნებლად ითვლება');
+    assert.ok((await dataOf(owner)).members.some((m) => m.name === 'ატვირთვისას'), 'ლოკალურად რჩება');
+    assert.equal((await syncRun(owner, 'push')).status, 'pushed');
+    remote = (await env.readJson(env.byName('db.json')[0])).members.map((m) => m.name);
+    assert.ok(remote.includes('ატვირთვისას'), `მეორე გამოქვეყნების შემდეგ Drive-ზე: ${remote.join(', ')}`);
+    assert.equal((await metaOf(owner)).dirty, false);
+  });
+
   it('UC14 არცერთ გვერდზე JS შეცდომა არ არის', async (t) => {
     if (skip) return t.skip(skip);
     for (const p of [owner, editor, viewer]) {

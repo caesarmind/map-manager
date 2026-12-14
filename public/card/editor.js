@@ -42,7 +42,7 @@
       /* no body */
     }
     if (!res.ok) {
-      const err = new Error((json && json.error) || `შეცდომა (${res.status})`);
+      const err = new Error((json && json.error) || _t('შეცდომა ({status})', { status: res.status }));
       err.status = res.status;
       throw err;
     }
@@ -190,13 +190,13 @@
     const mapW = lay().mapW;
     const s = w / mapW;
     const num = territory ? territory.number || '' : '';
-    let html = `<div class="vf-header" style="height:${headerH}px;top:${-headerH}px;font-size:${Math.max(9, 44 * s)}px"><span class="vf-box vf-box-l" style="width:${(425 / CARD.W) * 100}%">${esc(mtavruli('უბნის რუკა'))}</span><span class="vf-loc">${esc(mtavruli(card && card.locality ? card.locality : ''))}</span><span class="vf-box vf-box-r" style="width:${(330 / CARD.W) * 100}%;right:${((CARD.W - 1670) / CARD.W) * 100}%"><span>${esc(mtavruli('უბანი'))}</span><span>№ ${esc(num)}</span></span></div>`;
-    if (lay().half) html += `<div class="vf-half" style="left:100%;width:${(CARD.HALF_W / mapW) * 100}%">კორპუსის სქემა</div>`;
+    let html = `<div class="vf-header" style="height:${headerH}px;top:${-headerH}px;font-size:${Math.max(9, 44 * s)}px"><span class="vf-box vf-box-l" style="width:${(425 / CARD.W) * 100}%">${esc(mtavruli(_t('უბნის რუკა')))}</span><span class="vf-loc">${esc(mtavruli(card && card.locality ? card.locality : ''))}</span><span class="vf-box vf-box-r" style="width:${(330 / CARD.W) * 100}%;right:${((CARD.W - 1670) / CARD.W) * 100}%"><span>${esc(mtavruli(_t('უბანი')))}</span><span>№ ${esc(num)}</span></span></div>`;
+    if (lay().half) html += `<div class="vf-half" style="left:100%;width:${(CARD.HALF_W / mapW) * 100}%">${esc(_t('კორპუსის სქემა'))}</div>`;
     // კომპასი — წრე (145, 173), r = 68; ისარი და N ცოცხლად ბრუნავს (updateViewfinderCompass)
     html += `<div class="vf-compass" style="left:${(145 - 68) * s}px;top:${(173 - 68) * s}px;width:${136 * s}px;height:${136 * s}px">
       <svg viewBox="-84 -84 168 168" width="100%" height="100%" style="overflow:visible">
         <circle r="68" fill="#d9d9d9" stroke="#4b4b4b" stroke-width="2"/>
-        <g class="vf-north"><text y="-76" text-anchor="middle" font-size="18" font-weight="700" fill="#b91c1c" font-family="Noto Sans Georgian, sans-serif">N</text></g>
+        <g class="vf-north"><text y="-76" text-anchor="middle" font-size="18" font-weight="700" fill="#b91c1c" font-family="Noto Sans Georgian, Segoe UI, Arial, sans-serif">N</text></g>
         <g class="vf-arrow"><polygon points="0,-50 -32,40 0,22" fill="#fff"/><polygon points="0,-50 32,40 0,22" fill="#111"/><polygon points="0,-50 32,40 0,22 -32,40" fill="none" stroke="#111" stroke-width="3" stroke-linejoin="round"/></g>
       </svg></div>`;
     // QR — ყუთი ქვედა-მარჯვნივ, ნამდვილი კოდი; წერტილის გარეშე — ადგილი დაშტრიხულია
@@ -217,7 +217,7 @@
     const b = (card && card.base) || { provider: 'osm', style: 'streets' };
     const credits = [...new Set(MapKit.tileSources(b.provider, b.style).map((x) => x.credit).filter(Boolean))].join(' · ');
     html += `<div class="vf-credits" style="left:${12 * s}px;bottom:${8 * s}px;font-size:${Math.max(7, 15 * s)}px">${esc(credits)}</div>`;
-    html += '<span class="vf-label">ბარათის ჩარჩო — რუკა ქვეშ ამოძრავეთ, მოაბრუნეთ, მოაახლოვეთ</span>';
+    html += `<span class="vf-label">${esc(_t('ბარათის ჩარჩო — რუკა ქვეშ ამოძრავეთ, მოაბრუნეთ, მოაახლოვეთ'))}</span>`;
     el.innerHTML = html;
     el.querySelector('.vf-label').style.top = `${-headerH - 30}px`;
     updateViewfinderCompass();
@@ -326,17 +326,17 @@
       qrSvg = `<rect x="${qx}" y="${qy}" width="${box}" height="${box}" fill="#fff" stroke="#333" stroke-width="2"/>` + open + tag.slice(end);
     }
     const half = lay().half
-      ? `<rect x="${CARD.HALF_W}" y="0" width="${CARD.HALF_W}" height="${CARD.MAP_H}" fill="#fff"/><line x1="${CARD.HALF_W}" y1="0" x2="${CARD.HALF_W}" y2="${CARD.MAP_H}" stroke="#4b4b4b" stroke-width="2"/><text x="${CARD.HALF_W * 1.5}" y="${CARD.MAP_H / 2}" font-size="40" fill="#9ca3af" text-anchor="middle" dominant-baseline="central">${esc(mtavruli('კორპუსის სქემა'))}</text>`
+      ? `<rect x="${CARD.HALF_W}" y="0" width="${CARD.HALF_W}" height="${CARD.MAP_H}" fill="#fff"/><line x1="${CARD.HALF_W}" y1="0" x2="${CARD.HALF_W}" y2="${CARD.MAP_H}" stroke="#4b4b4b" stroke-width="2"/><text x="${CARD.HALF_W * 1.5}" y="${CARD.MAP_H / 2}" font-size="40" fill="#9ca3af" text-anchor="middle" dominant-baseline="central">${esc(mtavruli(_t('კორპუსის სქემა')))}</text>`
       : '';
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${maxX - minX} ${maxY - minY}" preserveAspectRatio="none">
-<g transform="translate(${c.x - minX} ${c.y - minY}) rotate(${-f.bearing}) translate(${-mapW / 2} ${-CARD.MAP_H / 2})" font-family="Noto Sans Georgian, sans-serif" fill="#111">
+<g transform="translate(${c.x - minX} ${c.y - minY}) rotate(${-f.bearing}) translate(${-mapW / 2} ${-CARD.MAP_H / 2})" font-family="Noto Sans Georgian, Segoe UI, Arial, sans-serif" fill="#111">
 ${half}
 <rect x="0" y="${-H}" width="${CARD.W}" height="${H}" fill="#fff"/>
 <rect x="0" y="${-H}" width="425" height="${H}" fill="#d9d9d9"/>
 <line x1="425" y1="${-H}" x2="425" y2="0" stroke="#4b4b4b" stroke-width="2"/>
-<text x="212" y="${-H / 2 + 2}" font-size="44" text-anchor="middle" dominant-baseline="central">${esc(mtavruli('უბნის რუკა'))}</text>
+<text x="212" y="${-H / 2 + 2}" font-size="44" text-anchor="middle" dominant-baseline="central">${esc(mtavruli(_t('უბნის რუკა')))}</text>
 <rect x="1340" y="${-H + 18}" width="330" height="${H - 36}" fill="#d9d9d9" stroke="#4b4b4b" stroke-width="2"/>
-<text x="1370" y="${-H / 2 + 2}" font-size="36" dominant-baseline="central">${esc(mtavruli('უბანი'))}</text>
+<text x="1370" y="${-H / 2 + 2}" font-size="36" dominant-baseline="central">${esc(mtavruli(_t('უბანი')))}</text>
 <text x="1640" y="${-H / 2 + 2}" font-size="38" text-anchor="end" dominant-baseline="central">№ ${esc(num)}</text>
 <text x="882" y="${-H / 2 + 2}" font-size="44" text-anchor="middle" dominant-baseline="central">${esc(mtavruli(loc))}</text>
 <line x1="0" y1="0" x2="${CARD.W}" y2="0" stroke="#4b4b4b" stroke-width="2"/>
@@ -362,7 +362,7 @@ ${qrSvg}
     MapKit.setBearing(map, f.bearing);
     map.setView([f.lat, f.lng], Math.min(MapKit.MAX_ZOOM, CardModel.viewZoom(f, targetW, mapW)), { animate: false });
     syncBearingUi();
-    toast('ბარათი ნამდვილი ზომითაა (148×95 მმ) — ეკრანის 96 dpi-ის მიხედვით');
+    toast(_t('ბარათი ნამდვილი ზომითაა (148×95 მმ) — ეკრანის 96 dpi-ის მიხედვით'));
   }
 
   function hideFrameLayers() {
@@ -397,7 +397,7 @@ ${qrSvg}
       drawBoundary();
       CardTools.updateBoundaryUi();
       updateFrameUi();
-      toast('საზღვარი ბარათს დაემატა — უბნად შენახვისას უბანსაც მიება');
+      toast(_t('საზღვარი ბარათს დაემატა — უბნად შენახვისას უბანსაც მიება'));
       return;
     }
     try {
@@ -407,7 +407,7 @@ ${qrSvg}
       if (opt) opt.textContent = terrTitle(territory);
       drawBoundary();
       CardTools.updateBoundaryUi();
-      toast('საზღვარი შენახულია');
+      toast(_t('საზღვარი შენახულია'));
     } catch (e) {
       drawBoundary();
       toast(e.message, 'error');
@@ -437,7 +437,7 @@ ${qrSvg}
   }
 
   function fitToBoundary() {
-    if (!territory || !territory.geometry) return toast('უბანს საზღვარი არ აქვს — ჩარჩო ხელით მოარგეთ', 'error');
+    if (!territory || !territory.geometry) return toast(_t('უბანს საზღვარი არ აქვს — ჩარჩო ხელით მოარგეთ'), 'error');
     const f = CardModel.fit(territory.geometry, { mapW: lay().mapW });
     if (!f) return;
     if (!frameEditing) setFrameEditing(true);
@@ -446,7 +446,7 @@ ${qrSvg}
 
   function lockFrame() {
     if (!vf.w) layoutViewfinder();
-    if (!vf.w || !map.getSize().x) return toast('რუკას ჯერ ზომა არ აქვს — სცადეთ ხელახლა', 'error');
+    if (!vf.w || !map.getSize().x) return toast(_t('რუკას ჯერ ზომა არ აქვს — სცადეთ ხელახლა'), 'error');
     card.frame = CardModel.fromView(map, vf.w, lay().mapW);
     setFrameEditing(false);
     markDirty();
@@ -470,13 +470,16 @@ ${qrSvg}
     $('#frameLockedRow').hidden = frameEditing;
     $('#bearing').disabled = !frameEditing;
     $('#frameHint').textContent = frameEditing
-      ? 'რუკა ჩარჩოს ქვეშ ამოძრავეთ (გადათრევა, ბორბალი; მობრუნება — Ctrl+გადათრევა ან Shift+ბორბალი), მერე „დაფიქსირება“.'
-      : `ჩარჩო დაფიქსირებულია: მოახლოება ${card.frame.zoom.toFixed(2)}, მობრუნება ${Math.round(card.frame.bearing)}°. რუკა თავისუფლად მოძრაობს.` +
+      ? _t('რუკა ჩარჩოს ქვეშ ამოძრავეთ (გადათრევა, ბორბალი; მობრუნება — Ctrl+გადათრევა ან Shift+ბორბალი), მერე „დაფიქსირება“.')
+      : _t('ჩარჩო დაფიქსირებულია: მოახლოება {zoom}, მობრუნება {bearing}°. რუკა თავისუფლად მოძრაობს.', {
+          zoom: card.frame.zoom.toFixed(2),
+          bearing: Math.round(card.frame.bearing),
+        }) +
         (card.frame.zoom < 16.5
-          ? ' ⚠ ბარათი შორიდანაა — ფონის გზები ბეჭდვისას ძალიან წვრილი გამოვა: შემოიტანეთ „გზები OSM-იდან“ და ფონი გამქრქალეთ ან გამორთეთ.'
+          ? ' ⚠ ' + _t('ბარათი შორიდანაა — ფონის გზები ბეჭდვისას ძალიან წვრილი გამოვა: შემოიტანეთ „გზები OSM-იდან“ და ფონი გამქრქალეთ ან გამორთეთ.')
           : '');
     $('#btnPreview').disabled = frameEditing || !card || !card.frame;
-    $('#btnPreview').title = frameEditing ? 'ჯერ ჩარჩო დააფიქსირეთ' : 'ბარათის ნახვა ისე, როგორც დაიბეჭდება';
+    $('#btnPreview').title = frameEditing ? _t('ჯერ ჩარჩო დააფიქსირეთ') : _t('ბარათის ნახვა ისე, როგორც დაიბეჭდება');
   }
 
   /** ფონის რუკის გამჭვირვალობა ბარათზე — ეკრანზეც იგივე. */
@@ -493,7 +496,7 @@ ${qrSvg}
     if (!b) return;
     applyBaseOpacity();
     const st = MapKit.STYLES.find((s) => s.key === b.style);
-    $('#baseInfo').textContent = `ბარათის ფონი: ${b.provider.label} — ${st ? st.label : b.style}`;
+    $('#baseInfo').textContent = _t('ბარათის ფონი: {provider} — {style}', { provider: b.provider.label, style: st ? st.label : b.style });
   }
 
   /* ---------- კორპუსის სქემა ---------- */
@@ -543,7 +546,7 @@ ${qrSvg}
     });
     $('#bldFromName').addEventListener('click', () => {
       const b = CardModel.buildingFromName(territory && territory.name);
-      if (!b) return toast('სახელში კორპუსის მონაცემები ვერ ვიპოვე (მაგ. „კორპ. 1 · სად. 1 · სართ. 1–6“)', 'error');
+      if (!b) return toast(_t('სახელში კორპუსის მონაცემები ვერ ვიპოვე (მაგ. „კორპ. 1 · სად. 1 · სართ. 1–6“)'), 'error');
       setBuilding({ ...(card.building || {}), ...b });
     });
   }
@@ -574,7 +577,7 @@ ${qrSvg}
       draggable: true,
       pmIgnore: true,
       icon: L.divIcon({ className: 'qr-marker', html: '<b>QR</b>', iconSize: [34, 34], iconAnchor: [17, 17] }),
-      title: 'QR წერტილი — გადაათრიეთ',
+      title: _t('QR წერტილი — გადაათრიეთ'),
     }).addTo(map);
     qrMarker.on('dragend', () => {
       const ll = qrMarker.getLatLng();
@@ -590,11 +593,11 @@ ${qrSvg}
     if (on) CardTools.setTool(null);
     $('#cmap').classList.toggle('picking', on);
     $('#btnQr').setAttribute('aria-pressed', on ? 'true' : 'false');
-    if (on) toast('დააწკაპუნეთ რუკაზე QR წერტილის დასასმელად (Esc — გაუქმება)');
+    if (on) toast(_t('დააწკაპუნეთ რუკაზე QR წერტილის დასასმელად (Esc — გაუქმება)'));
   }
 
   function autoQr() {
-    if (!territory || !territory.geometry) return toast('უბანს საზღვარი არ აქვს — წერტილი ხელით დასვით', 'error');
+    if (!territory || !territory.geometry) return toast(_t('უბანს საზღვარი არ აქვს — წერტილი ხელით დასვით'), 'error');
     const p = CardModel.innerPoint(territory.geometry);
     if (p) setQr(p);
   }
@@ -602,7 +605,7 @@ ${qrSvg}
   function updateQrUi() {
     const el = $('#qrInfo');
     if (!card || !card.qr) {
-      el.textContent = 'წერტილი არ არის — ბარათზე QR არ დაიხატება.';
+      el.textContent = _t('წერტილი არ არის — ბარათზე QR არ დაიხატება.');
       return;
     }
     el.innerHTML = `${card.qr.lat.toFixed(5)}, ${card.qr.lng.toFixed(5)} → <code>${esc(CardModel.qrUrl(card.qr))}</code>`;
@@ -612,11 +615,11 @@ ${qrSvg}
     const el = $('#compassInfo');
     const target = (card && card.compass) || (data.settings && data.settings.cardCenter);
     if (!target) {
-      el.textContent = 'ცენტრი არ არის მითითებული — ისარი არ დაიხატება.';
+      el.textContent = _t('ცენტრი არ არის მითითებული — ისარი არ დაიხატება.');
       return;
     }
-    let s = `ცენტრი: ${Number(target.lat).toFixed(5)}, ${Number(target.lng).toFixed(5)}`;
-    if (card && card.frame) s += ` · აზიმუტი ჩარჩოს შუადან: ${Math.round(CardModel.bearingTo([card.frame.lat, card.frame.lng], [target.lat, target.lng]))}°`;
+    let s = _t('ცენტრი: {lat}, {lng}', { lat: Number(target.lat).toFixed(5), lng: Number(target.lng).toFixed(5) });
+    if (card && card.frame) s += ' · ' + _t('აზიმუტი ჩარჩოს შუადან: {deg}°', { deg: Math.round(CardModel.bearingTo([card.frame.lat, card.frame.lng], [target.lat, target.lng])) });
     el.textContent = s;
   }
 
@@ -629,9 +632,9 @@ ${qrSvg}
 
   function markDirty() {
     if (loadingCard) return;
-    if (isViewer()) return setSaveState('მხოლოდ ნახვის უფლება — ცვლილებები არ ინახება', 'dirty');
+    if (isViewer()) return setSaveState(_t('მხოლოდ ნახვის უფლება — ცვლილებები არ ინახება'), 'dirty');
     dirty = true;
-    setSaveState('შეუნახავი ცვლილებები…', 'dirty');
+    setSaveState(_t('შეუნახავი ცვლილებები…'), 'dirty');
     clearTimeout(saveTimer);
     saveTimer = setTimeout(save, 900);
   }
@@ -666,7 +669,7 @@ ${qrSvg}
     if (isDraft()) {
       persistDraft();
       dirty = false;
-      setSaveState('შავი ბარათი — ინახება ბრაუზერში', '');
+      setSaveState(_t('შავი ბარათი — ინახება ბრაუზერში'), '');
       return;
     }
     saving = true;
@@ -677,10 +680,10 @@ ${qrSvg}
       card.updatedAt = saved.updatedAt;
       card.createdAt = saved.createdAt;
       dirty = false;
-      setSaveState('შენახულია', '');
+      setSaveState(_t('შენახულია'), '');
       territory.hasCard = true;
     } catch (e) {
-      setSaveState(`ვერ შეინახა: ${e.message}`, 'error');
+      setSaveState(_t('ვერ შეინახა: {error}', { error: e.message }), 'error');
     } finally {
       saving = false;
       if (dirty) saveTimer = setTimeout(save, 900);
@@ -702,14 +705,14 @@ ${qrSvg}
     }
     card = existing ? { ...CardModel.defaults(data.settings), ...existing } : CardModel.defaults(data.settings);
     setDraftUi(false);
-    document.title = `უბანი ${terrTitle(territory)} — ბარათი`;
+    document.title = _t('უბანი {title} — ბარათი', { title: terrTitle(territory) });
     $('#btnPrintPage').href = `print.html?ids=${encodeURIComponent(id)}`;
     try {
       history.replaceState(null, '', `?t=${encodeURIComponent(id)}`);
     } catch (e) {
       /* ignore */
     }
-    showCard(existing ? 'შენახულია' : 'ახალი ბარათი');
+    showCard(existing ? _t('შენახულია') : _t('ახალი ბარათი'));
   }
 
   /** შავი ბარათი — უბანი ჯერ არ არსებობს; მდგომარეობა ბრაუზერიდან აღდგება. */
@@ -732,14 +735,14 @@ ${qrSvg}
     loadingCard = true;
     card = { ...CardModel.defaults(data.settings), ...((saved && saved.card) || {}) };
     setDraftUi(true);
-    document.title = 'ახალი ბარათი — რედაქტორი';
+    document.title = _t('ახალი ბარათი — რედაქტორი');
     $('#btnPrintPage').href = 'print.html';
     try {
       history.replaceState(null, '', '?new=1');
     } catch (e) {
       /* ignore */
     }
-    showCard(saved ? 'შავი ბარათი აღდგა ბრაუზერიდან' : 'ახალი ბარათი — დახაზეთ საზღვარი, მოარგეთ ჩარჩო');
+    showCard(saved ? _t('შავი ბარათი აღდგა ბრაუზერიდან') : _t('ახალი ბარათი — დახაზეთ საზღვარი, მოარგეთ ჩარჩო'));
   }
 
   function setDraftUi(on) {
@@ -758,7 +761,7 @@ ${qrSvg}
     const number = $('#draftNumber').value.trim();
     if (!number) {
       $('#draftNumber').focus();
-      return toast('უბნის ნომერი შეიყვანეთ', 'error');
+      return toast(_t('უბნის ნომერი შეიყვანეთ'), 'error');
     }
     const btn = $('#btnSaveTerritory');
     btn.disabled = true;
@@ -778,7 +781,7 @@ ${qrSvg}
       data = await api('GET', '/api/data');
       fillSelect();
       await loadTerritory(t.id);
-      toast(`უბანი ${terrTitle(t)} შეიქმნა და ბარათი მიება`);
+      toast(_t('უბანი {title} შეიქმნა და ბარათი მიება', { title: terrTitle(t) }));
     } catch (e) {
       toast(e.message, 'error');
     } finally {
@@ -824,7 +827,8 @@ ${qrSvg}
       settings: data.settings,
       scale,
       onProgress: (st) => {
-        $('#previewInfo').textContent = `ფილები: ${st.done}/${st.total}${st.failed ? ` (ვერ ჩაიტვირთა ${st.failed})` : ''}`;
+        $('#previewInfo').textContent =
+          _t('ფილები: {done}/{total}', { done: st.done, total: st.total }) + (st.failed ? ' ' + _t('(ვერ ჩაიტვირთა {n})', { n: st.failed }) : '');
       },
     });
   }
@@ -835,7 +839,7 @@ ${qrSvg}
     const box = $('#preview');
     const body = $('#previewBody');
     box.hidden = false;
-    body.innerHTML = '<div class="working">იხატება…</div>';
+    body.innerHTML = `<div class="working">${esc(_t('იხატება…'))}</div>`;
     $('#btnDownload').disabled = true;
     $('#btnSaveImage').disabled = true;
     try {
@@ -844,11 +848,11 @@ ${qrSvg}
       body.appendChild(previewCanvas);
       const st = previewCanvas.tileStats;
       $('#previewInfo').textContent =
-        `${CARD.W}×${CARD.H} px · 148×95 მმ` + (st && st.failed ? ` · ${st.failed} ფილა ვერ ჩაიტვირთა` : '');
+        `${CARD.W}×${CARD.H} px · 148×95 ${_t('მმ')}` + (st && st.failed ? ` · ${_t('{n} ფილა ვერ ჩაიტვირთა', { n: st.failed })}` : '');
       $('#btnDownload').disabled = false;
       $('#btnSaveImage').disabled = false;
     } catch (e) {
-      body.innerHTML = `<div class="working">ვერ დაიხატა: ${esc(e.message)}</div>`;
+      body.innerHTML = `<div class="working">${esc(_t('ვერ დაიხატა: {error}', { error: e.message }))}</div>`;
     }
   }
 
@@ -882,7 +886,7 @@ ${qrSvg}
 
   async function saveAsImage() {
     if (!previewCanvas) return;
-    if (isDraft()) return toast('ჯერ უბნად შეინახეთ („უბნად შენახვა“) — მერე სურათიც მიება', 'error');
+    if (isDraft()) return toast(_t('ჯერ უბნად შეინახეთ („უბნად შენახვა“) — მერე სურათიც მიება'), 'error');
     const btn = $('#btnSaveImage');
     btn.disabled = true;
     try {
@@ -891,7 +895,7 @@ ${qrSvg}
       fd.append('image', blob, fileName('.jpg'));
       const t = await api('PUT', `/api/territories/${territory.id}`, fd, true);
       Object.assign(territory, t);
-      toast(`ბარათი შენახულია უბნის ${terrTitle(territory)} სურათად`);
+      toast(_t('ბარათი შენახულია უბნის {title} სურათად', { title: terrTitle(territory) }));
     } catch (e) {
       toast(e.message, 'error');
     } finally {
@@ -964,7 +968,7 @@ ${qrSvg}
       if (!SERVER_MODE) await LocalStore.ready;
       data = await api('GET', '/api/data');
     } catch (e) {
-      toast(`მონაცემები ვერ ჩაიტვირთა: ${e.message}`, 'error');
+      toast(_t('მონაცემები ვერ ჩაიტვირთა: {error}', { error: e.message }), 'error');
       return;
     }
     document.body.classList.toggle('viewer', isViewer());
@@ -979,9 +983,9 @@ ${qrSvg}
 
   function fillSelect() {
     $('#terrSel').innerHTML =
-      `<option value="${NEW_ID}">+ ახალი ბარათი (უბნის გარეშე)</option>` +
+      `<option value="${NEW_ID}">+ ${esc(_t('ახალი ბარათი (უბნის გარეშე)'))}</option>` +
       data.territories
-        .map((t) => `<option value="${t.id}">${esc(terrTitle(t))}${t.geometry ? '' : ' (საზღვრის გარეშე)'}</option>`)
+        .map((t) => `<option value="${t.id}">${esc(terrTitle(t))}${t.geometry ? '' : ` (${esc(_t('საზღვრის გარეშე'))})`}</option>`)
         .join('');
   }
 

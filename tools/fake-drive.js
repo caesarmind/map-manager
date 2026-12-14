@@ -65,8 +65,16 @@
     if (f.ownerEmail === FD.me) return true;
     return allPerms(f).some((p) => p.emailAddress === FD.me && p.role === 'writer');
   }
+  // headRevisionId: ყოველი ახალი შიგთავსი (ჩაწერა, ტესტში პირდაპირ ჩანაცვლებაც) ახალ ნომერს იღებს — როგორც Drive-ში
+  const revs = new WeakMap();
+  let revSeq = 0;
+  const revRun = Math.random().toString(36).slice(2, 8); // გადატვირთვის შემდეგ ძველ ნომრებს არ დაემთხვეს
+  const revOf = (blob) => {
+    if (!revs.has(blob)) revs.set(blob, `${revRun}-${++revSeq}`);
+    return revs.get(blob);
+  };
   function view(f, fields) {
-    const out = { id: f.id, name: f.name, mimeType: f.mimeType, appProperties: f.appProperties, trashed: !!f.trashed, parents: f.parents, size: f.content ? String(f.content.size) : undefined };
+    const out = { id: f.id, name: f.name, mimeType: f.mimeType, appProperties: f.appProperties, trashed: !!f.trashed, parents: f.parents, size: f.content ? String(f.content.size) : undefined, headRevisionId: f.content ? revOf(f.content) : undefined };
     out.owners = [{ emailAddress: f.ownerEmail, displayName: f.ownerEmail.split('@')[0] }];
     out.capabilities = { canEdit: canEdit(f), canShare: f.ownerEmail === FD.me };
     out.webViewLink = `https://drive.google.com/drive/folders/${f.id}`;

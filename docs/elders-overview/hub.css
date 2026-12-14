@@ -1,0 +1,497 @@
+/* JW Hub — ტოკენები (public/tokens.css-დან) + გვერდის სტილი */
+/* JW Hub — ტოკენები. გენერირებულია tools/gen_tokens.js-ით; ხელით არ შეცვალო. */
+:root {
+  --gray-0: #ffffff;
+  --gray-50: #f8f8f7;
+  --gray-100: #f0f0ef;
+  --gray-150: #e7e6e4;
+  --gray-200: #d5d4d2;
+  --gray-300: #bab7b5;
+  --gray-400: #a29d9a;
+  --gray-500: #8b8684;
+  --gray-600: #74706d;
+  --gray-700: #615d5c;
+  --gray-800: #4d4947;
+  --gray-900: #373433;
+  --gray-1000: #222020;
+  --blue-50: #f3f6fb;
+  --blue-100: #e7edf6;
+  --blue-150: #dbe5f1;
+  --blue-200: #cedced;
+  --blue-300: #a9c1df;
+  --blue-400: #84a6d1;
+  --blue-500: #5f8bc3;
+  --blue-600: #4171ae;
+  --blue-700: #386195;
+  --blue-800: #2a4970;
+  --blue-900: #213957;
+  --blue-1000: #18293f;
+  --jw-blue-50: #dee7f1;
+  --jw-blue-100: #8ba3cc;
+  
+  --jw-blue-200: #7f9ac6;
+  --jw-blue-300: #7491c1;
+  --jw-blue-400: #6888bc;
+  --jw-blue-500: #5c7eb7;
+  --jw-blue-600: #5075b2;
+  --jw-blue-700: #4a6da7;
+  --jw-blue-800: #45659b;
+  --jw-blue-900: #405e8f;
+  --jw-blue-1000: #103245;
+  --green-50: #dff8ef;
+  --green-100: #c3f1cf;
+  --green-150: #8ce5a2;
+  --green-200: #62db81;
+  --green-300: #39d25f;
+  --green-400: #2bbe50;
+  --green-500: #28b04a;
+  --green-600: #25a244;
+  --green-700: #1f8639;
+  --green-800: #1b7933;
+  --green-900: #155d27;
+  --green-1000: #0f411b;
+  --orange-50: #ffefe3;
+  --orange-100: #ffddc1;
+  --orange-150: #ffca9f;
+  --orange-200: #ffb77d;
+  --orange-300: #ffa55b;
+  --orange-400: #ff9239;
+  --orange-500: #ff7f17;
+  --orange-600: #ff7606;
+  --orange-700: #f46e00;
+  --orange-800: #e36600;
+  --orange-900: #c15700;
+  --orange-1000: #9f4700;
+  --red-50: #fce7e9;
+  --red-100: #f8c9cd;
+  --red-150: #f29ca4;
+  --red-200: #eb5f6c;
+  --red-300: #e53243;
+  --red-400: #ca1a2a;
+  --red-500: #bb1827;
+  --red-600: #ac1624;
+  --red-700: #9d1421;
+  --red-800: #8e121e;
+  --red-900: #700e17;
+  --red-1000: #520a11;
+  --yellow-50: #fff7da;
+  --yellow-100: #fff0b8;
+  --yellow-150: #ffeda7;
+  --yellow-200: #ffe685;
+  --yellow-300: #ffdf63;
+  --yellow-400: #ffdb52;
+  --yellow-500: #ffd430;
+  --yellow-600: #ebba00;
+  --yellow-700: #c99f00;
+  --yellow-800: #a78400;
+  --yellow-900: #856a00;
+  --yellow-1000: #634f00;
+  --brand-orange: #e36600;
+  --brand-jw-blue: #4a6da7;
+  --bg-page: var(--gray-50);
+  --bg-card: var(--gray-0);
+  --bg-top-nav: var(--gray-900);
+  --bg-side-nav: var(--gray-100);
+  --bg-footer: var(--gray-150);
+  --bg-control: var(--gray-100);
+  --bg-input: var(--gray-0);
+  --bg-input-error: var(--yellow-50);
+  --bg-hover: var(--blue-50);
+  --bg-selected: var(--blue-100);
+  --bg-active: var(--blue-150);
+  --bg-popover: var(--gray-50);
+  --bg-scrim: #f8f8f899;
+  --text-default: var(--gray-900);
+  --text-heading: var(--gray-1000);
+  --text-subdued: var(--gray-600);
+  --text-label: var(--gray-700);
+  --text-section: var(--gray-800);
+  --text-disabled: var(--gray-500);
+  --text-on-top-nav: var(--gray-100);
+  --text-on-primary: var(--gray-50);
+  --link: var(--blue-600);
+  --link-hover: var(--blue-800);
+  --link-nav: var(--blue-700);
+  --button-primary: var(--blue-700);
+  --button-danger: var(--red-500);
+  --border-card: #0000000d;
+  --border-default: var(--gray-200);
+  --border-subtle: var(--gray-150);
+  --border-input: var(--gray-200);
+  --border-selected: var(--blue-600);
+  --focus-ring: var(--blue-600);
+  --status-success: var(--green-700);
+  --status-warning: var(--orange-800);
+  --status-error: var(--red-400);
+  --status-info: var(--blue-600);
+  --badge-default-bg: var(--gray-150);
+  --badge-neutral-bg: var(--gray-600);
+  --badge-error-bg: var(--red-100);
+  --badge-error-text: var(--red-900);
+  --badge-success-bg: var(--green-50);
+  --badge-success-text: var(--green-900);
+  --badge-warning-bg: var(--orange-50);
+  --badge-warning-text: var(--orange-1000);
+  --progress: var(--green-400);
+  --switch-on: var(--blue-600);
+  --step-badge: var(--gray-300);
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --size-top-nav: 48px;
+  --size-side-nav: 220px;
+  --size-button: 44px;
+  --size-icon: 24px;
+  --size-container-small: 496px;
+  --size-container-medium: 736px;
+  --size-container-large: 976px;
+  --size-home: 1068px;
+  --size-search: 52px;
+  --grid-gutter: 16px;
+  --bp-medium: 768px;
+  --bp-side-nav: 900px;
+  --bp-large: 992px;
+  --radius-none: 0px;
+  --radius-xs: 2px;
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 8px;
+  --radius-pill: 17px;
+  --radius-full: 1000px;
+  --shadow-none: none;
+  --shadow-control: 0 1px 2px #0000005e;
+  --shadow-popover: 0 0 5px #0003;
+  --shadow-search: #0003 0 12px 28px, #0000001a 0 2px 4px, #ffffff0d 0 0 0 1px inset;
+  --shadow-overlay-dark: 0 .25rem 1rem -.5rem #000;
+  --font-sans: "Noto Sans Georgian", "Noto Sans", Arial, "Arial Unicode MS", sans-serif;
+  --font-serif: "Noto Serif Georgian", "Noto Serif", Georgia, serif;
+  --font-mono: monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+    --gray-0: #000000;
+    --gray-50: #000000;
+    --gray-100: #222020;
+    --gray-150: #222020;
+    --gray-200: #373433;
+    --gray-300: #4d4947;
+    --gray-400: #615d5c;
+    --gray-500: #74706d;
+    --gray-600: #8b8684;
+    --gray-700: #a29d9a;
+    --gray-800: #bab7b5;
+    --gray-900: #d5d4d2;
+    --gray-1000: #e7e6e4;
+    --blue-50: #18293f;
+    --blue-100: #213957;
+    --blue-150: #213957;
+    --blue-200: #2a4970;
+    --blue-300: #386195;
+    --blue-400: #4171ae;
+    --blue-600: #84a6d1;
+    --blue-700: #a9c1df;
+    --blue-800: #cedced;
+    --blue-900: #dbe5f1;
+    --blue-1000: #e7edf6;
+    --jw-blue-50: #103245;
+    --jw-blue-100: #405e8f;
+    --jw-blue-150: #405e8f;
+    --jw-blue-200: #45659b;
+    --jw-blue-300: #4a6da7;
+    --jw-blue-400: #5075b2;
+    --jw-blue-600: #6888bc;
+    --jw-blue-700: #7491c1;
+    --jw-blue-800: #7f9ac6;
+    --jw-blue-900: #8ba3cc;
+    --jw-blue-1000: #dee7f1;
+    --green-50: #0f411b;
+    --green-100: #155d27;
+    --green-150: #155d27;
+    --green-200: #1b7933;
+    --green-300: #1f8639;
+    --green-400: #25a244;
+    --green-600: #2bbe50;
+    --green-700: #39d25f;
+    --green-800: #62db81;
+    --green-900: #8ce5a2;
+    --green-1000: #c3f1cf;
+    --orange-50: #9f4700;
+    --orange-100: #c15700;
+    --orange-150: #c15700;
+    --orange-200: #e36600;
+    --orange-300: #f46e00;
+    --orange-400: #ff7606;
+    --orange-600: #ff9239;
+    --orange-700: #ffa55b;
+    --orange-800: #ffb77d;
+    --orange-900: #ffca9f;
+    --orange-1000: #ffddc1;
+    --red-50: #520a11;
+    --red-100: #700e17;
+    --red-150: #700e17;
+    --red-200: #8e121e;
+    --red-300: #9d1421;
+    --red-400: #ac1624;
+    --red-600: #ca1a2a;
+    --red-700: #e53243;
+    --red-800: #eb5f6c;
+    --red-900: #f29ca4;
+    --red-1000: #f8c9cd;
+    --yellow-50: #634f00;
+    --yellow-100: #856a00;
+    --yellow-150: #856a00;
+    --yellow-200: #a78400;
+    --yellow-300: #c99f00;
+    --yellow-400: #ebba00;
+    --yellow-600: #ffdb52;
+    --yellow-700: #ffdf63;
+    --yellow-800: #ffe685;
+    --yellow-900: #ffeda7;
+    --yellow-1000: #fff0b8;
+    --bg-card: var(--gray-100);
+    --bg-top-nav: var(--gray-100);
+    --bg-control: var(--gray-200);
+    --bg-input: var(--gray-200);
+    --bg-input-error: var(--gray-200);
+    --bg-popover: var(--gray-100);
+    --bg-scrim: #00000099;
+    --text-subdued: var(--gray-700);
+    --text-on-top-nav: var(--gray-1000);
+    --text-on-primary: var(--gray-1000);
+    --button-primary: var(--blue-300);
+    --border-card: #4d4947;
+    --border-subtle: var(--gray-300);
+    --border-input: var(--gray-600);
+    --border-selected: var(--blue-500);
+    --status-success: var(--green-400);
+    --status-warning: var(--orange-200);
+    --status-error: var(--red-600);
+    --status-info: var(--blue-500);
+    --badge-default-bg: var(--gray-200);
+    --badge-error-text: var(--red-1000);
+    --progress: var(--green-200);
+    --switch-on: var(--blue-300);}}
+:root[data-theme="dark"]{
+    --gray-0: #000000;
+    --gray-50: #000000;
+    --gray-100: #222020;
+    --gray-150: #222020;
+    --gray-200: #373433;
+    --gray-300: #4d4947;
+    --gray-400: #615d5c;
+    --gray-500: #74706d;
+    --gray-600: #8b8684;
+    --gray-700: #a29d9a;
+    --gray-800: #bab7b5;
+    --gray-900: #d5d4d2;
+    --gray-1000: #e7e6e4;
+    --blue-50: #18293f;
+    --blue-100: #213957;
+    --blue-150: #213957;
+    --blue-200: #2a4970;
+    --blue-300: #386195;
+    --blue-400: #4171ae;
+    --blue-600: #84a6d1;
+    --blue-700: #a9c1df;
+    --blue-800: #cedced;
+    --blue-900: #dbe5f1;
+    --blue-1000: #e7edf6;
+    --jw-blue-50: #103245;
+    --jw-blue-100: #405e8f;
+    --jw-blue-150: #405e8f;
+    --jw-blue-200: #45659b;
+    --jw-blue-300: #4a6da7;
+    --jw-blue-400: #5075b2;
+    --jw-blue-600: #6888bc;
+    --jw-blue-700: #7491c1;
+    --jw-blue-800: #7f9ac6;
+    --jw-blue-900: #8ba3cc;
+    --jw-blue-1000: #dee7f1;
+    --green-50: #0f411b;
+    --green-100: #155d27;
+    --green-150: #155d27;
+    --green-200: #1b7933;
+    --green-300: #1f8639;
+    --green-400: #25a244;
+    --green-600: #2bbe50;
+    --green-700: #39d25f;
+    --green-800: #62db81;
+    --green-900: #8ce5a2;
+    --green-1000: #c3f1cf;
+    --orange-50: #9f4700;
+    --orange-100: #c15700;
+    --orange-150: #c15700;
+    --orange-200: #e36600;
+    --orange-300: #f46e00;
+    --orange-400: #ff7606;
+    --orange-600: #ff9239;
+    --orange-700: #ffa55b;
+    --orange-800: #ffb77d;
+    --orange-900: #ffca9f;
+    --orange-1000: #ffddc1;
+    --red-50: #520a11;
+    --red-100: #700e17;
+    --red-150: #700e17;
+    --red-200: #8e121e;
+    --red-300: #9d1421;
+    --red-400: #ac1624;
+    --red-600: #ca1a2a;
+    --red-700: #e53243;
+    --red-800: #eb5f6c;
+    --red-900: #f29ca4;
+    --red-1000: #f8c9cd;
+    --yellow-50: #634f00;
+    --yellow-100: #856a00;
+    --yellow-150: #856a00;
+    --yellow-200: #a78400;
+    --yellow-300: #c99f00;
+    --yellow-400: #ebba00;
+    --yellow-600: #ffdb52;
+    --yellow-700: #ffdf63;
+    --yellow-800: #ffe685;
+    --yellow-900: #ffeda7;
+    --yellow-1000: #fff0b8;
+    --bg-card: var(--gray-100);
+    --bg-top-nav: var(--gray-100);
+    --bg-control: var(--gray-200);
+    --bg-input: var(--gray-200);
+    --bg-input-error: var(--gray-200);
+    --bg-popover: var(--gray-100);
+    --bg-scrim: #00000099;
+    --text-subdued: var(--gray-700);
+    --text-on-top-nav: var(--gray-1000);
+    --text-on-primary: var(--gray-1000);
+    --button-primary: var(--blue-300);
+    --border-card: #4d4947;
+    --border-subtle: var(--gray-300);
+    --border-input: var(--gray-600);
+    --border-selected: var(--blue-500);
+    --status-success: var(--green-400);
+    --status-warning: var(--orange-200);
+    --status-error: var(--red-600);
+    --status-info: var(--blue-500);
+    --badge-default-bg: var(--gray-200);
+    --badge-error-text: var(--red-1000);
+    --progress: var(--green-200);
+    --switch-on: var(--blue-300);}
+
+/* ---- გვერდი JW Hub-ის სტილში (docs/jw-hub-brand-book) ---- */
+:root{color-scheme:light dark;
+  /* ძველი სახელები — SVG-ები და inline სტილები მათ იყენებს */
+  --bg:var(--bg-card);--ink:var(--text-default);--soft:var(--text-subdued);
+  --line:var(--border-default);--pale:var(--gray-100);--acc:var(--blue-600);--ok:var(--status-success);
+  --blue:#386195;--fold:var(--yellow-50);--foldk:var(--yellow-900);--no:var(--gray-400)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg-page);color:var(--text-default);font:16px/1.45 var(--font-sans);-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,h3{color:var(--text-heading);font-weight:500;line-height:1.2;margin:0 0 .5em}
+h1{font-size:clamp(28px,3.6vw,38px)}
+h2{font-size:clamp(22px,2.6vw,28px)}
+h3{font-size:17px;font-weight:700}
+p{margin:0 0 1em;max-width:70ch}
+a{color:var(--link);text-decoration:none}
+a:hover{color:var(--link-hover);text-decoration:underline}
+:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+figure{margin:0}
+figcaption{color:var(--text-subdued);font-size:14px;margin-top:.75em;max-width:80ch}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:var(--font-sans)}
+.wide{overflow-x:auto}
+.wide svg{min-width:760px}
+.in{max-width:var(--size-large,1180px);margin:0 auto}
+.band{padding:clamp(28px,4vw,48px) max(4vw,16px)}
+.lead{font-size:clamp(18px,1.8vw,20px);color:var(--text-default)}
+
+/* ზედა ზოლი */
+.topnav{position:sticky;top:0;z-index:5;display:flex;align-items:center;height:var(--size-top-nav);background:var(--bg-top-nav);color:var(--text-on-top-nav)}
+.topnav .tile{flex:none;width:48px;height:48px;background:var(--brand-orange);margin-right:16px}
+.topnav .tt{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.lang{display:flex;height:100%;margin:0}
+.lang a{display:flex;align-items:center;padding:0 14px;color:var(--text-on-top-nav);font-size:14px;text-decoration:none}
+.lang a:hover{background:var(--gray-1000);color:var(--gray-50);text-decoration:none}
+.lang a[aria-current]{background:var(--gray-700);color:var(--gray-50)}
+@media(max-width:520px){.topnav .tt{display:none}.lang{margin-left:auto}}
+
+/* სათაურის ზოლი */
+header.band{background:var(--bg-card);border-bottom:1px solid var(--border-subtle)}
+header.band p{color:var(--text-default)}
+.hero .grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,4vw,48px);align-items:center}
+@media(max-width:860px){.hero .grid{grid-template-columns:minmax(0,1fr)}}
+.tag{display:block;font-size:14px;color:var(--text-subdued);margin-bottom:10px}
+.hero figure{background:#373433;border-radius:var(--radius-sm);padding:18px 18px 14px}
+.hero figcaption{color:#bab7b5}
+
+/* სექციების ბმულები — action ღილაკების ჯგუფი */
+nav.scroll{display:flex;overflow-x:auto;padding:12px max(4vw,16px);background:var(--bg-page);border-bottom:1px solid var(--border-subtle)}
+nav.scroll a{flex:none;display:flex;align-items:center;height:40px;padding:0 14px;margin-right:-1px;font-size:14px;background:var(--bg-card);border:1px solid var(--border-subtle);color:var(--link)}
+nav.scroll a:hover{background:var(--blue-100);text-decoration:none}
+
+.alt{background:var(--bg-card);border-block:1px solid var(--border-subtle)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+
+/* ბარათები */
+.step,.q div,.safe div,.cols div{background:var(--bg-card);border:1px solid var(--border-card);border-radius:var(--radius-sm);padding:16px}
+.alt .step,.alt .safe div,.alt .cols div{background:var(--bg-page)}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:20px}
+@media(max-width:900px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.steps{grid-template-columns:minmax(0,1fr)}}
+.step b{display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:var(--radius-full);background:var(--step-badge);color:var(--text-heading);font-size:16px;margin-bottom:10px}
+.step p{margin:0;font-size:15px}
+.safe,.cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:20px}
+.cols{grid-template-columns:repeat(3,minmax(0,1fr))}
+.safe div,.cols div{border-top:4px solid var(--border-selected)}
+.safe strong{display:block;font-size:17px;color:var(--text-heading);margin-bottom:6px}
+.safe p,.cols p{font-size:15px;margin:0}
+@media(max-width:900px){.safe{grid-template-columns:repeat(2,minmax(0,1fr))}.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.safe{grid-template-columns:minmax(0,1fr)}}
+.q{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:20px}
+.q div{padding:0;border-radius:var(--radius-lg);overflow:hidden}
+.q h3{background:var(--gray-100);color:var(--text-section);font-size:16px;margin:0;padding:12px 16px}
+.q p{margin:0;padding:12px 16px 16px;font-size:15px}
+@media(max-width:860px){.q{grid-template-columns:minmax(0,1fr)}}
+
+/* ცხრილი */
+table{border-collapse:collapse;width:100%;font-size:15px;background:var(--bg-card)}
+th,td{padding:10px 12px;border-bottom:1px solid var(--gray-100);text-align:left;vertical-align:top}
+thead th{font-weight:700;color:var(--text-heading);border-bottom:2px solid var(--gray-150)}
+td small{display:block;color:var(--text-subdued);font-size:14px}
+td.y,td.n{text-align:center;font-size:18px}
+#who th:not(:first-child){text-align:center}
+td.y{color:var(--status-success);font-weight:700}
+td.n{color:var(--text-subdued)}
+#states td:first-child{font-weight:700;white-space:nowrap}
+@media(max-width:600px){table{font-size:14px}#states td:first-child{white-space:normal}}
+
+/* სია */
+.check{list-style:none;padding:0;margin:20px 0 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px 32px}
+.check li{position:relative;padding-left:36px}
+.check li::before{content:"";position:absolute;left:0;top:2px;width:22px;height:22px;border:1px solid var(--border-input);background:var(--bg-input)}
+.check li.warn::before{border:2px solid var(--status-warning)}
+.check strong{display:block;font-size:17px;color:var(--text-heading)}
+.check span{color:var(--text-subdued);font-size:15px}
+@media(max-width:760px){.check{grid-template-columns:minmax(0,1fr)}}
+
+/* ბანერი (info) */
+.note{background:var(--bg-hover);border-left:4px solid var(--border-selected);border-radius:var(--radius-sm);padding:12px 16px;margin-top:20px}
+.note p{margin:0}
+
+footer{background:var(--bg-footer);color:var(--text-subdued);font-size:14px}
+footer p{max-width:none}
+
+/* დეტალური გვერდის SVG კლასები */
+.s-ink{fill:var(--text-default)}.s-soft{fill:var(--text-subdued)}.s-acc{fill:var(--blue-600)}.s-ok{fill:var(--status-success)}
+.s-box{fill:var(--bg-card);stroke:var(--border-default);stroke-width:1.5}
+.s-pale{fill:var(--gray-100);stroke:var(--border-default);stroke-width:1.5}
+.s-fold{fill:var(--yellow-50);stroke:var(--yellow-700);stroke-width:1.5}
+.s-foldk{fill:var(--yellow-1000)}
+.s-line{stroke:var(--border-default);stroke-width:2;fill:none}
+.s-arrow{stroke:var(--text-default);stroke-width:2;fill:none}
+.s-arrowacc{stroke:var(--blue-600);stroke-width:2.4;fill:none}
+.s-blue{fill:#386195}
+@media print{.topnav,nav.scroll{display:none}.hero figure{-webkit-print-color-adjust:exact;print-color-adjust:exact}}

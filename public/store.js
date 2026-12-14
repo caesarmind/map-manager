@@ -32,7 +32,7 @@
         idb = req.result;
         resolve(idb);
       };
-      req.onerror = () => reject(req.error || new Error('IndexedDB ვერ გაიხსნა'));
+      req.onerror = () => reject(req.error || new Error(_t('IndexedDB ვერ გაიხსნა')));
     });
   }
 
@@ -46,7 +46,7 @@
       if (req) req.onsuccess = () => (result = req.result);
       t.oncomplete = () => resolve(result);
       t.onerror = () => reject(t.error);
-      t.onabort = () => reject(t.error || new Error('IndexedDB ტრანზაქცია გაუქმდა'));
+      t.onabort = () => reject(t.error || new Error(_t('IndexedDB ტრანზაქცია გაუქმდა')));
     });
   }
 
@@ -65,25 +65,82 @@
   // dirty — გამოუქვეყნებელი ცვლილებები; user — ვინ ცვლის (Drive-ის ანგარიში); role — owner | editor | viewer
   // drive — არჩეული კრების საქაღალდე Google Drive-ზე { id, name, dbId, imagesId }
   // lastPullAt / lastPushAt — ბოლო სინქრონიზაცია ამ მოწყობილობაზე (ჩვენებისთვის)
-  let meta = { dirty: false, user: null, role: 'editor', drive: null, lastPullAt: null, lastPushAt: null };
+  // remoteSig — Drive-ის db.json-ის ვერსია (headRevisionId), რომელიც ბოლოს ვნახეთ: თუ არ შეცვლილა, ფაილს აღარ ვტვირთავთ
+  const META0 = { dirty: false, user: null, role: 'editor', drive: null, lastPullAt: null, lastPushAt: null, remoteSig: null };
+  let meta = { ...META0 };
   const urls = new Map(); // image id → blob URL
 
-  const ready = (async () => {
+  /* ---------------- ერთი ასლი, რამდენიმე გვერდი ----------------
+     მონაცემები მეხსიერებაში ერთხელ იტვირთება, ინახება კი IndexedDB-ში. ერთსა და იმავე მოწყობილობაზე
+     შეიძლება ორი გვერდი იყოს ღია (ორი ჩანართი, ან ბარათის რედაქტორიდან „უკან“ დაბრუნებისას ბრაუზერის
+     მეხსიერებიდან აღდგენილი ძველი გვერდი). ძველმა ასლმა ახალი რომ არ გადაფაროს:
+       - ყოველი ჩაწერა ახალ შემთხვევით ნიშანს (stamp) წერს იმავე ტრანზაქციაში;
+       - ყოველი წაკითხვის/ჩაწერის წინ ნიშანი მოწმდება — თუ სხვამ შეცვალა, ჯერ თავიდან ვტვირთავთ (fresh);
+       - ჩაწერა ერთ ჯერზე მხოლოდ ერთ გვერდს შეუძლია (navigator.locks; ძველ ბრაუზერში — მის გარეშე). */
+  let stamp = null;
+  const changeListeners = new Set();
+  const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('ubnebi-store') : null;
+  const newStamp = () => (self.crypto && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
+  const locked = (fn) => (navigator.locks ? navigator.locks.request('ubnebi-store', () => fn()) : fn());
+
+  /** ჩაწერა: მითითებული გასაღებები + ახალი ნიშანი — ერთ ტრანზაქციაში. */
+  async function commit(parts) {
+    stamp = newStamp();
+    const d = await openDb();
+    await new Promise((resolve, reject) => {
+      const t = d.transaction('kv', 'readwrite');
+      const st = t.objectStore('kv');
+      for (const [k, v] of Object.entries(parts)) st.put(v, k);
+      st.put(stamp, 'stamp');
+      t.oncomplete = () => resolve();
+      t.onerror = () => reject(t.error);
+      t.onabort = () => reject(t.error || new Error(_t('IndexedDB ტრანზაქცია გაუქმდა')));
+    });
+    if (channel) channel.postMessage(stamp);
+  }
+
+  async function load() {
     data = domain.normalize(await kvGet('data'));
-    meta = { ...meta, ...((await kvGet('meta')) || {}) };
+    meta = { ...META0, ...((await kvGet('meta')) || {}) };
+    stamp = (await kvGet('stamp')) || null;
+  }
+
+  /** თუ IndexedDB-ში სხვა გვერდის ჩაწერილია — თავიდან ჩატვირთვა; აბრუნებს, შეიცვალა თუ არა. */
+  async function fresh() {
+    if (((await kvGet('stamp')) || null) === stamp) return false;
+    await load();
+    await refreshUrls();
+    // გამომწერები ბლოკის გარეთ — ისინი თავად აკეთებენ მოთხოვნებს
+    setTimeout(() => changeListeners.forEach((fn) => { try { fn(); } catch (e) { /* */ } }), 0);
+    return true;
+  }
+
+  const ready = (async () => {
+    await load();
     await refreshUrls();
   })();
+
+  /** ბლოკში, უახლეს მონაცემებზე. */
+  const atomic = (fn) => ready.then(() => locked(async () => { await fresh(); return fn(); }));
+
+  /** სხვა გვერდმა ჩაწერა, ან ეს გვერდი ხელახლა გამოჩნდა — შემოწმება (ცვლილებისას გამომწერებს ეუბნება). */
+  const check = () => atomic(() => {}).catch(() => {});
+  if (channel) channel.onmessage = check;
+  if (typeof window !== 'undefined') {
+    window.addEventListener('pageshow', (e) => { if (e.persisted) check(); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+  }
 
   const ctx = () => domain.makeCtx({ user: meta.user });
 
   async function save() {
-    await kvPut('data', data);
+    await commit({ data });
   }
 
   async function markDirty() {
     if (!meta.dirty) {
       meta.dirty = true;
-      await kvPut('meta', meta);
+      await commit({ meta });
     }
   }
 
@@ -93,19 +150,23 @@
     try {
       result = fn();
     } catch (e) {
-      throw new Error(e.message || 'შეცდომა');
+      throw new Error(e.message || _t('შეცდომა'));
     }
-    await save();
-    await markDirty();
+    meta.dirty = true;
+    await commit({ data, meta });
     return result;
   }
 
   /* ---------------- სინქრონიზაციის ფენისთვის (sync.js) ----------------
      base — ბოლოს სინქრონიზებული ასლი (შერწყმის საყრდენი); dirty — ლოკალური ცვლილებები,
-     რომლებიც base-ში არ არის. */
+     რომლებიც base-ში არ არის.
+     replace / markSynced / noteRemote / save მხოლოდ sync.atomic(...)-ის შიგნით გამოიძახება. */
   const clone = (x) => JSON.parse(JSON.stringify(x));
+  const metaSetter = (fn) => (v) => atomic(async () => { fn(v); await commit({ meta }); });
 
   const sync = {
+    atomic,
+
     async getBase() {
       await ready;
       const b = await kvGet('base');
@@ -118,32 +179,52 @@
       return b ? domain.normalize(b) : null;
     },
 
-    /** მონაცემების სრული ჩანაცვლება (pull/merge-ის შემდეგ). */
-    async replace(next, { base, dirty }) {
-      await ready;
+    /** მონაცემების სრული ჩანაცვლება (pull/merge-ის შემდეგ); sig — Drive-ის ვერსია, რომელიც ახლა ავიღეთ. */
+    async replace(next, { base, dirty, sig }) {
       data = domain.normalize(next);
-      await save();
+      const parts = { data };
       if (base !== undefined) {
-        await kvPut('base', base ? clone(base) : null);
+        parts.base = base ? clone(base) : null;
         if (base) meta.lastPullAt = new Date().toISOString();
       }
       if (dirty !== undefined) meta.dirty = dirty;
-      await kvPut('meta', meta);
+      if (sig !== undefined) meta.remoteSig = sig || null;
+      parts.meta = meta;
+      await commit(parts);
       await refreshUrls();
     },
 
-    /** წარმატებული push-ის შემდეგ: base = ახლანდელი მონაცემები, ცვლილებები აღარ არის. */
-    async markSynced() {
-      await ready;
-      await save();
-      // წინა საერთო ასლი რჩება: თუ ჩვენს გამოქვეყნებას ვინმე იმავე rev-ით გადაფარავს, ამით აღვადგენთ (sync.js)
-      await kvPut('prevBase', (await kvGet('base')) || null);
-      await kvPut('base', clone(data));
-      meta.lastWid = data.wid || null;
-      meta.dirty = false;
+    /**
+     * წარმატებული push-ის შემდეგ. pushed — ის ასლი, რაც Drive-ზე ჩაიწერა; atStamp — ლოკალური ნიშანი
+     * იმ მომენტში, როცა ასლი ავიღეთ. თუ ატვირთვისას ამ მოწყობილობაზე კიდევ რამე შეიცვალა, ის
+     * გამოუქვეყნებლად რჩება (base = pushed, dirty = true) და შემდეგ გამოქვეყნებაზე წავა.
+     */
+    async markSynced(pushed, atStamp, sig) {
+      const prevBase = (await kvGet('base')) || null;
+      const changedMeanwhile = stamp !== atStamp;
+      if (changedMeanwhile) {
+        data.rev = pushed.rev;
+        data.wid = pushed.wid;
+      } else data = domain.normalize(clone(pushed));
+      meta.lastWid = pushed.wid || null;
+      meta.dirty = changedMeanwhile;
+      meta.remoteSig = sig || null;
       meta.lastPushAt = new Date().toISOString();
       meta.lastPullAt = meta.lastPushAt;
-      await kvPut('meta', meta);
+      // წინა საერთო ასლი რჩება: თუ ჩვენს გამოქვეყნებას ვინმე იმავე rev-ით გადაფარავს, ამით აღვადგენთ (sync.js)
+      await commit({ data, meta, base: clone(pushed), prevBase });
+    },
+
+    /** Drive-ის ვერსია ვნახეთ და ჩვენი ასლი მას შეესაბამება. */
+    async noteRemote(sig) {
+      if ((meta.remoteSig || null) === (sig || null)) return;
+      meta.remoteSig = sig || null;
+      await commit({ meta });
+    },
+
+    /** ასლი ატვირთვისთვის: მონაცემები, ნიშანი და dirty — ერთ მომენტში. */
+    snapshot() {
+      return { data: clone(data), stamp, dirty: meta.dirty };
     },
 
     /** გამოუქვეყნებელი ცვლილებების რაოდენობა (ჩანაწერები, რომლებიც base-ისგან განსხვავდება). */
@@ -162,33 +243,17 @@
       return n;
     },
 
-    async setDirty(v) {
-      await ready;
-      meta.dirty = !!v;
-      await kvPut('meta', meta);
-    },
-
-    async setRole(role) {
-      await ready;
-      meta.role = ['owner', 'editor', 'viewer'].includes(role) ? role : 'editor';
-      await kvPut('meta', meta);
-    },
-
-    async setDrive(drive) {
-      await ready;
+    setDirty: metaSetter((v) => { meta.dirty = !!v; }),
+    setRole: metaSetter((role) => { meta.role = ['owner', 'editor', 'viewer'].includes(role) ? role : 'editor'; }),
+    // სხვა კრება → Drive-ის ძველი ვერსია აღარ გამოგვადგება
+    setDrive: metaSetter((drive) => {
+      if (!drive || !meta.drive || drive.id !== meta.drive.id) meta.remoteSig = null;
       meta.drive = drive || null;
-      await kvPut('meta', meta);
-    },
-
-    async setUser(email) {
-      await ready;
-      meta.user = email || null;
-      await kvPut('meta', meta);
-    },
+    }),
+    setUser: metaSetter((email) => { meta.user = email || null; }),
 
     /** ადგილზე შეცვლილი data-ს შენახვა (მაგ. სურათების ინდექსი ატვირთვის შემდეგ). */
     async save() {
-      await ready;
       await save();
     },
 
@@ -292,10 +357,10 @@
 
   async function uploadKml(fd) {
     const file = fileOf(fd, 'kml');
-    if (!file) throw new Error('ფაილი არ აირჩა');
-    if (!/\.kml$/i.test(file.name)) throw new Error('მხოლოდ KML ფაილის ატვირთვაა შესაძლებელი');
+    if (!file) throw new Error(_t('ფაილი არ აირჩა'));
+    if (!/\.kml$/i.test(file.name)) throw new Error(_t('მხოლოდ KML ფაილის ატვირთვაა შესაძლებელი'));
     const text = await file.text();
-    if (!kml.polygonFeatures(text).length) throw new Error('ფაილში საზღვარი (Polygon) ვერ მოიძებნა');
+    if (!kml.polygonFeatures(text).length) throw new Error(_t('ფაილში საზღვარი (Polygon) ვერ მოიძებნა'));
     const taken = new Set((await kmlAll()).map((r) => r.file));
     const name = freeKmlName(file.name, taken);
     const shapes = await putKml(name, text);
@@ -304,7 +369,7 @@
 
   async function importKml(body) {
     const rec = await kmlGet(kml.safeName(body && body.file));
-    if (!rec) throw new Error('ფაილი ვერ მოიძებნა');
+    if (!rec) throw new Error(_t('ფაილი ვერ მოიძებნა'));
     const indexes = Array.isArray(body.indexes) ? body.indexes.map(Number).filter(Number.isInteger) : null;
     const features = kml.polygonFeatures(rec.text);
     const added = await mutate(() => domain.congregation.importFeatures(data, features, rec.file, indexes, ctx()));
@@ -313,7 +378,7 @@
 
   async function downloadKml(file) {
     const rec = await kmlGet(file);
-    if (!rec) throw new Error('ფაილი ვერ მოიძებნა');
+    if (!rec) throw new Error(_t('ფაილი ვერ მოიძებნა'));
     downloadBlob(new Blob([rec.text], { type: 'application/vnd.google-earth.kml+xml' }), rec.file);
   }
 
@@ -329,7 +394,7 @@
   }
 
   async function exportFile() {
-    await ready;
+    await atomic(() => {});
     downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `ubnebi-backup-${dates.localDate()}.json`);
   }
 
@@ -352,18 +417,21 @@
    * მიგრაცია ძველი (სერვერული) ვერსიიდან: მომხმარებელი ირჩევს მთელ `data` საქაღალდეს
    * (db.json + uploads/ + congregation/). აბრუნებს სტატისტიკას.
    */
-  async function importFolder(fileList) {
-    await ready;
+  function importFolder(fileList) {
+    return atomic(() => importFolderNow(fileList));
+  }
+
+  async function importFolderNow(fileList) {
     const files = Array.from(fileList || []);
     const dbFile = files
       .filter((f) => f.name === 'db.json')
       .sort((a, b) => (a.webkitRelativePath || '').length - (b.webkitRelativePath || '').length)[0];
-    if (!dbFile) throw new Error('საქაღალდეში db.json ვერ მოიძებნა');
+    if (!dbFile) throw new Error(_t('საქაღალდეში db.json ვერ მოიძებნა'));
     let raw;
     try {
       raw = JSON.parse(await dbFile.text());
     } catch (e) {
-      throw new Error('db.json ვერ წაიკითხა — არასწორი JSON');
+      throw new Error(_t('db.json ვერ წაიკითხა — არასწორი JSON'));
     }
     let next;
     try {
@@ -507,15 +575,18 @@
   }
   const can = (cap) => capabilities().includes(cap);
 
-  async function request(method, url, body) {
-    await ready;
+  function request(method, url, body) {
+    return atomic(() => route(method, url, body));
+  }
+
+  async function route(method, url, body) {
     if (method !== 'GET' && meta.role === 'viewer') {
-      throw new Error('მხოლოდ ნახვის უფლება გაქვთ — ცვლილება მფლობელმა ან რედაქტორმა უნდა შეიტანოს');
+      throw new Error(_t('მხოლოდ ნახვის უფლება გაქვთ — ცვლილება მფლობელმა ან რედაქტორმა უნდა შეიტანოს'));
     }
     if (method !== 'GET') {
       const cap = capFor(method, url.split('?')[0], body instanceof FormData ? null : body);
       if (!can(cap)) {
-        throw new Error(cap === 'owner' ? 'როლებს მხოლოდ კრების მფლობელი ცვლის' : `თქვენს როლს ეს არ შეუძლია (საჭიროა: ${domain.CAPS[cap] || cap})`);
+        throw new Error(cap === 'owner' ? _t('როლებს მხოლოდ კრების მფლობელი ცვლის') : _t('თქვენს როლს ეს არ შეუძლია (საჭიროა: {cap})', { cap: domain.CAPS[cap] || cap }));
       }
     }
     const path = url.split('?')[0];
@@ -524,7 +595,7 @@
       const match = re.exec(path);
       if (match) return fn(match, body);
     }
-    throw new Error('გვერდი ვერ მოიძებნა');
+    throw new Error(_t('გვერდი ვერ მოიძებნა'));
   }
 
   window.LocalStore = {
@@ -536,6 +607,15 @@
     can,
     downloadKml,
     sync,
+    /** სხვა გვერდმა (ჩანართმა) მონაცემები შეცვალა და ეს ასლი თავიდან ჩაიტვირთა. */
+    onExternalChange(fn) {
+      changeListeners.add(fn);
+      return () => changeListeners.delete(fn);
+    },
+    check,
+    get stamp() {
+      return stamp;
+    },
     get meta() {
       return meta;
     },

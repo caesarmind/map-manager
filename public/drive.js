@@ -75,7 +75,7 @@
           s.src = src;
           s.async = true;
           s.onload = resolve;
-          s.onerror = () => reject(new Error(`ვერ ჩაიტვირთა ${src}`));
+          s.onerror = () => reject(new Error(_t('ვერ ჩაიტვირთა {src}', { src })));
           document.head.appendChild(s);
         })
       );
@@ -112,14 +112,14 @@
    */
   async function signIn(prompt) {
     const c = config();
-    if (!c) throw new Error('Google-ის კონფიგურაცია არ არის (Client ID)');
+    if (!c) throw new Error(_t('Google-ის კონფიგურაცია არ არის (Client ID)'));
     await loadGis();
     const resp = await new Promise((resolve, reject) => {
       const client = window.google.accounts.oauth2.initTokenClient({
         client_id: c.clientId,
         scope: SCOPE,
-        callback: (r) => (r && r.access_token ? resolve(r) : reject(new Error((r && r.error_description) || (r && r.error) || 'შესვლა ვერ მოხერხდა'))),
-        error_callback: (e) => reject(new Error(e && e.type === 'popup_closed' ? 'შესვლის ფანჯარა დაიხურა' : (e && e.message) || 'შესვლა ვერ მოხერხდა')),
+        callback: (r) => (r && r.access_token ? resolve(r) : reject(new Error((r && r.error_description) || (r && r.error) || _t('შესვლა ვერ მოხერხდა')))),
+        error_callback: (e) => reject(new Error(e && e.type === 'popup_closed' ? _t('შესვლის ფანჯარა დაიხურა') : (e && e.message) || _t('შესვლა ვერ მოხერხდა'))),
       });
       client.requestAccessToken({ prompt: prompt || '' });
     });
@@ -128,7 +128,7 @@
     if (!granted.includes('https://www.googleapis.com/auth/drive.file')) {
       state.needConsent = true;
       notify();
-      throw new Error('Google-ის ფანჯარაში Drive-ის უფლება არ იყო მონიშნული. შედით თავიდან და მონიშნეთ „See, edit, create, and delete only the specific Google Drive files you use with this app“');
+      throw new Error(_t('Google-ის ფანჯარაში Drive-ის უფლება არ იყო მონიშნული. შედით თავიდან და მონიშნეთ „See, edit, create, and delete only the specific Google Drive files you use with this app“'));
     }
     state.needConsent = false;
     state.token = resp.access_token;
@@ -204,9 +204,9 @@
   }
 
   function describeError(status, msg) {
-    if (status === 403) return `Drive: უფლება არ არის (${msg})`;
-    if (status === 404) return 'Drive: ფაილი ვერ მოიძებნა — შესაძლოა წაშლილია ან წვდომა მოხსნილია';
-    if (status === 429) return 'Drive: ძალიან ბევრი მოთხოვნა — სცადეთ ცოტა ხანში';
+    if (status === 403) return _t('Drive: უფლება არ არის ({msg})', { msg });
+    if (status === 404) return _t('Drive: ფაილი ვერ მოიძებნა — შესაძლოა წაშლილია ან წვდომა მოხსნილია');
+    if (status === 429) return _t('Drive: ძალიან ბევრი მოთხოვნა — სცადეთ ცოტა ხანში');
     return `Drive: ${msg}`;
   }
 
@@ -237,9 +237,9 @@
       raw: true,
     });
     const location = res.headers.get('Location');
-    if (!location) throw new DriveError(500, 'Drive: ატვირთვის სესია ვერ გაიხსნა');
+    if (!location) throw new DriveError(500, _t('Drive: ატვირთვის სესია ვერ გაიხსნა'));
     const put = await fetch(location, { method: 'PUT', headers: { 'Content-Type': type, Authorization: `Bearer ${await ensureToken()}` }, body: blob });
-    if (!put.ok) throw new DriveError(put.status, `Drive: ატვირთვა ვერ დასრულდა (HTTP ${put.status})`);
+    if (!put.ok) throw new DriveError(put.status, _t('Drive: ატვირთვა ვერ დასრულდა (HTTP {status})', { status: put.status }));
     return put.json();
   }
 
@@ -247,7 +247,7 @@
     blob.size > MULTIPART_MAX ? resumable(method, path, metadata, blob, query) : multipart(method, path, metadata, blob, query);
 
   const FOLDER_FIELDS = 'id,name,webViewLink,capabilities(canEdit,canShare),owners(emailAddress,displayName),trashed,appProperties';
-  const FILE_FIELDS = 'id,name,size,trashed,appProperties';
+  const FILE_FIELDS = 'id,name,size,trashed,appProperties,headRevisionId,md5Checksum';
   const children = (parentId, extra) =>
     drive('GET', '/files', {
       query: { q: `'${parentId}' in parents and trashed=false${extra ? ' and ' + extra : ''}`, fields: `files(${FILE_FIELDS},mimeType)`, pageSize: 100 },
@@ -275,7 +275,7 @@
   /** საქაღალდის მეტამონაცემები + როლი (გახსნისას და ყოველ განახლებაზე მოწმდება). */
   async function inspectFolder(id) {
     const meta = await drive('GET', `/files/${id}`, { query: { fields: FOLDER_FIELDS } });
-    if (meta.trashed) throw new DriveError(404, 'კრების საქაღალდე წაშლილია (ნაგავში)');
+    if (meta.trashed) throw new DriveError(404, _t('კრების საქაღალდე წაშლილია (ნაგავში)'));
     const owner = (meta.owners || [])[0] || {};
     return { id: meta.id, name: meta.name, webViewLink: meta.webViewLink, ownerEmail: owner.emailAddress || '', ownerName: owner.displayName || '', role: roleOf(meta) };
   }
@@ -296,7 +296,7 @@
 
   async function createCongregation(name, data) {
     const clean = String(name || '').trim();
-    if (!clean) throw new Error('კრების დასახელება აუცილებელია');
+    if (!clean) throw new Error(_t('კრების დასახელება აუცილებელია'));
     const folder = await drive('POST', '/files', {
       query: { fields: FOLDER_FIELDS },
       body: { name: `უბნები — ${clean}`, mimeType: FOLDER, writersCanShare: false, appProperties: { [APP_KEY]: 'congregation', congregation: clean } },
@@ -352,7 +352,7 @@
   /* ---------------- Picker ---------------- */
   async function pick(kind, opts) {
     const c = config();
-    if (!c || !c.apiKey || !c.appId) throw new Error('Picker-ისთვის საჭიროა API key და Project number (პარამეტრები)');
+    if (!c || !c.apiKey || !c.appId) throw new Error(_t('Picker-ისთვის საჭიროა API key და Project number (პარამეტრები)'));
     await ensureToken();
     await loadPicker();
     const gp = window.google.picker;
@@ -376,11 +376,13 @@
         .setDeveloperKey(c.apiKey)
         .setAppId(c.appId)
         .setOAuthToken(state.token)
-        .setTitle(o.title || (kind === 'folder' ? 'აირჩიეთ კრების საქაღალდე („უბნები — …“)' : 'მონიშნეთ ორივე ფაილი: db.json და images.pack'))
+        .setTitle(o.title || (kind === 'folder' ? _t('აირჩიეთ კრების საქაღალდე („უბნები — …“)') : _t('მონიშნეთ ორივე ფაილი: db.json და images.pack')))
         .setCallback((d) => {
           if (d.action === gp.Action.PICKED) resolve(d.docs || []);
           else if (d.action === gp.Action.CANCEL) resolve(null);
         });
+      // Picker-ის ენა: რუსულ/ინგლისურ ინტერფეისზე — იგივე; ქართულზე Google თავად ირჩევს
+      if (window.I18N && I18N.lang !== 'ka') b = b.setLocale(I18N.lang);
       if (o.multi) b = b.enableFeature(gp.Feature.MULTISELECT_ENABLED);
       for (const v of views) b = b.addView(v);
       b.build().setVisible(true);
@@ -392,7 +394,7 @@
     const docs = await pick('folder');
     if (!docs) return null;
     const doc = docs[0];
-    if (doc.mimeType !== FOLDER) throw new Error('აირჩიეთ საქაღალდე, არა ფაილი');
+    if (doc.mimeType !== FOLDER) throw new Error(_t('აირჩიეთ საქაღალდე, არა ფაილი'));
     await connect(doc.id);
     if (filesMissing()) await pickFiles();
     return state.folder;
@@ -411,7 +413,7 @@
       /* ჯერ არ ჩანს — Picker-ით */
     }
     const ids = [folderId, ...(fileIds || [])].filter(Boolean);
-    const docs = await pick('ids', { ids, multi: true, title: 'კრების მოწვევა: მონიშნეთ სამივე (საქაღალდე, db.json, images.pack) და დააჭირეთ „Select“' });
+    const docs = await pick('ids', { ids, multi: true, title: _t('კრების მოწვევა: მონიშნეთ სამივე (საქაღალდე, db.json, images.pack) და დააჭირეთ „Select“') });
     if (!docs) return null;
     await connect(folderId);
     const next = { ...state.folder };
@@ -426,7 +428,7 @@
 
   /** db.json და images.pack-ის არჩევა საქაღალდის შიგნიდან (Picker პირდაპირ იქ იხსნება). */
   async function pickFiles() {
-    if (!state.folder) throw new Error('ჯერ კრება აირჩიეთ');
+    if (!state.folder) throw new Error(_t('ჯერ კრება აირჩიეთ'));
     const docs = await pick('files', { parent: state.folder.id, multi: true });
     if (!docs) return false;
     const next = { ...state.folder };
@@ -435,7 +437,7 @@
       else if (d.name === PACK_NAME) next.packId = d.id;
     }
     if (next.dbId === state.folder.dbId && next.packId === state.folder.packId) {
-      throw new Error('აირჩიეთ ფაილები სახელით db.json და images.pack');
+      throw new Error(_t('აირჩიეთ ფაილები სახელით db.json და images.pack'));
     }
     packHeader = null;
     await saveFolder(next);
@@ -450,9 +452,9 @@
   }
 
   async function invite(email, role, message) {
-    if (!state.folder) throw new Error('ჯერ კრება აირჩიეთ');
+    if (!state.folder) throw new Error(_t('ჯერ კრება აირჩიეთ'));
     const clean = String(email || '').trim().toLowerCase();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clean)) throw new Error('არასწორი ელფოსტა');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clean)) throw new Error(_t('არასწორი ელფოსტა'));
     return drive('POST', `/files/${state.folder.id}/permissions`, {
       query: { sendNotificationEmail: 'true', emailMessage: message || '', fields: 'id,role,emailAddress' },
       body: { role: role === 'reader' ? 'reader' : 'writer', type: 'user', emailAddress: clean },
@@ -483,7 +485,7 @@
   /** db.json / images.pack — ცნობილი id-ით, თუ არა — საქაღალდის სიიდან (მფლობელს უჩანს). */
   async function locate(key, name) {
     const f = state.folder;
-    if (!f) throw new Error('კრება არ არის არჩეული');
+    if (!f) throw new Error(_t('კრება არ არის არჩეული'));
     let m = await fileMeta(f[key]);
     if (m) return m;
     if (f[key]) {
@@ -499,6 +501,9 @@
   const media = (id, range) =>
     drive('GET', `/files/${id}`, { query: { alt: 'media' }, headers: range ? { Range: `bytes=${range[0]}-${range[1]}` } : {}, raw: true });
 
+  /** db.json-ის ვერსიის ნიშანი; თუ Drive არცერთს არ აბრუნებს — null (მაშინ ყოველთვის ჩამოვტვირთავთ). */
+  const sigOf = (m) => (m && (m.headRevisionId || m.md5Checksum)) || null;
+
   let packHeader = null; // ბოლოს წაკითხული სათავე: { id, index, dataStart }
 
   const remote = {
@@ -506,15 +511,26 @@
       return state.folder ? state.folder.name : 'drive';
     },
 
-    async fetch() {
-      // როლი ყოველ განახლებაზე მოწმდება — გაზიარება შეიძლება შეიცვალა
+    /**
+     * მხოლოდ ვერსია — ორი პატარა მოთხოვნა, db.json-ის ჩამოტვირთვის გარეშე. sig = headRevisionId:
+     * Drive მას ყოველ ჩაწერაზე ცვლის, ვერსიის აღდგენაზეც (Manage versions), appProperties კი — არა.
+     */
+    async head() {
+      // როლი ყოველ შემოწმებაზე მოწმდება — გაზიარება შეიძლება შეიცვალა
       const info = await inspectFolder(state.folder.id);
       if (info.role !== state.folder.role || info.name !== state.folder.name) await saveFolder({ ...state.folder, ...info });
       const db = await locate('dbId', DB_NAME);
       if (!db) return null;
-      const data = await media(db.id).then((r) => r.json());
-      const rev = Number((db.appProperties && db.appProperties.rev) || data.rev || 0);
-      return { rev, data };
+      return { db, rev: Number((db.appProperties && db.appProperties.rev) || 0), sig: sigOf(db) };
+    },
+
+    async fetch(head) {
+      const h = head && head.db ? head : await remote.head();
+      if (!h) return null;
+      const data = await media(h.db.id).then((r) => r.json());
+      const rev = Number((h.db.appProperties && h.db.appProperties.rev) || data.rev || 0);
+      // sig ჩამოტვირთვამდე წავიკითხეთ: თუ შუაში ვინმემ ჩაწერა, შემდეგ შემოწმებაზე უბრალოდ თავიდან ჩამოვტვირთავთ
+      return { rev, data, sig: h.sig };
     },
 
     async store(data, expectedRev) {
@@ -524,14 +540,15 @@
       if (db) {
         const current = Number((db.appProperties && db.appProperties.rev) || 0);
         if (current !== expectedRev) throw new window.Sync.Conflict();
-        await upload('PATCH', `${UPLOAD}/files/${db.id}`, props, blob, { fields: 'id' });
+        const saved = await upload('PATCH', `${UPLOAD}/files/${db.id}`, props, blob, { fields: 'id,headRevisionId,md5Checksum' });
+        return { rev: data.rev, sig: sigOf(saved) };
       } else {
         // მოწვეულმა db.json ვერ იპოვა (შიგთავსი არ უჩანს) — მეორე ფაილი არ უნდა შეიქმნას
-        if (state.folder.role !== 'owner') throw new Error('db.json ვერ მოიძებნა — პარამეტრებში დააჭირეთ „ფაილების არჩევა“');
-        const made = await upload('POST', `${UPLOAD}/files`, { name: DB_NAME, parents: [state.folder.id], mimeType: 'application/json', ...props }, blob, { fields: 'id' });
+        if (state.folder.role !== 'owner') throw new Error(_t('db.json ვერ მოიძებნა — პარამეტრებში დააჭირეთ „ფაილების არჩევა“'));
+        const made = await upload('POST', `${UPLOAD}/files`, { name: DB_NAME, parents: [state.folder.id], mimeType: 'application/json', ...props }, blob, { fields: 'id,headRevisionId,md5Checksum' });
         await saveFolder({ ...state.folder, dbId: made.id });
+        return { rev: data.rev, sig: sigOf(made) };
       }
-      return { rev: data.rev };
     },
 
     /** სურათების ინდექსი remote-ზე: { id: size } — images.pack-ის სათავიდან (Range). null — პაკეტი არ ჩანს. */
@@ -557,7 +574,7 @@
     async readImage(id) {
       if (!packHeader) await remote.imageIndex();
       const r = packHeader && imagepack.rangeOf(packHeader, id);
-      if (!r) throw new Error('სურათი პაკეტში არ არის');
+      if (!r) throw new Error(_t('სურათი პაკეტში არ არის'));
       const buf = await media(packHeader.id, [r[0], r[1]]).then((x) => x.arrayBuffer());
       return new Blob([buf], { type: r[2] });
     },
@@ -572,7 +589,7 @@
       const props = { appProperties: { [APP_KEY]: 'images', count: String(items.length) } };
       if (p) await upload('PATCH', `${UPLOAD}/files/${p.id}`, props, blob, { fields: 'id' });
       else {
-        if (state.folder.role !== 'owner') throw new Error('images.pack ვერ მოიძებნა — პარამეტრებში დააჭირეთ „ფაილების არჩევა“');
+        if (state.folder.role !== 'owner') throw new Error(_t('images.pack ვერ მოიძებნა — პარამეტრებში დააჭირეთ „ფაილების არჩევა“'));
         const made = await upload('POST', `${UPLOAD}/files`, { name: PACK_NAME, parents: [state.folder.id], mimeType: 'application/octet-stream', ...props }, blob, { fields: 'id' });
         await saveFolder({ ...state.folder, packId: made.id });
       }

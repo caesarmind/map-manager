@@ -1,0 +1,38 @@
+<!-- @dsCard height=288 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;700&family=Noto+Sans+Georgian:wght@400;500;700&display=swap">
+<style>
+  html, body { margin: 0; background: var(--bg-page); color: var(--text-default); font-family: var(--font-sans); }
+  .cover { position: relative; width: 960px; height: 288px; overflow: hidden; background: var(--bg-page); }
+  svg { position: absolute; inset: 0; width: 960px; height: 288px; display: block; }
+  .nav { fill: var(--bg-top-nav); } .tile { fill: var(--brand-orange); } .side { fill: var(--bg-side-nav); }
+  .card { fill: var(--bg-card); stroke: var(--border-card); stroke-width: 1; } .sel { fill: var(--border-selected); }
+  .ok { fill: var(--badge-success-bg); } .warn { fill: var(--badge-warning-bg); } .err { fill: var(--badge-error-bg); }
+  .blue { fill: var(--button-primary); } .line { fill: var(--gray-200); } .dim { fill: var(--gray-150); }
+  .name { position: absolute; left: 24px; bottom: 44px; margin: 0; font-size: 64px; line-height: 1; font-weight: 500; color: var(--text-heading); white-space: nowrap; }
+  .tag { position: absolute; left: 26px; bottom: 22px; margin: 0; font-size: 13px; color: var(--text-subdued); }
+</style>
+<div class="cover">
+  <!--
+    blocks: bg-top-nav band 480×48 (size-top-nav) with the 48×48 brand-orange tile at its left edge; bg-side-nav column 120×240 (≈ size-side-nav scaled) with a 4px border-selected rail on its active row; three bg-card cards on the ground with 1px border-card, one carrying a 4px border-selected top bar; three badge tints (success/warning/error) as 8px-radius pills; a button-primary block 96×44 (size-button)
+    arrangement: the app shell read left to right — the dark top band, then the side column, then cards — the one composition only JW Hub has; blocks flush, corners 0/2/3/8 by role (radius-none, radius-xs, radius-sm, radius-lg)
+    pattern: "app chrome in miniature → the shell itself is the mark: a dark band with an orange square, a grey column, white cards"
+    scales: band 48 = size-top-nav, tile 48, column 120 = size-side-nav/1.83, cards 16px padding = space-4, gap 8 = space-2, button 44 = size-button, badge radius 8 = radius-lg
+  -->
+  <svg viewBox="0 0 960 288" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <rect class="nav" x="480" y="0" width="480" height="48"/>
+    <rect class="tile" x="480" y="0" width="48" height="48"/>
+    <rect class="side" x="480" y="48" width="120" height="240"/>
+    <rect class="sel" x="480" y="96" width="4" height="28"/>
+    <rect class="dim" x="484" y="96" width="116" height="28"/>
+    <rect class="line" x="500" y="72" width="70" height="6" rx="0"/><rect class="line" x="500" y="136" width="60" height="6"/><rect class="line" x="500" y="156" width="80" height="6"/>
+    <rect class="card" x="616.5" y="64.5" width="160" height="96" rx="3"/><rect class="sel" x="616" y="64" width="161" height="4"/>
+    <rect class="line" x="632" y="84" width="90" height="8"/><rect class="line" x="632" y="100" width="60" height="6"/><rect class="ok" x="632" y="124" width="72" height="20" rx="8"/>
+    <rect class="card" x="792.5" y="64.5" width="152" height="96" rx="3"/>
+    <rect class="line" x="808" y="84" width="80" height="8"/><rect class="line" x="808" y="100" width="56" height="6"/><rect class="err" x="808" y="124" width="96" height="20" rx="8"/>
+    <rect class="card" x="616.5" y="176.5" width="328" height="96" rx="3"/>
+    <rect class="line" x="632" y="196" width="120" height="8"/><rect class="line" x="632" y="212" width="200" height="6"/><rect class="warn" x="632" y="236" width="88" height="20" rx="8"/>
+    <rect class="blue" x="832" y="216" width="96" height="44" rx="2"/>
+  </svg>
+  <h1 class="name">JW Hub</h1>
+  <p class="tag">ერთი ნარინჯისფერი ფილა, თბილი ნაცრისფრები, ლურჯი ინტერაქცია.</p>
+</div>

@@ -15,6 +15,9 @@
 })(typeof self !== 'undefined' ? self : this, function (dates) {
   'use strict';
 
+  // თარგმანი (public/i18n.js): ბრაუზერში self._t, Node-ში — ქართული ცვლადებით
+  const _t = (s, v) => (typeof self !== 'undefined' && self._t ? self._t(s, v) : v ? s.replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m)) : s);
+
   const { localDate, addMonths, daysBetween, validDate } = dates;
 
   const SCHEMA_VERSION = 2;
@@ -23,10 +26,10 @@
     congregationName: '',
     defaultMonths: 4,
     warnDays: 14,
-    reminderOverdue:
-      'გამარჯობა, {name}! შეგახსენებთ, რომ №{number} უბნის დაბრუნების ვადა იყო {dueAt} ({days} დღის გადაცილება). გთხოვთ, დააბრუნოთ უბანი პირველივე შესაძლებლობისთანავე. მადლობა!',
-    reminderSoon:
-      'გამარჯობა, {name}! შეგახსენებთ, რომ №{number} უბნის დაბრუნების ვადა არის {dueAt} (დარჩა {days} დღე). მადლობა!',
+    reminderOverdue: _t(
+      'გამარჯობა, {name}! შეგახსენებთ, რომ №{number} უბნის დაბრუნების ვადა იყო {dueAt} ({days} დღის გადაცილება). გთხოვთ, დააბრუნოთ უბანი პირველივე შესაძლებლობისთანავე. მადლობა!'),
+    reminderSoon: _t(
+      'გამარჯობა, {name}! შეგახსენებთ, რომ №{number} უბნის დაბრუნების ვადა არის {dueAt} (დარჩა {days} დღე). მადლობა!'),
     // უბნის ბარათები: კომპასის ისარი ამ წერტილისკენ იყურება (ქალაქის ცენტრი); სათაურის ნაგულისხმევი დასახლება
     cardCenter: { lat: 42.5088, lng: 41.8709 },
     cardLocality: '',
@@ -40,18 +43,18 @@
      Drive-ის დონეზე: მფლობელი / რედაქტორი (writer) / მნახველი (reader). რედაქტორის შიგნით აპი
      უფლებებს როლით ზღუდავს — მაგ. მხოლოდ უბნების გაცემა/დაბრუნება. */
   const CAPS = {
-    assign: 'უბნების გაცემა, დაბრუნება, შეხსენება',
-    history: 'გაცემის ისტორიის შესწორება და წაშლა',
-    members: 'წევრების მართვა',
-    territories: 'უბნების მართვა (დამატება, რედაქტირება, საზღვარი, სურათი)',
-    cards: 'უბნის ბარათები',
-    map: 'რუკის შენიშვნები და კრების ტერიტორია',
-    settings: 'პარამეტრები და იმპორტი',
+    assign: _t('უბნების გაცემა, დაბრუნება, შეხსენება'),
+    history: _t('გაცემის ისტორიის შესწორება და წაშლა'),
+    members: _t('წევრების მართვა'),
+    territories: _t('უბნების მართვა (დამატება, რედაქტირება, საზღვარი, სურათი)'),
+    cards: _t('უბნის ბარათები'),
+    map: _t('რუკის შენიშვნები და კრების ტერიტორია'),
+    settings: _t('პარამეტრები და იმპორტი'),
   };
   const ALL_CAPS = Object.keys(CAPS);
   const BUILTIN_ROLES = [
-    { id: 'editor', name: 'რედაქტორი — ყველაფერი', caps: ALL_CAPS, builtin: true },
-    { id: 'dispatcher', name: 'უბნების გამცემი — მხოლოდ გაცემა/დაბრუნება', caps: ['assign'], builtin: true },
+    { id: 'editor', name: _t('რედაქტორი — ყველაფერი'), caps: ALL_CAPS, builtin: true },
+    { id: 'dispatcher', name: _t('უბნების გამცემი — მხოლოდ გაცემა/დაბრუნება'), caps: ['assign'], builtin: true },
   ];
   const allRoles = (s) => [...BUILTIN_ROLES, ...((s && s.roles) || [])];
   /** რედაქტორის უფლებები: მინიჭებული როლის, თორემ — ყველაფერი. */
@@ -61,13 +64,13 @@
     return role ? role.caps.filter((c) => CAPS[c]) : ALL_CAPS;
   }
   function cleanRoles(list) {
-    if (!Array.isArray(list)) fail(400, 'არასწორი როლები');
+    if (!Array.isArray(list)) fail(400, _t('არასწორი როლები'));
     const seen = new Set(BUILTIN_ROLES.map((r) => r.id));
     return list.slice(0, 30).map((r) => {
       const name = str(r && r.name).slice(0, 60);
-      if (!name) fail(400, 'როლს სახელი სჭირდება');
+      if (!name) fail(400, _t('როლს სახელი სჭირდება'));
       let id = str(r.id).slice(0, 40) || `r${Math.random().toString(36).slice(2, 9)}`;
-      if (seen.has(id)) fail(400, `როლის id „${id}“ უკვე გამოყენებულია`);
+      if (seen.has(id)) fail(400, _t('როლის id „{id}“ უკვე გამოყენებულია', { id }));
       seen.add(id);
       const caps = Array.isArray(r.caps) ? [...new Set(r.caps.filter((c) => CAPS[c]))] : [];
       return { id, name, caps };
@@ -180,7 +183,7 @@
   function logValue(v) {
     if (v === undefined || v === null || v === '') return '';
     if (Array.isArray(v)) return String(v.length);
-    if (typeof v === 'boolean') return v ? 'კი' : 'არა';
+    if (typeof v === 'boolean') return v ? _t('კი') : _t('არა');
     if (typeof v === 'object') return null;
     const t = String(v);
     return t.length > 80 ? `${t.slice(0, 77)}…` : t;
@@ -251,7 +254,7 @@
 
   function findOr404(list, id, what) {
     const item = list.find((x) => x.id === id);
-    if (!item) fail(404, `${what} ვერ მოიძებნა`);
+    if (!item) fail(404, what);
     return item;
   }
 
@@ -360,7 +363,7 @@
       try {
         g = JSON.parse(g);
       } catch (e) {
-        fail(400, 'არასწორი გეომეტრია');
+        fail(400, _t('არასწორი გეომეტრია'));
       }
       if (g === null) return null;
     }
@@ -370,7 +373,7 @@
       !Array.isArray(g.coordinates) ||
       !g.coordinates.length
     ) {
-      fail(400, 'არასწორი გეომეტრია');
+      fail(400, _t('არასწორი გეომეტრია'));
     }
     return { type: g.type, coordinates: g.coordinates };
   }
@@ -378,7 +381,7 @@
   function cleanMember(body, existing) {
     const e = existing || {};
     const name = str(body.name, e.name);
-    if (!name) fail(400, 'სახელი აუცილებელია');
+    if (!name) fail(400, _t('სახელი აუცილებელია'));
     return {
       name,
       phone: str(body.phone, e.phone || ''),
@@ -391,7 +394,7 @@
   function cleanTerritory(body, existing) {
     const e = existing || {};
     const number = str(body.number, e.number);
-    if (!number) fail(400, 'უბნის ნომერი აუცილებელია');
+    if (!number) fail(400, _t('უბნის ნომერი აუცილებელია'));
     return {
       number,
       name: str(body.name, e.name || ''),
@@ -408,25 +411,25 @@
   function cleanCongPart(body, existing) {
     const e = existing || {};
     const name = str(body.name, e.name);
-    if (!name) fail(400, 'დასახელება აუცილებელია');
+    if (!name) fail(400, _t('დასახელება აუცილებელია'));
     return { name: name.slice(0, 120), notes: str(body.notes, e.notes || '').slice(0, 500) };
   }
 
   function cleanNote(body, existing) {
     const e = existing || {};
     const text = str(body.text, e.text || '');
-    if (!text) fail(400, 'ტექსტი აუცილებელია');
+    if (!text) fail(400, _t('ტექსტი აუცილებელია'));
     const type = NOTE_TYPES.includes(body.type) ? body.type : e.type || 'info';
     const lat = Number(body.lat !== undefined ? body.lat : e.lat);
     const lng = Number(body.lng !== undefined ? body.lng : e.lng);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) fail(400, 'არასწორი კოორდინატები');
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) fail(400, _t('არასწორი კოორდინატები'));
     const territoryId = str(body.territoryId, e.territoryId || '') || null;
     return { type, text: text.slice(0, 1000), lat, lng, territoryId };
   }
 
   /* ---------------- members ---------------- */
   const members = {
-    get: (data, id) => findOr404(data.members, id, 'წევრი'),
+    get: (data, id) => findOr404(data.members, id, _t('წევრი ვერ მოიძებნა')),
 
     create(data, body, ctx) {
       ctx = makeCtx(ctx);
@@ -449,7 +452,7 @@
       ctx = makeCtx(ctx);
       const member = members.get(data, id);
       if (data.assignments.some((a) => a.memberId === member.id && !a.returnedAt)) {
-        fail(409, 'წევრს გაცემული უბანი აქვს — ჯერ დააბრუნეთ უბანი');
+        fail(409, _t('წევრს გაცემული უბანი აქვს — ჯერ დააბრუნეთ უბანი'));
       }
       // ისტორიაში სახელი რჩება
       for (const a of data.assignments) if (a.memberId === member.id) a.memberName = member.name;
@@ -461,14 +464,14 @@
 
   /* ---------------- territories ---------------- */
   const territories = {
-    get: (data, id) => findOr404(data.territories, id, 'უბანი'),
+    get: (data, id) => findOr404(data.territories, id, _t('უბანი ვერ მოიძებნა')),
 
     /** body.image — ადაპტერის მიერ უკვე შენახული სურათის id (ან null). */
     create(data, body, ctx) {
       ctx = makeCtx(ctx);
       body = body || {};
       const fields = cleanTerritory(body);
-      if (numberTaken(data, fields.number)) fail(409, `უბანი №${fields.number} უკვე არსებობს`);
+      if (numberTaken(data, fields.number)) fail(409, _t('უბანი №{number} უკვე არსებობს', { number: fields.number }));
       const territory = {
         id: ctx.uuid(),
         ...fields,
@@ -487,7 +490,7 @@
       body = body || {};
       const territory = territories.get(data, id);
       const fields = cleanTerritory(body, territory);
-      if (numberTaken(data, fields.number, territory.id)) fail(409, `უბანი №${fields.number} უკვე არსებობს`);
+      if (numberTaken(data, fields.number, territory.id)) fail(409, _t('უბანი №{number} უკვე არსებობს', { number: fields.number }));
       const before = snap(territory);
       Object.assign(territory, fields);
       if (body.image) territory.image = body.image;
@@ -516,7 +519,7 @@
     remove(data, id, ctx) {
       ctx = makeCtx(ctx);
       const territory = territories.get(data, id);
-      if (activeAssignment(data, territory.id)) fail(409, 'უბანი გაცემულია — ჯერ დააბრუნეთ');
+      if (activeAssignment(data, territory.id)) fail(409, _t('უბანი გაცემულია — ჯერ დააბრუნეთ'));
       for (const a of data.assignments.filter((x) => x.territoryId === territory.id)) bury(data, 'assignments', a.id, ctx);
       for (const n of data.notes) {
         if (n.territoryId === territory.id) {
@@ -533,17 +536,17 @@
 
   /* ---------------- assignments ---------------- */
   const assignments = {
-    get: (data, id) => findOr404(data.assignments, id, 'ჩანაწერი'),
+    get: (data, id) => findOr404(data.assignments, id, _t('ჩანაწერი ვერ მოიძებნა')),
 
     create(data, body, ctx) {
       ctx = makeCtx(ctx);
       body = body || {};
       const territory = territories.get(data, body.territoryId);
       const member = members.get(data, body.memberId);
-      if (activeAssignment(data, territory.id)) fail(409, 'ეს უბანი უკვე გაცემულია');
+      if (activeAssignment(data, territory.id)) fail(409, _t('ეს უბანი უკვე გაცემულია'));
       const assignedAt = validDate(body.assignedAt) || ctx.today();
       const dueAt = validDate(body.dueAt) || addMonths(assignedAt, data.settings.defaultMonths);
-      if (dueAt < assignedAt) fail(400, 'დაბრუნების ვადა გაცემის თარიღზე ადრე ვერ იქნება');
+      if (dueAt < assignedAt) fail(400, _t('დაბრუნების ვადა გაცემის თარიღზე ადრე ვერ იქნება'));
       const assignment = {
         id: ctx.uuid(),
         territoryId: territory.id,
@@ -575,9 +578,9 @@
       ctx = makeCtx(ctx);
       body = body || {};
       const a = assignments.get(data, id);
-      if (a.returnedAt) fail(409, 'უბანი უკვე დაბრუნებულია');
+      if (a.returnedAt) fail(409, _t('უბანი უკვე დაბრუნებულია'));
       const returnedAt = validDate(body.returnedAt) || ctx.today();
-      if (returnedAt < a.assignedAt) fail(400, 'დაბრუნების თარიღი გაცემის თარიღზე ადრე ვერ იქნება');
+      if (returnedAt < a.assignedAt) fail(400, _t('დაბრუნების თარიღი გაცემის თარიღზე ადრე ვერ იქნება'));
       a.returnedAt = returnedAt;
       a.returnRecordedAt = ctx.now();
       const notes = str(body.notes);
@@ -604,13 +607,13 @@
       if (body.returnedAt === null || body.returnedAt === '') returnedAt = null;
       else if (body.returnedAt !== undefined) {
         returnedAt = validDate(body.returnedAt);
-        if (!returnedAt) fail(400, 'არასწორი დაბრუნების თარიღი');
+        if (!returnedAt) fail(400, _t('არასწორი დაბრუნების თარიღი'));
       }
-      if (dueAt < assignedAt) fail(400, 'ვადა გაცემის თარიღზე ადრე ვერ იქნება');
-      if (returnedAt && returnedAt < assignedAt) fail(400, 'დაბრუნება გაცემის თარიღზე ადრე ვერ იქნება');
+      if (dueAt < assignedAt) fail(400, _t('ვადა გაცემის თარიღზე ადრე ვერ იქნება'));
+      if (returnedAt && returnedAt < assignedAt) fail(400, _t('დაბრუნება გაცემის თარიღზე ადრე ვერ იქნება'));
       if (!returnedAt) {
         const other = activeAssignment(data, a.territoryId);
-        if (other && other.id !== a.id) fail(409, 'ეს უბანი ამჟამად სხვაზეა გაცემული');
+        if (other && other.id !== a.id) fail(409, _t('ეს უბანი ამჟამად სხვაზეა გაცემული'));
       }
       const before = { ...snap(a), member: memberNameOf(data, a) };
       if (body.memberId && body.memberId !== a.memberId) {
@@ -649,7 +652,7 @@
 
   /* ---------------- კრების ტერიტორია ---------------- */
   const congregation = {
-    get: (data, id) => findOr404(data.congregation, id, 'ტერიტორიის ნაწილი'),
+    get: (data, id) => findOr404(data.congregation, id, _t('ტერიტორიის ნაწილი ვერ მოიძებნა')),
 
     create(data, body, ctx) {
       ctx = makeCtx(ctx);
@@ -691,11 +694,11 @@
      */
     importFeatures(data, features, source, indexes, ctx) {
       ctx = makeCtx(ctx);
-      if (!features || !features.length) fail(400, 'ფაილში საზღვარი (Polygon) ვერ მოიძებნა');
+      if (!features || !features.length) fail(400, _t('ფაილში საზღვარი (Polygon) ვერ მოიძებნა'));
       const picked = Array.isArray(indexes) ? features.filter((f, i) => indexes.includes(i)) : features;
-      if (!picked.length) fail(400, 'აირჩიეთ მაინც ერთი საზღვარი');
+      if (!picked.length) fail(400, _t('აირჩიეთ მაინც ერთი საზღვარი'));
       const fallbackName = String(source || '').replace(/\.kml$/i, '');
-      log(data, ctx, { action: 'import', collection: 'congregation', label: `KML „${String(source || '')}“ — ${picked.length} საზღვარი` });
+      log(data, ctx, { action: 'import', collection: 'congregation', label: _t('KML „{source}“ — {n} საზღვარი', { source: String(source || ''), n: picked.length }) });
       return picked.map((f) => {
         const part = {
           id: ctx.uuid(),
@@ -713,7 +716,7 @@
 
   /* ---------------- რუკის შენიშვნები ---------------- */
   const notes = {
-    get: (data, id) => findOr404(data.notes, id, 'შენიშვნა'),
+    get: (data, id) => findOr404(data.notes, id, _t('შენიშვნა ვერ მოიძებნა')),
 
     create(data, body, ctx) {
       ctx = makeCtx(ctx);
@@ -748,7 +751,7 @@
   const latLng = (o, what) => {
     if (o === null || o === undefined) return null;
     if (!isObj(o) || !finite(o.lat) || !finite(o.lng) || Math.abs(o.lat) > 90 || Math.abs(o.lng) > 180) {
-      fail(400, `არასწორი კოორდინატი: ${what}`);
+      fail(400, _t('არასწორი კოორდინატი: {what}', { what }));
     }
     return { lat: o.lat, lng: o.lng };
   };
@@ -761,14 +764,14 @@
 
   /** ერთი ნახაზი — GeoJSON Feature; properties-ში მხოლოდ მარტივი მნიშვნელობები რჩება. */
   function cleanOverlay(f, i) {
-    const where = `ნახაზი #${i + 1}`;
-    if (!isObj(f) || f.type !== 'Feature' || !isObj(f.geometry)) fail(400, `${where}: არასწორი ფორმატი`);
+    const where = _t('ნახაზი #{n}', { n: i + 1 });
+    if (!isObj(f) || f.type !== 'Feature' || !isObj(f.geometry)) fail(400, `${where}: ${_t('არასწორი ფორმატი')}`);
     const g = f.geometry;
     if (!CARD_GEOMETRIES.includes(g.type) || !coordsOk(g.coordinates, GEOM_DEPTH[g.type])) {
-      fail(400, `${where}: არასწორი გეომეტრია`);
+      fail(400, `${where}: ${_t('არასწორი გეომეტრია')}`);
     }
     const p = isObj(f.properties) ? f.properties : {};
-    if (!CARD_KINDS.includes(p.kind)) fail(400, `${where}: უცნობი სახეობა`);
+    if (!CARD_KINDS.includes(p.kind)) fail(400, `${where}: ${_t('უცნობი სახეობა')}`);
     const props = {};
     for (const [k, v] of Object.entries(p)) {
       if (typeof v === 'string') props[k] = v.slice(0, 500);
@@ -788,36 +791,36 @@
       xray: has('xray') ? body.xray : e.xray || null,
       overlays: has('overlays') ? body.overlays : e.overlays || [],
       qr: has('qr') ? latLng(body.qr, 'QR') : e.qr || null,
-      compass: has('compass') ? latLng(body.compass, 'კომპასი') : e.compass || null,
+      compass: has('compass') ? latLng(body.compass, _t('კომპასი')) : e.compass || null,
       building: has('building') ? body.building : e.building || null,
     };
     if (out.frame !== null) {
       const fr = out.frame;
-      const ll = latLng(fr, 'ჩარჩო');
-      if (!ll || !finite(fr.zoom) || fr.zoom < 0 || fr.zoom > 24) fail(400, 'არასწორი ჩარჩო');
+      const ll = latLng(fr, _t('ჩარჩო'));
+      if (!ll || !finite(fr.zoom) || fr.zoom < 0 || fr.zoom > 24) fail(400, _t('არასწორი ჩარჩო'));
       const bearing = finite(fr.bearing) ? ((fr.bearing % 360) + 360) % 360 : 0;
       out.frame = { ...ll, zoom: fr.zoom, bearing };
     }
     if (out.base !== null) {
-      if (!isObj(out.base)) fail(400, 'არასწორი ფონი');
+      if (!isObj(out.base)) fail(400, _t('არასწორი ფონი'));
       out.base = { provider: str(out.base.provider).slice(0, 20), style: str(out.base.style).slice(0, 20) };
     }
-    if (!finite(out.baseOpacity) || out.baseOpacity < 0 || out.baseOpacity > 1) fail(400, 'ფონის გამჭვირვალობა 0–1 უნდა იყოს');
-    if (out.xray !== null && !isObj(out.xray)) fail(400, 'არასწორი რენტგენის პარამეტრები');
-    if (out.building !== null && !isObj(out.building)) fail(400, 'არასწორი კორპუსის პარამეტრები');
+    if (!finite(out.baseOpacity) || out.baseOpacity < 0 || out.baseOpacity > 1) fail(400, _t('ფონის გამჭვირვალობა 0–1 უნდა იყოს'));
+    if (out.xray !== null && !isObj(out.xray)) fail(400, _t('არასწორი რენტგენის პარამეტრები'));
+    if (out.building !== null && !isObj(out.building)) fail(400, _t('არასწორი კორპუსის პარამეტრები'));
     if (out.qr) {
       const mode = body.qr && typeof body.qr.mode === 'string' ? body.qr.mode : e.qr && e.qr.mode;
       out.qr.mode = (mode || 'gmaps').slice(0, 20);
     }
-    if (!Array.isArray(out.overlays)) fail(400, 'ნახაზები სიაში უნდა იყოს');
-    if (out.overlays.length > CARD_MAX_OVERLAYS) fail(400, `ძალიან ბევრი ნახაზი (მაქს. ${CARD_MAX_OVERLAYS})`);
+    if (!Array.isArray(out.overlays)) fail(400, _t('ნახაზები სიაში უნდა იყოს'));
+    if (out.overlays.length > CARD_MAX_OVERLAYS) fail(400, _t('ძალიან ბევრი ნახაზი (მაქს. {max})', { max: CARD_MAX_OVERLAYS }));
     out.overlays = out.overlays.map(cleanOverlay);
     return out;
   }
 
   /** ბარათი უბანთან 1:1-ია (id = უბნის id); put ქმნის ან ანახლებს. */
   const cards = {
-    get: (data, id) => findOr404(data.cards, id, 'ბარათი'),
+    get: (data, id) => findOr404(data.cards, id, _t('ბარათი ვერ მოიძებნა')),
     find: (data, id) => data.cards.find((c) => c.id === id) || null,
 
     put(data, territoryId, body, ctx) {
@@ -831,7 +834,7 @@
         card = { id: t.id, ...clean, createdAt: ctx.now() };
         data.cards.push(card);
       }
-      const label = `უბნის ბარათი — ${describe('territories', t)}`;
+      const label = _t('უბნის ბარათი — {name}', { name: describe('territories', t) });
       if (before) log(data, ctx, { action: 'update', collection: 'cards', ref: card.id, label, changes: diffFields(before, card), coalesce: true });
       else log(data, ctx, { action: 'create', collection: 'cards', ref: card.id, label });
       return touch(data, card, ctx);
@@ -842,7 +845,7 @@
       const card = cards.get(data, id);
       bury(data, 'cards', card.id, ctx);
       const t = territoryById(data, card.id);
-      log(data, ctx, { action: 'delete', collection: 'cards', ref: card.id, label: `უბნის ბარათი${t ? ' — ' + describe('territories', t) : ''}` });
+      log(data, ctx, { action: 'delete', collection: 'cards', ref: card.id, label: t ? _t('უბნის ბარათი — {name}', { name: describe('territories', t) }) : _t('უბნის ბარათი') });
       return card;
     },
   };
@@ -856,21 +859,21 @@
       if (b.congregationName !== undefined) s.congregationName = str(b.congregationName).slice(0, 100);
       if (b.defaultMonths !== undefined) {
         const n = Number(b.defaultMonths);
-        if (!Number.isInteger(n) || n < 1 || n > 24) fail(400, 'უბნის ვადა უნდა იყოს 1–24 თვე');
+        if (!Number.isInteger(n) || n < 1 || n > 24) fail(400, _t('უბნის ვადა უნდა იყოს 1–24 თვე'));
         s.defaultMonths = n;
       }
       if (b.warnDays !== undefined) {
         const n = Number(b.warnDays);
-        if (!Number.isInteger(n) || n < 0 || n > 120) fail(400, 'გაფრთხილების დღეები უნდა იყოს 0–120');
+        if (!Number.isInteger(n) || n < 0 || n > 120) fail(400, _t('გაფრთხილების დღეები უნდა იყოს 0–120'));
         s.warnDays = n;
       }
       if (b.reminderOverdue !== undefined) s.reminderOverdue = str(b.reminderOverdue).slice(0, 1000);
       if (b.reminderSoon !== undefined) s.reminderSoon = str(b.reminderSoon).slice(0, 1000);
-      if (b.cardCenter !== undefined) s.cardCenter = latLng(b.cardCenter, 'ცენტრი') || DEFAULT_SETTINGS.cardCenter;
+      if (b.cardCenter !== undefined) s.cardCenter = latLng(b.cardCenter, _t('ცენტრი')) || DEFAULT_SETTINGS.cardCenter;
       if (b.cardLocality !== undefined) s.cardLocality = str(b.cardLocality).slice(0, 60);
       if (b.roles !== undefined) s.roles = cleanRoles(b.roles);
       if (b.roleOf !== undefined) {
-        if (!isObj(b.roleOf)) fail(400, 'არასწორი როლების მინიჭება');
+        if (!isObj(b.roleOf)) fail(400, _t('არასწორი როლების მინიჭება'));
         const ids = new Set(allRoles(s).map((r) => r.id));
         const out = {};
         for (const [email, id] of Object.entries(b.roleOf)) {
@@ -887,15 +890,15 @@
       // „ქაღალდზე გადატანილია“ — ამ მომენტამდე უბნების მოძრაობა ქაღალდის ჩანაწერში უკვე გადატანილია
       if (b.paperMarkAt !== undefined) {
         const v = b.paperMarkAt === null || b.paperMarkAt === '' ? null : String(b.paperMarkAt);
-        if (v && Number.isNaN(Date.parse(v))) fail(400, 'არასწორი თარიღი');
+        if (v && Number.isNaN(Date.parse(v))) fail(400, _t('არასწორი თარიღი'));
         s.paperMarkAt = v;
       }
       const changes = diffFields(data.settings, s);
       data.settings = s;
       if (changes.length === 1 && changes[0].field === 'paperMarkAt') {
-        log(data, ctx, { action: 'paper', collection: 'settings', label: 'უბნების მოძრაობა ქაღალდზე გადატანილად მოინიშნა', changes });
+        log(data, ctx, { action: 'paper', collection: 'settings', label: _t('უბნების მოძრაობა ქაღალდზე გადატანილად მოინიშნა'), changes });
       } else if (changes.length) {
-        log(data, ctx, { action: 'update', collection: 'settings', ref: 'settings', label: 'პარამეტრები', changes, coalesce: true });
+        log(data, ctx, { action: 'update', collection: 'settings', ref: 'settings', label: _t('პარამეტრები'), changes, coalesce: true });
       }
       touch(data, null, ctx);
       return s;
@@ -908,13 +911,13 @@
   function importData(raw, ctx, prev) {
     ctx = makeCtx(ctx);
     if (!raw || !Array.isArray(raw.members) || !Array.isArray(raw.territories) || !Array.isArray(raw.assignments)) {
-      fail(400, 'არასწორი ფაილის ფორმატი');
+      fail(400, _t('არასწორი ფაილის ფორმატი'));
     }
     const data = normalize(raw);
     if (prev) data.log = unionLog(normalize(prev).log, data.log);
     log(data, ctx, {
       action: 'import',
-      label: `მონაცემების იმპორტი: ${data.territories.length} უბანი, ${data.members.length} წევრი, ${data.assignments.length} გაცემა`,
+      label: _t('მონაცემების იმპორტი: {territories} უბანი, {members} წევრი, {assignments} გაცემა', { territories: data.territories.length, members: data.members.length, assignments: data.assignments.length }),
     });
     touch(data, null, ctx);
     return data;
@@ -932,19 +935,19 @@
     if (!e) return collection;
     switch (collection) {
       case 'territories':
-        return `უბანი №${e.number}${e.name ? ' · ' + e.name : ''}`;
+        return _t('უბანი №{number}', { number: e.number }) + (e.name ? ' · ' + e.name : '');
       case 'members':
-        return `წევრი ${e.name}`;
+        return _t('წევრი {name}', { name: e.name });
       case 'assignments':
-        return `გაცემა №${e.territoryNumber} → ${e.memberName}`;
+        return _t('გაცემა №{number} → {member}', { number: e.territoryNumber, member: e.memberName });
       case 'congregation':
-        return `კრების ტერიტორია „${e.name}“`;
+        return _t('კრების ტერიტორია „{name}“', { name: e.name });
       case 'notes':
-        return `შენიშვნა „${String(e.text || '').slice(0, 30)}“`;
+        return _t('შენიშვნა „{text}“', { text: String(e.text || '').slice(0, 30) });
       case 'cards':
-        return `უბნის ბარათი [${String(e.id).slice(0, 8)}]`;
+        return _t('უბნის ბარათი [{id}]', { id: String(e.id).slice(0, 8) });
       case 'settings':
-        return `პარამეტრი „${e}“`;
+        return _t('პარამეტრი „{key}“', { key: e });
       default:
         return collection;
     }
@@ -1000,8 +1003,8 @@
             id,
             label: describe(col, pick || l || r),
             resolution: useLocal ? 'local' : 'remote',
-            local: l ? 'შეცვლილი' : 'წაშლილი',
-            remote: r ? 'შეცვლილი' : 'წაშლილი',
+            local: l ? _t('შეცვლილი') : _t('წაშლილი'),
+            remote: r ? _t('შეცვლილი') : _t('წაშლილი'),
             localAt: lAt,
             remoteAt: rAt,
           });
@@ -1022,7 +1025,7 @@
       if (cl && cr && !same(l, r)) {
         s[k] = r;
         report.fromRemote++;
-        report.conflicts.push({ collection: 'settings', id: k, label: describe('settings', k), resolution: 'remote', local: 'შეცვლილი', remote: 'შეცვლილი' });
+        report.conflicts.push({ collection: 'settings', id: k, label: describe('settings', k), resolution: 'remote', local: _t('შეცვლილი'), remote: _t('შეცვლილი') });
       } else {
         s[k] = cl ? l : r;
         if (cl) report.fromLocal++;
@@ -1054,13 +1057,13 @@
     const terrIds = new Set(out.territories.map((t) => t.id));
     out.assignments = out.assignments.filter((a) => {
       if (terrIds.has(a.territoryId)) return true;
-      report.dropped.push({ collection: 'assignments', id: a.id, label: describe('assignments', a), reason: 'უბანი წაშლილია' });
+      report.dropped.push({ collection: 'assignments', id: a.id, label: describe('assignments', a), reason: _t('უბანი წაშლილია') });
       return false;
     });
     for (const n of out.notes) if (n.territoryId && !terrIds.has(n.territoryId)) n.territoryId = null;
     out.cards = out.cards.filter((c) => {
       if (terrIds.has(c.id)) return true;
-      report.dropped.push({ collection: 'cards', id: c.id, label: describe('cards', c), reason: 'უბანი წაშლილია' });
+      report.dropped.push({ collection: 'cards', id: c.id, label: describe('cards', c), reason: _t('უბანი წაშლილია') });
       return false;
     });
 
@@ -1076,7 +1079,7 @@
       list.sort((x, y) => (y.assignedAt + y.createdAt).localeCompare(x.assignedAt + x.createdAt));
       for (const a of list.slice(1)) {
         a.returnedAt = a.assignedAt > ctx.today() ? a.assignedAt : ctx.today();
-        const note = 'ავტომატურად დაბრუნებულია სინქრონიზაციისას — უბანი პარალელურად სხვაზეც გაიცა';
+        const note = _t('ავტომატურად დაბრუნებულია სინქრონიზაციისას — უბანი პარალელურად სხვაზეც გაიცა');
         a.notes = a.notes ? `${a.notes}; ${note}` : note;
         touch(out, a, ctx);
         report.autoReturned.push({ collection: 'assignments', id: a.id, label: describe('assignments', a) });
@@ -1097,7 +1100,7 @@
       t.number = `${t.number} (${i})`;
       byNumber.set(t.number.toLowerCase(), t);
       touch(out, t, ctx);
-      report.renamed.push({ collection: 'territories', id: t.id, label: `უბანი №${before} → №${t.number}` });
+      report.renamed.push({ collection: 'territories', id: t.id, label: _t('უბანი №{before} → №{number}', { before, number: t.number }) });
     }
 
     out.rev = remote.rev;

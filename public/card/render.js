@@ -360,6 +360,14 @@
 
   const mtavruli = (s) => String(s || '').toUpperCase();
 
+  /** შრიფტი size px-ით, ან პატარა — რომ ტექსტი maxW-ში ჩაეტიოს (თარგმანი ქართულზე გრძელი შეიძლება იყოს). */
+  function fitFont(ctx, text, size, maxW, weight) {
+    const w = weight || 400;
+    ctx.font = `${w} ${size}px ${FONT}`;
+    const tw = ctx.measureText(text).width;
+    if (tw > maxW && maxW > 0) ctx.font = `${w} ${Math.max(16, Math.floor((size * maxW) / tw))}px ${FONT}`;
+  }
+
   function drawHeader(ctx, card, territory, k) {
     ctx.save();
     ctx.setTransform(k, 0, 0, k, 0, 0);
@@ -376,10 +384,10 @@
     ctx.lineTo(425, H);
     ctx.stroke();
     ctx.fillStyle = '#111';
-    ctx.font = `400 44px ${FONT}`;
+    fitFont(ctx, mtavruli(_t('უბნის რუკა')), 44, 425 - 30);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(mtavruli('უბნის რუკა'), 212, H / 2 + 2);
+    ctx.fillText(mtavruli(_t('უბნის რუკა')), 212, H / 2 + 2);
     // მარჯვენა ყუთი — „უბანი № N“
     const bx = 1340;
     const bw = 330;
@@ -389,12 +397,16 @@
     ctx.lineWidth = 2;
     ctx.strokeRect(bx, 18, bw, H - 36);
     ctx.fillStyle = '#111';
-    ctx.font = `400 36px ${FONT}`;
+    const numText = `№ ${territory ? territory.number : ''}`;
+    ctx.font = `400 38px ${FONT}`;
+    const numW = ctx.measureText(numText).width;
+    // რუსული/ინგლისური სიტყვა ქართულზე გრძელი შეიძლება იყოს — ნომერს რომ არ გადაეფაროს, შრიფტი პატარავდება
+    fitFont(ctx, mtavruli(_t('უბანი')), 36, bw - 60 - numW - 12);
     ctx.textAlign = 'left';
-    ctx.fillText(mtavruli('უბანი'), bx + 30, H / 2 + 2);
+    ctx.fillText(mtavruli(_t('უბანი')), bx + 30, H / 2 + 2);
     ctx.font = `400 38px ${FONT}`;
     ctx.textAlign = 'right';
-    ctx.fillText(`№ ${territory ? territory.number : ''}`, bx + bw - 30, H / 2 + 2);
+    ctx.fillText(numText, bx + bw - 30, H / 2 + 2);
     // შუა — დასახლება
     if (card.locality) {
       ctx.font = `400 44px ${FONT}`;
@@ -550,8 +562,8 @@
     const tx = x0 + 505;
     ctx.textAlign = 'left';
     ctx.fillStyle = '#111';
-    ctx.font = `400 40px ${FONT}`;
-    ctx.fillText(mtavruli('კორპუსი'), tx, 275);
+    fitFont(ctx, mtavruli(_t('კორპუსი')), 40, CARD.W - tx - 20);
+    ctx.fillText(mtavruli(_t('კორპუსი')), tx, 275);
     ctx.fillStyle = roof;
     ctx.fillRect(tx, 315, 215, 215);
     ctx.strokeStyle = red;
@@ -565,10 +577,12 @@
     ctx.textAlign = 'left';
     ctx.font = `400 40px ${FONT}`;
     ctx.fillText(CardModel.ordinal(entrance), tx, 585);
-    ctx.fillText(mtavruli('სადარბაზო'), tx, 635);
-    ctx.font = `400 34px ${FONT}`;
+    fitFont(ctx, mtavruli(_t('სადარბაზო')), 40, CARD.W - tx - 20);
+    ctx.fillText(mtavruli(_t('სადარბაზო')), tx, 635);
+    const floorText = from === to ? _t('{n}-ე სართული', { n: from }) : _t('{from}–{to} სართული', { from, to });
+    fitFont(ctx, floorText, 34, CARD.W - tx - 20);
     ctx.fillStyle = '#444';
-    ctx.fillText(from === to ? `${from}-ე სართული` : `${from}–${to} სართული`, tx, 700);
+    ctx.fillText(floorText, tx, 700);
     ctx.restore();
   }
 
@@ -625,7 +639,7 @@
   async function render(card, opts) {
     const o = opts || {};
     const k = o.scale || 1;
-    if (!card.frame) throw new Error('ჩარჩო არ არის დაფიქსირებული');
+    if (!card.frame) throw new Error(_t('ჩარჩო არ არის დაფიქსირებული'));
     await fontsReady;
     const canvas = document.createElement('canvas');
     canvas.width = CARD.W * k;
@@ -659,7 +673,7 @@
 
   const toBlob = (canvas, type, quality) =>
     new Promise((resolve, reject) =>
-      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('სურათი ვერ შეიქმნა'))), type || 'image/jpeg', quality === undefined ? 0.92 : quality)
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(_t('სურათი ვერ შეიქმნა')))), type || 'image/jpeg', quality === undefined ? 0.92 : quality)
     );
 
   window.CardRender = { render, toBlob, STYLE, FONT };

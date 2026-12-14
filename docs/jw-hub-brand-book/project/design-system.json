@@ -1,0 +1,24 @@
+{
+ "v": 3,
+ "layout": "files",
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-09-16T20:40:00Z"
+ },
+ "title": "JW Hub",
+ "namespace": "JWHub",
+ "libraries": [],
+ "sections": {},
+ "groups": [],
+ "assetGroups": {},
+ "blobs": {},
+ "docs": {
+  "readme": "project/README.md",
+  "sections": []
+ },
+ "lastChange": {
+  "by": "Archil Gogia",
+  "at": "2026-09-17T00:30:00Z",
+  "note": "ubnebi.md: აპში დამატებული კომპონენტები (გარსი, მოდალი, toast, რუკის კონტროლები, სტატისტიკა, იკონები)"
+ }
+}

@@ -34,7 +34,8 @@
   let toastTimer = null;
   function toast(msg, type = 'ok') {
     const el = $('#toast');
-    el.textContent = msg;
+    el.innerHTML = `${ico(type === 'error' ? 'error' : 'check-circle')}<span></span>`;
+    el.lastChild.textContent = msg;
     el.className = `show ${type}`;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => (el.className = ''), 3500);
@@ -194,7 +195,7 @@
   /** დახატული ბარათები → უბნების სურათები (ძველი სკანები იცვლება). */
   async function saveAllImages() {
     const ids = selectedIds().filter((id) => rendered.has(id));
-    if (!ids.length) return toast('ჯერ დახატეთ არჩეული ბარათები („🖼 დახატვა“)', 'error');
+    if (!ids.length) return toast('ჯერ დახატეთ არჩეული ბარათები („დახატვა“)', 'error');
     if (!confirm(`${ids.length} უბნის სურათი ჩანაცვლდეს დახატული ბარათით? ძველი სურათი წაიშლება.`)) return;
     if (busy) return;
     busy = true;

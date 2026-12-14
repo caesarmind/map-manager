@@ -6,6 +6,12 @@
    რუკა (app.js), ისე ბარათის რედაქტორი (card/).
    ========================================================= */
 (function () {
+  // თარგმანი (i18n.js); თუ არ ჩატვირთულა — ქართული
+  const _t = window._t || ((s) => s);
+  // რუკის წარწერების ენა ინტერფეისის ენის მიხედვით: Google — hl, Yandex — lang
+  const UI_LANG = (window.I18N && window.I18N.lang) || 'ka';
+  const HL = { ka: 'ka', ru: 'ru', en: 'en' }[UI_LANG] || 'ka';
+  const YA_LANG = { ka: 'ka_GE', ru: 'ru_RU', en: 'en_US' }[UI_LANG] || 'ka_GE';
   const MAX_ZOOM = 20; // მოახლოების ზღვარი; ბოლო საფეხურებზე ფილები იჭიმება (maxNativeZoom)
 
   /* Yandex-ის ფილები EPSG:3395-შია (ელიფსოიდური მერკატორი), Leaflet კი EPSG:3857-ს (სფერულს)
@@ -93,28 +99,28 @@
       credit: '',
     },
     googleMap: {
-      url: 'https://mt{s}.google.com/vt/lyrs=m&hl=ka&x={x}&y={y}&z={z}',
+      url: `https://mt{s}.google.com/vt/lyrs=m&hl=${HL}&x={x}&y={y}&z={z}`,
       subdomains: '0123',
       maxNativeZoom: 20,
       attribution: '&copy; <a href="https://www.google.com/maps">Google</a>',
       credit: '© Google',
     },
     googleSat: {
-      url: 'https://mt{s}.google.com/vt/lyrs=s&hl=ka&x={x}&y={y}&z={z}',
+      url: `https://mt{s}.google.com/vt/lyrs=s&hl=${HL}&x={x}&y={y}&z={z}`,
       subdomains: '0123',
       maxNativeZoom: 20,
       attribution: '&copy; <a href="https://www.google.com/maps">Google</a>',
       credit: '© Google',
     },
     googleHybrid: {
-      url: 'https://mt{s}.google.com/vt/lyrs=y&hl=ka&x={x}&y={y}&z={z}',
+      url: `https://mt{s}.google.com/vt/lyrs=y&hl=${HL}&x={x}&y={y}&z={z}`,
       subdomains: '0123',
       maxNativeZoom: 20,
       attribution: '&copy; <a href="https://www.google.com/maps">Google</a>',
       credit: '© Google',
     },
     yandexMap: {
-      url: 'https://core-renderer-tiles.maps.yandex.net/tiles?l=map&x={x}&y={y}&z={z}&scale=1&lang=ka_GE',
+      url: `https://core-renderer-tiles.maps.yandex.net/tiles?l=map&x={x}&y={y}&z={z}&scale=1&lang=${YA_LANG}`,
       yandex: true,
       maxNativeZoom: 19,
       attribution: '&copy; <a href="https://yandex.com/maps/">Yandex</a>',
@@ -128,7 +134,7 @@
       credit: '© Yandex',
     },
     yandexSkl: {
-      url: 'https://core-renderer-tiles.maps.yandex.net/tiles?l=skl&x={x}&y={y}&z={z}&scale=1&lang=ka_GE',
+      url: `https://core-renderer-tiles.maps.yandex.net/tiles?l=skl&x={x}&y={y}&z={z}&scale=1&lang=${YA_LANG}`,
       yandex: true,
       maxNativeZoom: 19,
       attribution: '',
@@ -155,9 +161,9 @@
 
   // ფენის სტილები — ერთი და იგივე სამი ღილაკი ყველა მომწოდებელთან
   const STYLES = [
-    { key: 'streets', icon: 'map', label: 'რუკა' },
-    { key: 'satellite', icon: 'globe', label: 'სატელიტი' },
-    { key: 'hybrid', icon: 'layers', label: 'ჰიბრიდი' },
+    { key: 'streets', icon: 'map', label: _t('რუკა') },
+    { key: 'satellite', icon: 'globe', label: _t('სატელიტი') },
+    { key: 'hybrid', icon: 'layers', label: _t('ჰიბრიდი') },
   ];
 
   // ყველა მომწოდებელი უფასოა და გასაღებს არ ითხოვს; სტილი = წყაროების სია (ქვემოდან ზემოთ)
@@ -260,7 +266,7 @@
             (s) =>
               `<button type="button" class="basemap-btn" data-base="${s.key}" title="${s.label}">${icon(s.icon)}<span class="txt">${s.label}</span></button>`
           ).join('') +
-          `</div><select class="basemap-provider" title="რუკის მომწოდებელი">` +
+          `</div><select class="basemap-provider" title="${_t('რუკის მომწოდებელი')}">` +
           PROVIDERS.map((p) => `<option value="${p.key}">${p.label}</option>`).join('') +
           `</select>`;
         div.addEventListener('click', (e) => {
@@ -345,13 +351,13 @@
         L.DomEvent.disableClickPropagation(div);
         L.DomEvent.disableScrollPropagation(div);
         div.innerHTML =
-          `<button type="button" class="rot-btn" data-rot="-15" title="დატრიალება მარცხნივ (15°)">${icon('rotate-ccw')}<span class="sr-only">მარცხნივ</span></button>` +
-          '<button type="button" class="rot-btn compass" data-rot="n" title="ჩრდილოეთით დაბრუნება">' +
+          `<button type="button" class="rot-btn" data-rot="-15" title="${_t('დატრიალება მარცხნივ (15°)')}">${icon('rotate-ccw')}<span class="sr-only">${_t('მარცხნივ')}</span></button>` +
+          `<button type="button" class="rot-btn compass" data-rot="n" title="${_t('ჩრდილოეთით დაბრუნება')}">` +
           '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">' +
           '<polygon class="n" points="12,3 16,14 12,11.5 8,14"></polygon>' +
           '<polygon class="s" points="12,21 8,10 12,12.5 16,10"></polygon></svg>' +
           '<span class="deg">0°</span></button>' +
-          `<button type="button" class="rot-btn" data-rot="15" title="დატრიალება მარჯვნივ (15°)">${icon('rotate-cw')}<span class="sr-only">მარჯვნივ</span></button>`;
+          `<button type="button" class="rot-btn" data-rot="15" title="${_t('დატრიალება მარჯვნივ (15°)')}">${icon('rotate-cw')}<span class="sr-only">${_t('მარჯვნივ')}</span></button>`;
         div.addEventListener('click', (e) => {
           const b = e.target.closest('[data-rot]');
           if (!b) return;

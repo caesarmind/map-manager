@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Territory App: Detailed Diagram</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;700&family=Noto+Sans+Georgian:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="hub.css">
+</head>
+<body>
+
+<div class="topnav"><span class="tile" aria-hidden="true"></span><span class="tt">Territory app</span><nav class="lang" aria-label="Language"><a href="detailed.html" lang="ka">ქართული</a><a href="en-detailed.html" aria-current="page" lang="en">English</a><a href="ru-detailed.html" lang="ru">Русский</a></nav></div>
+
+<header class="band">
+  <div class="in">
+    <h1>Where the information is kept and how it is updated</h1>
+    <p>This page is the detailed version of the simple explanation. It shows exactly which files exist, what is saved on the phone, and what happens when two people change the record at the same time.</p>
+  </div>
+</header>
+
+<nav class="scroll" aria-label="Parts of this page">
+  <a href="#map">Storage map</a><a href="#flow">How updates travel</a><a href="#both">Changes at the same time</a><a href="#states">What the user sees</a><a href="#restore">Restoring</a>
+</nav>
+
+<section class="band" id="map">
+  <div class="in">
+    <h2>Three places, and what each one holds</h2>
+    <figure class="wide">
+      <svg viewBox="0 0 1100 520" role="img" aria-label="The phone holds a full copy, the last shared copy, and a not-published flag. The Drive folder holds two files and the version history. The website holds only the app's code.">
+        <defs>
+          <marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#4171ae"/></marker>
+          <marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8b8684"/></marker>
+        </defs>
+
+        <!-- ტელეფონი -->
+        <rect x="20" y="30" width="330" height="460" rx="28" class="s-pale"/>
+        <text x="185" y="70" text-anchor="middle" font-size="20" font-weight="800" class="s-ink">Phone (browser)</text>
+        <text x="185" y="94" text-anchor="middle" font-size="14" class="s-soft">Each invited person has his own</text>
+        <rect x="44" y="116" width="282" height="76" rx="10" class="s-box"/>
+        <text x="60" y="144" font-size="16" font-weight="600" class="s-ink">Working copy</text>
+        <text x="60" y="168" font-size="14" class="s-soft">All records and the Journal</text>
+        <rect x="44" y="204" width="282" height="76" rx="10" class="s-box"/>
+        <text x="60" y="232" font-size="16" font-weight="600" class="s-ink">Last shared copy</text>
+        <text x="60" y="256" font-size="14" class="s-soft">What last came down from Drive</text>
+        <rect x="44" y="292" width="282" height="76" rx="10" class="s-box"/>
+        <text x="60" y="320" font-size="16" font-weight="600" class="s-ink">"Not published" flag</text>
+        <text x="60" y="344" font-size="14" class="s-soft">Set with every change</text>
+        <rect x="44" y="380" width="282" height="76" rx="10" class="s-box"/>
+        <text x="60" y="408" font-size="16" font-weight="600" class="s-ink">Images + Google sign-in</text>
+        <text x="60" y="432" font-size="14" class="s-soft">Sign-in lasts ~1 hour</text>
+
+        <!-- Drive -->
+        <path d="M486 60h110l20 24h244a16 16 0 0 1 16 16v374a16 16 0 0 1-16 16H486a16 16 0 0 1-16-16V76a16 16 0 0 1 16-16z" class="s-fold"/>
+        <text x="673" y="120" text-anchor="middle" font-size="20" font-weight="800" class="s-foldk">"Territories — Congregation"</text>
+        <text x="673" y="144" text-anchor="middle" font-size="14" class="s-foldk">Folder on an elder's Google Drive</text>
+        <rect x="486" y="166" width="374" height="92" rx="10" class="s-box"/>
+        <text x="504" y="196" font-size="17" font-weight="800" class="s-ink">db.json</text>
+        <text x="504" y="220" font-size="14" class="s-soft">All records in one file</text>
+        <text x="504" y="242" font-size="14" class="s-soft">+ version number and a write stamp</text>
+        <rect x="486" y="270" width="374" height="70" rx="10" class="s-box"/>
+        <text x="504" y="300" font-size="17" font-weight="800" class="s-ink">images.pack</text>
+        <text x="504" y="324" font-size="14" class="s-soft">All territory images in one file</text>
+        <rect x="486" y="352" width="374" height="70" rx="10" class="s-box" stroke-dasharray="6 5"/>
+        <text x="504" y="382" font-size="16" font-weight="600" class="s-ink">Version history</text>
+        <text x="504" y="406" font-size="14" class="s-soft">Drive keeps old versions (~30 days)</text>
+        <text x="673" y="458" text-anchor="middle" font-size="14" class="s-foldk">Access: Owner · Editor · Viewer</text>
+
+        <!-- ვებგვერდი -->
+        <rect x="920" y="150" width="160" height="200" rx="14" class="s-pale"/>
+        <rect x="920" y="150" width="160" height="30" rx="14" class="s-blue"/>
+        <circle cx="940" cy="165" r="5" fill="#fff"/><circle cx="956" cy="165" r="5" fill="#fff" opacity=".6"/>
+        <text x="1000" y="220" text-anchor="middle" font-size="17" font-weight="800" class="s-ink">Website</text>
+        <text x="1000" y="246" text-anchor="middle" font-size="14" class="s-soft">Only the app's</text>
+        <text x="1000" y="266" text-anchor="middle" font-size="14" class="s-soft">code</text>
+        <text x="1000" y="300" text-anchor="middle" font-size="14" class="s-soft">No names or</text>
+        <text x="1000" y="320" text-anchor="middle" font-size="14" class="s-soft">numbers here</text>
+
+        <!-- ისრები -->
+        <path d="M330 154C390 150 420 196 466 206" class="s-arrowacc" marker-end="url(#m1)"/>
+        <text x="410" y="132" text-anchor="middle" font-size="14" font-weight="600" class="s-acc">Publish</text>
+        <path d="M466 228C420 238 390 236 334 238" class="s-arrowacc" marker-end="url(#m1)"/>
+        <text x="410" y="264" text-anchor="middle" font-size="14" font-weight="600" class="s-acc">Update</text>
+        <path d="M466 306C420 320 380 410 334 418" class="s-arrowacc" marker-start="url(#m1)" marker-end="url(#m1)"/>
+        <text x="428" y="372" text-anchor="middle" font-size="14" class="s-acc">Images</text>
+        <path d="M920 300C700 520 300 520 200 470" stroke="#8b8684" stroke-width="2" stroke-dasharray="6 6" fill="none" marker-end="url(#m2)"/>
+        <text x="620" y="508" text-anchor="middle" font-size="14" class="s-soft">The app loads once and stays on the phone. After that it opens even without internet.</text>
+      </svg>
+    </figure>
+    <div class="cols">
+      <div><h3>Phone</h3><p>All work is done on the phone's copy, so internet is needed only to publish and to update. Clearing the browser's data also deletes this copy. That is why it matters to publish changes promptly.</p></div>
+      <div><h3>Drive folder</h3><p>This is the "main copy." Drive's sharing settings decide who can see and change what. In Drive, the app can reach only the files in this folder. It cannot see any other documents.</p></div>
+      <div><h3>Website</h3><p>It is an ordinary static page. It delivers the app and nothing more. Data goes from the phone straight to Google, with no other server in between.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="flow">
+  <div class="in">
+    <h2>How a change travels from one phone to another</h2>
+    <p>Only <b>Update</b> happens automatically, when the app is opened. <b>Publish</b> is done with a button, so that the person knows when his change went out.</p>
+    <figure class="wide">
+      <svg viewBox="0 0 1100 560" role="img" aria-label="Brother A assigns a territory. The change is saved on his phone. When he publishes, the app checks that Drive has version 7, then writes version 8. Brother B opens the app, sees version 8, and downloads it.">
+        <defs>
+          <marker id="f1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4171ae"/></marker>
+          <marker id="f2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8b8684"/></marker>
+        </defs>
+        <!-- სვეტების თავები -->
+        <rect x="40" y="20" width="260" height="56" rx="10" class="s-blue"/>
+        <text x="170" y="55" text-anchor="middle" font-size="18" font-weight="800" fill="#fff">Brother A — phone</text>
+        <rect x="420" y="20" width="260" height="56" rx="10" class="s-fold"/>
+        <text x="550" y="55" text-anchor="middle" font-size="18" font-weight="800" class="s-foldk">Drive — db.json</text>
+        <rect x="800" y="20" width="260" height="56" rx="10" class="s-blue"/>
+        <text x="930" y="55" text-anchor="middle" font-size="18" font-weight="800" fill="#fff">Brother B — phone</text>
+        <line x1="170" y1="76" x2="170" y2="540" class="s-line" stroke-dasharray="4 6"/>
+        <line x1="550" y1="76" x2="550" y2="540" class="s-line" stroke-dasharray="4 6"/>
+        <line x1="930" y1="76" x2="930" y2="540" class="s-line" stroke-dasharray="4 6"/>
+
+        <!-- 1 -->
+        <rect x="50" y="100" width="240" height="64" rx="10" class="s-box"/>
+        <text x="66" y="126" font-size="15" font-weight="600" class="s-ink">1. Assigns territory №12</text>
+        <text x="66" y="150" font-size="14" class="s-soft">On the phone · "not published"</text>
+        <rect x="430" y="110" width="240" height="44" rx="10" class="s-box"/>
+        <text x="550" y="138" text-anchor="middle" font-size="15" class="s-ink">Version 7</text>
+
+        <!-- 2 -->
+        <rect x="50" y="190" width="240" height="44" rx="10" class="s-box"/>
+        <text x="66" y="218" font-size="15" font-weight="600" class="s-ink">2. "Publish"</text>
+        <path d="M290 212H420" class="s-arrowacc" marker-end="url(#f1)"/>
+        <text x="355" y="202" text-anchor="middle" font-size="13" class="s-acc">Which version?</text>
+        <path d="M420 240H296" stroke="#8b8684" stroke-width="2" fill="none" marker-end="url(#f2)"/>
+        <text x="355" y="258" text-anchor="middle" font-size="13" class="s-soft">7. Mine was 7 too</text>
+
+        <!-- 3 -->
+        <rect x="50" y="280" width="240" height="64" rx="10" class="s-box"/>
+        <text x="66" y="306" font-size="15" font-weight="600" class="s-ink">3. Writes a new version</text>
+        <text x="66" y="330" font-size="14" class="s-soft">New images first, then record</text>
+        <path d="M290 312H420" class="s-arrowacc" marker-end="url(#f1)"/>
+        <rect x="430" y="286" width="240" height="52" rx="10" class="s-fold"/>
+        <text x="550" y="318" text-anchor="middle" font-size="16" font-weight="800" class="s-foldk">Version 8</text>
+        <text x="66" y="372" font-size="14" class="s-ok">"Changes published"</text>
+
+        <!-- 4 -->
+        <rect x="810" y="400" width="240" height="64" rx="10" class="s-box"/>
+        <text x="826" y="426" font-size="15" font-weight="600" class="s-ink">4. Opens the app</text>
+        <text x="826" y="450" font-size="14" class="s-soft">Automatic update</text>
+        <path d="M810 420H680" class="s-arrowacc" marker-end="url(#f1)"/>
+        <text x="745" y="410" text-anchor="middle" font-size="13" class="s-acc">Which version?</text>
+        <path d="M680 446C740 446 760 480 806 492" stroke="#8b8684" stroke-width="2" fill="none" marker-end="url(#f2)"/>
+        <text x="728" y="474" text-anchor="middle" font-size="13" class="s-soft">8 → download</text>
+        <text x="826" y="512" font-size="14" class="s-ok">"Data updated" · №12 shows</text>
+      </svg>
+    </figure>
+    <div class="note"><p><b>Why a version number?</b> Before publishing, the app first checks that Drive still has the version it saw last. If someone else has published in the meantime, it first merges his changes with its own, and only then writes. That way no one's changes are overwritten.</p></div>
+  </div>
+</section>
+
+<section class="band" id="both">
+  <div class="in">
+    <h2>Two people make changes at the same time, and nothing is lost</h2>
+    <figure class="wide">
+      <svg viewBox="0 0 1100 300" role="img" aria-label="Brother A changes territory 5 and Brother B changes territory 9. When B publishes, he sees a newer version, merges it, and both changes are written together as version 9.">
+        <defs><marker id="b1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4171ae"/></marker></defs>
+        <rect x="20" y="40" width="230" height="70" rx="10" class="s-box"/>
+        <text x="36" y="68" font-size="15" font-weight="600" class="s-ink">Brother A: territory №5</text>
+        <text x="36" y="92" font-size="14" class="s-soft">Publishes first → version 8</text>
+        <rect x="20" y="180" width="230" height="70" rx="10" class="s-box"/>
+        <text x="36" y="208" font-size="15" font-weight="600" class="s-ink">Brother B: territory №9</text>
+        <text x="36" y="232" font-size="14" class="s-soft">Publishes second</text>
+        <path d="M250 75C320 75 330 140 380 140" class="s-arrowacc" marker-end="url(#b1)"/>
+        <path d="M250 215C320 215 330 160 380 160" class="s-arrowacc" marker-end="url(#b1)"/>
+        <rect x="386" y="96" width="300" height="108" rx="12" class="s-pale"/>
+        <text x="536" y="126" text-anchor="middle" font-size="16" font-weight="800" class="s-ink">Merge on B's phone</text>
+        <text x="536" y="152" text-anchor="middle" font-size="14" class="s-soft">Compared entry by entry:</text>
+        <text x="536" y="174" text-anchor="middle" font-size="14" class="s-soft">different territories → both stay</text>
+        <text x="536" y="194" text-anchor="middle" font-size="14" class="s-soft">same field → the latest wins</text>
+        <path d="M686 150H780" class="s-arrowacc" marker-end="url(#b1)"/>
+        <rect x="786" y="104" width="290" height="92" rx="12" class="s-fold"/>
+        <text x="931" y="138" text-anchor="middle" font-size="17" font-weight="800" class="s-foldk">Version 9</text>
+        <text x="931" y="164" text-anchor="middle" font-size="14" class="s-foldk">№5 and №9, both</text>
+        <text x="931" y="184" text-anchor="middle" font-size="14" class="s-foldk">Both entries in the Journal</text>
+        <text x="536" y="260" text-anchor="middle" font-size="14" class="s-soft">If both changed the same field, the app shows it in a window so a person can check it.</text>
+      </svg>
+    </figure>
+  </div>
+</section>
+
+<section class="band alt" id="states">
+  <div class="in">
+    <h2>What the user sees on the screen</h2>
+    <div class="wide">
+      <table>
+        <thead><tr><th>Message</th><th>What it means</th><th>What to do</th></tr></thead>
+        <tbody>
+          <tr><td>Unpublished changes</td><td>The change is only on this phone</td><td>Tap "Publish"</td></tr>
+          <tr><td>Changes published</td><td>A new version was written to Drive</td><td>Nothing</td></tr>
+          <tr><td>Data updated</td><td>Someone else's changes came in</td><td>Nothing</td></tr>
+          <tr><td>Others' changes merged</td><td>Both sides' changes are together, but so far only on this phone</td><td>Publish, so the others see it too</td></tr>
+          <tr><td>You already have the latest version</td><td>Nothing new on Drive</td><td>Nothing</td></tr>
+          <tr><td>Sync failed</td><td>Internet or Google sign-in problem</td><td>Try again. The change stays on the phone</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="margin-top:14px;color:var(--soft);font-size:15px">If you close the page with unpublished changes, the app warns you.</p>
+  </div>
+</section>
+
+<section class="band" id="restore">
+  <div class="in">
+    <h2>If something was deleted by mistake</h2>
+    <div class="cols">
+      <div><h3>One entry</h3><p>The Journal shows who changed it and when, and what the old value was. It can be put back by hand.</p></div>
+      <div><h3>The whole file</h3><p>In Drive: db.json → "Manage versions" → an older version. The app notices this and brings the restored copy to every phone.</p></div>
+      <div><h3>Backup file</h3><p>In settings, "Export" saves the data as a file (without images). It can be imported again when needed. Importing does not erase the Journal.</p></div>
+    </div>
+    <div class="note"><p>The copy left on a phone also serves as a backup. If the Drive file is deleted, the Owner can publish again from his phone.</p></div>
+  </div>
+</section>
+
+<footer class="band"><div class="in"><p>Simple version: <a href="en.html">"The Territory App for Elders"</a>. This page describes the current version of the app (December 2026).</p></div></footer>
+</body>
+</html>

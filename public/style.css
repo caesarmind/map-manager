@@ -803,6 +803,16 @@ body.welcome-mode .layout__content, body.welcome-mode #syncBar, body.welcome-mod
 .welcome__note { max-width: 30rem; color: var(--text-subdued); margin: 1.25rem 0 0; }
 .welcome__alt { color: var(--text-subdued); font-size: .9375rem; margin: 2rem 0 0; }
 .welcome__who { color: var(--text-subdued); font-size: .9375rem; margin: 1.5rem 0 0; }
+.welcome__about { color: var(--text-subdued); font-size: .875rem; margin: 2.5rem 0 0; }
+.welcome__info { width: 100%; max-width: 640px; margin: 2.5rem 0 0; padding: 1.5rem 0 0; border-top: 1px solid var(--border-subtle); text-align: left; }
+.welcome__info .welcome__h2 { text-align: center; }
+.welcome__facts { list-style: none; margin: 1rem 0 1.25rem; padding: 0; display: grid; grid-template-columns: 1fr; gap: .75rem; }
+@media (min-width: 700px) { .welcome__facts { grid-template-columns: 1fr 1fr; } }
+.welcome__facts li { display: flex; gap: .625rem; align-items: flex-start; background: var(--bg-card); border: 1px solid var(--border-card); padding: .875rem 1rem; color: var(--text-subdued); font-size: .9375rem; }
+.welcome__facts li b { color: var(--text-default); }
+.welcome__facts .ico { flex: none; width: 20px; height: 20px; margin-top: .125rem; color: var(--link); }
+.welcome__links { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; }
+.welcome__links .btn { font-size: .875rem; }
 .welcome__h2 { font-size: 1rem; text-transform: uppercase; letter-spacing: .025rem; color: var(--text-subdued); margin: 1rem 0 .5rem; align-self: flex-start; }
 .welcome__list { width: 100%; text-align: left; margin: 0; }
 .welcome__cards { width: 100%; display: grid; grid-template-columns: 1fr; gap: 1rem; text-align: left; }
@@ -816,3 +826,17 @@ body.welcome-mode .layout__content, body.welcome-mode #syncBar, body.welcome-mod
 .link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--link); text-decoration: underline; cursor: pointer; }
 .link-btn:hover { color: var(--link-hover); }
 .start-hint .link-block__side { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; }
+
+/* Google-ით შესვლა — Google-ის ბრენდინგის ღილაკი (ღია: თეთრი, მუქი: #131314), ფერადი G */
+.g-logo { width: 20px; height: 20px; flex: none; }
+.btn.btn-google { background: #fff; border-color: #747775; color: #1f1f1f; gap: 12px; }
+.btn.btn-google.lg .g-logo { width: 24px; height: 24px; }
+@media (hover: hover) { .btn.btn-google:hover:not(:disabled) { background: #f2f2f2; border-color: #747775; color: #1f1f1f; box-shadow: var(--shadow-control); } }
+.btn.btn-google:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+:root[data-theme="dark"] .btn.btn-google { background: #131314; border-color: #8e918f; color: #e3e3e3; }
+:root[data-theme="dark"] .btn.btn-google:hover:not(:disabled) { background: #1f1f20; border-color: #8e918f; color: #e3e3e3; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .btn.btn-google { background: #131314; border-color: #8e918f; color: #e3e3e3; }
+  :root:not([data-theme="light"]) .btn.btn-google:hover:not(:disabled) { background: #1f1f20; border-color: #8e918f; color: #e3e3e3; }
+}
+.sync-btn.google .g-logo { width: 22px; height: 22px; padding: 5px; box-sizing: content-box; background: #fff; border-radius: 50%; }

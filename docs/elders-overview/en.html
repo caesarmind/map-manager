@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Territory App for Elders</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;700&family=Noto+Sans+Georgian:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="hub.css">
+</head>
+<body>
+
+<div class="topnav"><span class="tile" aria-hidden="true"></span><span class="tt">Territory app</span><nav class="lang" aria-label="Language"><a href="index.html" lang="ka">ქართული</a><a href="en.html" aria-current="page" lang="en">English</a><a href="ru.html" lang="ru">Русский</a></nav></div>
+
+<header class="band hero">
+  <div class="in grid">
+    <div>
+      <span class="tag">For the body of elders</span>
+      <h1>Territory records on your phone, with one shared copy</h1>
+      <p class="lead">It is the same record we keep on paper: who has which territory, when he took it, and when he returned it. The difference is that everyone who has this assignment sees the same record.</p>
+      <p>The paper record stays. The app helps keep it complete and correct. The information is kept in the congregation's folder on Google Drive and on the phones, not on some other company's server.</p>
+    </div>
+    <figure>
+      <svg viewBox="0 0 720 470" role="img" aria-label="Three phones connect to one shared folder. They send and receive changes. The paper record is printed from the folder.">
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ffffff"/></marker>
+          <marker id="aho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#84a6d1"/></marker>
+          <linearGradient id="fold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe685"/><stop offset="1" stop-color="#ffd430"/></linearGradient>
+          <linearGradient id="scr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8f8f7"/><stop offset="1" stop-color="#e7e6e4"/></linearGradient>
+        </defs>
+        <!-- საქაღალდე ცენტრში -->
+        <ellipse cx="360" cy="262" rx="120" ry="12" fill="#222020"/>
+        <path d="M250 150h70l14 16h136a10 10 0 0 1 10 10v74a10 10 0 0 1-10 10H250a10 10 0 0 1-10-10V160a10 10 0 0 1 10-10z" fill="url(#fold)"/>
+        <rect x="240" y="178" width="240" height="82" rx="10" fill="#ffdb52"/>
+        <rect x="262" y="190" width="86" height="56" rx="6" fill="#ffffff"/>
+        <rect x="372" y="190" width="86" height="56" rx="6" fill="#ffffff"/>
+        <g fill="#386195">
+          <rect x="274" y="202" width="62" height="5" rx="2"/><rect x="274" y="213" width="50" height="5" rx="2"/><rect x="274" y="224" width="58" height="5" rx="2"/>
+          <rect x="384" y="200" width="62" height="34" rx="3" fill="#84a6d1"/><circle cx="398" cy="210" r="5" fill="#ffe685"/>
+        </g>
+        <text x="360" y="296" fill="#ffffff" font-size="17" font-weight="800" text-anchor="middle">Congregation folder</text>
+        <text x="360" y="318" fill="#bab7b5" font-size="14" text-anchor="middle">Google Drive · an elder's account</text>
+        <text x="305" y="182" fill="#634f00" font-size="12" text-anchor="middle" font-weight="600">Records</text>
+        <text x="415" y="182" fill="#634f00" font-size="12" text-anchor="middle" font-weight="600">Images</text>
+
+        <!-- ტელეფონები -->
+        <g id="ph">
+          <rect x="0" y="0" width="92" height="160" rx="16" fill="#222020"/>
+          <rect x="7" y="16" width="78" height="126" rx="6" fill="url(#scr)"/>
+          <rect x="34" y="6" width="24" height="4" rx="2" fill="#615d5c"/>
+          <rect x="15" y="28" width="62" height="10" rx="3" fill="#386195"/>
+          <rect x="15" y="46" width="62" height="18" rx="3" fill="#ffffff"/>
+          <rect x="15" y="70" width="62" height="18" rx="3" fill="#ffffff"/>
+          <rect x="15" y="94" width="62" height="18" rx="3" fill="#ffffff"/>
+          <rect x="49" y="120" width="28" height="14" rx="4" fill="#84a6d1"/>
+        </g>
+        <use href="#ph" x="40" y="20"/>
+        <use href="#ph" x="40" y="280"/>
+        <use href="#ph" x="588" y="20"/>
+        <text x="86" y="200" fill="#ffffff" font-size="18" font-weight="600" text-anchor="middle">Territory servant</text>
+        <text x="86" y="460" fill="#ffffff" font-size="18" font-weight="600" text-anchor="middle">Service overseer</text>
+        <text x="634" y="200" fill="#ffffff" font-size="18" font-weight="600" text-anchor="middle">Assistant</text>
+
+        <!-- ისრები -->
+        <path d="M140 92C190 96 220 120 246 148" stroke="#ffffff" stroke-width="3" fill="none" marker-end="url(#ah)"/>
+        <path d="M140 350C190 344 222 312 250 268" stroke="#ffffff" stroke-width="3" fill="none" marker-start="url(#ah)" marker-end="url(#ah)"/>
+        <path d="M584 92C534 96 504 120 476 148" stroke="#ffffff" stroke-width="3" fill="none" marker-start="url(#ah)"/>
+        <text x="186" y="84" fill="#ffffff" font-size="16" text-anchor="middle">sends</text>
+        <text x="540" y="84" fill="#ffffff" font-size="16" text-anchor="middle">receives</text>
+        <text x="214" y="372" fill="#ffffff" font-size="16" text-anchor="middle">both ways</text>
+
+        <!-- ქაღალდი -->
+        <g transform="translate(560 300) rotate(4)">
+          <rect x="0" y="0" width="118" height="148" rx="4" fill="#fbfaf6"/>
+          <rect x="12" y="14" width="70" height="8" rx="2" fill="#386195"/>
+          <g stroke="#bab7b5" stroke-width="2"><line x1="12" y1="40" x2="106" y2="40"/><line x1="12" y1="58" x2="106" y2="58"/><line x1="12" y1="76" x2="106" y2="76"/><line x1="12" y1="94" x2="106" y2="94"/><line x1="12" y1="112" x2="106" y2="112"/><line x1="48" y1="32" x2="48" y2="128"/><line x1="78" y1="32" x2="78" y2="128"/></g>
+        </g>
+        <path d="M470 262C520 280 540 296 556 318" stroke="#84a6d1" stroke-width="3" stroke-dasharray="7 6" fill="none" marker-end="url(#aho)"/>
+        <text x="535" y="275" fill="#cedced" font-size="14" text-anchor="middle">print</text>
+        <text x="620" y="468" fill="#ffffff" font-size="18" font-weight="600" text-anchor="middle">Paper record</text>
+      </svg>
+      <figcaption>Whoever makes a change sends it to the shared folder. The others receive it automatically when they open the app. When needed, the paper record is printed.</figcaption>
+    </figure>
+  </div>
+</header>
+
+<nav class="scroll" aria-label="Parts of this page">
+  <a href="#how">How it works</a><a href="#where">Where it is kept</a><a href="#who">Who can do what</a><a href="#safe">If something is lost</a><a href="#approve">Before approval</a><a href="#decide">To decide</a>
+</nav>
+
+<section class="band" id="how">
+  <div class="in">
+    <h2>Day to day: four simple steps</h2>
+    <p>No technical knowledge is needed. The buttons are in plain language, and the app opens on the phone like any website.</p>
+    <div class="steps">
+      <div class="step"><b>1</b><h3>Assign a territory</h3><p>The territory servant picks a territory and a publisher. The date and the due date are filled in by themselves.</p></div>
+      <div class="step"><b>2</b><h3>Publish</h3><p>One button sends the change to the shared folder. It also works without internet. The change is sent later.</p></div>
+      <div class="step"><b>3</b><h3>Others see it too</h3><p>The service overseer opens the app and sees the new entry. Overdue territories are shown in red.</p></div>
+      <div class="step"><b>4</b><h3>Copy to paper</h3><p>The Journal shows what has changed since the last copy. That is exactly what goes into the paper record.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="where">
+  <div class="in two">
+    <div>
+      <h2>The information is kept in only two places</h2>
+      <p><b>On the phone.</b> Each person has his own copy, so the app opens even without internet.</p>
+      <p><b>In the congregation's folder on Google Drive.</b> The folder is on the account of one of the congregation elders. It holds two files: the record and the territory images.</p>
+      <p>The website the app opens from holds only the app itself. Names, phone numbers, and territories never go there. There are no ads and no fees.</p>
+      <p><b>What is kept:</b> the publisher's name and (if wanted) phone number, the territory number, its boundary and image, and the dates it was assigned and returned. Nothing else is needed.</p>
+    </div>
+    <figure>
+      <svg viewBox="0 0 560 330" role="img" aria-label="The phone and the congregation folder exchange the record. The website only delivers the app and receives no data.">
+        <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+        <g fill="none" stroke="currentColor" stroke-width="2.5">
+          <rect x="30" y="40" width="120" height="200" rx="18"/>
+          <rect x="44" y="62" width="92" height="150" rx="6"/>
+          <path d="M378 70h56l12 14h86v116H378z"/>
+          <rect x="230" y="250" width="110" height="64" rx="8"/>
+        </g>
+        <g fill="currentColor">
+          <rect x="56" y="80" width="68" height="10" rx="3"/><rect x="56" y="100" width="56" height="8" rx="3" opacity=".5"/><rect x="56" y="116" width="62" height="8" rx="3" opacity=".5"/><rect x="56" y="132" width="50" height="8" rx="3" opacity=".5"/>
+          <rect x="396" y="104" width="48" height="60" rx="4" opacity=".25"/><rect x="460" y="104" width="48" height="60" rx="4" opacity=".25"/>
+          <text x="90" y="268" font-size="16" font-weight="600" text-anchor="middle">Phone</text>
+          <text x="90" y="288" font-size="13" text-anchor="middle" opacity=".75">its own copy</text>
+          <text x="455" y="228" font-size="16" font-weight="600" text-anchor="middle">Congregation folder</text>
+          <text x="455" y="248" font-size="13" text-anchor="middle" opacity=".75">shared copy</text>
+          <text x="420" y="182" font-size="12" text-anchor="middle">Record</text>
+          <text x="484" y="182" font-size="12" text-anchor="middle">Images</text>
+          <text x="285" y="278" font-size="18" font-weight="600" text-anchor="middle">Website</text>
+          <text x="285" y="298" font-size="12" text-anchor="middle" opacity=".75">app only</text>
+        </g>
+        <path d="M160 110H366" stroke="#4171ae" stroke-width="4" fill="none" marker-start="url(#a2)" marker-end="url(#a2)" color="#4171ae"/>
+        <text x="263" y="98" fill="#4171ae" font-size="14" font-weight="600" text-anchor="middle">Record goes both ways</text>
+        <path d="M232 262C190 250 166 236 150 214" stroke="currentColor" stroke-width="2" stroke-dasharray="6 5" fill="none" marker-end="url(#a2)"/>
+        <text x="168" y="262" fill="currentColor" font-size="12" text-anchor="middle" opacity=".8">app</text>
+        <g stroke="currentColor" stroke-width="2.5" opacity=".7"><line x1="350" y1="270" x2="380" y2="240"/><line x1="350" y1="240" x2="380" y2="270"/></g>
+        <text x="420" y="292" fill="currentColor" font-size="12" text-anchor="middle" opacity=".8">no data goes here</text>
+      </svg>
+      <figcaption>The record moves only between the phones and the congregation folder. The website delivers the app and receives no data.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="band" id="who">
+  <div class="in">
+    <h2>Each one does only what he is assigned to do</h2>
+    <p>The folder's owner (an elder) invites brothers by Gmail and gives each one a role. Changing a role or removing access takes one button.</p>
+    <div class="wide">
+      <table>
+        <thead><tr><th>Role</th><th>Can view</th><th>Assigns / receives territories</th><th>Members and territories</th><th>Invites others</th></tr></thead>
+        <tbody>
+          <tr><td><b>Owner</b><small>An elder, the folder's owner</small></td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+          <tr><td><b>Editor</b><small>For example, the territory servant</small></td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="n">—</td></tr>
+          <tr><td><b>Territory dispatcher</b><small>Only assigns and receives back</small></td><td class="y">✓</td><td class="y">✓</td><td class="n">—</td><td class="n">—</td></tr>
+          <tr><td><b>Viewer</b><small>For example, the service overseer</small></td><td class="y">✓</td><td class="n">—</td><td class="n">—</td><td class="n">—</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="margin-top:14px;color:var(--soft);font-size:16px">The Owner can also create a new role by ticking the permissions it needs.</p>
+  </div>
+</section>
+
+<section class="band alt" id="safe">
+  <div class="in">
+    <h2>If a phone is lost or a mistake is made, nothing is lost</h2>
+    <div class="safe">
+      <div><strong>Everyone has a full copy</strong><p>If one phone is lost, the record is still in the folder and on the other phones.</p></div>
+      <div><strong>Older versions</strong><p>Google Drive keeps earlier versions of the file. Something deleted by mistake can be restored.</p></div>
+      <div><strong>Journal</strong><p>It shows who changed what, and when. Changes made at the same time do not erase each other.</p></div>
+      <div><strong>The paper stays too</strong><p>The record can be printed at any time, on paper or as a file.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="approve">
+  <div class="in">
+    <h2>What the body of elders should be sure of before approving</h2>
+    <p>Below are points drawn from the organization's public guidelines and from congregation practice. The final word always belongs to the branch office's direction.</p>
+    <ul class="check">
+      <li><strong>The organization's direction comes first</strong><span>The app is a helper, not an official tool. The branch office's direction, letters, and official forms, including the paper record, stay as they are.</span></li>
+      <li><strong>Protecting personal data</strong><span>The organization's Global Data Protection Policy applies to congregation data. Only what the work needs is kept: name and phone number.</span></li>
+      <li class="warn"><strong>Do not enter anything extra</strong><span>In notes we do not write personal details about individuals or "do not call" addresses. For those, the congregation's usual arrangement stays in place.</span></li>
+      <li><strong>The folder is on an elder's account</strong><span>The shared folder should not be on just any brother's personal account. It is better kept on the account of the service overseer or the coordinator.</span></li>
+      <li><strong>Access only as needed</strong><span>Invite only those who have this assignment. When someone moves to another congregation or his assignment changes, remove his access.</span></li>
+      <li><strong>A protected phone</strong><span>A copy of the record is kept on the phone, so the phone should have a passcode or fingerprint lock.</span></li>
+      <li><strong>Free and independent</strong><span>No fees, no ads, and no other company's server. Google Drive is an ordinary free account.</span></li>
+      <li><strong>Oversight by the elders</strong><span>The service overseer can look at the Journal and the printed record at any time. It is also easy to print for the circuit overseer's visit.</span></li>
+    </ul>
+    <div class="note"><p><b>To be open about it:</b> Google is a separate company, and the folder is stored in its system. The limits on the "Territory dispatcher" role work inside the app. To Google, he is an ordinary editor. There is no button yet for handing the folder over to another elder (it is planned). For now, this is done by hand.</p></div>
+  </div>
+</section>
+
+<section class="band alt" id="decide">
+  <div class="in">
+    <h2>Three things to decide at the meeting</h2>
+    <div class="q">
+      <div><h3>Whose account should hold the folder?</h3><p>Best is the elder who oversees the territory work, for example the service overseer.</p></div>
+      <div><h3>Whom should we invite, and with what role?</h3><p>The territory servant as Editor, his assistant as Territory dispatcher, and the other elders as Viewers.</p></div>
+      <div><h3>When should we copy to paper?</h3><p>For example, at the end of each month. The app shows what was added since the last copy.</p></div>
+    </div>
+  </div>
+</section>
+
+<footer class="band">
+  <div class="in">
+    <p><b>Detailed diagram</b> (exactly which files are kept and how they are updated): <a href="en-detailed.html">The Territory App: detailed diagram</a>.</p>
+    <p>Sources: <a href="https://www.jw.org/en/privacy-policy/global-data-protection-policy/">Global Data Protection Policy (jw.org)</a> · <a href="https://www.jw.org/en/privacy-policy/use-of-personal-data/use-personal-data-georgia/">Use of Personal Data: Georgia (jw.org)</a> · <a href="https://www.jw.org/en/privacy-policy/">Privacy Policy (jw.org)</a>.</p>
+    <p>The detailed rules for territory records (time limits, the form of the record) are not published on the internet. They should be checked in the current direction and, if needed, with the circuit overseer or the branch office.</p>
+  </div>
+</footer>
+
+</body>
+</html>

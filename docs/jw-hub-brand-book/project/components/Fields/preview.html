@@ -1,0 +1,52 @@
+<!-- @dsCard group="კონტროლები" height=520 subtitle="ველი (radius 0, 1px border-input, focus 1px focus-ring), ლეიბლი 14px/700, შეცდომა, ჩამრთველი/რადიო, გადამრთველი, ფილტრ-pill, pill" -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;700&family=Noto+Sans+Georgian:wght@400;500;700&display=swap">
+<style>
+html, body { margin: 0; background: var(--bg-page); color: var(--text-default); font: 400 16px/1.45 var(--font-sans); } *, *::before, *::after { box-sizing: border-box; } svg { vertical-align: middle; }
+.wrap { display: grid; gap: 1.5rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); padding: 1.5rem; background: var(--bg-card); } .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+</style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+<symbol id="i-check-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2.5 20h19L12 3z"/><path d="M12 10v4M12 17h.01"/></symbol>
+<symbol id="i-error" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></symbol>
+<symbol id="i-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></symbol>
+<symbol id="i-doc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8"/><rect x="13" y="3" width="8" height="8"/><rect x="3" y="13" width="8" height="8"/><rect x="13" y="13" width="8" height="8"/></symbol>
+<symbol id="i-people" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5c3 0 5.5 1.8 5.5 5"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-sort" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 9 4-4 4 4M8 15l4 4 4-4"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+<symbol id="i-calendar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="1"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+</svg>
+<div class="wrap">
+  <div>
+    <label class="hub-field"><span class="hub-field__label">სახელი და გვარი</span><input class="hub-field__input" type="text" value="გოგია, არჩილი"><span class="hub-field__description">როგორც პირადობაშია.</span></label>
+    <label class="hub-field"><span class="hub-field__label">ტელეფონი <span class="hub-field__optional">(არასავალდებულო)</span></span><input class="hub-field__input hub-phone" type="tel" placeholder="+995 5__ __ __ __"></label>
+    <div class="hub-field hub-field--error"><label class="hub-field__label" for="f-email">ელფოსტა</label><input class="hub-field__input" id="f-email" type="email" value="arch@"><p class="hub-message hub-message--error"><svg><use href="#i-error"/></svg> მიუთითე სწორი ელფოსტა.</p></div>
+    <div class="hub-field"><span class="hub-field__label">ძიება</span><div class="hub-field__clearable"><input class="hub-field__input" type="search" value="ზუგდიდი"><button class="hub-field__clear" type="button" aria-label="გასუფთავება"><svg width="16" height="16"><use href="#i-close"/></svg></button></div></div>
+  </div>
+  <div>
+    <p class="hub-field__label">კატეგორია</p>
+    <label class="hub-check"><input type="checkbox" checked><span class="hub-check__box"></span><span class="hub-check__text">გამომცხადებელი</span></label>
+    <label class="hub-check"><input type="checkbox"><span class="hub-check__box"></span><span class="hub-check__text">დამხმარე პიონერი</span></label>
+    <label class="hub-check hub-check--radio"><input type="radio" name="r" checked><span class="hub-check__box"></span><span class="hub-check__text">ერთი წლით</span></label>
+    <label class="hub-check hub-check--radio"><input type="radio" name="r"><span class="hub-check__box"></span><span class="hub-check__text">უვადოდ</span></label>
+    <p class="hub-field__label" style="margin-top:1rem">ჩასმული (--contained)</p>
+    <label class="hub-check hub-check--contained" style="margin-bottom:.5rem"><input type="radio" name="c" checked><span class="hub-check__box" style="border-radius:50%"></span><span class="hub-check__text"><span class="hub-check__title">საკუთარი კრება</span><span class="hub-check__desc">მხოლოდ ამ კრების უბნები.</span></span></label>
+    <label class="hub-check hub-check--contained"><input type="radio" name="c"><span class="hub-check__box" style="border-radius:50%"></span><span class="hub-check__text"><span class="hub-check__title">ყველა კრება</span><span class="hub-check__desc">რაიონის მასშტაბით.</span></span></label>
+  </div>
+  <div>
+    <p class="hub-field__label">გადამრთველი და ფილტრები</p>
+    <div class="row"><button class="hub-switch hub-switch--active" type="button"><span class="hub-switch-track"><span class="hub-switch-track__handle"></span></span><span class="hub-switch__value">ვადაგადაცილებულები</span></button><button class="hub-switch" type="button"><span class="hub-switch-track"><span class="hub-switch-track__handle"></span></span><span class="hub-switch__value">არქივი</span></button></div>
+    <div class="row" style="margin-top:.75rem"><button class="hub-filter-pill hub-filter-pill--active" type="button"><span>სტატუსი:</span><span class="hub-filter-pill__value">გაცემული</span><span><svg width="16" height="16"><use href="#i-chevron"/></svg></span></button><button class="hub-filter-pill" type="button"><span>წევრი</span><span><svg width="16" height="16"><use href="#i-chevron"/></svg></span></button><button class="hub-filter-pill" type="button"><span>ფილტრები</span><span class="hub-filter-badge">2</span></button></div>
+    <p class="hub-field__label" style="margin-top:1rem">pill</p>
+    <div class="row" style="gap:.25rem"><span class="hub-pill">ზუგდიდი<button class="hub-pill__remove" type="button" aria-label="წაშლა"><svg><use href="#i-close"/></svg></button></span><span class="hub-pill hub-pill--primary">გაცემული<button class="hub-pill__remove" type="button" aria-label="წაშლა"><svg><use href="#i-close"/></svg></button></span></div>
+  </div>
+</div>

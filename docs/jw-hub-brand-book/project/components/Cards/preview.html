@@ -1,0 +1,52 @@
+<!-- @dsCard group="ზედაპირები" height=560 subtitle="bg-card, 1px border-card, 3px; სტატუსის 4px ზოლი; შეცდომიანი; ცარიელი ბარათი; სტატისტიკის ბარათები" -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;700&family=Noto+Sans+Georgian:wght@400;500;700&display=swap">
+<style>
+html, body { margin: 0; background: var(--bg-page); color: var(--text-default); font: 400 16px/1.45 var(--font-sans); } *, *::before, *::after { box-sizing: border-box; } svg { vertical-align: middle; }
+.wrap { padding: 1.5rem; display: grid; gap: 1rem; } .g { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+</style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+<symbol id="i-check-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2.5 20h19L12 3z"/><path d="M12 10v4M12 17h.01"/></symbol>
+<symbol id="i-error" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></symbol>
+<symbol id="i-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></symbol>
+<symbol id="i-doc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8"/><rect x="13" y="3" width="8" height="8"/><rect x="3" y="13" width="8" height="8"/><rect x="13" y="13" width="8" height="8"/></symbol>
+<symbol id="i-people" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5c3 0 5.5 1.8 5.5 5"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-sort" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 9 4-4 4 4M8 15l4 4 4-4"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+<symbol id="i-calendar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="1"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+</svg>
+<div class="wrap">
+<div class="g">
+  <div class="hub-card">
+    <div class="hub-card__header"><div><span class="hub-prefix">კრება</span><h4 class="hub-card__title"><a href="#">ზუგდიდი</a></h4></div><svg class="hub-card__icon"><use href="#i-people"/></svg></div>
+    <div class="hub-card__body"><div class="hub-data__label">გამომცხადებელი</div><div class="hub-data__value">124</div><div class="hub-data__label" style="margin-top:.5rem">უბნები</div><div class="hub-data__value">156 · <span class="hub-empty-value">დაუბრუნებელი — არა</span></div></div>
+    <div class="hub-card__footer hub-card__footer--end"><button class="hub-button hub-button--link" type="button">დეტალები</button></div>
+  </div>
+  <div class="hub-card hub-card--clickable hub-card--selected-h"><div class="hub-card__header"><h4 class="hub-card__title">არჩეული (--selected-h)</h4><button class="hub-card__collapse hub-card__collapse--expanded" type="button" aria-label="ჩაკეცვა"><svg width="24" height="24"><use href="#i-chevron"/></svg></button></div><div class="hub-card__body">4px border-selected ზოლი; hover — bg-hover.</div></div>
+  <div class="hub-card hub-card--success-h"><div class="hub-card__header"><h4 class="hub-card__title">წარმატება</h4></div><div class="hub-card__body">--success-h · status-success</div></div>
+  <div class="hub-card hub-card--warning-h"><div class="hub-card__header"><h4 class="hub-card__title">გაფრთხილება</h4></div><div class="hub-card__body">--warning-h · status-warning</div></div>
+  <div class="hub-card hub-card--error"><div class="hub-card__header"><h4 class="hub-card__title">შეცდომა</h4></div><div class="hub-card__body">--error: status-error ჩარჩო, bg-input-error</div></div>
+  <div class="hub-card hub-card--loading"><div class="hub-card__header"><h4 class="hub-card__title">იტვირთება</h4></div><div class="hub-card__body">--loading: opacity .6</div></div>
+</div>
+<div class="g">
+  <div class="hub-card"><div class="hub-card__banner hub-card__banner--info"><span class="hub-card__banner-title">ბანერი (--info)</span><p style="margin:.25rem 0 .75rem">bg-hover ფონზე; --warning — badge-warning-bg.</p><button class="hub-button" type="button">გასაგებია</button></div></div>
+  <a class="hub-empty-card hub-empty-card--primary" href="#"><svg><use href="#i-plus"/></svg> ახალი უბნის დამატება</a>
+  <div class="hub-empty-card"><span>ჩანაწერები არ არის<br><span class="hub-empty-card__help">დაამატე პირველი ბმულით</span></span></div>
+</div>
+<div class="hub-stats">
+  <div class="hub-stat hub-stat--clickable"><div class="hub-stat__label">თავისუფალი</div><div class="hub-stat__value">38</div></div>
+  <div class="hub-stat hub-stat--clickable"><div class="hub-stat__label">გაცემული</div><div class="hub-stat__value">112</div></div>
+  <div class="hub-stat hub-stat--clickable hub-stat--warning"><div class="hub-stat__label">ვადა ახლოვდება</div><div class="hub-stat__value">9</div></div>
+  <div class="hub-stat hub-stat--clickable hub-stat--error"><div class="hub-stat__label">ვადაგადაცილებული</div><div class="hub-stat__value">3</div></div>
+</div>
+</div>

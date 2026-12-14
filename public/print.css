@@ -1,33 +1,43 @@
-/* ---------- ბარათების ბეჭდვა (print.html) ---------- */
-.print-topbar .brand { color: #fff; }
-.print-title { color: #d1d5db; font-weight: 600; }
-.print-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; }
-.inline-light { color: #d1d5db; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; }
-.inline-light select { font: inherit; font-size: 13px; border: 0; border-radius: 6px; padding: 4px 6px; }
-.save-state { font-size: 12px; color: #d1d5db; white-space: nowrap; }
+/* ---------- ბარათების ბეჭდვა (print.html) — გარსი ბრენდ-ბუქის ტოკენებით ---------- */
+.print-actions { display: flex; align-items: center; gap: .5rem; padding: 0 .5rem; margin-left: auto; }
+.print-actions .btn.sm:not(.primary) { background: transparent; border-color: var(--gray-700); color: var(--gray-50); }
+.print-actions .btn.sm:not(.primary):hover:not(:disabled) { background: var(--gray-800); color: var(--gray-50); border-color: var(--gray-600); }
+.inline-light { color: var(--gray-300); font-size: .8125rem; display: inline-flex; align-items: center; gap: .375rem; }
+.inline-light select { width: auto; font: inherit; font-size: .8125rem; padding: .3rem 1.5rem .3rem .5rem; background-color: var(--gray-800); color: var(--gray-50); border-color: var(--gray-700); background-size: 14px; }
+.save-state { font-size: .8125rem; color: var(--gray-300); white-space: nowrap; }
+:root[data-theme="dark"] .print-actions .btn.sm:not(.primary) { color: var(--text-default); border-color: var(--gray-300); }
+:root[data-theme="dark"] .inline-light select { background-color: var(--gray-200); color: var(--text-default); border-color: var(--gray-400); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .print-actions .btn.sm:not(.primary) { color: var(--text-default); border-color: var(--gray-300); }
+  :root:not([data-theme="light"]) .inline-light select { background-color: var(--gray-200); color: var(--text-default); border-color: var(--gray-400); }
+}
 
-.print-main { max-width: none; padding: 0; margin: 0; display: grid; grid-template-columns: 320px 1fr; min-height: calc(100vh - 56px); }
-.print-panel { background: var(--panel); border-right: 1px solid var(--border); padding: 4px 14px 30px; }
-.panel-sec { padding: 10px 0 12px; border-bottom: 1px solid var(--border); }
-.panel-sec h3 { margin: 6px 0 8px; font-size: 14px; }
-.panel-sec .row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-.panel-sec .hint { margin: 4px 0; }
-#terrFilter { width: 100%; font: inherit; font-size: 13px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 6px; }
-.terr-list { max-height: 46vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 6px; padding: 4px; }
-.terr-list label { display: flex; align-items: center; gap: 6px; font-size: 13px; padding: 2px 4px; cursor: pointer; }
-.terr-list label.nocard { color: var(--muted); }
-.terr-list label:hover { background: #f3f4f6; }
+.print-main { max-width: none; padding: 0; margin: 0; display: grid; grid-template-columns: 320px 1fr; min-height: calc(100vh - var(--top-nav-h)); }
+.print-panel { background: var(--bg-card); border-right: 1px solid var(--border-subtle); padding: .25rem 1rem 2rem; }
+.panel-sec { padding: .75rem 0; border-bottom: 1px solid var(--gray-100); }
+.panel-sec h3 { margin: .25rem 0 .5rem; font-size: .875rem; text-transform: uppercase; letter-spacing: .025rem; color: var(--text-subdued); font-weight: 700; }
+.panel-sec .row { display: flex; flex-wrap: wrap; gap: .25rem; margin-bottom: .5rem; }
+.panel-sec .hint { margin: .25rem 0; }
+#terrFilter { width: 100%; font-size: .875rem; padding: .5rem; margin-bottom: .375rem; }
+.terr-list { max-height: 46vh; overflow-y: auto; border: 1px solid var(--border-subtle); padding: .25rem; }
+.terr-list label { display: flex; align-items: center; gap: .375rem; font-size: .875rem; padding: .25rem; cursor: pointer; }
+.terr-list label.nocard { color: var(--text-subdued); }
+.terr-list label:hover { background: var(--bg-hover); }
 .terr-list input { margin: 0; }
+:root[data-theme="dark"] .panel-sec { border-color: var(--gray-300); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .panel-sec { border-color: var(--gray-300); } }
 
-.print-stage { background: #9ca3af; padding: 20px; display: flex; flex-direction: column; align-items: center; gap: 20px; }
-.print-stage .hint { color: #f3f4f6; }
+.print-stage { background: var(--gray-400); padding: 1.25rem; display: flex; flex-direction: column; align-items: center; gap: 1.25rem; }
+.print-stage .hint { color: var(--gray-0); }
+:root[data-theme="dark"] .print-stage { background: var(--gray-200); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .print-stage { background: var(--gray-200); } }
 
 /* A4 ფურცელი: 210×297 მმ, ორი ბარათი 148×95 მმ, ჰორიზონტალურად ცენტრში */
 .sheet {
   position: relative; width: 210mm; height: 297mm; background: #fff; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
   overflow: hidden; flex: none;
 }
-.sheet .card { position: absolute; left: 31mm; width: 148mm; height: 95mm; }
+.sheet .card { position: absolute; left: 31mm; width: 148mm; height: 95mm; display: block; border: 0; border-radius: 0; background: transparent; overflow: visible; }
 .sheet .card.pos0 { top: 30mm; }
 .sheet .card.pos1 { top: 160mm; }
 .sheet .card img { display: block; width: 100%; height: 100%; }

@@ -6,6 +6,8 @@
    მოდელიდან იხატება (card/render.js). სუფთა ფუნქციები, DOM-ის გარეშე.
    ========================================================= */
 (function () {
+  // თარგმანი (public/i18n.js); მის გარეშე — ქართული, ცვლადებით
+  const _t = (typeof self !== 'undefined' && self._t) || ((s, v) => (v ? s.replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m)) : s));
   // ბარათი 1748×1122 px = 148×95 მმ 300 dpi-ზე (ძველი ბარათების ზომა). სათაურის ზოლი 110 px,
   // დანარჩენი — რუკის არე.
   const CARD = { W: 1748, H: 1122, HEADER: 110 };
@@ -18,7 +20,7 @@
   // კომპასის წრე, QR-ის ყუთი, ატრიბუციის ზოლი. ჩარჩოს მორგებისას ეს ადგილები უბანს არ უნდა ფარავდეს.
   const QR_BOX = 160;
   const ZONES = {
-    compass: { x: 60, y: 90, w: 175, h: 170, label: 'კომპასი' },
+    compass: { x: 60, y: 90, w: 175, h: 170, label: _t('კომპასი') },
     qr: { x: CARD.W - 83 - QR_BOX - 8, y: CARD.H - CARD.HEADER - 39 - QR_BOX - 8, w: QR_BOX + 16, h: QR_BOX + 16, label: 'QR' },
     credits: { x: 0, y: CARD.MAP_H - 34, w: 330, h: 34, label: '' },
   };
@@ -468,8 +470,15 @@
     };
   }
 
-  /** ქართული რიგითი: 1 → 1-ლი, დანარჩენი → N-ე. */
-  const ordinal = (n) => (Number(n) === 1 ? '1-ლი' : `${n}-ე`);
+  /** რიგითი რიცხვი: ქართულად 1 → 1-ლი, დანარჩენი → N-ე; რუსულად N-й; ინგლისურად 1st, 2nd, 3rd, Nth. */
+  const ordinal = (n) => {
+    const lang = typeof self !== 'undefined' && self.I18N ? self.I18N.lang : 'ka';
+    if (lang === 'en' && typeof Intl !== 'undefined' && Intl.PluralRules) {
+      const suf = { one: 'st', two: 'nd', few: 'rd', other: 'th' }[new Intl.PluralRules('en', { type: 'ordinal' }).select(Number(n))];
+      return `${n}${suf || 'th'}`;
+    }
+    return Number(n) === 1 ? _t('1-ლი') : _t('{n}-ე', { n });
+  };
 
   window.CardModel = {
     CARD,

@@ -1,0 +1,272 @@
+Amber100 #ffdfb8 
+Amber200 #f8c98b 
+Amber300 #ecb368 
+Amber400 #db9c49 
+Amber50 #fff4e6 
+Amber500 #c48430 
+Amber600 #b47119 
+Amber700 #9d5d07 
+Amber800 #814800 
+Amber900 #593200 
+Blue100 #c2d4f1 
+Blue200 #9fb9e3 
+Blue300 #7f9fd3 
+Blue400 #6385bf 
+Blue50 #e8effb 
+Blue500 #4a6da7 
+Blue600 #345996 
+Blue700 #224680 
+Blue800 #143368 
+Blue900 #0a224b 
+Brown100 #dfd2c1 
+Brown200 #c8b59c 
+Brown300 #ae9879 
+Brown400 #937a59 
+Brown50 #f4efe8 
+Brown500 #755c3a 
+Brown600 #684e2a 
+Brown700 #59401d 
+Brown800 #473112 
+Brown900 #33220a 
+CoolGray100 #cddbdc 
+CoolGray200 #afc2c5 
+CoolGray300 #91a9ac 
+CoolGray400 #748f92 
+CoolGray50 #edf2f3 
+CoolGray500 #597477 
+CoolGray600 #476467 
+CoolGray700 #375255 
+CoolGray800 #284043 
+CoolGray900 #1a2d2f 
+Coral100 #fdcfb9 
+Coral200 #f6b293 
+Coral300 #ea9771 
+Coral400 #d97e54 
+Coral50 #ffede6 
+Coral500 #c3673c 
+Coral600 #b15124 
+Coral700 #9a3d12 
+Coral800 #7e2b05 
+Coral900 #591c00 
+Cyan100 #bce8ff 
+Cyan200 #98d8ff 
+Cyan300 #78c6fc 
+Cyan400 #5fb4ef 
+Cyan50 #e6f7ff 
+Cyan500 #4aa1dd 
+Cyan600 #2f8ac9 
+Cyan700 #1971ac 
+Cyan800 #0a5883 
+Cyan900 #003d59 
+DsBlack #121212 
+Gold100 #ffeeb8 
+Gold200 #ffdf8a 
+Gold300 #ffcd5c 
+Gold400 #ffb92e 
+Gold50 #fffae6 
+Gold500 #f1a100 
+Gold600 #d68f00 
+Gold700 #9b6d17 
+Gold800 #836200 
+Gold900 #594700 
+Gray100 #d8d8d8 
+Gray200 #c0c0c0 
+Gray300 #a7a7a7 
+Gray400 #8e8e8e 
+Gray50 #f1f1f1 
+Gray500 #757575 
+Gray600 #626262 
+Gray700 #4f4f4f 
+Gray800 #3c3c3c 
+Gray900 #292929 
+Green100 #d3f2b9 
+Green200 #b7e492 
+Green300 #9cd36e 
+Green400 #81bd4f 
+Green50 #effbe6 
+Green500 #66a333 
+Green600 #54941f 
+Green700 #438110 
+Green800 #326905 
+Green900 #224d00 
+Indigo100 #c9c8e0 
+Indigo200 #a9a7c9 
+Indigo300 #8a87b1 
+Indigo400 #6c6997 
+Indigo50 #ecebf4 
+Indigo500 #504d7c 
+Indigo600 #3f3c6d 
+Indigo700 #2f2c5c 
+Indigo800 #211e49 
+Indigo900 #151334 
+Jade100 #b8f6d3 
+Jade200 #8cebb7 
+Jade300 #67da9c 
+Jade400 #47c681 
+Jade50 #e6fdef 
+Jade500 #2bac66 
+Jade600 #179e54 
+Jade700 #1d8642 
+Jade800 #007132 
+Jade900 #005322 
+Lime100 #f3ffb8 
+Lime200 #e5fa8a 
+Lime300 #d2eb5c 
+Lime400 #bbd72e 
+Lime50 #fcffe6 
+Lime500 #9fbb00 
+Lime600 #93b000 
+Lime700 #6c8500 
+Lime800 #597200 
+Lime900 #3f5300 
+Maroon100 #f1bdbc 
+Maroon200 #e49896 
+Maroon300 #d27674 
+Maroon400 #bd5856 
+Maroon50 #fbe7e6 
+Maroon500 #a43d3b 
+Maroon600 #942926 
+Maroon700 #801816 
+Maroon800 #680c0a 
+Maroon900 #4c0402 
+Mint100 #b8ece4 
+Mint200 #8adace 
+Mint300 #5cc3b5 
+Mint400 #34a999 
+Mint50 #e6f9f6 
+Mint500 #138a7a 
+Mint600 #04806f 
+Mint700 #007161 
+Mint800 #005e4f 
+Mint900 #00453a 
+Orange100 #ffd4b8 
+Orange200 #ffba8a 
+Orange300 #ffa05c 
+Orange400 #ff862e 
+Orange50 #fff0e6 
+Orange500 #e96d00 
+Orange600 #d65a00 
+Orange700 #ac4700 
+Orange800 #833500 
+Orange900 #592400 
+Pink100 #fdbdd6 
+Pink200 #f698bc 
+Pink300 #eb78a4 
+Pink400 #db5d8d 
+Pink50 #ffe6f0 
+Pink500 #c64677 
+Pink600 #b32d61 
+Pink700 #9b1a4b 
+Pink800 #7e0b37 
+Pink900 #590224 
+Purple100 #e6cde0 
+Purple200 #d4aecb 
+Purple300 #c192b6 
+Purple400 #ac769f 
+Purple50 #f7edf4 
+Purple500 #965c88 
+Purple600 #824676 
+Purple700 #67305d 
+Purple800 #522149 
+Purple900 #3a1433 
+Red100 #ffbfb8 
+Red200 #ff9b8a 
+Red300 #f57b62 
+Red400 #e55e44 
+Red50 #ffe7e6 
+Red500 #cf462b 
+Red600 #bf2f13 
+Red700 #a71d01 
+Red800 #830f00 
+Red900 #590500 
+Sage100 #d4eada 
+Sage200 #badac3 
+Sage300 #a2c9ac 
+Sage400 #8bb697 
+Sage50 #eff8f2 
+Sage500 #76a282 
+Sage600 #5e8c6b 
+Sage700 #487554 
+Sage800 #345c3f 
+Sage900 #22402a 
+Teal100 #c6e6ec 
+Teal200 #a5d4dc 
+Teal300 #86bfca 
+Teal400 #6aa9b5 
+Teal50 #eaf7f9 
+Teal500 #51919d 
+Teal600 #3c7f8b 
+Teal700 #2a6b77 
+Teal800 #1b545f 
+Teal900 #0f3c44 
+Transparent #000000 @0%
+TransparentBlack100 #000000 @10%
+TransparentBlack200 #000000 @20%
+TransparentBlack300 #000000 @30%
+TransparentBlack400 #000000 @40%
+TransparentBlack50 #000000 @5%
+TransparentBlack500 #000000 @50%
+TransparentBlack600 #000000 @60%
+TransparentBlack700 #000000 @70%
+TransparentBlack800 #000000 @80%
+TransparentBlack900 #000000 @90%
+TransparentDsBlack100 #121212 @10%
+TransparentDsBlack200 #121212 @20%
+TransparentDsBlack300 #121212 @30%
+TransparentDsBlack400 #121212 @40%
+TransparentDsBlack50 #121212 @5%
+TransparentDsBlack500 #121212 @50%
+TransparentDsBlack600 #121212 @60%
+TransparentDsBlack700 #121212 @70%
+TransparentDsBlack800 #121212 @80%
+TransparentDsBlack900 #121212 @90%
+TransparentWhite100 #ffffff @10%
+TransparentWhite200 #ffffff @20%
+TransparentWhite300 #ffffff @30%
+TransparentWhite400 #ffffff @40%
+TransparentWhite50 #ffffff @5%
+TransparentWhite500 #ffffff @50%
+TransparentWhite600 #ffffff @60%
+TransparentWhite700 #ffffff @70%
+TransparentWhite800 #ffffff @80%
+TransparentWhite900 #ffffff @90%
+Turquoise100 #baf1f6 
+Turquoise200 #92e3eb 
+Turquoise300 #70d2db 
+Turquoise400 #51bdc7 
+Turquoise50 #e6fbfd 
+Turquoise500 #37a5af 
+Turquoise600 #22959f 
+Turquoise700 #11808a 
+Turquoise800 #056871 
+Turquoise900 #004b52 
+Violet100 #d9c7ef 
+Violet200 #c1a7e2 
+Violet300 #aa89d1 
+Violet400 #926fbd 
+Violet50 #f1eafa 
+Violet500 #7b57a7 
+Violet600 #664194 
+Violet700 #522d7e 
+Violet800 #3e1d65 
+Violet900 #2a1048 
+WarmGray100 #d5d0c6 
+WarmGray200 #b9b2a2 
+WarmGray300 #9c9380 
+WarmGray400 #7e745f 
+WarmGray50 #f0eeea 
+WarmGray500 #5e543f 
+WarmGray600 #524832 
+WarmGray700 #453b25 
+WarmGray800 #362d1a 
+WarmGray900 #261f11 
+Yellow100 #fffba3 
+Yellow200 #fff37a 
+Yellow300 #ffe852 
+Yellow400 #fad929 
+Yellow50 #fffce6 
+Yellow500 #e9c600 
+Yellow600 #cca500 
+Yellow700 #897215 
+Yellow800 #665300 
+Yellow900 #4d3d00 

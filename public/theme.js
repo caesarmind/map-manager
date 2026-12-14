@@ -31,7 +31,7 @@
   function render(btn) {
     const dark = isDark();
     btn.innerHTML = window.ico ? ico(dark ? 'sun' : 'moon') : dark ? '☀' : '☾';
-    btn.title = dark ? 'ნათელი თემა' : 'მუქი თემა';
+    { const tr = window._t || String; btn.title = dark ? tr('ნათელი თემა') : tr('მუქი თემა'); }
     btn.setAttribute('aria-label', btn.title);
   }
   function init() {

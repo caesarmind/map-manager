@@ -1,0 +1,29 @@
+<!-- @dsCard group="გარსი" height=200 subtitle="72px სათაურის ზოლი bg-default-ზე, 2px separator-default, ბრძანებები brand-accent ფერით" -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Georgian:wght@400;700&display=swap">
+<style>
+  html, body { margin: 0; background: var(--bg-content); color: var(--text-default); font-family: var(--font-ui); }
+  .bar { height: 72px; background: var(--bg-default); border-bottom: 2px solid var(--separator-default); display: flex; align-items: center; padding: 0 12px 0 0; gap: 8px; }
+  .menu { width: 48px; height: 72px; display: grid; place-items: center; color: var(--icon-default); }
+  .title { padding: 0 10px; line-height: 1.2; }
+  .title b { display: block; font-size: 16px; font-weight: 700; }
+  .title span { display: block; font-size: 13px; color: var(--text-subdued); }
+  .cmds { margin-left: auto; display: flex; gap: 6px; }
+  .cmds button { width: 48px; height: 48px; border: 0; background: transparent; color: var(--icon-emphasized-purple); display: grid; place-items: center; cursor: pointer; border-radius: var(--radius-control); }
+  .cmds button:hover { background: var(--bg-subdued); }
+  .cmds button:active { background: var(--brand-accent-pressed); }
+  .cmds button:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 2px; }
+  svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .content { padding: 24px; font-size: 14px; color: var(--text-subdued); }
+</style>
+<header class="bar">
+  <div class="menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></div>
+  <div class="title"><b>კანონი</b><span>ბიბლია (2020)</span></div>
+  <div class="cmds">
+    <button title="ძებნა"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button>
+    <button title="სანიშნეები"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button>
+    <button title="ენა"><svg viewBox="0 0 24 24"><path d="M4 4h16v13h-6l-3 3v-3H4z"/><path d="M7.5 13 10 7l2.5 6M8.3 11h3.4M14 8h4M16 8v5"/></svg></button>
+    <button title="ისტორია"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.7L4 8.5M4 4v4.5h4.5"/><path d="M12 8v4l3 2"/></svg></button>
+    <button title="მეტი"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="18" cy="12" r="1.4" fill="currentColor"/></svg></button>
+  </div>
+</header>
+<div class="content">კონტენტი bg-content-ზე; სათაური `title-bar` 16/700 + ქვესათაური `text-subdued`.</div>

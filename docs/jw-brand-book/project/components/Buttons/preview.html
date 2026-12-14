@@ -1,0 +1,27 @@
+<!-- @dsCard group="კონტროლები" height=300 subtitle="აქცენტური, outline, ნაცრისფერი დიალოგ-ღილაკი, ჩამქრალი; pressed = brand-accent-pressed, disabled = bg-disabled/text-disabled" -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Georgian:wght@400;700&display=swap">
+<style>
+  html, body { margin: 0; background: var(--bg-content); color: var(--text-default); font-family: var(--font-ui); }
+  .wrap { padding: 24px; display: grid; grid-template-columns: 160px repeat(3, auto); gap: 14px 20px; align-items: center; font-size: 13px; color: var(--text-subdued); }
+  .wrap > b { color: var(--text-default); font-weight: 400; font-size: 14px; }
+  .hd { font-size: 12px; text-transform: none; }
+  button { font: 400 16px/1 var(--font-ui); padding: 10px 24px; min-height: 40px; border: 1px solid transparent; border-radius: var(--radius-control); cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 2px; }
+  .accent { background: var(--brand-accent); color: var(--brand-on-accent); }
+  .accent:hover { filter: brightness(1.08); }
+  .accent.pressed, .accent:active { background: var(--brand-accent-pressed); color: var(--text-default); }
+  .outline { background: transparent; color: var(--button-outline-fg); border-color: var(--button-outline-fg); }
+  .outline:hover, .outline.hover { background: var(--bg-subdued); }
+  .outline.pressed, .outline:active { background: var(--brand-accent-pressed); }
+  .gray { background: var(--bg-emphasized); color: var(--text-emphasized); }
+  .gray.pressed, .gray:active { background: var(--button-subdued); }
+  .subdued { background: var(--button-subdued); color: var(--text-emphasized); border-radius: var(--radius-none); font-weight: 700; min-width: 56px; }
+  button[disabled], button.disabled { background: var(--bg-disabled); color: var(--text-disabled); border-color: transparent; cursor: default; }
+</style>
+<div class="wrap">
+  <span></span><span class="hd">ჩვეულებრივი</span><span class="hd">დაჭერილი</span><span class="hd">გამორთული</span>
+  <b>აქცენტური (AccentButton)</b><button class="accent">ჩამოტვირთვა</button><button class="accent pressed">ჩამოტვირთვა</button><button class="accent disabled" disabled>ჩამოტვირთვა</button>
+  <b>Outline</b><button class="outline">ყველას ნახვა</button><button class="outline pressed">ყველას ნახვა</button><button class="outline disabled" disabled>ყველას ნახვა</button>
+  <b>ნაცრისფერი დიალოგ-ღილაკი</b><button class="gray">გაუქმება</button><button class="gray pressed">გაუქმება</button><button class="gray disabled" disabled>გაუქმება</button>
+  <b>ჩამქრალი (button-subdued)</b><button class="subdued">12</button><button class="subdued">13</button><span class="hd">თავების ბადის უჯრა — radius-none</span>
+</div>

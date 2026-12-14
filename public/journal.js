@@ -15,62 +15,62 @@ let logFilter = { q: '', by: '', col: '', from: '', to: '' };
 let logShown = 200;
 
 const ACTION_LABEL = {
-  create: 'დამატება',
-  update: 'შეცვლა',
-  delete: 'წაშლა',
-  assign: 'გაცემა',
-  return: 'დაბრუნება',
-  remind: 'შეხსენება',
-  import: 'იმპორტი',
-  paper: 'ქაღალდზე გადატანა',
+  create: _t('დამატება'),
+  update: _t('შეცვლა'),
+  delete: _t('წაშლა'),
+  assign: _t('გაცემა'),
+  return: _t('დაბრუნება'),
+  remind: _t('შეხსენება'),
+  import: _t('იმპორტი'),
+  paper: _t('ქაღალდზე გადატანა'),
 };
 const COLLECTION_LABEL = {
-  territories: 'უბნები',
-  members: 'წევრები',
-  assignments: 'გაცემა/დაბრუნება',
-  cards: 'ბარათები',
-  notes: 'შენიშვნები რუკაზე',
-  congregation: 'კრების ტერიტორია',
-  settings: 'პარამეტრები',
+  territories: _t('უბნები'),
+  members: _t('წევრები'),
+  assignments: _t('გაცემა/დაბრუნება'),
+  cards: _t('ბარათები'),
+  notes: _t('შენიშვნები რუკაზე'),
+  congregation: _t('კრების ტერიტორია'),
+  settings: _t('პარამეტრები'),
 };
 const FIELD_LABEL = {
-  name: 'სახელი',
-  phone: 'ტელეფონი',
-  email: 'ელფოსტა',
-  notes: 'შენიშვნა',
-  active: 'აქტიური',
-  number: 'ნომერი',
-  description: 'აღწერა',
-  image: 'სურათი',
-  geometry: 'საზღვარი',
-  assignedAt: 'გაცემა',
-  dueAt: 'ვადა',
-  returnedAt: 'დაბრუნება',
-  remindedAt: 'შეხსენება',
-  member: 'წევრი',
-  text: 'ტექსტი',
-  type: 'ტიპი',
-  territoryId: 'უბანი',
-  resolvedAt: 'მოგვარებულია',
-  overlays: 'ნახაზები',
-  frame: 'ჩარჩო',
-  locality: 'დასახლება',
-  base: 'ფონი',
-  baseOpacity: 'ფონის სიმკვეთრე',
-  xray: 'რენტგენი',
+  name: _t('სახელი'),
+  phone: _t('ტელეფონი'),
+  email: _t('ელფოსტა'),
+  notes: _t('შენიშვნა'),
+  active: _t('აქტიური'),
+  number: _t('ნომერი'),
+  description: _t('აღწერა'),
+  image: _t('სურათი'),
+  geometry: _t('საზღვარი'),
+  assignedAt: _t('გაცემა'),
+  dueAt: _t('ვადა'),
+  returnedAt: _t('დაბრუნება'),
+  remindedAt: _t('შეხსენება'),
+  member: _t('წევრი'),
+  text: _t('ტექსტი'),
+  type: _t('ტიპი'),
+  territoryId: _t('უბანი'),
+  resolvedAt: _t('მოგვარებულია'),
+  overlays: _t('ნახაზები'),
+  frame: _t('ჩარჩო'),
+  locality: _t('დასახლება'),
+  base: _t('ფონი'),
+  baseOpacity: _t('ფონის სიმკვეთრე'),
+  xray: _t('რენტგენი'),
   qr: 'QR',
-  compass: 'კომპასი',
-  building: 'შენობა',
-  congregationName: 'კრების სახელი',
-  defaultMonths: 'ვადა (თვე)',
-  warnDays: 'გაფრთხილება (დღე)',
-  reminderOverdue: 'შეხსენების ტექსტი (ვადაგადაცილებული)',
-  reminderSoon: 'შეხსენების ტექსტი (ახლოვდება)',
-  cardCenter: 'ბარათის ცენტრი',
-  cardLocality: 'ბარათის დასახლება',
-  paperMarkAt: 'ქაღალდზე გადატანა',
-  roles: 'როლები',
-  roleOf: 'როლების მინიჭება',
+  compass: _t('კომპასი'),
+  building: _t('შენობა'),
+  congregationName: _t('კრების სახელი'),
+  defaultMonths: _t('ვადა (თვე)'),
+  warnDays: _t('გაფრთხილება (დღე)'),
+  reminderOverdue: _t('შეხსენების ტექსტი (ვადაგადაცილებული)'),
+  reminderSoon: _t('შეხსენების ტექსტი (ახლოვდება)'),
+  cardCenter: _t('ბარათის ცენტრი'),
+  cardLocality: _t('ბარათის დასახლება'),
+  paperMarkAt: _t('ქაღალდზე გადატანა'),
+  roles: _t('როლები'),
+  roleOf: _t('როლების მინიჭება'),
 };
 
 const isDay = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
@@ -97,16 +97,16 @@ function moveEvents() {
 
 function movesRange() {
   const mark = state.settings.paperMarkAt;
-  if (movesPeriod === 'since') return { since: mark, label: mark ? `ბოლო გადატანის (${fmtWhen(mark, true)}) შემდეგ` : 'ყველა' };
+  if (movesPeriod === 'since') return { since: mark, label: mark ? _t('ბოლო გადატანის ({date}) შემდეგ', { date: fmtWhen(mark, true) }) : _t('ყველა') };
   if (movesPeriod === 'sy') {
     const y = serviceYear(0);
-    return { from: y.from, to: y.to, label: `სამსახურებრივი წელი ${y.label}` };
+    return { from: y.from, to: y.to, label: _t('სამსახურებრივი წელი {y}', { y: y.label }) };
   }
   if (movesPeriod === 'prevsy') {
     const y = serviceYear(-1);
-    return { from: y.from, to: y.to, label: `სამსახურებრივი წელი ${y.label}` };
+    return { from: y.from, to: y.to, label: _t('სამსახურებრივი წელი {y}', { y: y.label }) };
   }
-  return { label: 'მთელი ისტორია' };
+  return { label: _t('მთელი ისტორია') };
 }
 
 const inRange = (ev, r) => (r.since ? ev.rec > r.since : (!r.from || ev.date >= r.from) && (!r.to || ev.date <= r.to));
@@ -118,7 +118,7 @@ const terrName = (a) => {
   const t = state.territories.find((x) => x.id === a.territoryId);
   return t ? t.name || '' : '';
 };
-const numSort = (x, y) => String(x).localeCompare(String(y), 'ka', { numeric: true });
+const numSort = (x, y) => String(x).localeCompare(String(y), I18N.LOCALE, { numeric: true });
 
 function renderMoves(box) {
   const mark = state.settings.paperMarkAt;
@@ -132,37 +132,37 @@ function renderMoves(box) {
 
   const controls = `
     <div class="toolbar journal-filters no-print">
-      <label>პერიოდი <select id="movesPeriod">
-        <option value="since" ${movesPeriod === 'since' ? 'selected' : ''}>${mark ? 'ბოლო გადატანის შემდეგ' : 'გადატანა ჯერ არ მონიშნულა'}</option>
-        <option value="sy" ${movesPeriod === 'sy' ? 'selected' : ''}>მიმდინარე სამსახურებრივი წელი (${serviceYear(0).label})</option>
-        <option value="prevsy" ${movesPeriod === 'prevsy' ? 'selected' : ''}>წინა სამსახურებრივი წელი (${serviceYear(-1).label})</option>
-        <option value="all" ${movesPeriod === 'all' ? 'selected' : ''}>მთელი ისტორია</option>
+      <label>${_t('პერიოდი')} <select id="movesPeriod">
+        <option value="since" ${movesPeriod === 'since' ? 'selected' : ''}>${mark ? _t('ბოლო გადატანის შემდეგ') : _t('გადატანა ჯერ არ მონიშნულა')}</option>
+        <option value="sy" ${movesPeriod === 'sy' ? 'selected' : ''}>${_t('მიმდინარე სამსახურებრივი წელი ({y})', { y: serviceYear(0).label })}</option>
+        <option value="prevsy" ${movesPeriod === 'prevsy' ? 'selected' : ''}>${_t('წინა სამსახურებრივი წელი ({y})', { y: serviceYear(-1).label })}</option>
+        <option value="all" ${movesPeriod === 'all' ? 'selected' : ''}>${_t('მთელი ისტორია')}</option>
       </select></label>
-      <span class="tool-group actions" role="group" aria-label="დალაგება">
-        <button class="btn sm" id="movesTime" aria-pressed="${movesLayout === 'time'}">${ico('list')}თარიღით</button>
-        <button class="btn sm" id="movesTerr" aria-pressed="${movesLayout === 'terr'}">${ico('shape')}უბნების მიხედვით</button>
+      <span class="tool-group actions" role="group" aria-label="${_t('დალაგება')}">
+        <button class="btn sm" id="movesTime" aria-pressed="${movesLayout === 'time'}">${ico('list')}${_t('თარიღით')}</button>
+        <button class="btn sm" id="movesTerr" aria-pressed="${movesLayout === 'terr'}">${ico('shape')}${_t('უბნების მიხედვით')}</button>
       </span>
     </div>
     <div class="journal-mark no-print">
       <p>${
         mark
-          ? `ქაღალდზე ბოლოს გადატანილად მოინიშნა <b>${esc(fmtWhen(mark, true))}</b>. მას შემდეგ ჩაწერილი: <b>${newCount}</b>`
-          : 'ქაღალდზე გადატანა ჯერ არ მონიშნულა — ყველა ჩანაწერი ახალია.'
+          ? _t('ქაღალდზე ბოლოს გადატანილად მოინიშნა <b>{date}</b>. მას შემდეგ ჩაწერილი: <b>{n}</b>', { date: esc(fmtWhen(mark, true)), n: newCount })
+          : _t('ქაღალდზე გადატანა ჯერ არ მონიშნულა — ყველა ჩანაწერი ახალია.')
       }</p>
-      ${isViewer() ? '' : `<button class="btn" id="paperMark" ${newCount ? '' : 'disabled'} title="ახლანდელი მომენტი დაიმახსოვრება — შემდეგ ჯერზე მხოლოდ ამის მერე ჩაწერილი ჩანს">${ico('check')}ქაღალდზე გადატანილია</button>`}
+      ${isViewer() ? '' : `<button class="btn" id="paperMark" ${newCount ? '' : 'disabled'} title="${_t('ახლანდელი მომენტი დაიმახსოვრება — შემდეგ ჯერზე მხოლოდ ამის მერე ჩაწერილი ჩანს')}">${ico('check')}${_t('ქაღალდზე გადატანილია')}</button>`}
     </div>`;
 
   let body;
-  if (!events.length) body = '<p class="empty">ამ პერიოდში გაცემა/დაბრუნება არ არის</p>';
+  if (!events.length) body = `<p class="empty">${_t('ამ პერიოდში გაცემა/დაბრუნება არ არის')}</p>`;
   else if (movesLayout === 'time') {
-    body = `<div class="table-wrap"><table class="table journal-table"><thead><tr><th>თარიღი</th><th>მოქმედება</th><th>უბანი</th><th>წევრი</th><th class="no-print">ჩაწერილია</th></tr></thead><tbody>${events
+    body = `<div class="table-wrap"><table class="table journal-table"><thead><tr><th>${_t('თარიღი')}</th><th>${_t('მოქმედება')}</th><th>${_t('უბანი')}</th><th>${_t('წევრი')}</th><th class="no-print">${_t('ჩაწერილია')}</th></tr></thead><tbody>${events
       .map(
         (e) => `<tr class="${isNew(e) && mark ? 'is-new' : ''}">
           <td class="nowrap">${fmtDate(e.date)}</td>
-          <td><span class="move-kind ${e.kind}">${e.kind === 'out' ? 'გაიცა' : 'დაბრუნდა'}</span></td>
+          <td><span class="move-kind ${e.kind}">${e.kind === 'out' ? _t('გაიცა') : _t('დაბრუნდა')}</span></td>
           <td class="nowrap">№${esc(terrNo(e.a))}${terrName(e.a) ? ` <span class="muted">${esc(terrName(e.a))}</span>` : ''}</td>
           <td>${esc(e.a.memberName)}</td>
-          <td class="no-print muted small nowrap">${e.rec ? esc(fmtWhen(e.rec, true)) : '—'}${isNew(e) && mark ? ' <span class="status-pill dueSoon">ახალი</span>' : ''}</td>
+          <td class="no-print muted small nowrap">${e.rec ? esc(fmtWhen(e.rec, true)) : '—'}${isNew(e) && mark ? ` <span class="status-pill dueSoon">${_t('ახალი')}</span>` : ''}</td>
         </tr>`
       )
       .join('')}</tbody></table></div>`;
@@ -184,12 +184,12 @@ function renderMoves(box) {
           .sort()
           .pop();
         return `<section class="journal-terr">
-          <h3>უბანი №${esc(terrNo(first))}${terrName(first) ? ` · ${esc(terrName(first))}` : ''}
-            <span class="muted small">ბოლოს დასრულდა: ${before ? fmtDate(before) : '—'}</span></h3>
-          <table class="table journal-table"><thead><tr><th>წევრი</th><th>გაიცა</th><th>დაბრუნდა</th></tr></thead><tbody>${list
+          <h3>${_t('უბანი №{n}', { n: esc(terrNo(first)) })}${terrName(first) ? ` · ${esc(terrName(first))}` : ''}
+            <span class="muted small">${_t('ბოლოს დასრულდა: {date}', { date: before ? fmtDate(before) : '—' })}</span></h3>
+          <table class="table journal-table"><thead><tr><th>${_t('წევრი')}</th><th>${_t('გაიცა')}</th><th>${_t('დაბრუნდა')}</th></tr></thead><tbody>${list
             .map(
               (a) => `<tr><td>${esc(a.memberName)}</td><td class="nowrap">${fmtDate(a.assignedAt)}</td><td class="nowrap">${
-                a.returnedAt ? fmtDate(a.returnedAt) : '<span class="muted">გაცემულია</span>'
+                a.returnedAt ? fmtDate(a.returnedAt) : `<span class="muted">${_t('გაცემულია')}</span>`
               }</td></tr>`
             )
             .join('')}</tbody></table>
@@ -199,7 +199,7 @@ function renderMoves(box) {
   }
 
   box.innerHTML = `${controls}
-    <h2 class="print-only">${esc(state.settings.congregationName || '')} — უბნების მოძრაობა · ${esc(r.label)}</h2>
+    <h2 class="print-only">${esc(state.settings.congregationName || '')} — ${_t('უბნების მოძრაობა')} · ${esc(r.label)}</h2>
     ${body}`;
 
   $('#movesPeriod', box).addEventListener('change', (e) => {
@@ -217,12 +217,12 @@ function renderMoves(box) {
   const btn = $('#paperMark', box);
   if (btn)
     btn.addEventListener('click', async () => {
-      const ok = await confirmDialog(`${newCount} ჩანაწერი ქაღალდზე გადატანილად მოინიშნება. შემდეგ ჯერზე „ბოლო გადატანის შემდეგ“ მხოლოდ ამის მერე ჩაწერილს აჩვენებს.`, {
-        okLabel: 'მონიშვნა',
+      const ok = await confirmDialog(_t('{n} ჩანაწერი ქაღალდზე გადატანილად მოინიშნება. შემდეგ ჯერზე „ბოლო გადატანის შემდეგ“ მხოლოდ ამის მერე ჩაწერილს აჩვენებს.', { n: newCount }), {
+        okLabel: _t('მონიშვნა'),
       });
       if (!ok) return;
       movesPeriod = 'since';
-      await act(() => api('PUT', '/api/settings', { paperMarkAt: new Date().toISOString() }), 'მოინიშნა: ქაღალდზე გადატანილია');
+      await act(() => api('PUT', '/api/settings', { paperMarkAt: new Date().toISOString() }), _t('მოინიშნა: ქაღალდზე გადატანილია'));
     });
 }
 
@@ -232,12 +232,12 @@ function changesText(changes) {
     .map((c) => {
       const f = FIELD_LABEL[c.field] || c.field;
       if (c.from === null || c.to === null) {
-        if (c.from === '' && c.to === null) return `${f}: დაემატა`;
-        if (c.from === null && c.to === '') return `${f}: მოიხსნა`;
-        return `${f}: შეიცვალა`;
+        if (c.from === '' && c.to === null) return `${f}: ${_t('დაემატა')}`;
+        if (c.from === null && c.to === '') return `${f}: ${_t('მოიხსნა')}`;
+        return `${f}: ${_t('შეიცვალა')}`;
       }
       if (c.from === '') return `${f}: ${fmtVal(c.to)}`;
-      if (c.to === '') return `${f}: ${fmtVal(c.from)} → (ცარიელი)`;
+      if (c.to === '') return `${f}: ${fmtVal(c.from)} → ${_t('(ცარიელი)')}`;
       return `${f}: ${fmtVal(c.from)} → ${fmtVal(c.to)}`;
     })
     .join('; ');
@@ -259,11 +259,11 @@ function filteredLog() {
 
 async function renderLog(box) {
   if (!journalLog) {
-    box.innerHTML = '<p class="empty">იტვირთება…</p>';
+    box.innerHTML = `<p class="empty">${_t('იტვირთება…')}</p>`;
     try {
       journalLog = (await api('GET', '/api/log')).entries || [];
     } catch (e) {
-      box.innerHTML = `<p class="empty">ჟურნალი ვერ ჩაიტვირთა: ${esc(e.message)}</p>`;
+      box.innerHTML = `<p class="empty">${_t('ჟურნალი ვერ ჩაიტვირთა: {msg}', { msg: esc(e.message) })}</p>`;
       return;
     }
     if (!box.isConnected) return;
@@ -272,23 +272,23 @@ async function renderLog(box) {
   const cols = [...new Set(journalLog.map((e) => e.collection).filter(Boolean))];
   box.innerHTML = `
     <div class="toolbar journal-filters no-print">
-      <label class="search"><span class="sr-only">ძებნა</span>${ico('search')}<input type="search" id="logQ" placeholder="ძებნა: უბანი, წევრი, ველი…" value="${esc(logFilter.q)}"></label>
-      <select id="logBy" aria-label="ვინ"><option value="">ყველა ადამიანი</option>${people
-        .map((p) => `<option value="${esc(p)}" ${logFilter.by === p ? 'selected' : ''}>${p ? esc(p) : 'ეს კომპიუტერი / უცნობი'}</option>`)
+      <label class="search"><span class="sr-only">${_t('ძებნა')}</span>${ico('search')}<input type="search" id="logQ" placeholder="${_t('ძებნა: უბანი, წევრი, ველი…')}" value="${esc(logFilter.q)}"></label>
+      <select id="logBy" aria-label="${_t('ვინ')}"><option value="">${_t('ყველა ადამიანი')}</option>${people
+        .map((p) => `<option value="${esc(p)}" ${logFilter.by === p ? 'selected' : ''}>${p ? esc(p) : _t('ეს კომპიუტერი / უცნობი')}</option>`)
         .join('')}</select>
-      <select id="logCol" aria-label="რა"><option value="">ყველაფერი</option>${cols
+      <select id="logCol" aria-label="${_t('რა')}"><option value="">${_t('ყველაფერი')}</option>${cols
         .map((c) => `<option value="${c}" ${logFilter.col === c ? 'selected' : ''}>${COLLECTION_LABEL[c] || c}</option>`)
         .join('')}</select>
-      <label class="nowrap">დან <input type="date" id="logFrom" value="${esc(logFilter.from)}"></label>
-      <label class="nowrap">მდე <input type="date" id="logTo" value="${esc(logFilter.to)}"></label>
+      <label class="nowrap">${_t('დან')} <input type="date" id="logFrom" value="${esc(logFilter.from)}"></label>
+      <label class="nowrap">${_t('მდე')} <input type="date" id="logTo" value="${esc(logFilter.to)}"></label>
     </div>
     <div id="logRows"></div>`;
   const rows = $('#logRows', box);
   const draw = () => {
     const list = filteredLog();
     rows.innerHTML = list.length
-      ? `<p class="muted small no-print">${list.length} ჩანაწერი${journalLog.length >= 5000 ? ' (ინახება ბოლო 5000)' : ''}</p>
-        <div class="table-wrap"><table class="table journal-table"><thead><tr><th>როდის</th><th>ვინ</th><th>ქმედება</th><th>რა</th><th>დეტალები</th></tr></thead><tbody>${list
+      ? `<p class="muted small no-print">${_t('{n} ჩანაწერი', { n: list.length })}${journalLog.length >= 5000 ? ` ${_t('(ინახება ბოლო 5000)')}` : ''}</p>
+        <div class="table-wrap"><table class="table journal-table"><thead><tr><th>${_t('როდის')}</th><th>${_t('ვინ')}</th><th>${_t('ქმედება')}</th><th>${_t('რა')}</th><th>${_t('დეტალები')}</th></tr></thead><tbody>${list
           .slice(0, logShown)
           .map(
             (e) => `<tr>
@@ -300,8 +300,8 @@ async function renderLog(box) {
             </tr>`
           )
           .join('')}</tbody></table></div>
-        ${list.length > logShown ? `<div class="btn-row no-print"><button class="btn" id="logMore">მეტის ჩვენება (${list.length - logShown})</button></div>` : ''}`
-      : '<p class="empty">ჩანაწერი არ მოიძებნა</p>';
+        ${list.length > logShown ? `<div class="btn-row no-print"><button class="btn" id="logMore">${_t('მეტის ჩვენება ({n})', { n: list.length - logShown })}</button></div>` : ''}`
+      : `<p class="empty">${_t('ჩანაწერი არ მოიძებნა')}</p>`;
     const more = $('#logMore', rows);
     if (more)
       more.addEventListener('click', () => {
@@ -330,15 +330,15 @@ function journalCsv() {
   let name;
   if (journalTab === 'moves') {
     const r = movesRange();
-    rows = [['თარიღი', 'მოქმედება', 'უბანი', 'დასახელება', 'წევრი']].concat(
+    rows = [[_t('თარიღი'), _t('მოქმედება'), _t('უბანი'), _t('დასახელება'), _t('წევრი')]].concat(
       moveEvents()
         .filter((e) => inRange(e, r))
         .sort((x, y) => (x.date + x.rec).localeCompare(y.date + y.rec))
-        .map((e) => [fmtDate(e.date), e.kind === 'out' ? 'გაიცა' : 'დაბრუნდა', terrNo(e.a), terrName(e.a), e.a.memberName])
+        .map((e) => [fmtDate(e.date), e.kind === 'out' ? _t('გაიცა') : _t('დაბრუნდა'), terrNo(e.a), terrName(e.a), e.a.memberName])
     );
     name = 'ubnebis-modzraoba';
   } else {
-    rows = [['როდის', 'ვინ', 'ქმედება', 'რა', 'დეტალები']].concat(
+    rows = [[_t('როდის'), _t('ვინ'), _t('ქმედება'), _t('რა'), _t('დეტალები')]].concat(
       filteredLog().map((e) => [fmtWhen(e.at, true), e.by || '', ACTION_LABEL[e.action] || e.action, e.label, changesText(e.changes)])
     );
     name = 'jurnali';
@@ -359,14 +359,14 @@ function renderJournal() {
   const root = $('#view-journal');
   root.innerHTML = `
     ${pageHead(
-      'ჟურნალი',
-      'უბნების მოძრაობა ქაღალდზე გადასატანად და სისტემის ყველა ქმედება',
-      `<button class="btn" id="journalCsv" title="ჩამოტვირთვა Excel-ისთვის (CSV)">${ico('download')}CSV</button>
-       <button class="btn" id="journalPrint">${ico('print')}ბეჭდვა</button>`
+      _t('ჟურნალი'),
+      _t('უბნების მოძრაობა ქაღალდზე გადასატანად და სისტემის ყველა ქმედება'),
+      `<button class="btn" id="journalCsv" title="${_t('ჩამოტვირთვა Excel-ისთვის (CSV)')}">${ico('download')}CSV</button>
+       <button class="btn" id="journalPrint">${ico('print')}${_t('ბეჭდვა')}</button>`
     )}
     <div class="subtabs no-print" id="journalTabs">
-      <button class="subtab ${journalTab === 'moves' ? 'active' : ''}" data-tab="moves">უბნების მოძრაობა</button>
-      <button class="subtab ${journalTab === 'log' ? 'active' : ''}" data-tab="log">ყველა ქმედება</button>
+      <button class="subtab ${journalTab === 'moves' ? 'active' : ''}" data-tab="moves">${_t('უბნების მოძრაობა')}</button>
+      <button class="subtab ${journalTab === 'log' ? 'active' : ''}" data-tab="log">${_t('ყველა ქმედება')}</button>
     </div>
     <div id="journalBody"></div>`;
   $$('#journalTabs .subtab', root).forEach((b) =>

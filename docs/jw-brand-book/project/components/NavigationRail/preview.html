@@ -1,0 +1,33 @@
+<!-- @dsCard group="გარსი" height=400 subtitle="72px ზოლი bg-navigation-ზე; არჩეული პუნქტი — brand-accent ინდიკატორი და კონტურული იკონა brand-accent-tint შევსებით" -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Georgian:wght@400;700&display=swap">
+<style>
+  html, body { margin: 0; background: var(--bg-content); color: var(--text-default); font-family: var(--font-ui); }
+  .stage { display: flex; height: 380px; }
+  .rail { width: 72px; flex: none; background: var(--bg-navigation); display: flex; flex-direction: column; }
+  .item { position: relative; height: 72px; display: flex; align-items: center; justify-content: center; color: var(--icon-default); cursor: pointer; }
+  .item:hover { background: var(--bg-list-selected); }
+  .item.selected { color: var(--icon-emphasized-purple); }
+  .item.selected::before { content: ""; position: absolute; left: 0; top: 15px; width: 9px; height: 42px; background: var(--brand-accent); }
+  .item svg { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+  .item.selected svg .fill { fill: var(--brand-accent-tint); }
+  .labels { padding: 0 24px; display: flex; flex-direction: column; }
+  .labels div { height: 72px; display: flex; align-items: center; gap: 12px; font-size: 16px; }
+  .labels span { color: var(--text-subdued); font-size: 12px; }
+  .labels .sel { font-weight: 700; }
+</style>
+<div class="stage">
+  <nav class="rail" aria-label="ნავიგაცია">
+    <div class="item" title="მთავარი"><svg viewBox="0 0 32 32"><path class="fill" d="M5 15 16 6l11 9v12H5z"/><path d="M13 27V18h6v9M21 8V5h3v6"/></svg></div>
+    <div class="item selected" title="ბიბლია"><svg viewBox="0 0 32 32"><path class="fill" d="M4 9c4-3 8-3 12 0 4-3 8-3 12 0v16c-4-3-8-3-12 0-4-3-8-3-12 0z"/><path d="M16 9v16"/></svg></div>
+    <div class="item" title="ბიბლიოთეკა"><svg viewBox="0 0 32 32"><rect x="5" y="10" width="16" height="12"/><path d="M9 6h16v12M12 13l5 3-5 3z"/><circle cx="21" cy="26" r="2.5"/><circle cx="28" cy="24" r="2.5"/><path d="M23.5 26V17l7-2v9"/></svg></div>
+    <div class="item" title="შეხვედრები"><svg viewBox="0 0 32 32"><circle cx="16" cy="8" r="4"/><path d="M9 20c1-5 13-5 14 0M6 22h20l-2 6H8z"/></svg></div>
+    <div class="item" title="პირადი შესწავლა"><svg viewBox="0 0 32 32"><path d="M9 6h14l6 8-13 14L3 14zM3 14h26M9 6l7 8 7-8M16 14l-4 14M16 14l4 14"/></svg></div>
+  </nav>
+  <div class="labels">
+    <div>მთავარი <span>icon-default</span></div>
+    <div class="sel">ბიბლია <span>icon-emphasized-purple · brand-accent-tint · ინდიკატორი 9×42</span></div>
+    <div>ბიბლიოთეკა <span>icon-default</span></div>
+    <div>შეხვედრები <span>icon-default</span></div>
+    <div>პირადი შესწავლა <span>icon-default</span></div>
+  </div>
+</div>

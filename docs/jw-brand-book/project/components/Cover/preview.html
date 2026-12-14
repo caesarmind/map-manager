@@ -1,0 +1,42 @@
+<!-- @dsCard height=288 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Georgian:wght@400;700&display=swap">
+<style>
+  html, body { margin: 0; background: var(--bg-content); color: var(--text-default); font-family: var(--font-ui); }
+  .cover { position: relative; width: 960px; height: 288px; overflow: hidden; }
+  svg { position: absolute; inset: 0; width: 960px; height: 288px; display: block; }
+  .purple { fill: var(--brand-purple); }
+  .purple-dark { fill: var(--brand-purple-dark); }
+  .tint { fill: var(--bg-menu-hover); }
+  .violet { fill: var(--palette-violet-200); }
+  .rail { fill: var(--bg-navigation); }
+  .tile { fill: var(--button-subdued); }
+  .tile-on { fill: var(--brand-accent); }
+  .name { position: absolute; left: 24px; bottom: 44px; margin: 0; font-size: 72px; line-height: 0.95; font-weight: 700; letter-spacing: -0.01em; color: var(--text-default); max-width: 440px; white-space: nowrap; }
+  .tag { position: absolute; left: 26px; bottom: 22px; margin: 0; font-size: 13px; color: var(--text-subdued); max-width: 440px; }
+</style>
+<div class="cover">
+  <!--
+    blocks: bg-navigation rail 72×288 (size-nav-rail) with a brand-accent 9×42 indicator; bg-menu-hover (violet-50 / violet-900) 24×288 relief strip; brand-purple slab 144×288 (space-6 ×6) and brand-purple-dark band 72×288 (space-6 ×3) bleeding off the top and right
+    arrangement: a strip of unequal vertical bands — rail | tint | tiles on the ground | purple | dark — the app shell read left to right (nav rail, content, accent, ink), blocks flush, edges square (radius-none)
+    pattern: "geometric, modular, dense UI → tiles cut by the radius tokens, some merged two-wide" — the Bible chapter grid is the one shape only JW Library has; 4×7 square tiles at a 36px pitch with the grid's 3px gap, two merged two-wide, three lit brand-accent
+    scales: tile 36 = space-1 ×9, gap 3 (chapter grid), rail 72 = size-nav-rail, bands 144/72 = space-6 ×6/×3, rx = radius-none
+  -->
+  <svg viewBox="0 0 960 288" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <rect class="rail" x="480" y="0" width="72" height="288" rx="0"/>
+    <rect class="tile-on" x="480" y="126" width="9" height="42" rx="0"/>
+    <rect class="tint" x="552" y="0" width="24" height="288" rx="0"/>
+    <rect class="purple" x="744" y="0" width="144" height="288" rx="0"/>
+    <rect class="purple-dark" x="888" y="0" width="72" height="288" rx="0"/>
+    <g class="tile">
+      <rect x="588" y="24" width="36" height="36" rx="0"/><rect x="627" y="24" width="36" height="36" rx="0"/><rect x="666" y="24" width="75" height="36" rx="0"/>
+      <rect x="588" y="63" width="36" height="36" rx="0"/><rect class="tile-on" x="627" y="63" width="36" height="36" rx="0"/><rect x="666" y="63" width="36" height="36" rx="0"/><rect x="705" y="63" width="36" height="36" rx="0"/>
+      <rect x="588" y="102" width="36" height="36" rx="0"/><rect x="627" y="102" width="36" height="36" rx="0"/><rect x="666" y="102" width="36" height="36" rx="0"/><rect x="705" y="102" width="36" height="36" rx="0"/>
+      <rect x="588" y="141" width="75" height="36" rx="0"/><rect x="666" y="141" width="36" height="36" rx="0"/><rect class="violet" x="705" y="141" width="36" height="36" rx="0"/>
+      <rect x="588" y="180" width="36" height="36" rx="0"/><rect x="627" y="180" width="36" height="36" rx="0"/><rect x="666" y="180" width="36" height="36" rx="0"/><rect x="705" y="180" width="36" height="36" rx="0"/>
+      <rect x="588" y="219" width="36" height="36" rx="0"/><rect x="627" y="219" width="36" height="36" rx="0"/><rect class="violet" x="666" y="219" width="36" height="36" rx="0"/><rect x="705" y="219" width="36" height="36" rx="0"/>
+      <rect x="588" y="258" width="36" height="30" rx="0"/><rect x="627" y="258" width="36" height="30" rx="0"/><rect x="666" y="258" width="36" height="30" rx="0"/><rect x="705" y="258" width="36" height="30" rx="0"/>
+    </g>
+  </svg>
+  <h1 class="name">JW Library</h1>
+  <p class="tag">ერთი იისფერი აქცენტი, მშვიდი ნაცრისფრები, კუთხოვანი ბადე.</p>
+</div>

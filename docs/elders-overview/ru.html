@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Программа учёта участков для старейшин</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;700&family=Noto+Sans+Georgian:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="hub.css">
+</head>
+<body>
+
+<div class="topnav"><span class="tile" aria-hidden="true"></span><span class="tt">Учёт участков</span><nav class="lang" aria-label="Язык"><a href="index.html" lang="ka">ქართული</a><a href="en.html" lang="en">English</a><a href="ru.html" aria-current="page" lang="ru">Русский</a></nav></div>
+
+<header class="band hero">
+  <div class="in grid">
+    <div>
+      <span class="tag">Для совета старейшин собрания</span>
+      <h1>Учёт участков — в телефоне, с одной общей копией</h1>
+      <p class="lead">Это тот же учёт, что мы ведём на бумаге: у кого какой участок, когда он его взял и когда вернул. Только теперь все, кому поручено это дело, видят одни и те же записи.</p>
+      <p>Бумажный учёт остаётся. Программа его дополняет и помогает избежать ошибок. Данные хранятся в папке собрания на Google Drive и в телефонах, а не на сервере сторонней компании.</p>
+    </div>
+    <figure>
+      <svg viewBox="0 0 720 470" role="img" aria-label="Три телефона связаны с одной общей папкой: отправляют и получают изменения; из папки печатается бумажный учёт.">
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ffffff"/></marker>
+          <marker id="aho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#84a6d1"/></marker>
+          <linearGradient id="fold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe685"/><stop offset="1" stop-color="#ffd430"/></linearGradient>
+          <linearGradient id="scr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8f8f7"/><stop offset="1" stop-color="#e7e6e4"/></linearGradient>
+        </defs>
+        <!-- საქაღალდე ცენტრში -->
+        <ellipse cx="360" cy="262" rx="120" ry="12" fill="#222020"/>
+        <path d="M250 150h70l14 16h136a10 10 0 0 1 10 10v74a10 10 0 0 1-10 10H250a10 10 0 0 1-10-10V160a10 10 0 0 1 10-10z" fill="url(#fold)"/>
+        <rect x="240" y="178" width="240" height="82" rx="10" fill="#ffdb52"/>
+        <rect x="262" y="190" width="86" height="56" rx="6" fill="#ffffff"/>
+        <rect x="372" y="190" width="86" height="56" rx="6" fill="#ffffff"/>
+        <g fill="#386195">
+          <rect x="274" y="202" width="62" height="5" rx="2"/><rect x="274" y="213" width="50" height="5" rx="2"/><rect x="274" y="224" width="58" height="5" rx="2"/>
+          <rect x="384" y="200" width="62" height="34" rx="3" fill="#84a6d1"/><circle cx="398" cy="210" r="5" fill="#ffe685"/>
+        </g>
+        <text x="360" y="296" fill="#ffffff" font-size="17" font-weight="800" text-anchor="middle">Папка собрания</text>
+        <text x="360" y="318" fill="#bab7b5" font-size="14" text-anchor="middle">Google Drive · аккаунт старейшины</text>
+        <text x="305" y="182" fill="#634f00" font-size="12" text-anchor="middle" font-weight="600">Данные</text>
+        <text x="415" y="182" fill="#634f00" font-size="12" text-anchor="middle" font-weight="600">Снимки</text>
+
+        <!-- ტელეფონები -->
+        <g id="ph">
+          <rect x="0" y="0" width="92" height="160" rx="16" fill="#222020"/>
+          <rect x="7" y="16" width="78" height="126" rx="6" fill="url(#scr)"/>
+          <rect x="34" y="6" width="24" height="4" rx="2" fill="#615d5c"/>
+          <rect x="15" y="28" width="62" height="10" rx="3" fill="#386195"/>
+          <rect x="15" y="46" width="62" height="18" rx="3" fill="#ffffff"/>
+          <rect x="15" y="70" width="62" height="18" rx="3" fill="#ffffff"/>
+          <rect x="15" y="94" width="62" height="18" rx="3" fill="#ffffff"/>
+          <rect x="49" y="120" width="28" height="14" rx="4" fill="#84a6d1"/>
+        </g>
+        <use href="#ph" x="40" y="20"/>
+        <use href="#ph" x="40" y="280"/>
+        <use href="#ph" x="588" y="20"/>
+        <text x="86" y="200" fill="#ffffff" font-size="18" font-weight="600" text-anchor="middle">Ответственный</text>
+        <text x="86" y="460" fill="#ffffff" font-size="16" font-weight="600" text-anchor="middle">Служ. надзиратель</text>
+        <text x="634" y="200" fill="#ffffff" font-size="18" font-weight="600" text-anchor="middle">Помощник</text>
+
+        <!-- ისრები -->
+        <path d="M140 92C190 96 220 120 246 148" stroke="#ffffff" stroke-width="3" fill="none" marker-end="url(#ah)"/>
+        <path d="M140 350C190 344 222 312 250 268" stroke="#ffffff" stroke-width="3" fill="none" marker-start="url(#ah)" marker-end="url(#ah)"/>
+        <path d="M584 92C534 96 504 120 476 148" stroke="#ffffff" stroke-width="3" fill="none" marker-start="url(#ah)"/>
+        <text x="186" y="84" fill="#ffffff" font-size="16" text-anchor="middle">Отправляет</text>
+        <text x="540" y="84" fill="#ffffff" font-size="16" text-anchor="middle">Получает</text>
+        <text x="214" y="372" fill="#ffffff" font-size="16" text-anchor="middle">В обе стороны</text>
+
+        <!-- ქაღალდი -->
+        <g transform="translate(560 300) rotate(4)">
+          <rect x="0" y="0" width="118" height="148" rx="4" fill="#fbfaf6"/>
+          <rect x="12" y="14" width="70" height="8" rx="2" fill="#386195"/>
+          <g stroke="#bab7b5" stroke-width="2"><line x1="12" y1="40" x2="106" y2="40"/><line x1="12" y1="58" x2="106" y2="58"/><line x1="12" y1="76" x2="106" y2="76"/><line x1="12" y1="94" x2="106" y2="94"/><line x1="12" y1="112" x2="106" y2="112"/><line x1="48" y1="32" x2="48" y2="128"/><line x1="78" y1="32" x2="78" y2="128"/></g>
+        </g>
+        <path d="M470 262C520 280 540 296 556 318" stroke="#84a6d1" stroke-width="3" stroke-dasharray="7 6" fill="none" marker-end="url(#aho)"/>
+        <text x="535" y="275" fill="#cedced" font-size="14" text-anchor="middle">Печать</text>
+        <text x="620" y="468" fill="#ffffff" font-size="18" font-weight="600" text-anchor="middle">Бумажный учёт</text>
+      </svg>
+      <figcaption>Кто что-то изменил, отправляет это в общую папку. Остальные получают изменения сами, когда открывают программу. При необходимости бумажный учёт можно распечатать.</figcaption>
+    </figure>
+  </div>
+</header>
+
+<nav class="scroll" aria-label="Разделы страницы">
+  <a href="#how">Как это работает</a><a href="#where">Где хранится</a><a href="#who">Кто что может</a><a href="#safe">Если что-то потерялось</a><a href="#approve">Перед утверждением</a><a href="#decide">Что решить</a>
+</nav>
+
+<section class="band" id="how">
+  <div class="in">
+    <h2>Каждый день — четыре простых шага</h2>
+    <p>Технических знаний не нужно. Кнопки на грузинском языке, а на телефоне программа открывается так же, как любой сайт.</p>
+    <div class="steps">
+      <div class="step"><b>1</b><h3>Выдать участок</h3><p>Ответственный за участки выбирает участок и возвещателя. Дата и срок записываются сами.</p></div>
+      <div class="step"><b>2</b><h3>Опубликовать</h3><p>Одна кнопка — и изменение уходит в общую папку. Без интернета тоже работает: отправится позже.</p></div>
+      <div class="step"><b>3</b><h3>Видят и другие</h3><p>Служебный надзиратель открывает программу и видит новую запись. Просроченные участки выделены красным.</p></div>
+      <div class="step"><b>4</b><h3>Перенести на бумагу</h3><p>В «Журнале» видно, что изменилось с последнего переноса. Именно это и переписывается в бумажный учёт.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="where">
+  <div class="in two">
+    <div>
+      <h2>Данные хранятся только в двух местах</h2>
+      <p><b>В телефоне.</b> У каждого своя копия, поэтому программа открывается и без интернета.</p>
+      <p><b>В папке собрания на Google Drive.</b> Папка находится в аккаунте одного из старейшин собрания. В ней два файла: сами записи и снимки участков.</p>
+      <p>Сайт, с которого открывается программа, содержит только саму программу. Имена, телефоны и участки туда не попадают. Рекламы и оплаты нет.</p>
+      <p><b>Что хранится:</b> имя возвещателя и (по желанию) его телефон, номер участка, его границы и снимок, даты выдачи и возврата. Больше ничего не нужно.</p>
+    </div>
+    <figure>
+      <svg viewBox="0 0 560 330" role="img" aria-label="Телефон и папка собрания обмениваются записями; сайт только отдаёт программу и данные не получает.">
+        <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+        <g fill="none" stroke="currentColor" stroke-width="2.5">
+          <rect x="30" y="40" width="120" height="200" rx="18"/>
+          <rect x="44" y="62" width="92" height="150" rx="6"/>
+          <path d="M378 70h56l12 14h86v116H378z"/>
+          <rect x="230" y="250" width="110" height="64" rx="8"/>
+        </g>
+        <g fill="currentColor">
+          <rect x="56" y="80" width="68" height="10" rx="3"/><rect x="56" y="100" width="56" height="8" rx="3" opacity=".5"/><rect x="56" y="116" width="62" height="8" rx="3" opacity=".5"/><rect x="56" y="132" width="50" height="8" rx="3" opacity=".5"/>
+          <rect x="396" y="104" width="48" height="60" rx="4" opacity=".25"/><rect x="460" y="104" width="48" height="60" rx="4" opacity=".25"/>
+          <text x="90" y="268" font-size="16" font-weight="600" text-anchor="middle">Телефон</text>
+          <text x="90" y="288" font-size="13" text-anchor="middle" opacity=".75">своя копия</text>
+          <text x="455" y="228" font-size="16" font-weight="600" text-anchor="middle">Папка собрания</text>
+          <text x="455" y="248" font-size="13" text-anchor="middle" opacity=".75">общая копия</text>
+          <text x="420" y="182" font-size="12" text-anchor="middle">Записи</text>
+          <text x="484" y="182" font-size="12" text-anchor="middle">Снимки</text>
+          <text x="285" y="278" font-size="18" font-weight="600" text-anchor="middle">Сайт</text>
+          <text x="285" y="298" font-size="11" text-anchor="middle" opacity=".75">только программа</text>
+        </g>
+        <path d="M160 110H366" stroke="#4171ae" stroke-width="4" fill="none" marker-start="url(#a2)" marker-end="url(#a2)" color="#4171ae"/>
+        <text x="263" y="98" fill="#4171ae" font-size="14" font-weight="600" text-anchor="middle">Обмен записями</text>
+        <path d="M232 262C190 250 166 236 150 214" stroke="currentColor" stroke-width="2" stroke-dasharray="6 5" fill="none" marker-end="url(#a2)"/>
+        <text x="168" y="262" fill="currentColor" font-size="12" text-anchor="middle" opacity=".8">программа</text>
+        <g stroke="currentColor" stroke-width="2.5" opacity=".7"><line x1="350" y1="270" x2="380" y2="240"/><line x1="350" y1="240" x2="380" y2="270"/></g>
+        <text x="420" y="292" fill="currentColor" font-size="12" text-anchor="middle" opacity=".8">данные сюда не идут</text>
+      </svg>
+      <figcaption>Записи передаются только между телефонами и папкой собрания. Сайт отдаёт программу и данных не получает.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="band" id="who">
+  <div class="in">
+    <h2>Каждый делает только то, что ему поручено</h2>
+    <p>Владелец папки (старейшина) приглашает братьев через Gmail и даёт каждому роль. Сменить роль или закрыть доступ можно одной кнопкой.</p>
+    <div class="wide">
+      <table>
+        <thead><tr><th>Роль</th><th>Видит</th><th>Выдаёт / принимает участки</th><th>Возвещатели и участки</th><th>Приглашает других</th></tr></thead>
+        <tbody>
+          <tr><td><b>Владелец</b><small>старейшина, владелец папки</small></td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+          <tr><td><b>Редактор</b><small>например, ответственный за участки</small></td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="n">—</td></tr>
+          <tr><td><b>Выдающий участки</b><small>только выдача и возврат</small></td><td class="y">✓</td><td class="y">✓</td><td class="n">—</td><td class="n">—</td></tr>
+          <tr><td><b>Наблюдатель</b><small>например, служебный надзиратель</small></td><td class="y">✓</td><td class="n">—</td><td class="n">—</td><td class="n">—</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="margin-top:14px;color:var(--soft);font-size:16px">Владелец может создать и новую роль, отметив нужные права.</p>
+  </div>
+</section>
+
+<section class="band alt" id="safe">
+  <div class="in">
+    <h2>Если телефон потерялся или случилась ошибка, ничего не пропадёт</h2>
+    <div class="safe">
+      <div><strong>Полная копия у всех</strong><p>Даже если один телефон потеряется, записи остаются в папке и на других телефонах.</p></div>
+      <div><strong>Старые версии</strong><p>Google Drive хранит прежние версии файла. Удалённое по ошибке можно восстановить.</p></div>
+      <div><strong>Журнал</strong><p>Видно, кто, когда и что изменил. Одновременные изменения не стирают друг друга.</p></div>
+      <div><strong>Бумага тоже остаётся</strong><p>Учёт можно распечатать в любое время: на бумаге или в файл.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="approve">
+  <div class="in">
+    <h2>В чём совету старейшин стоит убедиться перед утверждением</h2>
+    <p>Ниже — вопросы, которые вытекают из открытых указаний организации и из практики собраний. Последнее слово всегда за указаниями филиала.</p>
+    <ul class="check">
+      <li><strong>Указания организации на первом месте</strong><span>Программа вспомогательная, а не официальная. Указания филиала, письма и официальные бланки, в том числе бумажный учёт, остаются без изменений.</span></li>
+      <li><strong>Защита личных данных</strong><span>На данные собрания распространяется «Глобальная политика защиты данных» организации. Хранится только то, что нужно для дела: имя и телефон.</span></li>
+      <li class="warn"><strong>Не вносить лишнего</strong><span>В заметках не пишем личных сведений о людях и адресов «не посещать». Для этого остаётся обычный порядок собрания.</span></li>
+      <li><strong>Папка в аккаунте старейшины</strong><span>Общая папка не должна быть в личном аккаунте одного брата. Лучше, если она будет в аккаунте служебного надзирателя или координатора совета старейшин.</span></li>
+      <li><strong>Доступ только по необходимости</strong><span>Приглашайте только тех, кому поручено это дело. Если брат переходит в другое собрание или его обязанности меняются, доступ нужно закрыть.</span></li>
+      <li><strong>Защищённый телефон</strong><span>В телефоне хранится копия учёта, поэтому на телефоне должен быть код или отпечаток пальца.</span></li>
+      <li><strong>Бесплатно и независимо</strong><span>Нет ни оплаты, ни рекламы, ни сервера другой компании. Google Drive — обычный бесплатный аккаунт.</span></li>
+      <li><strong>Надзор со стороны старейшин</strong><span>Служебный надзиратель может в любое время посмотреть журнал и распечатанный учёт. К посещению районного надзирателя его тоже легко распечатать.</span></li>
+    </ul>
+    <div class="note"><p><b>Говорим открыто:</b> Google — отдельная компания, и папка хранится в её системе. Ограничения роли «Выдающий участки» действуют только внутри программы, а для Google это обычный редактор. Кнопки, чтобы передать папку другому старейшине, пока нет (она запланирована). Сейчас это делается вручную.</p></div>
+  </div>
+</section>
+
+<section class="band alt" id="decide">
+  <div class="in">
+    <h2>Три вопроса, которые нужно решить на встрече</h2>
+    <div class="q">
+      <div><h3>В чьём аккаунте будет папка?</h3><p>Лучше всего у старейшины, который надзирает за участками, например у служебного надзирателя.</p></div>
+      <div><h3>Кого пригласить и с какой ролью?</h3><p>Ответственный за участки — Редактор; помощник — Выдающий участки; другие старейшины — Наблюдатели.</p></div>
+      <div><h3>Когда переносить на бумагу?</h3><p>Например, в конце месяца. Программа покажет, что добавилось с последнего переноса.</p></div>
+    </div>
+  </div>
+</section>
+
+<footer class="band">
+  <div class="in">
+    <p><b>Подробная схема</b> (какие именно файлы хранятся и как они обновляются): <a href="ru-detailed.html">Программа учёта участков — подробная схема</a>.</p>
+    <p>Источники: <a href="https://www.jw.org/en/privacy-policy/global-data-protection-policy/">Глобальная политика защиты данных (jw.org)</a> · <a href="https://www.jw.org/en/privacy-policy/use-of-personal-data/use-personal-data-georgia/">Использование личных данных — Грузия (jw.org)</a> · <a href="https://www.jw.org/en/privacy-policy/">Политика конфиденциальности (jw.org)</a>.</p>
+    <p>Подробных правил учёта участков (сроки, форма записи) в открытом доступе в интернете нет. Их нужно сверить с действующими указаниями и при необходимости уточнить у районного надзирателя или в филиале.</p>
+  </div>
+</footer>
+
+</body>
+</html>

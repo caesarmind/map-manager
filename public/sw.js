@@ -4,6 +4,13 @@ const CACHE = `ubnebi-${VERSION}`;
 const SHELL = [
   './',
   'index.html',
+  'i18n.js',
+  'i18n/common.js',
+  'i18n/app.js',
+  'i18n/views.js',
+  'i18n/card.js',
+  'i18n/about.js',
+  'about.html',
   'tokens.css',
   'style.css',
   'icons.js',

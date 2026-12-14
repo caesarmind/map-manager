@@ -9,6 +9,11 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
+  // თარგმანი: ბრაუზერში გლობალური _t (i18n.js), Node-ში (ტესტები) — ქართული უცვლელად
+  const _t = (typeof self !== 'undefined' && self._t) || ((s, v) => (v ? s.replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m)) : s));
+  // სახელების დალაგება ინტერფეისის ენით
+  const LOC = (typeof self !== 'undefined' && self.I18N && self.I18N.LOCALE) || 'ka';
+
   const DAY = 86400000;
   const toMs = (d) => Date.parse(`${String(d).slice(0, 10)}T00:00:00Z`);
   const toDay = (ms) => new Date(ms).toISOString().slice(0, 10);
@@ -97,12 +102,12 @@
     { key: 'never', label: 'არასდროს', max: null },
   ];
   const DURATION_BINS = [
-    { label: '< 1 თვე', max: 30 },
-    { label: '1–2 თვე', max: 61 },
-    { label: '2–3 თვე', max: 91 },
-    { label: '3–4 თვე', max: 122 },
-    { label: '4–6 თვე', max: 183 },
-    { label: '6+ თვე', max: Infinity },
+    { label: '< 1 თვე', short: '< 1', max: 30 },
+    { label: '1–2 თვე', short: '1–2', max: 61 },
+    { label: '2–3 თვე', short: '2–3', max: 91 },
+    { label: '3–4 თვე', short: '3–4', max: 122 },
+    { label: '4–6 თვე', short: '4–6', max: 183 },
+    { label: '6+ თვე', short: '6+', max: Infinity },
   ];
   const MONTH_NAMES = ['იან', 'თებ', 'მარ', 'აპრ', 'მაი', 'ივნ', 'ივლ', 'აგვ', 'სექ', 'ოქტ', 'ნოე', 'დეკ'];
 
@@ -154,7 +159,7 @@
         dueAt: active ? active.dueAt : null,
       };
     });
-    const freshness = BUCKETS.map((b) => ({ ...b, count: territories.filter((t) => t.bucket === b.key).length }));
+    const freshness = BUCKETS.map((b) => ({ ...b, label: _t(b.label), count: territories.filter((t) => t.bucket === b.key).length }));
 
     // თვიური სერია: გაცემა / დაბრუნება
     const series = [];
@@ -164,7 +169,7 @@
       const key = d.toISOString().slice(0, 7);
       series.push({
         key,
-        label: `${MONTH_NAMES[d.getUTCMonth()]}${d.getUTCMonth() === 0 || i === seriesMonths - 1 ? ' ' + String(d.getUTCFullYear()).slice(2) : ''}`,
+        label: `${_t(MONTH_NAMES[d.getUTCMonth()])}${d.getUTCMonth() === 0 || i === seriesMonths - 1 ? ' ' + String(d.getUTCFullYear()).slice(2) : ''}`,
         assigned: data.assignments.filter((a) => (a.assignedAt || '').startsWith(key)).length,
         completed: data.assignments.filter((a) => (a.returnedAt || '').startsWith(key)).length,
         inCur: `${key}-31` > cur.from,
@@ -175,7 +180,8 @@
     const yearWin = { from: addMonths(today, -12), to: today };
     const durs = data.assignments.filter((a) => inWin(a.returnedAt, yearWin)).map((a) => days(a.assignedAt, a.returnedAt));
     const durationBins = DURATION_BINS.map((b, i) => ({
-      label: b.label,
+      label: _t(b.label),
+      short: b.short,
       overNorm: (i ? DURATION_BINS[i - 1].max : 0) >= normDays,
       count: durs.filter((d) => d >= (i ? DURATION_BINS[i - 1].max : 0) && d < b.max).length,
     }));
@@ -196,13 +202,13 @@
     }
     const people = [...memberRows.values()]
       .map((r) => ({ ...r, avgDays: avg(r.durations) }))
-      .sort((a, b) => b.completed - a.completed || a.name.localeCompare(b.name, 'ka'));
+      .sort((a, b) => b.completed - a.completed || a.name.localeCompare(b.name, LOC));
     const totalDone = people.reduce((s, p) => s + p.completed, 0);
     const top3 = people.slice(0, 3).reduce((s, p) => s + p.completed, 0);
     const idleMembers = data.members
       .filter((m) => m.active !== false && !data.assignments.some((a) => a.memberId === m.id && (a.assignedAt || '') > yearWin.from))
       .map((m) => m.name)
-      .sort((a, b) => a.localeCompare(b, 'ka'));
+      .sort((a, b) => a.localeCompare(b, LOC));
 
     // ჩანაწერების სისრულე
     const issues = data.notes.filter((n) => n.type === 'issue');

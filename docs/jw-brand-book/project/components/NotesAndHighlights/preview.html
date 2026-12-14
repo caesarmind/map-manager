@@ -1,0 +1,43 @@
+<!-- @dsCard group="კონტენტი" height=420 subtitle="ტექსტის ჰაილაითი 50%-ზე, ჩანაწერის შვიდი ფონი border-notes ჩარჩოთი, სანიშნეების ათი სლოტი" -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Georgian:wght@400;700&family=Noto+Serif+Georgian&display=swap">
+<style>
+  html, body { margin: 0; background: var(--bg-content); color: var(--text-default); font-family: var(--font-sans); }
+  .wrap { padding: 20px 24px; display: grid; gap: 18px; }
+  h4 { margin: 0 0 6px; font: 400 12px var(--font-ui); color: var(--text-subdued); }
+  p.verse { margin: 0; font-family: var(--font-serif); font-size: 16px; line-height: 1.5; max-width: 62ch; }
+  p.verse .n { font-family: var(--font-sans); font-size: 12px; font-weight: 700; color: var(--reader-verse-number); vertical-align: 2px; margin-right: 3px; }
+  mark { color: inherit; padding: 1px 0; }
+  .hl-yellow { background: var(--highlight-yellow); } .hl-green { background: var(--highlight-green); } .hl-blue { background: var(--highlight-blue); }
+  .hl-pink { background: var(--highlight-pink); } .hl-orange { background: var(--highlight-orange); } .hl-purple { background: var(--highlight-purple); }
+  .notes { display: flex; gap: 8px; flex-wrap: wrap; }
+  .note { width: 116px; min-height: 64px; padding: 8px 10px; border: 1px solid var(--border-notes); border-radius: var(--radius-none); font-size: 12px; line-height: 1.35; }
+  .note b { display: block; font-size: 11px; color: var(--text-subdued); font-weight: 400; margin-bottom: 2px; font-family: var(--font-ui); }
+  .marks { display: flex; gap: 6px; }
+  .bm { width: 36px; text-align: center; font: 400 11px var(--font-ui); color: var(--text-subdued); }
+  .bm i { display: block; width: 36px; height: 36px; margin-bottom: 3px; border-radius: var(--radius-none); }
+</style>
+<div class="wrap">
+  <section>
+    <h4>ჰაილაითი — highlight-* (content-scripture)</h4>
+    <p class="verse"><span class="n">16</span><mark class="hl-yellow">იმიტომ, რომ ღმერთმა ისე შეიყვარა ქვეყნიერება,</mark> რომ თავისი მხოლოდშობილი ძე გაიღო, <mark class="hl-green">რათა ყველა, ვინც მას რწმენას გამოუვლენს,</mark> <mark class="hl-blue">არ დაიღუპოს,</mark> არამედ <mark class="hl-pink">მარადიული სიცოცხლე</mark> ჰქონდეს. <mark class="hl-orange">ღმერთმა თავისი ძე</mark> ქვეყნიერების <mark class="hl-purple">გასასამართლებლად კი არ გამოგზავნა</mark>, არამედ მის გადასარჩენად.</p>
+  </section>
+  <section>
+    <h4>ჩანაწერები — note-*</h4>
+    <div class="notes">
+      <div class="note" style="background:var(--note-gray)"><b>note-gray</b>ნეიტრალური ჩანაწერი</div>
+      <div class="note" style="background:var(--note-yellow)"><b>note-yellow</b>იოანე 3:16 — შენიშვნა</div>
+      <div class="note" style="background:var(--note-green)"><b>note-green</b>შეხვედრისთვის</div>
+      <div class="note" style="background:var(--note-blue)"><b>note-blue</b>კითხვა</div>
+      <div class="note" style="background:var(--note-pink)"><b>note-pink</b>პირადი</div>
+      <div class="note" style="background:var(--note-orange)"><b>note-orange</b>მსახურება</div>
+      <div class="note" style="background:var(--note-purple)"><b>note-purple</b>კვლევა</div>
+    </div>
+  </section>
+  <section>
+    <h4>სანიშნეები — bookmark-1 … bookmark-10</h4>
+    <div class="marks">
+      <div class="bm"><i style="background:var(--bookmark-1)"></i>1</div><div class="bm"><i style="background:var(--bookmark-2)"></i>2</div><div class="bm"><i style="background:var(--bookmark-3)"></i>3</div><div class="bm"><i style="background:var(--bookmark-4)"></i>4</div><div class="bm"><i style="background:var(--bookmark-5)"></i>5</div>
+      <div class="bm"><i style="background:var(--bookmark-6)"></i>6</div><div class="bm"><i style="background:var(--bookmark-7)"></i>7</div><div class="bm"><i style="background:var(--bookmark-8)"></i>8</div><div class="bm"><i style="background:var(--bookmark-9)"></i>9</div><div class="bm"><i style="background:var(--bookmark-10)"></i>10</div>
+    </div>
+  </section>
+</div>
