@@ -3,13 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The Territory App for Elders</title>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;700&family=Noto+Sans+Georgian:wght@400;500;700&display=swap" rel="stylesheet">
+<title>Territory Manager for Elders</title>
+<link rel="stylesheet" href="../fonts.css">
 <link rel="stylesheet" href="hub.css">
+<script>/* თემა — იგივე, რაც პროგრამაში (localStorage "theme": auto | light | dark) */try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
 
-<div class="topnav"><span class="tile" aria-hidden="true"></span><span class="tt">Territory app</span><nav class="lang" aria-label="Language"><a href="index.html" lang="ka">ქართული</a><a href="en.html" aria-current="page" lang="en">English</a><a href="ru.html" lang="ru">Русский</a></nav></div>
+<div class="topnav"><a class="tile" href="../?lang=en" aria-label="Home page"><svg width="24" height="24" viewBox="12 10 26 28" aria-hidden="true"><path d="M12 14l7-3 10 3 7-3v22l-7 3-10-3-7 3z M19 11v22 M29 14v22" fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg></a><a class="tt" href="../?lang=en">Territory Manager</a><nav class="lang" aria-label="Language"><a href="index.html" lang="ka">ქართული</a><a href="en.html" aria-current="page" lang="en">English</a><a href="ru.html" lang="ru">Русский</a></nav><a class="open" href="../?lang=en"><span class="full">Open the app</span><span class="short">Open</span> →</a></div>
 
 <header class="band hero">
   <div class="in grid">
@@ -84,23 +85,37 @@
 </header>
 
 <nav class="scroll" aria-label="Parts of this page">
-  <a href="#how">How it works</a><a href="#where">Where it is kept</a><a href="#who">Who can do what</a><a href="#safe">If something is lost</a><a href="#approve">Before approval</a><a href="#decide">To decide</a>
+  <a href="#how">How it works</a><a href="#screens">Screens</a><a href="#where">Where it is kept</a><a href="#who">Who can do what</a><a href="#safe">If something is lost</a><a href="#approve">Before approval</a><a href="#decide">To decide</a>
 </nav>
 
 <section class="band" id="how">
   <div class="in">
     <h2>Day to day: four simple steps</h2>
-    <p>No technical knowledge is needed. The buttons are in plain language, and the app opens on the phone like any website.</p>
+    <p>No technical knowledge is needed. The app is in Georgian, Russian and English, and it opens on the phone like any website.</p>
     <div class="steps">
       <div class="step"><b>1</b><h3>Assign a territory</h3><p>The territory servant picks a territory and a publisher. The date and the due date are filled in by themselves.</p></div>
       <div class="step"><b>2</b><h3>Publish</h3><p>One button sends the change to the shared folder. It also works without internet. The change is sent later.</p></div>
       <div class="step"><b>3</b><h3>Others see it too</h3><p>The service overseer opens the app and sees the new entry. Overdue territories are shown in red.</p></div>
-      <div class="step"><b>4</b><h3>Copy to paper</h3><p>The Journal shows what has changed since the last copy. That is exactly what goes into the paper record.</p></div>
+      <div class="step"><b>4</b><h3>Copy to paper</h3><p>The Log shows what has changed since the last copy. That is exactly what goes into the paper record.</p></div>
     </div>
   </div>
 </section>
 
-<section class="band alt" id="where">
+<section class="band alt" id="screens">
+  <div class="in">
+    <h2>What it looks like on a phone</h2>
+    <p>The pictures show a demo congregation: the names and numbers are made up. Anyone can open the same demo without an account, and it leaves nothing on the phone.</p>
+    <div class="shots">
+      <figure class="shot"><img src="img/en-dashboard.jpg" width="390" height="780" loading="lazy" alt="Screen: Overview"><figcaption><b>Overview</b> How many territories are available, assigned or overdue; below, who needs a reminder.</figcaption></figure>
+      <figure class="shot"><img src="img/en-assign.jpg" width="390" height="780" loading="lazy" alt="Screen: Assigning a territory"><figcaption><b>Assigning a territory</b> Territory, publisher, date. The due date is filled in automatically.</figcaption></figure>
+      <figure class="shot"><img src="img/en-map.jpg" width="390" height="780" loading="lazy" alt="Screen: Map"><figcaption><b>Map</b> Territory borders in colour: green is available, blue assigned, red overdue.</figcaption></figure>
+      <figure class="shot"><img src="img/en-journal.jpg" width="390" height="780" loading="lazy" alt="Screen: Log"><figcaption><b>Log</b> Territory activity to copy onto the paper record or print.</figcaption></figure>
+    </div>
+    <p class="shots-cta"><a class="btn-cta" href="../?lang=en#demo">Open the demo →</a></p>
+  </div>
+</section>
+
+<section class="band" id="where">
   <div class="in two">
     <div>
       <h2>The information is kept in only two places</h2>
@@ -142,7 +157,7 @@
   </div>
 </section>
 
-<section class="band" id="who">
+<section class="band alt" id="who">
   <div class="in">
     <h2>Each one does only what he is assigned to do</h2>
     <p>The folder's owner (an elder) invites brothers by Gmail and gives each one a role. Changing a role or removing access takes one button.</p>
@@ -152,7 +167,7 @@
         <tbody>
           <tr><td><b>Owner</b><small>An elder, the folder's owner</small></td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
           <tr><td><b>Editor</b><small>For example, the territory servant</small></td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="n">—</td></tr>
-          <tr><td><b>Territory dispatcher</b><small>Only assigns and receives back</small></td><td class="y">✓</td><td class="y">✓</td><td class="n">—</td><td class="n">—</td></tr>
+          <tr><td><b>Territory assigner</b><small>Only assigns and receives back</small></td><td class="y">✓</td><td class="y">✓</td><td class="n">—</td><td class="n">—</td></tr>
           <tr><td><b>Viewer</b><small>For example, the service overseer</small></td><td class="y">✓</td><td class="n">—</td><td class="n">—</td><td class="n">—</td></tr>
         </tbody>
       </table>
@@ -161,19 +176,19 @@
   </div>
 </section>
 
-<section class="band alt" id="safe">
+<section class="band" id="safe">
   <div class="in">
     <h2>If a phone is lost or a mistake is made, nothing is lost</h2>
     <div class="safe">
       <div><strong>Everyone has a full copy</strong><p>If one phone is lost, the record is still in the folder and on the other phones.</p></div>
       <div><strong>Older versions</strong><p>Google Drive keeps earlier versions of the file. Something deleted by mistake can be restored.</p></div>
-      <div><strong>Journal</strong><p>It shows who changed what, and when. Changes made at the same time do not erase each other.</p></div>
+      <div><strong>Log</strong><p>It shows who changed what, and when. Changes made at the same time do not erase each other.</p></div>
       <div><strong>The paper stays too</strong><p>The record can be printed at any time, on paper or as a file.</p></div>
     </div>
   </div>
 </section>
 
-<section class="band" id="approve">
+<section class="band alt" id="approve">
   <div class="in">
     <h2>What the body of elders should be sure of before approving</h2>
     <p>Below are points drawn from the organization's public guidelines and from congregation practice. The final word always belongs to the branch office's direction.</p>
@@ -185,18 +200,18 @@
       <li><strong>Access only as needed</strong><span>Invite only those who have this assignment. When someone moves to another congregation or his assignment changes, remove his access.</span></li>
       <li><strong>A protected phone</strong><span>A copy of the record is kept on the phone, so the phone should have a passcode or fingerprint lock.</span></li>
       <li><strong>Free and independent</strong><span>No fees, no ads, and no other company's server. Google Drive is an ordinary free account.</span></li>
-      <li><strong>Oversight by the elders</strong><span>The service overseer can look at the Journal and the printed record at any time. It is also easy to print for the circuit overseer's visit.</span></li>
+      <li><strong>Oversight by the elders</strong><span>The service overseer can look at the Log and the printed record at any time. It is also easy to print for the circuit overseer's visit.</span></li>
     </ul>
-    <div class="note"><p><b>To be open about it:</b> Google is a separate company, and the folder is stored in its system. The limits on the "Territory dispatcher" role work inside the app. To Google, he is an ordinary editor. There is no button yet for handing the folder over to another elder (it is planned). For now, this is done by hand.</p></div>
+    <div class="note"><p><b>To be open about it:</b> Google is a separate company, and the folder is stored in its system. The limits on the "Territory assigner" role work inside the app. To Google, he is an ordinary editor. There is no button yet for handing the folder over to another elder (it is planned). For now, this is done by hand.</p></div>
   </div>
 </section>
 
-<section class="band alt" id="decide">
+<section class="band" id="decide">
   <div class="in">
     <h2>Three things to decide at the meeting</h2>
     <div class="q">
       <div><h3>Whose account should hold the folder?</h3><p>Best is the elder who oversees the territory work, for example the service overseer.</p></div>
-      <div><h3>Whom should we invite, and with what role?</h3><p>The territory servant as Editor, his assistant as Territory dispatcher, and the other elders as Viewers.</p></div>
+      <div><h3>Whom should we invite, and with what role?</h3><p>The territory servant as Editor, his assistant as Territory assigner, and the other elders as Viewers.</p></div>
       <div><h3>When should we copy to paper?</h3><p>For example, at the end of each month. The app shows what was added since the last copy.</p></div>
     </div>
   </div>
@@ -204,7 +219,7 @@
 
 <footer class="band">
   <div class="in">
-    <p><b>Detailed diagram</b> (exactly which files are kept and how they are updated): <a href="en-detailed.html">The Territory App: detailed diagram</a>.</p>
+    <p><b>Detailed diagram</b> (exactly which files are kept and how they are updated): <a href="en-detailed.html">Territory Manager: detailed diagram</a>.</p>
     <p>Sources: <a href="https://www.jw.org/en/privacy-policy/global-data-protection-policy/">Global Data Protection Policy (jw.org)</a> · <a href="https://www.jw.org/en/privacy-policy/use-of-personal-data/use-personal-data-georgia/">Use of Personal Data: Georgia (jw.org)</a> · <a href="https://www.jw.org/en/privacy-policy/">Privacy Policy (jw.org)</a>.</p>
     <p>The detailed rules for territory records (time limits, the form of the record) are not published on the internet. They should be checked in the current direction and, if needed, with the circuit overseer or the branch office.</p>
   </div>

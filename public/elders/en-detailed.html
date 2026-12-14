@@ -3,13 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The Territory App: Detailed Diagram</title>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;700&family=Noto+Sans+Georgian:wght@400;500;700&display=swap" rel="stylesheet">
+<title>Territory Manager: Detailed Diagram</title>
+<link rel="stylesheet" href="../fonts.css">
 <link rel="stylesheet" href="hub.css">
+<script>/* თემა — იგივე, რაც პროგრამაში (localStorage "theme": auto | light | dark) */try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
 
-<div class="topnav"><span class="tile" aria-hidden="true"></span><span class="tt">Territory app</span><nav class="lang" aria-label="Language"><a href="detailed.html" lang="ka">ქართული</a><a href="en-detailed.html" aria-current="page" lang="en">English</a><a href="ru-detailed.html" lang="ru">Русский</a></nav></div>
+<div class="topnav"><a class="tile" href="../?lang=en" aria-label="Home page"><svg width="24" height="24" viewBox="12 10 26 28" aria-hidden="true"><path d="M12 14l7-3 10 3 7-3v22l-7 3-10-3-7 3z M19 11v22 M29 14v22" fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg></a><a class="tt" href="../?lang=en">Territory Manager</a><nav class="lang" aria-label="Language"><a href="detailed.html" lang="ka">ქართული</a><a href="en-detailed.html" aria-current="page" lang="en">English</a><a href="ru-detailed.html" lang="ru">Русский</a></nav><a class="open" href="../?lang=en"><span class="full">Open the app</span><span class="short">Open</span> →</a></div>
 
 <header class="band">
   <div class="in">
@@ -38,7 +39,7 @@
         <text x="185" y="94" text-anchor="middle" font-size="14" class="s-soft">Each invited person has his own</text>
         <rect x="44" y="116" width="282" height="76" rx="10" class="s-box"/>
         <text x="60" y="144" font-size="16" font-weight="600" class="s-ink">Working copy</text>
-        <text x="60" y="168" font-size="14" class="s-soft">All records and the Journal</text>
+        <text x="60" y="168" font-size="14" class="s-soft">All records and the Log</text>
         <rect x="44" y="204" width="282" height="76" rx="10" class="s-box"/>
         <text x="60" y="232" font-size="16" font-weight="600" class="s-ink">Last shared copy</text>
         <text x="60" y="256" font-size="14" class="s-soft">What last came down from Drive</text>
@@ -177,7 +178,7 @@
         <rect x="786" y="104" width="290" height="92" rx="12" class="s-fold"/>
         <text x="931" y="138" text-anchor="middle" font-size="17" font-weight="800" class="s-foldk">Version 9</text>
         <text x="931" y="164" text-anchor="middle" font-size="14" class="s-foldk">№5 and №9, both</text>
-        <text x="931" y="184" text-anchor="middle" font-size="14" class="s-foldk">Both entries in the Journal</text>
+        <text x="931" y="184" text-anchor="middle" font-size="14" class="s-foldk">Both entries in the Log</text>
         <text x="536" y="260" text-anchor="middle" font-size="14" class="s-soft">If both changed the same field, the app shows it in a window so a person can check it.</text>
       </svg>
     </figure>
@@ -200,7 +201,7 @@
         </tbody>
       </table>
     </div>
-    <p style="margin-top:14px;color:var(--soft);font-size:15px">If you close the page with unpublished changes, the app warns you.</p>
+    <p style="margin-top:14px;color:var(--soft);font-size:15px">If you close the page with unpublished changes, the app warns you. A viewer cannot publish: if they change something on their phone, the next update shows the congregation’s record again.</p>
   </div>
 </section>
 
@@ -208,14 +209,14 @@
   <div class="in">
     <h2>If something was deleted by mistake</h2>
     <div class="cols">
-      <div><h3>One entry</h3><p>The Journal shows who changed it and when, and what the old value was. It can be put back by hand.</p></div>
+      <div><h3>One entry</h3><p>The Log shows who changed it and when, and what the old value was. It can be put back by hand.</p></div>
       <div><h3>The whole file</h3><p>In Drive: db.json → "Manage versions" → an older version. The app notices this and brings the restored copy to every phone.</p></div>
-      <div><h3>Backup file</h3><p>In settings, "Export" saves the data as a file (without images). It can be imported again when needed. Importing does not erase the Journal.</p></div>
+      <div><h3>Backup file</h3><p>In settings, "Export" saves the data as a file (without images). It can be imported again when needed. Only the owner can import it into the congregation’s data; it does not erase the Log or change roles.</p></div>
     </div>
     <div class="note"><p>The copy left on a phone also serves as a backup. If the Drive file is deleted, the Owner can publish again from his phone.</p></div>
   </div>
 </section>
 
-<footer class="band"><div class="in"><p>Simple version: <a href="en.html">"The Territory App for Elders"</a>. This page describes the current version of the app (December 2026).</p></div></footer>
+<footer class="band"><div class="in"><p>Simple version: <a href="en.html">"Territory Manager for Elders"</a>. This page describes the current version of the app (December 2026).</p></div></footer>
 </body>
 </html>

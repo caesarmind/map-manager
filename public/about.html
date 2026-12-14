@@ -100,6 +100,7 @@
         <a class="btn primary" href="./">პროგრამის გახსნა</a>
         <a class="btn" href="#privacy">კონფიდენციალურობის პოლიტიკა</a>
         <a class="btn" href="#source">წყარო კოდი</a>
+        <a class="btn" href="elders/" data-elders>პრეზენტაცია უხუცესებისთვის</a>
       </div>
     </div>
 
@@ -277,6 +278,7 @@
       a.textContent = m;
       a.href = 'mai' + 'lto:' + m;
     });
+    document.querySelectorAll('a[data-elders]').forEach(function (a) { a.href = 'elders/' + ({ ru: 'ru.html', en: 'en.html' }[I18N.lang] || ''); });
     document.getElementById('langPick').innerHTML = I18N.langSelect('langSel');
     I18N.bindLangSelect(document.getElementById('langSel'));
     (function () {

@@ -853,4 +853,13 @@ I18N.add({
   "დემოდან გასვლა": { ru: "Выйти из демо", en: "Leave the demo" },
   "სადემონსტრაციო ვერსიაში Google Drive გამორთულია. საკუთარი კრებისთვის გამოდით დემოდან და შედით Google-ით.": { ru: "В демоверсии Google Drive отключён. Для своего собрания выйдите из демо и войдите через Google.", en: "Google Drive is off in the demo. For your own congregation, leave the demo and sign in with Google." },
   "სადემონსტრაციო კრება": { ru: "Демо-собрание", en: "Demo congregation" },
+  "ცენტრი": { ru: "Центр", en: "Centre" },
+  "სადგურის მიდამოები": { ru: "Район вокзала", en: "Station area" },
+  "ბაზრის ქუჩა": { ru: "Рыночная улица", en: "Market Street" },
+  "სკოლის უბანი": { ru: "У школы", en: "School district" },
+  "პარკის მხარე": { ru: "У парка", en: "Park side" },
+  "ახალი კორპუსები": { ru: "Новостройки", en: "New blocks" },
+  "ზემო სოფელი": { ru: "Верхнее село", en: "Upper village" },
+  "ქვემო სოფელი": { ru: "Нижнее село", en: "Lower village" },
+  "მდინარის პირი": { ru: "Набережная", en: "Riverside" },
 });

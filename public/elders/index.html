@@ -3,13 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>უბნების პროგრამა უხუცესებისთვის</title>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;700&family=Noto+Sans+Georgian:wght@400;500;700&display=swap" rel="stylesheet">
+<title>უბნების მენეჯერი — უხუცესებისთვის</title>
+<link rel="stylesheet" href="../fonts.css">
 <link rel="stylesheet" href="hub.css">
+<script>/* თემა — იგივე, რაც პროგრამაში (localStorage "theme": auto | light | dark) */try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
 
-<div class="topnav"><span class="tile" aria-hidden="true"></span><span class="tt">უბნების პროგრამა</span><nav class="lang" aria-label="ენა"><a href="index.html" aria-current="page" lang="ka">ქართული</a><a href="en.html" lang="en">English</a><a href="ru.html" lang="ru">Русский</a></nav></div>
+<div class="topnav"><a class="tile" href="../?lang=ka" aria-label="მთავარი გვერდი"><svg width="24" height="24" viewBox="12 10 26 28" aria-hidden="true"><path d="M12 14l7-3 10 3 7-3v22l-7 3-10-3-7 3z M19 11v22 M29 14v22" fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg></a><a class="tt" href="../?lang=ka">უბნების მენეჯერი</a><nav class="lang" aria-label="ენა"><a href="index.html" aria-current="page" lang="ka">ქართული</a><a href="en.html" lang="en">English</a><a href="ru.html" lang="ru">Русский</a></nav><a class="open" href="../?lang=ka"><span class="full">პროგრამის გახსნა</span><span class="short">გახსნა</span> →</a></div>
 
 <header class="band hero">
   <div class="in grid">
@@ -84,13 +85,13 @@
 </header>
 
 <nav class="scroll" aria-label="გვერდის ნაწილები">
-  <a href="#how">როგორ მუშაობს</a><a href="#where">სად ინახება</a><a href="#who">ვის რა შეუძლია</a><a href="#safe">თუ რამე დაიკარგა</a><a href="#approve">დამტკიცებამდე</a><a href="#decide">გადასაწყვეტი</a>
+  <a href="#how">როგორ მუშაობს</a><a href="#screens">ეკრანები</a><a href="#where">სად ინახება</a><a href="#who">ვის რა შეუძლია</a><a href="#safe">თუ რამე დაიკარგა</a><a href="#approve">დამტკიცებამდე</a><a href="#decide">გადასაწყვეტი</a>
 </nav>
 
 <section class="band" id="how">
   <div class="in">
     <h2>ყოველდღიურად — ოთხი მარტივი ნაბიჯი</h2>
-    <p>ტექნიკური ცოდნა არ სჭირდება. ღილაკები ქართულადაა და ტელეფონზე ისევე იხსნება, როგორც ნებისმიერი ვებგვერდი.</p>
+    <p>ტექნიკური ცოდნა არ სჭირდება. პროგრამა ქართულ, რუსულ და ინგლისურ ენებზეა და ტელეფონზე ისევე იხსნება, როგორც ნებისმიერი ვებგვერდი.</p>
     <div class="steps">
       <div class="step"><b>1</b><h3>უბნის გაცემა</h3><p>უბნებზე პასუხისმგებელი ძმა ირჩევს უბანს და მაუწყებელს — თარიღი და ვადა თვითონ ჩაიწერება.</p></div>
       <div class="step"><b>2</b><h3>გამოქვეყნება</h3><p>ერთი ღილაკით ცვლილება საერთო საქაღალდეში იგზავნება. ინტერნეტის გარეშეც მუშაობს — გაიგზავნება მოგვიანებით.</p></div>
@@ -100,7 +101,21 @@
   </div>
 </section>
 
-<section class="band alt" id="where">
+<section class="band alt" id="screens">
+  <div class="in">
+    <h2>ასე გამოიყურება ტელეფონზე</h2>
+    <p>სურათებზე სადემონსტრაციო კრებაა: სახელები და ნომრები გამოგონილია. იგივე დემო ნებისმიერს შეუძლია გახსნას ანგარიშის გარეშე — ის ტელეფონში არაფერს ტოვებს.</p>
+    <div class="shots">
+      <figure class="shot"><img src="img/ka-dashboard.jpg" width="390" height="780" loading="lazy" alt="ეკრანი: დაფა"><figcaption><b>დაფა</b> რამდენი უბანია გასაცემი, გაცემული, ვადაგადაცილებული; ქვემოთ — ვის უნდა შევახსენოთ.</figcaption></figure>
+      <figure class="shot"><img src="img/ka-assign.jpg" width="390" height="780" loading="lazy" alt="ეკრანი: უბნის გაცემა"><figcaption><b>უბნის გაცემა</b> უბანი, მაუწყებელი, თარიღი — ვადა თვითონ ითვლება.</figcaption></figure>
+      <figure class="shot"><img src="img/ka-map.jpg" width="390" height="780" loading="lazy" alt="ეკრანი: რუკა"><figcaption><b>რუკა</b> უბნების საზღვრები ფერებით: მწვანე — თავისუფალი, ლურჯი — გაცემული, წითელი — ვადაგადაცილებული.</figcaption></figure>
+      <figure class="shot"><img src="img/ka-journal.jpg" width="390" height="780" loading="lazy" alt="ეკრანი: ჟურნალი"><figcaption><b>ჟურნალი</b> უბნების მოძრაობა ქაღალდზე გადასატანად და ბეჭდვისთვის.</figcaption></figure>
+    </div>
+    <p class="shots-cta"><a class="btn-cta" href="../?lang=ka#demo">სადემონსტრაციო ვერსიის გახსნა →</a></p>
+  </div>
+</section>
+
+<section class="band" id="where">
   <div class="in two">
     <div>
       <h2>ინფორმაცია მხოლოდ ორ ადგილასაა</h2>
@@ -142,7 +157,7 @@
   </div>
 </section>
 
-<section class="band" id="who">
+<section class="band alt" id="who">
   <div class="in">
     <h2>თითოეული მხოლოდ იმას აკეთებს, რაც ევალება</h2>
     <p>საქაღალდის პატრონი (უხუცესი) იწვევს ძმებს Gmail-ით და თითოეულს როლს აძლევს. როლის შეცვლა ან წვდომის მოხსნა ერთი ღილაკით ხდება.</p>
@@ -161,7 +176,7 @@
   </div>
 </section>
 
-<section class="band alt" id="safe">
+<section class="band" id="safe">
   <div class="in">
     <h2>თუ ტელეფონი დაიკარგა ან შეცდომა მოხდა — არაფერი იკარგება</h2>
     <div class="safe">
@@ -173,7 +188,7 @@
   </div>
 </section>
 
-<section class="band" id="approve">
+<section class="band alt" id="approve">
   <div class="in">
     <h2>რას უნდა დარწმუნდეს უხუცესთა საბჭო დამტკიცებამდე</h2>
     <p>ქვემოთ — საკითხები, რომლებიც ორგანიზაციის საჯარო მითითებებიდან და კრების პრაქტიკიდან გამომდინარეობს. ბოლო სიტყვა ყოველთვის ფილიალის მითითებას ეკუთვნის.</p>
@@ -191,7 +206,7 @@
   </div>
 </section>
 
-<section class="band alt" id="decide">
+<section class="band" id="decide">
   <div class="in">
     <h2>შეხვედრაზე გადასაწყვეტი სამი საკითხი</h2>
     <div class="q">
@@ -204,7 +219,7 @@
 
 <footer class="band">
   <div class="in">
-    <p><b>დეტალური სქემა</b> (ზუსტად რა ფაილები ინახება და როგორ ახლდება): <a href="detailed.html">უბნების პროგრამა — დეტალური სქემა</a>.</p>
+    <p><b>დეტალური სქემა</b> (ზუსტად რა ფაილები ინახება და როგორ ახლდება): <a href="detailed.html">უბნების მენეჯერი — დეტალური სქემა</a>.</p>
     <p>წყაროები: <a href="https://www.jw.org/en/privacy-policy/global-data-protection-policy/">მონაცემთა დაცვის გლობალური პოლიტიკა (jw.org)</a> · <a href="https://www.jw.org/en/privacy-policy/use-of-personal-data/use-personal-data-georgia/">პირადი მონაცემების გამოყენება — საქართველო (jw.org)</a> · <a href="https://www.jw.org/en/privacy-policy/">კონფიდენციალურობის პოლიტიკა (jw.org)</a>.</p>
     <p>უბნების ჩანაწერის დეტალური წესები (ვადები, ჩანაწერის ფორმა) საჯაროდ ინტერნეტში არ არის. ისინი უნდა გადამოწმდეს მოქმედ მითითებებში და, საჭიროებისას, რაიონის ზედამხედველთან ან ფილიალთან.</p>
   </div>

@@ -3,13 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Программа учёта участков для старейшин</title>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;700&family=Noto+Sans+Georgian:wght@400;500;700&display=swap" rel="stylesheet">
+<title>Менеджер участков — для старейшин</title>
+<link rel="stylesheet" href="../fonts.css">
 <link rel="stylesheet" href="hub.css">
+<script>/* თემა — იგივე, რაც პროგრამაში (localStorage "theme": auto | light | dark) */try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
 
-<div class="topnav"><span class="tile" aria-hidden="true"></span><span class="tt">Учёт участков</span><nav class="lang" aria-label="Язык"><a href="index.html" lang="ka">ქართული</a><a href="en.html" lang="en">English</a><a href="ru.html" aria-current="page" lang="ru">Русский</a></nav></div>
+<div class="topnav"><a class="tile" href="../?lang=ru" aria-label="Главная страница"><svg width="24" height="24" viewBox="12 10 26 28" aria-hidden="true"><path d="M12 14l7-3 10 3 7-3v22l-7 3-10-3-7 3z M19 11v22 M29 14v22" fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg></a><a class="tt" href="../?lang=ru">Менеджер участков</a><nav class="lang" aria-label="Язык"><a href="index.html" lang="ka">ქართული</a><a href="en.html" lang="en">English</a><a href="ru.html" aria-current="page" lang="ru">Русский</a></nav><a class="open" href="../?lang=ru"><span class="full">Открыть программу</span><span class="short">Открыть</span> →</a></div>
 
 <header class="band hero">
   <div class="in grid">
@@ -84,13 +85,13 @@
 </header>
 
 <nav class="scroll" aria-label="Разделы страницы">
-  <a href="#how">Как это работает</a><a href="#where">Где хранится</a><a href="#who">Кто что может</a><a href="#safe">Если что-то потерялось</a><a href="#approve">Перед утверждением</a><a href="#decide">Что решить</a>
+  <a href="#how">Как это работает</a><a href="#screens">Экраны</a><a href="#where">Где хранится</a><a href="#who">Кто что может</a><a href="#safe">Если что-то потерялось</a><a href="#approve">Перед утверждением</a><a href="#decide">Что решить</a>
 </nav>
 
 <section class="band" id="how">
   <div class="in">
     <h2>Каждый день — четыре простых шага</h2>
-    <p>Технических знаний не нужно. Кнопки на грузинском языке, а на телефоне программа открывается так же, как любой сайт.</p>
+    <p>Технических знаний не нужно. Программа на грузинском, русском и английском языках, а на телефоне открывается так же, как любой сайт.</p>
     <div class="steps">
       <div class="step"><b>1</b><h3>Выдать участок</h3><p>Ответственный за участки выбирает участок и возвещателя. Дата и срок записываются сами.</p></div>
       <div class="step"><b>2</b><h3>Опубликовать</h3><p>Одна кнопка — и изменение уходит в общую папку. Без интернета тоже работает: отправится позже.</p></div>
@@ -100,7 +101,21 @@
   </div>
 </section>
 
-<section class="band alt" id="where">
+<section class="band alt" id="screens">
+  <div class="in">
+    <h2>Как это выглядит на телефоне</h2>
+    <p>На снимках — демонстрационное собрание: имена и номера вымышлены. Ту же демоверсию любой может открыть без входа, и она ничего не оставляет в телефоне.</p>
+    <div class="shots">
+      <figure class="shot"><img src="img/ru-dashboard.jpg" width="390" height="780" loading="lazy" alt="Экран: Обзор"><figcaption><b>Обзор</b> Сколько участков свободно, выдано, просрочено; ниже — кому напомнить.</figcaption></figure>
+      <figure class="shot"><img src="img/ru-assign.jpg" width="390" height="780" loading="lazy" alt="Экран: Выдача участка"><figcaption><b>Выдача участка</b> Участок, возвещатель, дата — срок считается сам.</figcaption></figure>
+      <figure class="shot"><img src="img/ru-map.jpg" width="390" height="780" loading="lazy" alt="Экран: Карта"><figcaption><b>Карта</b> Границы участков цветом: зелёный — свободен, синий — выдан, красный — просрочен.</figcaption></figure>
+      <figure class="shot"><img src="img/ru-journal.jpg" width="390" height="780" loading="lazy" alt="Экран: Журнал"><figcaption><b>Журнал</b> Движение участков для переноса в бумажную запись и для печати.</figcaption></figure>
+    </div>
+    <p class="shots-cta"><a class="btn-cta" href="../?lang=ru#demo">Открыть демоверсию →</a></p>
+  </div>
+</section>
+
+<section class="band" id="where">
   <div class="in two">
     <div>
       <h2>Данные хранятся только в двух местах</h2>
@@ -142,7 +157,7 @@
   </div>
 </section>
 
-<section class="band" id="who">
+<section class="band alt" id="who">
   <div class="in">
     <h2>Каждый делает только то, что ему поручено</h2>
     <p>Владелец папки (старейшина) приглашает братьев через Gmail и даёт каждому роль. Сменить роль или закрыть доступ можно одной кнопкой.</p>
@@ -152,7 +167,7 @@
         <tbody>
           <tr><td><b>Владелец</b><small>старейшина, владелец папки</small></td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
           <tr><td><b>Редактор</b><small>например, ответственный за участки</small></td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="n">—</td></tr>
-          <tr><td><b>Выдающий участки</b><small>только выдача и возврат</small></td><td class="y">✓</td><td class="y">✓</td><td class="n">—</td><td class="n">—</td></tr>
+          <tr><td><b>Выдача участков</b><small>только выдача и возврат</small></td><td class="y">✓</td><td class="y">✓</td><td class="n">—</td><td class="n">—</td></tr>
           <tr><td><b>Наблюдатель</b><small>например, служебный надзиратель</small></td><td class="y">✓</td><td class="n">—</td><td class="n">—</td><td class="n">—</td></tr>
         </tbody>
       </table>
@@ -161,7 +176,7 @@
   </div>
 </section>
 
-<section class="band alt" id="safe">
+<section class="band" id="safe">
   <div class="in">
     <h2>Если телефон потерялся или случилась ошибка, ничего не пропадёт</h2>
     <div class="safe">
@@ -173,7 +188,7 @@
   </div>
 </section>
 
-<section class="band" id="approve">
+<section class="band alt" id="approve">
   <div class="in">
     <h2>В чём совету старейшин стоит убедиться перед утверждением</h2>
     <p>Ниже — вопросы, которые вытекают из открытых указаний организации и из практики собраний. Последнее слово всегда за указаниями филиала.</p>
@@ -187,16 +202,16 @@
       <li><strong>Бесплатно и независимо</strong><span>Нет ни оплаты, ни рекламы, ни сервера другой компании. Google Drive — обычный бесплатный аккаунт.</span></li>
       <li><strong>Надзор со стороны старейшин</strong><span>Служебный надзиратель может в любое время посмотреть журнал и распечатанный учёт. К посещению районного надзирателя его тоже легко распечатать.</span></li>
     </ul>
-    <div class="note"><p><b>Говорим открыто:</b> Google — отдельная компания, и папка хранится в её системе. Ограничения роли «Выдающий участки» действуют только внутри программы, а для Google это обычный редактор. Кнопки, чтобы передать папку другому старейшине, пока нет (она запланирована). Сейчас это делается вручную.</p></div>
+    <div class="note"><p><b>Говорим открыто:</b> Google — отдельная компания, и папка хранится в её системе. Ограничения роли «Выдача участков» действуют только внутри программы, а для Google это обычный редактор. Кнопки, чтобы передать папку другому старейшине, пока нет (она запланирована). Сейчас это делается вручную.</p></div>
   </div>
 </section>
 
-<section class="band alt" id="decide">
+<section class="band" id="decide">
   <div class="in">
     <h2>Три вопроса, которые нужно решить на встрече</h2>
     <div class="q">
       <div><h3>В чьём аккаунте будет папка?</h3><p>Лучше всего у старейшины, который надзирает за участками, например у служебного надзирателя.</p></div>
-      <div><h3>Кого пригласить и с какой ролью?</h3><p>Ответственный за участки — Редактор; помощник — Выдающий участки; другие старейшины — Наблюдатели.</p></div>
+      <div><h3>Кого пригласить и с какой ролью?</h3><p>Ответственный за участки — Редактор; помощник — Выдача участков; другие старейшины — Наблюдатели.</p></div>
       <div><h3>Когда переносить на бумагу?</h3><p>Например, в конце месяца. Программа покажет, что добавилось с последнего переноса.</p></div>
     </div>
   </div>
@@ -204,7 +219,7 @@
 
 <footer class="band">
   <div class="in">
-    <p><b>Подробная схема</b> (какие именно файлы хранятся и как они обновляются): <a href="ru-detailed.html">Программа учёта участков — подробная схема</a>.</p>
+    <p><b>Подробная схема</b> (какие именно файлы хранятся и как они обновляются): <a href="ru-detailed.html">Менеджер участков — подробная схема</a>.</p>
     <p>Источники: <a href="https://www.jw.org/en/privacy-policy/global-data-protection-policy/">Глобальная политика защиты данных (jw.org)</a> · <a href="https://www.jw.org/en/privacy-policy/use-of-personal-data/use-personal-data-georgia/">Использование личных данных — Грузия (jw.org)</a> · <a href="https://www.jw.org/en/privacy-policy/">Политика конфиденциальности (jw.org)</a>.</p>
     <p>Подробных правил учёта участков (сроки, форма записи) в открытом доступе в интернете нет. Их нужно сверить с действующими указаниями и при необходимости уточнить у районного надзирателя или в филиале.</p>
   </div>

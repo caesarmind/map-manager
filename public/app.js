@@ -721,6 +721,8 @@ function pendingInvite() {
   }
 }
 const clearInvite = () => localStorage.removeItem(JOIN_KEY);
+/** უხუცესების პრეზენტაცია ამ ენაზე (public/elders/). */
+const eldersHref = () => 'elders/' + ({ ru: 'ru.html', en: 'en.html' }[window.I18N ? I18N.lang : 'ka'] || '');
 function needsWelcome() {
   if (SERVER_MODE || !hasDrive()) return false;
   if (welcome.busy) return true;
@@ -747,6 +749,7 @@ function welcomeInfo() {
         <a class="btn" href="about.html#data">${ico('doc')}${_t('რა ინფორმაცია ინახება')}</a>
         <a class="btn" href="about.html#privacy">${ico('lock')}${_t('კონფიდენციალურობა')}</a>
         <a class="btn" href="about.html#faq">${ico('list')}${_t('ხშირი კითხვები')}</a>
+        <a class="btn" href="${eldersHref()}">${ico('users')}${_t('პრეზენტაცია უხუცესებისთვის')}</a>
       </nav>
     </section>`;
 }
@@ -4135,6 +4138,12 @@ document.addEventListener('keydown', (e) => {
 
 /* ---------- init ---------- */
 async function init() {
+  // პრეზენტაციიდან „დემოს გახსნა“: ?…#demo
+  if (location.hash === '#demo' && !SERVER_MODE && window.LocalStore) {
+    history.replaceState(null, '', location.pathname + location.search);
+    if (!LocalStore.demo) return LocalStore.enterDemo();
+  }
+  $$('a[data-elders]').forEach((a) => (a.href = eldersHref()));
   renderDemoBar();
   $$('.tab').forEach((b) => b.addEventListener('click', () => switchView(b.dataset.view)));
   $$('.tab-link').forEach((a) =>

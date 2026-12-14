@@ -35,7 +35,7 @@
     const center = data.settings.cardCenter;
 
     const members = PEOPLE.map((p) => domain.members.create(data, p, ctx));
-    const terr = AREAS.map((name, i) => domain.territories.create(data, { number: String(i + 1), name, geometry: square(center, i % 3, Math.floor(i / 3)) }, ctx));
+    const terr = AREAS.map((name, i) => domain.territories.create(data, { number: String(i + 1), name: t(name), geometry: square(center, i % 3, Math.floor(i / 3)) }, ctx));
 
     const give = (ti, mi, assignedAt, dueAt) => domain.assignments.create(data, { territoryId: terr[ti].id, memberId: members[mi].id, assignedAt, dueAt }, ctx);
     const back = (a, returnedAt) => domain.assignments.returnTerritory(data, a.id, { returnedAt }, ctx);
