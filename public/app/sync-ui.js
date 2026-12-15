@@ -49,7 +49,63 @@ function renderSync() {
   });
   $('#syncPull', el).addEventListener('click', () => runSync('pull'));
   $('#syncPush', el).addEventListener('click', () => runSync('push'));
-  renderSyncBanner(dirty && !working);
+  // ავტომატური გამოქვეყნების მოლოდინში ბანერი არ ჩანს — რამდენიმე წამში თავად გამოქვეყნდება
+  renderSyncBanner(dirty && !working && !autoTimer);
+}
+
+/* ---------------- ავტომატური გამოქვეყნება ----------------
+   ცვლილებიდან რამდენიმე წამში (თუ კიდევ რამეს ცვლის, ტაიმერი თავიდან იწყება) — Drive-ზე თავისით,
+   რომ „გამოქვეყნება დამავიწყდა“ აღარ მოხდეს (მაგ. iPhone-ის Safari კვირის უმოქმედობის შემდეგ საიტის
+   მონაცემებს შლის). Google-ის სესიის გარეშე ვერ ხერხდება — მაშინ ბანერი შესვლას სთხოვს. */
+let autoTimer = null;
+let autoFails = 0;
+let expiredWarned = false;
+const autoDelay = () => (window.__autoPushOff ? null : window.__autoPushMs || 4000);
+function canAutoPush() {
+  return hasSync() && !isViewer() && !!LocalStore.meta.dirty && Drive.signedIn() && navigator.onLine !== false;
+}
+function scheduleAutoPush(delay) {
+  if (SERVER_MODE || !window.LocalStore || !window.Drive) return;
+  clearTimeout(autoTimer);
+  autoTimer = null;
+  const ms = autoDelay();
+  if (ms && canAutoPush()) {
+    autoTimer = setTimeout(runAutoPush, delay || ms);
+  } else if (ms && hasDrive() && Drive.state.folder && !Drive.signedIn() && LocalStore.meta.dirty && !isViewer() && !expiredWarned) {
+    // სესიის ვადა გავიდა: ცვლილება მხოლოდ აქ ინახება — ერთხელ ვეუბნებით, რომ შესვლაა საჭირო
+    expiredWarned = true;
+    toast(_t('ცვლილება შენახულია ამ მოწყობილობაზე. გამოსაქვეყნებლად ზემოთ დააჭირეთ „შესვლა და გამოქვეყნება“.'), 'info');
+  }
+  renderSync();
+}
+async function runAutoPush() {
+  autoTimer = null;
+  if (!canAutoPush()) return renderSync();
+  if (Sync.state.busy) {
+    autoTimer = setTimeout(runAutoPush, 1500);
+    return;
+  }
+  const r = await runSync('push', { auto: true });
+  if (r && (r.status === 'pushed' || r.status === 'nothing')) autoFails = 0;
+  else if (canAutoPush()) {
+    // ქსელი/Drive დროებით ვერ პასუხობს — ცოტა ხანში თავიდან (მაქს. 5 წუთში ერთხელ)
+    autoFails++;
+    scheduleAutoPush(Math.min(300000, 15000 * 2 ** Math.min(autoFails - 1, 5)));
+  }
+}
+/** გვერდი იმალება/იხურება, ან ინტერნეტი დაბრუნდა — მოლოდინში მყოფი გამოქვეყნება ახლავე. */
+function flushAutoPush() {
+  if (!autoTimer && !(window.LocalStore && LocalStore.meta.dirty)) return;
+  if (!canAutoPush()) return;
+  clearTimeout(autoTimer);
+  autoTimer = null;
+  runAutoPush();
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden' && autoDelay()) flushAutoPush();
+  });
+  window.addEventListener('online', () => autoDelay() && scheduleAutoPush(1000));
 }
 
 /** გამოუქვეყნებელი ცვლილებების რაოდენობა — refresh()-ზე ითვლება, ზოლსა და ბანერში ჩანს. */
@@ -89,7 +145,10 @@ function renderLoginBanner(show) {
     lastSync: [meta.lastPullAt, meta.lastPushAt].filter(Boolean).sort().pop(),
     dirty: !!(meta.dirty && !isViewer()),
   });
-  $('#bannerLogin', el).addEventListener('click', () => driveSignInAndSync(''));
+  $('#bannerLogin', el).addEventListener('click', () => {
+    expiredWarned = false;
+    driveSignInAndSync('');
+  });
 }
 
 /**
@@ -121,12 +180,14 @@ function askReplaceLocal(counts, name) {
 
 /** pull/push + შედეგის ჩვენება. opts.replace — სხვა კრების მონაცემების ჩანაცვლება (თანხმობის შემდეგ). */
 async function runSync(kind, opts) {
+  const auto = !!(opts && opts.auto);
   let r;
   try {
     if (hasDrive() && Drive.state.folder && !Drive.signedIn()) await Drive.ensureToken();
     r = await (kind === 'pull' ? Sync.pull(opts) : Sync.push());
   } catch (e) {
-    toast(_t('სინქრონიზაცია ვერ მოხერხდა: {error}', { error: e.message }), 'error');
+    // ავტომატურ გამოქვეყნებაზე ხმაურს არ ვქმნით: შეცდომა ზოლში ჩანს და თავიდან ვცდით
+    if (!auto) toast(_t('სინქრონიზაცია ვერ მოხერხდა: {error}', { error: e.message }), 'error');
     renderSync();
     return null;
   }
@@ -148,7 +209,9 @@ async function runSync(kind, opts) {
     empty: _t('საერთო მონაცემები ჯერ არ არის — „გამოქვეყნება“ შექმნის'),
     current: _t('უკვე უახლესი ვერსია გაქვთ'),
     updated: _t('მონაცემები განახლდა'),
-    merged: _t('სხვების ცვლილებები შეერწყა თქვენსას — გამოაქვეყნეთ, რომ სხვებმაც ნახონ'),
+    merged: canAutoPush() && autoDelay()
+      ? _t('სხვების ცვლილებები შეერწყა თქვენსას — ქვეყნდება…')
+      : _t('სხვების ცვლილებები შეერწყა თქვენსას — გამოაქვეყნეთ, რომ სხვებმაც ნახონ'),
     pushed: _t('ცვლილებები გამოქვეყნდა'),
     nothing: _t('გამოსაქვეყნებელი ცვლილება არ არის'),
   };
@@ -158,9 +221,11 @@ async function runSync(kind, opts) {
     toast(_t('თქვენ მხოლოდ ნახვის უფლება გაქვთ — ამ მოწყობილობის გამოუქვეყნებელი ცვლილებები გაუქმდა და ჩანს კრების მონაცემები'), 'info');
   } else if (r.status === 'empty' && hasDrive() && Drive.state.folder && Drive.state.folder.role !== 'owner') {
     toast(_t('კრების ფაილები ჯერ არ არის არჩეული — პარამეტრებში დააჭირეთ „ფაილების არჩევა“'), 'error');
-  } else if (messages[r.status]) toast(messages[r.status]);
+  } else if (messages[r.status] && !(auto && (r.status === 'pushed' || r.status === 'nothing'))) toast(messages[r.status]);
   if (r.report && r.report.notable) showSyncReport(r.report);
   if (window.Registry) Registry.ping(); // კრებების აღრიცხვა ადმინისტრატორისთვის — დღეში ერთხელ, ფონურად
+  // ჩამოტვირთვის შემდეგ (მაგ. შესვლა ვადის გასვლის მერე) გამოუქვეყნებელი ცვლილებები თავისით მიდის
+  if (kind === 'pull') scheduleAutoPush(1000);
   return r;
 }
 

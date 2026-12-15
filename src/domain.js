@@ -37,6 +37,8 @@
     // როლები (რედაქტორებისთვის): მფლობელის შექმნილი [{ id, name, caps }] და ვის რომელი: { email: roleId }
     roles: [],
     roleOf: {},
+    // მკაცრი რეჟიმი: რედაქტორი, რომელსაც როლი არ აქვს მინიჭებული, ვერაფერს ცვლის (თორემ — სრული რედაქტორია)
+    strictRoles: false,
   };
 
   /* ---------------- როლები ----------------
@@ -74,11 +76,12 @@
     }
     return null;
   }
-  /** რედაქტორის უფლებები: მინიჭებული როლის, თორემ — ყველაფერი. */
+  /** რედაქტორის უფლებები: მინიჭებული როლის; როლის გარეშე — ყველაფერი, მკაცრ რეჟიმში კი არაფერი. */
   function capsOf(s, email) {
     const id = roleIdOf(s, email);
     const role = id && allRoles(s).find((r) => r.id === id);
-    return role ? role.caps.filter((c) => CAPS[c]) : ALL_CAPS;
+    if (role) return role.caps.filter((c) => CAPS[c]);
+    return s && s.strictRoles ? [] : ALL_CAPS;
   }
   function cleanRoles(list) {
     if (!Array.isArray(list)) fail(400, _t('არასწორი როლები'));
@@ -896,6 +899,7 @@
       if (b.cardCenter !== undefined) s.cardCenter = latLng(b.cardCenter, _t('ცენტრი')) || DEFAULT_SETTINGS.cardCenter;
       if (b.cardLocality !== undefined) s.cardLocality = str(b.cardLocality).slice(0, 60);
       if (b.roles !== undefined) s.roles = cleanRoles(b.roles);
+      if (b.strictRoles !== undefined) s.strictRoles = bool(b.strictRoles, false);
       if (b.roleOf !== undefined) {
         if (!isObj(b.roleOf)) fail(400, _t('არასწორი როლების მინიჭება'));
         const ids = new Set(allRoles(s).map((r) => r.id));
@@ -906,10 +910,14 @@
         }
         s.roleOf = out;
       }
-      // წაშლილ როლზე მიბმული ადამიანი — ნაგულისხმევ როლზე
+      // წაშლილ როლზე მიბმული ადამიანი — „რედაქტორი“ (მკაცრ რეჟიმში ცალსახად, რომ წვდომა არ დაკარგოს)
       if (b.roles !== undefined && s.roleOf) {
         const ids = new Set(allRoles(s).map((r) => r.id));
-        s.roleOf = Object.fromEntries(Object.entries(s.roleOf).filter(([, id]) => ids.has(id)));
+        s.roleOf = Object.fromEntries(
+          Object.entries(s.roleOf)
+            .map(([e, id]) => [e, ids.has(id) ? id : s.strictRoles ? 'editor' : null])
+            .filter(([, id]) => id)
+        );
       }
       // „ქაღალდზე გადატანილია“ — ამ მომენტამდე უბნების მოძრაობა ქაღალდის ჩანაწერში უკვე გადატანილია
       if (b.paperMarkAt !== undefined) {

@@ -28,6 +28,17 @@ Views.welcome = (m) => {
       <p class="welcome__note">${_t('კრების მონაცემები მფლობელის Google Drive-ზე ინახება. შედით იმ ანგარიშით, რომლითაც კრება შექმენით ან მოწვევა მიიღეთ.')}</p>
       <p class="welcome__alt"><button class="link-btn" id="wcLocal">${_t('სადემონსტრაციო ვერსიის ნახვა')}</button> — ${_t('გამოგონილი მონაცემებით, ანგარიშის გარეშე; ამ მოწყობილობაზე არაფერი რჩება')}</p>
       ${Views.welcomeInfo(m.eldersHref)}`;
+  } else if (m.step === 'noaccess') {
+    const n = m.noAccess && m.noAccess.name;
+    body = `${brand}
+      <section class="welcome__card welcome__invite">
+        <h2>${ico('alert')}${n ? _t('კრება „{name}“ ამ ანგარიშით ვერ გაიხსნა', { name: esc(n) }) : _t('კრება ამ ანგარიშით ვერ გაიხსნა')}</h2>
+        <p>${_t('შესული ხართ როგორც {email}. კრების საქაღალდე ამ ანგარიშს არ უჩანს ან ფანჯარაში არ აირჩიეთ.', { email: `<b>${esc(m.email || '')}</b>` })}</p>
+        <p>${_t('ყველაზე ხშირი მიზეზი: მოწვევა სხვა Gmail-ზე მოგივიდათ. იპოვეთ Google Drive-ის წერილი მოწვევით და შედით იმ მისამართით, რომელზეც ის მოვიდა. თუ ასეთი წერილი არ გაქვთ, სთხოვეთ კრების მფლობელს, თქვენი მისამართი შეამოწმოს.')}</p>
+        <button class="btn btn-google lg" id="wcOtherAccount">${googleG()}${_t('სხვა ანგარიშით შესვლა')}</button>
+        <button class="btn" id="wcRetry">${_t('თავიდან ცდა')}</button>
+        ${m.invite ? `<button class="link-btn" id="wcIgnore">${_t('ეს მოწვევა არ მინდა')}</button>` : ''}
+      </section>`;
   } else if (m.step === 'invite') {
     const inv = m.invite;
     body = `${brand}
@@ -51,13 +62,15 @@ Views.welcome = (m) => {
           )
           .join('')}</ul>
         <h2 class="welcome__h2">${_t('ან')}</h2>`
-      : `<p class="welcome__lead">${_t('ამ ანგარიშით კრება ჯერ არ მოიძებნა. რას აპირებთ?')}</p>`;
+      : `<p class="welcome__lead">${_t('ამ ანგარიშით ({email}) კრება ჯერ არ მოიძებნა. რას აპირებთ?', { email: `<b>${esc(m.email || '')}</b>` })}</p>
+        <p class="welcome__note">${_t('თუ თქვენი კრება პროგრამას უკვე იყენებს, ახალს ნუ შექმნით: შესაძლოა სხვა Gmail-ით უნდა შეხვიდეთ (ქვემოთ „სხვა ანგარიში“), ან სთხოვეთ მფლობელს მოწვევა.')}</p>`;
     body = `${brand}${list}
       <div class="welcome__cards">
         <section class="welcome__card">
           <h2>${ico('mail')}${_t('მოწვევა მივიღე')}</h2>
           <p>${_t('კრების მფლობელმა Google Drive-ით გაგიზიარათ საქაღალდე „უბნები — …“. აირჩიეთ ის და პროგრამა კრების მონაცემებს ჩამოიტანს.')}</p>
           <button class="btn primary" id="wcJoin">${ico('folder')}${_t('საქაღალდის არჩევა')}</button>
+          <p class="small muted">${_t('საქაღალდე არ ჩანს? მოწვევა შესაძლოა სხვა Gmail-ზე მოგივიდათ.')}</p>
         </section>
         <section class="welcome__card">
           <h2>${ico('plus')}${_t('ახალი კრების შექმნა')}</h2>

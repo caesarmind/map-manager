@@ -875,4 +875,77 @@ I18N.add({
   "ქვემო სოფელი": { ru: "Нижнее село", en: "Lower village" },
   "მდინარის პირი": { ru: "Набережная", en: "Riverside" },
   'აწყობა: {build}': { ru: 'Сборка: {build}', en: 'Build: {build}' },
+  'მკაცრი რეჟიმი': { ru: 'Строгий режим', en: 'Strict mode' },
+  'ჩართვისას რედაქტორი, რომელსაც როლი არ აქვს მინიჭებული (მაგ. სხვა მისამართით შევიდა), ვერაფერს შეცვლის, სანამ წევრების სიაში როლს არ მიანიჭებთ. გამორთვისას ასეთი ადამიანი სრული რედაქტორია.': {
+    ru: 'Когда включён, редактор без назначенной роли (например, вошёл с другого адреса) ничего не сможет изменить, пока вы не назначите ему роль в списке участников. Когда выключен, такой человек — полный редактор.',
+    en: 'When on, an editor with no assigned role (for example, one who signed in with a different address) cannot change anything until you assign a role in the members list. When off, such a person is a full editor.',
+  },
+  'როლი არ აქვს მინიჭებული — ვერაფერს შეცვლის. აირჩიეთ როლი.': {
+    ru: 'Роль не назначена — ничего не сможет изменить. Выберите роль.',
+    en: 'No role assigned — cannot change anything. Choose a role.',
+  },
+  'როლი არ აქვს მინიჭებული — სრული რედაქტორია. თუ ასე არ უნდა იყოს, აირჩიეთ როლი.': {
+    ru: 'Роль не назначена — полный редактор. Если так не должно быть, выберите роль.',
+    en: 'No role assigned — full editor. If that is not intended, choose a role.',
+  },
+  '— როლი არ არის —': { ru: '— нет роли —', en: '— no role —' },
+  'ვისაც როლი არ აქვს მინიჭებული, ვეღარაფერს შეცვლის, სანამ როლს არ მიანიჭებთ. ახლანდელ რედაქტორებს „რედაქტორი“ ავტომატურად მიენიჭებათ. გავაგრძელოთ?': {
+    ru: 'Те, у кого нет назначенной роли, ничего не смогут изменить, пока вы не назначите роль. Текущим редакторам автоматически назначится «Редактор». Продолжить?',
+    en: 'People with no assigned role will not be able to change anything until you assign one. Current editors will automatically get “Editor”. Continue?',
+  },
+  'ჩართვა': { ru: 'Включить', en: 'Turn on' },
+  '„რედაქტორი“ მიენიჭა: {n}': { ru: '«Редактор» назначен: {n}', en: '“Editor” assigned: {n}' },
+  'მკაცრი რეჟიმი ჩაირთო': { ru: 'Строгий режим включён', en: 'Strict mode turned on' },
+  'მკაცრი რეჟიმი გამოირთო': { ru: 'Строгий режим выключен', en: 'Strict mode turned off' },
+  'კრების მფლობელს თქვენთვის როლი ჯერ არ მოუნიჭებია, ამიტომ ცვლილებებს ვერ შეიტანთ. სთხოვეთ, წევრების სიაში როლი მოგანიჭოთ ({email}).': {
+    ru: 'Владелец собрания ещё не назначил вам роль, поэтому вы не можете вносить изменения. Попросите назначить вам роль в списке участников ({email}).',
+    en: 'The congregation owner has not assigned you a role yet, so you cannot make changes. Ask them to assign you a role in the members list ({email}).',
+  },
+  'Drive: ფაილი ვერ მოიძებნა — შესაძლოა წაშლილია, წვდომა მოხსნილია ან სხვა ანგარიშით ხართ შესული ({email})': {
+    ru: 'Drive: файл не найден — возможно, он удалён, доступ отозван или вы вошли с другого аккаунта ({email})',
+    en: 'Drive: file not found — it may have been deleted, access was removed, or you are signed in with a different account ({email})',
+  },
+  'კრება „{name}“ ამ ანგარიშით ვერ გაიხსნა': { ru: 'Собрание «{name}» не удалось открыть с этим аккаунтом', en: 'Could not open “{name}” with this account' },
+  'კრება ამ ანგარიშით ვერ გაიხსნა': { ru: 'Не удалось открыть собрание с этим аккаунтом', en: 'Could not open the congregation with this account' },
+  'შესული ხართ როგორც {email}. კრების საქაღალდე ამ ანგარიშს არ უჩანს ან ფანჯარაში არ აირჩიეთ.': {
+    ru: 'Вы вошли как {email}. Этот аккаунт не видит папку собрания, или вы её не выбрали в окне.',
+    en: 'You are signed in as {email}. This account cannot see the congregation folder, or you did not select it in the window.',
+  },
+  'ყველაზე ხშირი მიზეზი: მოწვევა სხვა Gmail-ზე მოგივიდათ. იპოვეთ Google Drive-ის წერილი მოწვევით და შედით იმ მისამართით, რომელზეც ის მოვიდა. თუ ასეთი წერილი არ გაქვთ, სთხოვეთ კრების მფლობელს, თქვენი მისამართი შეამოწმოს.': {
+    ru: 'Самая частая причина: приглашение пришло на другой Gmail. Найдите письмо Google Drive с приглашением и войдите с тем адресом, на который оно пришло. Если такого письма нет, попросите владельца собрания проверить ваш адрес.',
+    en: 'The most common reason: the invitation went to a different Gmail. Find the Google Drive invitation email and sign in with the address it was sent to. If you have no such email, ask the congregation owner to check your address.',
+  },
+  'სხვა ანგარიშით შესვლა': { ru: 'Войти с другим аккаунтом', en: 'Sign in with another account' },
+  'თავიდან ცდა': { ru: 'Попробовать снова', en: 'Try again' },
+  'ამ ანგარიშით ({email}) კრება ჯერ არ მოიძებნა. რას აპირებთ?': {
+    ru: 'С этим аккаунтом ({email}) собрание пока не найдено. Что вы хотите сделать?',
+    en: 'No congregation found for this account ({email}) yet. What would you like to do?',
+  },
+  'თუ თქვენი კრება პროგრამას უკვე იყენებს, ახალს ნუ შექმნით: შესაძლოა სხვა Gmail-ით უნდა შეხვიდეთ (ქვემოთ „სხვა ანგარიში“), ან სთხოვეთ მფლობელს მოწვევა.': {
+    ru: 'Если ваше собрание уже пользуется программой, не создавайте новое: возможно, нужно войти с другим Gmail (ниже «Другой аккаунт») или попросить владельца прислать приглашение.',
+    en: 'If your congregation already uses the app, don’t create a new one: you may need to sign in with another Gmail (“Other account” below), or ask the owner for an invitation.',
+  },
+  'საქაღალდე არ ჩანს? მოწვევა შესაძლოა სხვა Gmail-ზე მოგივიდათ.': {
+    ru: 'Не видите папку? Возможно, приглашение пришло на другой Gmail.',
+    en: 'Can’t see the folder? The invitation may have gone to another Gmail.',
+  },
+  'როლები პროგრამის შიგნით მოქმედებს. Drive-ზე რედაქტორს კრების ფაილის პირდაპირ შეცვლა ტექნიკურად მაინც შეუძლია, ამიტომ რედაქტორად მხოლოდ სანდო ძმები მოიწვიეთ. ვისაც მხოლოდ ნახვა სჭირდება, მიანიჭეთ „მნახველი“: მას ფაილის შეცვლა Drive-იც არ აძლევს.': {
+    ru: 'Роли действуют внутри программы. Редактор на Drive технически всё равно может изменить файл собрания напрямую, поэтому приглашайте редакторами только надёжных братьев. Тем, кому нужен только просмотр, назначьте «Наблюдатель»: им сам Drive не даёт менять файл.',
+    en: 'Roles apply inside the app. A Drive editor can still technically change the congregation file directly, so invite only trusted brothers as editors. Give “Viewer” to anyone who only needs to look: Drive itself does not let them change the file.',
+  },
+  'ცვლილება შენახულია ამ მოწყობილობაზე. გამოსაქვეყნებლად ზემოთ დააჭირეთ „შესვლა და გამოქვეყნება“.': {
+    ru: 'Изменение сохранено на этом устройстве. Чтобы опубликовать, нажмите вверху «Войти и опубликовать».',
+    en: 'The change is saved on this device. To publish it, click “Sign in and publish” above.',
+  },
+  'სხვების ცვლილებები შეერწყა თქვენსას — ქვეყნდება…': { ru: 'Изменения других объединены с вашими — публикуется…', en: 'Others’ changes were merged with yours — publishing…' },
+  'თქვენი ცვლილებები ჯერ მხოლოდ ამ მოწყობილობაზეა: Google-ის სესიის ვადა გავიდა. შედით, რომ გამოქვეყნდეს.': {
+    ru: 'Ваши изменения пока только на этом устройстве: сессия Google истекла. Войдите, чтобы они опубликовались.',
+    en: 'Your changes are only on this device for now: the Google session expired. Sign in to publish them.',
+  },
+  'შესვლა და გამოქვეყნება': { ru: 'Войти и опубликовать', en: 'Sign in and publish' },
+  'დაამატეთ პროგრამა iPhone-ის მთავარ ეკრანზე': { ru: 'Добавьте программу на экран «Домой» iPhone', en: 'Add the app to your iPhone Home Screen' },
+  'დააჭირეთ გაზიარების ღილაკს (კვადრატი ისრით ზემოთ) → „Add to Home Screen“ („მთავარ ეკრანზე დამატება“) → „Add“. პროგრამა აპლიკაციასავით გაიხსნება და iPhone მის მონაცემებს აღარ წაშლის.': {
+    ru: 'Нажмите кнопку «Поделиться» (квадрат со стрелкой вверх) → «На экран „Домой“» → «Добавить». Программа будет открываться как приложение, и iPhone не будет удалять её данные.',
+    en: 'Tap the Share button (square with an up arrow) → “Add to Home Screen” → “Add”. The app will open like a regular app, and your iPhone will no longer delete its data.',
+  },
 });

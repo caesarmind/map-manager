@@ -67,7 +67,11 @@ const APP = window.UBNEBI_APP || {};
 const SERVER_MODE = window.UBNEBI_MODE === 'server';
 
 async function api(method, url, body, isForm = false) {
-  if (!SERVER_MODE) return LocalStore.request(method, url, body);
+  if (!SERVER_MODE) {
+    const out = await LocalStore.request(method, url, body);
+    if (method !== 'GET') scheduleAutoPush();
+    return out;
+  }
   const opts = { method, headers: {} };
   if (body !== undefined) {
     if (isForm) opts.body = body;

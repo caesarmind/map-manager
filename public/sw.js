@@ -4,6 +4,7 @@ const CACHE = `ubnebi-${VERSION}`;
 const SHELL = [
   './',
   'index.html',
+  'apple-touch-icon.png',
   'version.js',
   'i18n.js',
   'i18n/common.js',

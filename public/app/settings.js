@@ -179,7 +179,8 @@ async function setAppRole(email, roleId, prevEmail) {
     if (targets.has(Ubnebi.domain.canonEmail(k))) delete roleOf[k];
   }
   const e = String(email || '').trim().toLowerCase();
-  if (e && roleId && roleId !== 'editor') roleOf[e] = roleId;
+  // „რედაქტორიც“ ცალსახად იწერება: მკაცრ რეჟიმში როლის გარეშე არაფრის შეცვლა არ შეიძლება
+  if (e && roleId) roleOf[e] = roleId;
   const changed = Object.keys(roleOf).length !== Object.keys(prev).length || Object.keys(roleOf).some((k) => roleOf[k] !== prev[k]);
   if (changed) {
     await api('PUT', '/api/settings', { roleOf });
@@ -194,7 +195,8 @@ async function setAppRole(email, roleId, prevEmail) {
 
 function renderRolesEditor(el) {
   const custom = state.settings.roles || [];
-  el.innerHTML = Views.settings.rolesEditor({ caps: Ubnebi.domain.CAPS, builtin: Ubnebi.domain.BUILTIN_ROLES, custom });
+  el.innerHTML = Views.settings.rolesEditor({ caps: Ubnebi.domain.CAPS, builtin: Ubnebi.domain.BUILTIN_ROLES, custom, strict: !!state.settings.strictRoles });
+  $('#strictRoles', el).addEventListener('change', (e) => setStrictRoles(e.target));
   const collect = () =>
     $$('.role-card[data-role]', el).map((c) => ({
       id: c.dataset.role,
@@ -220,6 +222,51 @@ function renderRolesEditor(el) {
       if (ok) save(collect().filter((r) => r.id !== b.dataset.roleDel), _t('როლი წაიშალა'));
     })
   );
+}
+
+/**
+ * მკაცრი რეჟიმის ჩართვა/გამორთვა. ჩართვისას ყველა ახლანდელ რედაქტორს, ვისაც როლი არ აქვს,
+ * ცალსახად „რედაქტორი“ ეწერება — რომ არავის წვდომა არ დაეკარგოს.
+ */
+async function setStrictRoles(box) {
+  const on = box.checked;
+  box.disabled = true;
+  try {
+    if (!on) {
+      await api('PUT', '/api/settings', { strictRoles: false });
+    } else {
+      const ok = await confirmDialog(
+        _t('ვისაც როლი არ აქვს მინიჭებული, ვეღარაფერს შეცვლის, სანამ როლს არ მიანიჭებთ. ახლანდელ რედაქტორებს „რედაქტორი“ ავტომატურად მიენიჭებათ. გავაგრძელოთ?'),
+        { okLabel: _t('ჩართვა') }
+      );
+      if (!ok) {
+        box.checked = false;
+        return;
+      }
+      const roleOf = { ...(state.settings.roleOf || {}) };
+      let added = 0;
+      if (hasDrive() && Drive.state.folder) {
+        const list = await Drive.members();
+        for (const p of list) {
+          if (p.role !== 'writer' || !p.emailAddress) continue;
+          if (Ubnebi.domain.roleIdOf(state.settings, p.emailAddress)) continue;
+          roleOf[String(p.emailAddress).trim().toLowerCase()] = 'editor';
+          added++;
+        }
+      }
+      await api('PUT', '/api/settings', { roleOf, strictRoles: true });
+      if (added) toast(_t('„რედაქტორი“ მიენიჭა: {n}', { n: added }));
+    }
+    await refresh();
+    toast(on ? _t('მკაცრი რეჟიმი ჩაირთო') : _t('მკაცრი რეჟიმი გამოირთო'));
+    if (hasSync()) await runSync('push');
+  } catch (e) {
+    box.checked = !on;
+    toast(e.message, 'error');
+  } finally {
+    box.disabled = false;
+    if (view === 'settings') renderSettings();
+  }
 }
 
 async function loadMyCongregations(box) {
@@ -264,11 +311,16 @@ async function loadDriveMembers(box) {
   const owner = Drive.state.folder.role === 'owner';
   const me = Drive.state.email;
   const roles = allRoles();
+  const strict = !!state.settings.strictRoles;
   el.innerHTML = Views.settings.driveMembers({
     roles,
+    strict,
     rows: list.map((p) => {
-      const appRole = Ubnebi.domain.roleIdOf(state.settings, p.emailAddress) || 'editor';
+      const assigned = Ubnebi.domain.roleIdOf(state.settings, p.emailAddress);
+      const appRole = assigned || 'editor';
       return {
+        // Drive-ზე რედაქტორია, აპში კი როლი ვერ მოიძებნა (სხვა მისამართით შევიდა ან Drive-ში ხელით დაემატა)
+        unassigned: p.role === 'writer' && !assigned,
         id: p.id,
         email: p.emailAddress || '',
         name: p.displayName || p.emailAddress,

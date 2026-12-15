@@ -4,6 +4,22 @@
 /** შეხსენების სიის ერთი ჩანაწერი Views.reminderList-ისთვის. */
 const reminderItem = (t) => ({ territory: t, send: sendModel(t) });
 
+/* iPhone/iPad-ის ბრაუზერში (არა მთავარი ეკრანიდან) Apple საიტის მონაცემებს კვირის უმოქმედობის შემდეგ შლის —
+   ერთხელ ვაჩვენებთ, როგორ დაემატოს მთავარ ეკრანზე (მერე ეს წესი აღარ მოქმედებს). */
+const A2HS_KEY = 'ubnebi.a2hs';
+function needsA2hs() {
+  if (SERVER_MODE || isDemo() || !window.LocalStore) return false;
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  if (!ios || standalone) return false;
+  try {
+    if (localStorage.getItem(A2HS_KEY)) return false;
+  } catch (e) {
+    return false;
+  }
+  return !!(LocalStore.meta.drive || LocalStore.meta.dataOf);
+}
+
 function dashboardModel() {
   const T = state.territories;
   const count = (s) => T.filter((t) => t.status === s).length;
@@ -12,6 +28,12 @@ function dashboardModel() {
   const canM = can('members');
   return {
     congName: state.settings.congregationName,
+    a2hs: needsA2hs(),
+    // მკაცრი რეჟიმი და ჩემთვის როლი ვერ მოიძებნა — რატომ ვერაფერს ვცვლი
+    noRole:
+      !SERVER_MODE && !isViewer() && !!state.settings.strictRoles && LocalStore.meta.role !== 'owner' && !LocalStore.capabilities().length
+        ? { email: LocalStore.meta.user || '' }
+        : null,
     total: T.length,
     activeMembers: state.members.filter((m) => m.active).length,
     counts: { available: count('available'), assigned: T.filter(isAssigned).length, dueSoon: count('dueSoon'), overdue: count('overdue') },

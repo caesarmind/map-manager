@@ -38,6 +38,14 @@ const actions = {
     render();
   },
   'goto-view': (v) => switchView(v),
+  'a2hs-dismiss': () => {
+    try {
+      localStorage.setItem(A2HS_KEY, '1');
+    } catch (e) {
+      /* ignore */
+    }
+    render();
+  },
   'terr-show': (id) => showTerritory(id),
   'terr-add': () => territoryForm(null),
   'terr-edit': (id) => territoryForm(byId(state.territories, id)),
@@ -165,7 +173,13 @@ async function init() {
     return;
   }
   // სხვა ჩანართმა ან „უკან“ ღილაკით აღდგენილმა გვერდმა მონაცემები შეცვალა — ეკრანი ახლით
-  if (!SERVER_MODE && window.LocalStore) LocalStore.onExternalChange(() => refresh().catch(() => renderSync()));
+  // (მაგ. ბარათის რედაქტორი სხვა ჩანართში) — და ცვლილება ავტომატურად გამოქვეყნდება
+  if (!SERVER_MODE && window.LocalStore)
+    LocalStore.onExternalChange(() =>
+      refresh()
+        .then(() => scheduleAutoPush())
+        .catch(() => renderSync())
+    );
   if (!SERVER_MODE && window.Sync) {
     Sync.onChange((st, event) => {
       // ფონურად ჩამოტვირთული სურათები — სია თავიდან უნდა დაიხატოს

@@ -824,7 +824,13 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     for (let i = 0; i < 60 && env.folder().permissions.length === permsBefore; i++) await sleep(100);
     await owner.waitFor(`!Sync.state.busy && !document.querySelector('#drvInvite button[type=submit]').disabled`);
     assert.ok(env.folder().permissions.some((p) => p.emailAddress === REAL && p.role === 'writer'), 'Drive-ზე მოწვეულია ნამდვილი მისამართით');
-    const remote = await env.readJson(env.byName('db.json')[0]);
+    // მოწვევის შემდეგ როლი ნამდვილ მისამართზე მეორე გამოქვეყნებით გადაიწერება — ველოდებით Drive-ზე
+    let remote;
+    for (let i = 0; i < 80; i++) {
+      remote = await env.readJson(env.byName('db.json')[0]);
+      if (remote.settings.roleOf[REAL] && !remote.settings.roleOf[TYPED]) break;
+      await sleep(100);
+    }
     assert.equal(remote.settings.roleOf[REAL], 'dispatcher', 'როლი ჩაწერილია Drive-ის დაბრუნებულ მისამართზე');
     assert.equal(remote.settings.roleOf[TYPED], undefined, 'დროებითი მეტსახელი გასუფთავდა');
 
@@ -934,7 +940,10 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     const sel = `#drvMembers select[data-email="${VIEWER}"]`;
     await owner.waitFor(`document.querySelector('${sel}')`);
     await owner.eval(`(() => { const s = document.querySelector('${sel}'); s.value = 'writer:editor'; s.dispatchEvent(new Event('change')); return true; })()`);
-    await owner.waitFor(`!Sync.state.busy && !(LocalStore.data.settings.roleOf || {})[${JSON.stringify(VIEWER)}]`);
+    // „რედაქტორი“ ცალსახად იწერება (მკაცრი რეჟიმისთვის)
+    await owner.waitFor(`!Sync.state.busy && (LocalStore.data.settings.roleOf || {})[${JSON.stringify(VIEWER)}] === 'editor'`);
+    // და Drive-ზეც გამოქვეყნდა (ლოკალური ჩაწერა და გამოქვეყნება ცალ-ცალკე ხდება)
+    for (let i = 0; i < 80 && (await env.readJson(env.byName('db.json')[0])).settings.roleOf[VIEWER] !== 'editor'; i++) await sleep(100);
     await syncRun(viewer, 'pull');
     assert.ok((await viewer.eval(`LocalStore.capabilities()`)).includes('territories'));
 
@@ -1000,6 +1009,142 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     const idx = await packIndex();
     assert.ok(idx[tOwner.image], 'მფლობელის ახალი სურათი images.pack-ში შენარჩუნდა');
     assert.ok(idx[tViewer.image], 'მეორე რედაქტორის ახალი სურათიც images.pack-შია');
+  });
+
+  it('UC31 როლის გარეშე რედაქტორი: გაფრთხილება წევრების სიაში და მკაცრი რეჟიმი', async (t) => {
+    if (skip) return t.skip(skip);
+    // Drive-ში ხელით დამატებული რედაქტორი (აპის მოწვევის გარეშე) — როლი არ აქვს
+    const MANUAL = 'manual@e2e.test';
+    env.folder().permissions.push({ id: 'p-manual', type: 'user', role: 'writer', emailAddress: MANUAL, displayName: 'manual' });
+    await syncRun(owner, 'pull');
+    await openSettings(owner);
+    await owner.waitFor(`[...document.querySelectorAll('#drvMembers tr')].some((r) => r.textContent.includes(${JSON.stringify(MANUAL)}) && r.querySelector('.role-warn'))`, { message: 'გაფრთხილება როლის გარეშე რედაქტორზე' });
+    assert.match(await owner.eval(`[...document.querySelectorAll('#drvMembers tr')].find((r) => r.textContent.includes(${JSON.stringify(MANUAL)})).textContent`), /სრული რედაქტორია/);
+
+    // ჩვეულებრივ რეჟიმში ის სრული რედაქტორია
+    const manual = await env.person(MANUAL);
+    await join(manual);
+    assert.deepEqual(await manual.eval(`LocalStore.capabilities()`), await manual.eval(`Ubnebi.domain.ALL_CAPS`));
+
+    // მკაცრი რეჟიმის ჩართვა: ახლანდელ რედაქტორებს „რედაქტორი“ ეწერება, წვდომა არავის ეკარგება
+    await owner.waitFor(`document.querySelector('#strictRoles')`);
+    await owner.eval(`(document.querySelector('#strictRoles').click(), true)`);
+    await owner.waitFor(`document.querySelector('#cfYes')`);
+    await owner.eval(`(document.querySelector('#cfYes').click(), true)`);
+    await owner.waitFor(`state.settings.strictRoles === true && !LocalStore.meta.dirty && !Sync.state.busy`, { message: 'მკაცრი რეჟიმი ჩაირთო და გამოქვეყნდა' });
+    let remote = await env.readJson(env.byName('db.json')[0]);
+    assert.equal(remote.settings.strictRoles, true);
+    assert.equal(remote.settings.roleOf[MANUAL], 'editor', 'ახლანდელ რედაქტორს ცალსახად მიენიჭა „რედაქტორი“');
+    await syncRun(manual, 'pull');
+    assert.deepEqual(await manual.eval(`LocalStore.capabilities()`), await manual.eval(`Ubnebi.domain.ALL_CAPS`), 'ჩართვამ წვდომა არ წაართვა');
+
+    // ჩართვის შემდეგ Drive-ში დამატებული — ვერაფერს ცვლის და ხედავს, რატომ
+    const LATE = 'late@e2e.test';
+    env.folder().permissions.push({ id: 'p-late', type: 'user', role: 'writer', emailAddress: LATE, displayName: 'late' });
+    const late = await env.person(LATE);
+    await join(late);
+    assert.deepEqual(await late.eval(`LocalStore.capabilities()`), []);
+    await late.eval(`(switchView('dashboard'), true)`);
+    await late.waitFor(`document.querySelector('#view-dashboard .notification--warning') && document.querySelector('#view-dashboard').textContent.includes(${JSON.stringify(LATE)})`, { message: 'შეტყობინება როლის გარეშე' });
+
+    // მფლობელი სიაში როლს ანიჭებს → გაცემა შეუძლია
+    await openSettings(owner);
+    await owner.waitFor(`[...document.querySelectorAll('#drvMembers select[data-email]')].some((s) => s.dataset.email === ${JSON.stringify(LATE)})`);
+    assert.match(await owner.eval(`[...document.querySelectorAll('#drvMembers tr')].find((r) => r.textContent.includes(${JSON.stringify(LATE)})).textContent`), /ვერაფერს შეცვლის/);
+    await owner.eval(`(() => {
+      const s = [...document.querySelectorAll('#drvMembers select[data-email]')].find((x) => x.dataset.email === ${JSON.stringify(LATE)});
+      s.value = 'writer:dispatcher';
+      s.dispatchEvent(new Event('change'));
+      return true;
+    })()`);
+    for (let i = 0; i < 60; i++) {
+      remote = await env.readJson(env.byName('db.json')[0]);
+      if (remote.settings.roleOf[LATE]) break;
+      await sleep(100);
+    }
+    assert.equal(remote.settings.roleOf[LATE], 'dispatcher');
+    await syncRun(late, 'pull');
+    assert.deepEqual(await late.eval(`LocalStore.capabilities()`), ['assign']);
+
+    // გამორთვა — ძველი ქცევა
+    await openSettings(owner);
+    await owner.waitFor(`document.querySelector('#strictRoles') && !document.querySelector('#strictRoles').disabled`);
+    await owner.eval(`(document.querySelector('#strictRoles').click(), true)`);
+    await owner.waitFor(`state.settings.strictRoles === false && !LocalStore.meta.dirty && !Sync.state.busy`, { message: 'მკაცრი რეჟიმი გამოირთო' });
+  });
+
+  it('UC32 მოწვევა სხვა ანგარიშით: „ფაილი ვერ მოიძებნა“-ს ნაცვლად ახსნა და სხვა ანგარიშით შესვლა', async (t) => {
+    if (skip) return t.skip(skip);
+    const REAL = 'twogmail@e2e.test';
+    const WRONG = 'twogmail.other@e2e.test';
+    await openSettings(owner);
+    await owner.waitFor(`document.querySelector('#drvInvite')`);
+    const msg = await owner.eval(`document.querySelector('#drvInvite textarea[name=message]').value`);
+    const url = new URL(/(https?:\/\/\S+\?join=\S+)/.exec(msg)[1]);
+    const before = env.folder().permissions.length;
+    await owner.fill('#drvInvite input[name=email]', REAL);
+    await owner.clickEl('#drvInvite button[type=submit]');
+    for (let i = 0; i < 50 && env.folder().permissions.length === before; i++) await sleep(100);
+
+    const g = await env.person(REAL);
+    await g.goto(`${env.base}/${url.search}`);
+    await g.waitFor(`window.LocalStore && document.querySelector('#wcLogin')`);
+    // არასწორი Gmail: საქაღალდე ამ ანგარიშს არ უჩანს
+    await g.eval(`(window.__loginAs = ${JSON.stringify(WRONG)}, window.__picks = ${JSON.stringify([[env.doc(env.folder()), ...filePicks()]])}, true)`);
+    await g.clickEl('#wcLogin');
+    await g.waitFor(`document.querySelector('#wcAccept')`);
+    await g.clickEl('#wcAccept');
+    await g.waitFor(`document.querySelector('#wcOtherAccount')`, { message: 'ახსნის ეკრანი' });
+    const text = await g.eval(`document.querySelector('#welcome').textContent`);
+    assert.match(text, /ამ ანგარიშით ვერ გაიხსნა/);
+    assert.ok(text.includes(WRONG), 'ჩანს, რომელი ანგარიშით არის შესული');
+    assert.ok(!(await g.eval(`!!Drive.state.folder`)), 'კრება არ დაუკავშირდა');
+
+    // სწორი ანგარიშით შესვლა → მოწვევის მიღება → შეუერთდა
+    await g.eval(`(window.__loginAs = null, window.__picks = ${JSON.stringify([[env.doc(env.folder()), ...filePicks()]])}, true)`);
+    await g.clickEl('#wcOtherAccount');
+    await g.waitFor(`Drive.signedIn() && Drive.state.email === ${JSON.stringify(REAL)} && document.querySelector('#wcAccept')`, { message: 'სწორი ანგარიში' });
+    await g.clickEl('#wcAccept');
+    await g.waitFor(joined, { message: 'სწორი ანგარიშით შეუერთდა' });
+    assert.equal(await g.eval(`LocalStore.meta.user`), REAL);
+  });
+
+  it('UC33 ავტომატური გამოქვეყნება, ვადაგასული სესია და iPhone-ის მინიშნება', async (t) => {
+    if (skip) return t.skip(skip);
+    const remoteHas = async (name) => (await env.readJson(env.byName('db.json')[0])).members.some((m) => m.name === name);
+    await syncRun(owner, 'pull');
+    await owner.eval(`(window.__autoPushOff = false, window.__autoPushMs = 300, switchView('dashboard'), true)`);
+
+    // 1. ცვლილება „გამოქვეყნების“ დაჭერის გარეშე თავისით ადის Drive-ზე
+    await owner.eval(`api('POST', '/api/members', { name: 'ავტო ერთი' }).then(() => true)`);
+    for (let i = 0; i < 60 && !(await remoteHas('ავტო ერთი')); i++) await sleep(100);
+    assert.ok(await remoteHas('ავტო ერთი'), 'ავტომატურად გამოქვეყნდა');
+    await owner.waitFor(`!LocalStore.meta.dirty && !Sync.state.busy`);
+
+    // 2. სესიის ვადა გავიდა: ცვლილება ადგილზე რჩება, ბანერი შესვლას ითხოვს; შესვლის შემდეგ თავისით ქვეყნდება
+    await owner.eval(`(() => { Drive.state.tokenExp = Date.now() - 1000; Sync.configure(null); renderSync(); return true; })()`);
+    await owner.eval(`api('POST', '/api/members', { name: 'ავტო ორი' }).then(() => true)`);
+    await sleep(800);
+    assert.equal(await remoteHas('ავტო ორი'), false, 'სესიის გარეშე ვერ გამოქვეყნდებოდა');
+    await owner.waitFor(`!!document.querySelector('#bannerLogin') && document.querySelector('#syncBanner').textContent.includes('ჯერ მხოლოდ ამ მოწყობილობაზეა')`, { message: 'ბანერი: შესვლა და გამოქვეყნება' });
+    await owner.clickEl('#bannerLogin');
+    for (let i = 0; i < 80 && !(await remoteHas('ავტო ორი')); i++) await sleep(100);
+    assert.ok(await remoteHas('ავტო ორი'), 'შესვლის შემდეგ თავისით გამოქვეყნდა');
+    await owner.waitFor(`!LocalStore.meta.dirty && !Sync.state.busy`);
+
+    // 3. iPhone-ის ბრაუზერი: ერთხელ ჩანს „მთავარ ეკრანზე დამატება“, „გასაგებია“-ს მერე — აღარ
+    await owner.eval(`(() => {
+      Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1', configurable: true });
+      localStorage.removeItem('ubnebi.a2hs');
+      view = 'dashboard';
+      render();
+      return true;
+    })()`);
+    assert.equal(await owner.eval(`needsA2hs()`), true);
+    await owner.waitFor(`!!document.querySelector('#view-dashboard .a2hs')`, { message: 'iPhone-ის მინიშნება' });
+    await owner.clickEl('#view-dashboard .a2hs [data-action="a2hs-dismiss"]');
+    await owner.waitFor(`!document.querySelector('#view-dashboard .a2hs') && localStorage.getItem('ubnebi.a2hs') === '1'`);
+    await owner.eval(`(window.__autoPushOff = true, true)`);
   });
 
   it('UC14 არცერთ გვერდზე JS შეცდომა არ არის', async (t) => {

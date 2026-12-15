@@ -37,6 +37,17 @@ Views.dashboard = (m) => `
       `<button class="btn" data-action="quick-assign">${ico('hand-out')}${_t('გაცემა')}</button>
        <button class="btn primary" data-action="quick-return">${ico('return')}${_t('დაბრუნება')}</button>`
     )}
+    ${
+      m.a2hs
+        ? `<div class="notification notification--info a2hs">${ico('info')}<div class="notification__body"><b>${_t('დაამატეთ პროგრამა iPhone-ის მთავარ ეკრანზე')}</b><br>${_t('დააჭირეთ გაზიარების ღილაკს (კვადრატი ისრით ზემოთ) → „Add to Home Screen“ („მთავარ ეკრანზე დამატება“) → „Add“. პროგრამა აპლიკაციასავით გაიხსნება და iPhone მის მონაცემებს აღარ წაშლის.')}</div>
+          <button class="btn sm" data-action="a2hs-dismiss">${_t('გასაგებია')}</button></div>`
+        : ''
+    }
+    ${
+      m.noRole
+        ? `<div class="notification notification--warning">${ico('alert')}<div class="notification__body">${_t('კრების მფლობელს თქვენთვის როლი ჯერ არ მოუნიჭებია, ამიტომ ცვლილებებს ვერ შეიტანთ. სთხოვეთ, წევრების სიაში როლი მოგანიჭოთ ({email}).', { email: esc(m.noRole.email) })}</div></div>`
+        : ''
+    }
     <div class="stats">
       ${stat(_t('სულ უბანი'), m.total, '', 'all')}
       ${stat(_t('გასაცემი'), m.counts.available, 'available', 'available')}

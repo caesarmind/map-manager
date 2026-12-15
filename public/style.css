@@ -423,6 +423,7 @@ select { -webkit-appearance: none; appearance: none; padding-right: 2rem; backgr
 .notification--error { border-color: var(--status-error); } .notification--error > .ico { color: var(--status-error); }
 .notification--info { border-color: var(--status-info); } .notification--info > .ico { color: var(--status-info); }
 .notification--success { border-color: var(--status-success); } .notification--success > .ico { color: var(--status-success); }
+.role-warn { color: var(--status-warning); margin-top: 2px; } .role-warn .ico { width: 14px; height: 14px; vertical-align: -2px; }
 .notification__body { flex: 1; min-width: 0; }
 .notification__title { font-size: 1.0625rem; }
 .sync-banner { margin: 1rem 1rem 0; }

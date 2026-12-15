@@ -4,7 +4,8 @@
 /* ---------------- საწყისი ეკრანი: კრება ამ მოწყობილობაზე ჯერ არ არის დაკავშირებული ----------------
    ნულებიანი დაფის ნაცვლად: შესვლა Google-ით → თქვენი კრებები (ერთი — ავტომატურად) / მოწვევა / ახალი კრება. */
 const JOIN_KEY = 'ubnebi.join';
-const welcome = { list: null, busy: '', loading: false };
+// noAccess — კრება ამ ანგარიშით ვერ გაიხსნა (ყველაზე ხშირად: მოწვევა სხვა Gmail-ზე მოვიდა) { name }
+const welcome = { list: null, busy: '', loading: false, noAccess: null };
 
 /** მოწვევის პირადი ბმული: ?join=<საქაღალდე>&f=<db>,<pack> — ინახება, სანამ ადამიანი შევა და დაეთანხმება. */
 function captureInviteLink() {
@@ -51,7 +52,9 @@ function renderWelcome() {
     ? 'busy'
     : !Drive.signedIn()
       ? 'login'
-      : pendingInvite()
+      : welcome.noAccess
+        ? 'noaccess'
+        : pendingInvite()
         ? 'invite'
         : welcome.list === null
           ? 'loading'
@@ -60,6 +63,7 @@ function renderWelcome() {
     step,
     busyText: welcome.busy,
     invite: pendingInvite(),
+    noAccess: welcome.noAccess,
     email: Drive.state.email,
     list: welcome.list,
     eldersHref: eldersHref(),
@@ -132,8 +136,28 @@ function bindWelcome(el) {
     Drive.signOut();
     Sync.configure(null);
     welcome.list = null;
+    welcome.noAccess = null;
     renderWelcome();
     renderSync();
+  });
+  // კრება ვერ გაიხსნა: პირდაპირ სხვა ანგარიშით შესვლა (ფანჯარა დაწკაპუნებისას იხსნება)
+  on('#wcOtherAccount', 'click', async (e) => {
+    e.currentTarget.disabled = true;
+    Drive.signOut();
+    Sync.configure(null);
+    welcome.noAccess = null;
+    welcome.list = null;
+    try {
+      await Drive.signIn('select_account');
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+    renderWelcome();
+    renderSync();
+  });
+  on('#wcRetry', 'click', () => {
+    welcome.noAccess = null;
+    renderWelcome();
   });
   $$('[data-wc-open]', el).forEach((b) =>
     b.addEventListener('click', () => openWelcomeCongregation(welcome.list.find((f) => f.id === b.dataset.wcOpen)))
@@ -141,7 +165,7 @@ function bindWelcome(el) {
   on('#wcAccept', 'click', () => {
     const inv = pendingInvite();
     welcomeStep(_t('კრებას ვუერთდებით…'), async () => {
-      const folder = await Drive.joinByLink(inv.id, inv.files);
+      const folder = await joinOrExplain(() => Drive.joinByLink(inv.id, inv.files), inv.name);
       if (!folder) return;
       clearInvite();
       Sync.configure(Drive.remote);
@@ -153,12 +177,13 @@ function bindWelcome(el) {
   });
   on('#wcIgnore', 'click', () => {
     clearInvite();
+    welcome.noAccess = null;
     welcome.list = null;
     renderWelcome();
   });
   on('#wcJoin', 'click', () =>
     welcomeStep(_t('კრებას ვუერთდებით…'), async () => {
-      const folder = await Drive.joinByPicker();
+      const folder = await joinOrExplain(() => Drive.joinByPicker(), '');
       if (!folder) return;
       Sync.configure(Drive.remote);
       welcome.busy = _t('{name} — ჩამოდის მონაცემები…', { name: folder.name });
@@ -176,6 +201,25 @@ function bindWelcome(el) {
       view = 'dashboard';
     });
   });
+}
+
+/**
+ * შეერთება; თუ კრება ამ ანგარიშს არ უჩანს (Drive 403/404) ან ფანჯარაში არაფერი აირჩია,
+ * „ფაილი ვერ მოიძებნა“-ს ნაცვლად ეკრანი ეუბნება, რომ შესაძლოა სხვა ანგარიშით უნდა შევიდეს.
+ */
+async function joinOrExplain(fn, name) {
+  let folder = null;
+  try {
+    folder = await fn();
+  } catch (e) {
+    if (e && (e.status === 403 || e.status === 404)) {
+      welcome.noAccess = { name: name || '' };
+      return null;
+    }
+    throw e;
+  }
+  welcome.noAccess = folder ? null : { name: name || '' };
+  return folder;
 }
 
 /**

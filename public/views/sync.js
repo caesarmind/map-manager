@@ -57,8 +57,11 @@ Views.syncBanner = (pending) => {
 /** ბანერი სათაურის ქვეშ, როცა კრება არჩეულია, მაგრამ Google-ის 1-საათიანი სესიის ვადა გავიდა. */
 Views.syncLoginBanner = (m) => {
   const when = m.lastSync ? ` (${_t('ბოლო განახლება {when}', { when: fmtWhen(m.lastSync, true) })})` : '';
-  const extra = m.dirty ? ` ${_t('გამოუქვეყნებელი ცვლილებებიც გაქვთ.')}` : '';
-  return `${ico('alert')}<div class="notification__body">${_t('Google-ის სესიის ვადა გავიდა — ნაჩვენებია ბოლოს შენახული მონაცემები{when}.', { when })}${extra}</div>
+  if (m.dirty) {
+    return `${ico('alert')}<div class="notification__body">${_t('თქვენი ცვლილებები ჯერ მხოლოდ ამ მოწყობილობაზეა: Google-ის სესიის ვადა გავიდა. შედით, რომ გამოქვეყნდეს.')}</div>
+    <button class="btn sm primary" id="bannerLogin">${googleG()}${_t('შესვლა და გამოქვეყნება')}</button>`;
+  }
+  return `${ico('alert')}<div class="notification__body">${_t('Google-ის სესიის ვადა გავიდა — ნაჩვენებია ბოლოს შენახული მონაცემები{when}.', { when })}</div>
     <button class="btn sm primary" id="bannerLogin">${googleG()}${_t('განახლება')}</button>`;
 };
 

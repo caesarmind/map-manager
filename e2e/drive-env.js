@@ -90,6 +90,7 @@ function personScript(email) {
   window.__revoked = 0;
   window.__persistCalled = 0;
   window.__loginAs = null;
+  window.__autoPushOff = true;
   window.__tokenRequests = [];
   if (navigator.storage) {
     navigator.storage.persisted = () => Promise.resolve(false);

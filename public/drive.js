@@ -229,7 +229,11 @@
 
   function describeError(status, msg) {
     if (status === 403) return _t('Drive: უფლება არ არის ({msg})', { msg });
-    if (status === 404) return _t('Drive: ფაილი ვერ მოიძებნა — შესაძლოა წაშლილია ან წვდომა მოხსნილია');
+    if (status === 404) {
+      return state.email
+        ? _t('Drive: ფაილი ვერ მოიძებნა — შესაძლოა წაშლილია, წვდომა მოხსნილია ან სხვა ანგარიშით ხართ შესული ({email})', { email: state.email })
+        : _t('Drive: ფაილი ვერ მოიძებნა — შესაძლოა წაშლილია ან წვდომა მოხსნილია');
+    }
     if (status === 429) return _t('Drive: ძალიან ბევრი მოთხოვნა — სცადეთ ცოტა ხანში');
     return `Drive: ${msg}`;
   }

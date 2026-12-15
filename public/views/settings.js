@@ -120,6 +120,7 @@ Views.settings = {
         .join('');
     return `<h3>${_t('როლები')}</h3>
     <p class="hint">${_t('რედაქტორს (Drive-ზე „რედაქტირების“ უფლებით) აპში შეგიძლიათ როლით შეუზღუდოთ, რისი გაკეთება შეუძლია — მაგ. მხოლოდ უბნების გაცემა/დაბრუნება. როლი ვინმეს წევრების სიაში ან მოწვევისას მიანიჭეთ. მნახველს არაფრის შეცვლა არ შეუძლია.')}</p>
+    <div class="notification notification--info">${ico('info')}<div class="notification__body">${_t('როლები პროგრამის შიგნით მოქმედებს. Drive-ზე რედაქტორს კრების ფაილის პირდაპირ შეცვლა ტექნიკურად მაინც შეუძლია, ამიტომ რედაქტორად მხოლოდ სანდო ძმები მოიწვიეთ. ვისაც მხოლოდ ნახვა სჭირდება, მიანიჭეთ „მნახველი“: მას ფაილის შეცვლა Drive-იც არ აძლევს.')}</div></div>
     <div class="roles-list">
       ${m.builtin.map((r) => `<div class="role-card"><b>${esc(r.name)}</b> <span class="muted small">${_t('ჩაშენებული')}</span><div class="role-caps">${capBoxes(r, true)}</div></div>`).join('')}
       ${m.custom
@@ -135,7 +136,9 @@ Views.settings = {
     <div class="btn-row">
       <button class="btn" id="roleAdd">${ico('plus')}${_t('ახალი როლი')}</button>
       <button class="btn primary" id="roleSave" ${m.custom.length ? '' : 'hidden'}>${_t('როლების შენახვა')}</button>
-    </div>`;
+    </div>
+    <label class="check"><input type="checkbox" id="strictRoles" ${m.strict ? 'checked' : ''}> <b>${_t('მკაცრი რეჟიმი')}</b></label>
+    <p class="hint">${_t('ჩართვისას რედაქტორი, რომელსაც როლი არ აქვს მინიჭებული (მაგ. სხვა მისამართით შევიდა), ვერაფერს შეცვლის, სანამ წევრების სიაში როლს არ მიანიჭებთ. გამორთვისას ასეთი ადამიანი სრული რედაქტორია.')}</p>`;
   },
 
   /** „თქვენი კრებები“ — Drive-ის საქაღალდეები. list = [{ id, name, owners (ელფოსტები მძიმით) }] */
@@ -155,13 +158,21 @@ Views.settings = {
   driveMembers: (m) =>
     `<h3>${_t('ვის აქვს წვდომა')}</h3><div class="table-wrap"><table class="table"><tbody>${m.rows
       .map((p) => {
+        const warn = p.unassigned
+          ? `<div class="small role-warn">${ico('alert')} ${
+              m.strict
+                ? _t('როლი არ აქვს მინიჭებული — ვერაფერს შეცვლის. აირჩიეთ როლი.')
+                : _t('როლი არ აქვს მინიჭებული — სრული რედაქტორია. თუ ასე არ უნდა იყოს, აირჩიეთ როლი.')
+            }</div>`
+          : '';
+        const none = p.unassigned ? `<option value="" selected disabled>${_t('— როლი არ არის —')}</option>` : '';
         const control = p.editable
-          ? `<select data-perm="${esc(p.id)}" data-email="${esc(p.email)}" aria-label="${_t('როლი')}">${Views.settings.roleOptions(m.roles, p.driveRole === 'writer' ? `writer:${p.appRole}` : '')}<option value="reader" ${p.driveRole === 'reader' ? 'selected' : ''}>${_t('მნახველი — მხოლოდ ნახვა')}</option></select>
+          ? `<select data-perm="${esc(p.id)}" data-email="${esc(p.email)}" aria-label="${_t('როლი')}">${none}${Views.settings.roleOptions(m.roles, p.driveRole === 'writer' && !p.unassigned ? `writer:${p.appRole}` : '')}<option value="reader" ${p.driveRole === 'reader' ? 'selected' : ''}>${_t('მნახველი — მხოლოდ ნახვა')}</option></select>
              <button class="btn sm danger" data-revoke="${esc(p.id)}" title="${_t('წვდომის მოხსნა')}">${ico('trash', '', _t('წვდომის მოხსნა'))}</button>`
           : p.driveRole === 'writer'
             ? esc(p.roleName)
             : p.roleLabel;
-        return `<tr><td>${esc(p.name)}${p.isMe ? ` <span class="muted">(${_t('თქვენ')})</span>` : ''}<div class="small muted">${esc(p.email)}</div></td><td class="nowrap">${control}</td></tr>`;
+        return `<tr><td>${esc(p.name)}${p.isMe ? ` <span class="muted">(${_t('თქვენ')})</span>` : ''}<div class="small muted">${esc(p.email)}</div>${warn}</td><td class="nowrap">${control}</td></tr>`;
       })
       .join('')}</tbody></table></div>`,
 

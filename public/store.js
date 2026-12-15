@@ -671,7 +671,7 @@
   /** იმპორტი როლებს არ ცვლის: ძველი ასლის აღდგენა მფლობელის ახლანდელ განაწილებას არ აბრუნებს. */
   function keepRoles(next) {
     if (!connected()) return next;
-    next.settings = { ...next.settings, roles: data.settings.roles, roleOf: data.settings.roleOf };
+    next.settings = { ...next.settings, roles: data.settings.roles, roleOf: data.settings.roleOf, strictRoles: data.settings.strictRoles };
     return next;
   }
 
