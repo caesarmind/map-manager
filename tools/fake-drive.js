@@ -10,7 +10,7 @@
   let seq = 1;
   const sessions = new Map(); // resumable upload სესიები
   const nid = (p) => `${p}${seq++}`;
-  const FD = (window.FakeDrive = { me: 'a@x', files, log: [], listAccessible: true });
+  const FD = (window.FakeDrive = { me: 'a@x', files, log: [], listAccessible: true, aliases: {} });
 
   const bytes = (s) => new TextEncoder().encode(s);
   function indexOf(hay, needle, from) {
@@ -118,10 +118,11 @@
         const f = files.get(s.fileId);
         if (!f || !canSee(f)) return err(404, 'File not found');
         if (!canEdit(f)) return err(403, 'The user does not have sufficient permissions');
-        Object.assign(f, { appProperties: { ...f.appProperties, ...(s.metadata.appProperties || {}) }, content: blob });
+        if (s.metadata.writersCanShare !== undefined && f.ownerEmail !== FD.me) return err(403, 'Only owner can change writersCanShare');
+        Object.assign(f, { appProperties: { ...f.appProperties, ...(s.metadata.appProperties || {}) }, content: blob, ...(s.metadata.writersCanShare !== undefined ? { writersCanShare: s.metadata.writersCanShare } : {}) });
         return json(200, view(f));
       }
-      const f = { id: nid('f'), name: s.metadata.name, mimeType: s.metadata.mimeType || blob.type, parents: s.metadata.parents || [], appProperties: s.metadata.appProperties || {}, ownerEmail: FD.me, trashed: false, content: blob, permissions: [] };
+      const f = { id: nid('f'), name: s.metadata.name, mimeType: s.metadata.mimeType || blob.type, parents: s.metadata.parents || [], appProperties: s.metadata.appProperties || {}, ownerEmail: FD.me, trashed: false, content: blob, permissions: [], writersCanShare: s.metadata.writersCanShare };
       files.set(f.id, f);
       return json(200, view(f));
     }
@@ -132,10 +133,11 @@
         const f = files.get(idMatch[1]);
         if (!f || !canSee(f)) return err(404, 'File not found');
         if (!canEdit(f)) return err(403, 'The user does not have sufficient permissions');
-        Object.assign(f, { appProperties: { ...f.appProperties, ...(metadata.appProperties || {}) }, content: blob });
+        if (metadata.writersCanShare !== undefined && f.ownerEmail !== FD.me) return err(403, 'Only owner can change writersCanShare');
+        Object.assign(f, { appProperties: { ...f.appProperties, ...(metadata.appProperties || {}) }, content: blob, ...(metadata.writersCanShare !== undefined ? { writersCanShare: metadata.writersCanShare } : {}) });
         return json(200, view(f));
       }
-      const f = { id: nid('f'), name: metadata.name, mimeType: metadata.mimeType || blob.type, parents: metadata.parents || [], appProperties: metadata.appProperties || {}, ownerEmail: FD.me, trashed: false, content: blob, permissions: [] };
+      const f = { id: nid('f'), name: metadata.name, mimeType: metadata.mimeType || blob.type, parents: metadata.parents || [], appProperties: metadata.appProperties || {}, ownerEmail: FD.me, trashed: false, content: blob, permissions: [], writersCanShare: metadata.writersCanShare };
       const parent = files.get((metadata.parents || [])[0]);
       if (parent && !canEdit(parent)) return err(403, 'Insufficient permissions for the parent');
       files.set(f.id, f);
@@ -154,9 +156,10 @@
       if (f.ownerEmail !== FD.me) return err(403, 'The user does not have sufficient permissions');
       if (req.method === 'POST') {
         const body = await req.json();
-        const p = { id: nid('p'), type: 'user', role: body.role, emailAddress: body.emailAddress, displayName: body.emailAddress.split('@')[0] };
+        const canonical = (FD.aliases && FD.aliases[body.emailAddress]) || body.emailAddress;
+        const p = { id: nid('p'), type: 'user', role: body.role, emailAddress: canonical, displayName: canonical.split('@')[0] };
         f.permissions.push(p);
-        FD.log.push(`  email → ${body.emailAddress}: ${url.searchParams.get('emailMessage')}`);
+        FD.log.push(`  email → ${canonical}: ${url.searchParams.get('emailMessage')}`);
         return json(200, p);
       }
       if (req.method === 'PATCH') {
@@ -189,6 +192,21 @@
           return new Response(f.content, { status: 200, headers: { 'Content-Type': f.mimeType } });
         }
         return json(200, view(f));
+      }
+      if (req.method === 'PATCH') {
+        if (!canEdit(f)) return err(403, 'The user does not have sufficient permissions');
+        const body = await req.json();
+        if (body.writersCanShare !== undefined && f.ownerEmail !== FD.me) return err(403, 'Only owner can change writersCanShare');
+        if (body.name !== undefined) f.name = body.name;
+        if (body.trashed !== undefined) f.trashed = !!body.trashed;
+        if (body.writersCanShare !== undefined) f.writersCanShare = body.writersCanShare;
+        if (body.appProperties) f.appProperties = { ...f.appProperties, ...body.appProperties };
+        return json(200, view(f));
+      }
+      if (req.method === 'DELETE') {
+        if (f.ownerEmail !== FD.me) return err(403, 'The user does not have sufficient permissions');
+        files.delete(f.id);
+        return new Response(null, { status: 204 });
       }
       if (req.method === 'POST' && /\/copy$/.test(path)) return err(400, 'not implemented');
     }

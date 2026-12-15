@@ -230,3 +230,14 @@ test('პარამეტრები: ბარათის ცენტრ�
   assert.equal(s.cardLocality, 'ზუგდიდი');
   assert.throws(() => domain.settings.update(data, { cardCenter: { lat: 'a' } }, ctx()), /კოორდინატი/);
 });
+
+test('როლები: Gmail-ის წერტილები, +ნიშანი და googlemail.com ერთსა და იმავე როლს პოულობს', () => {
+  const { data } = seed();
+  domain.settings.update(data, { roleOf: { 'g.i.o.r.g.i@gmail.com': 'dispatcher', 'user.one@org.ge': 'dispatcher' } }, ctx());
+  assert.deepEqual(domain.capsOf(data.settings, 'giorgi@gmail.com'), ['assign']);
+  assert.deepEqual(domain.capsOf(data.settings, 'Giorgi+work@googlemail.com'), ['assign']);
+  assert.equal(domain.roleIdOf(data.settings, 'giorgi@gmail.com'), 'dispatcher');
+  // არა-Gmail დომენზე წერტილი სხვა მისამართია
+  assert.deepEqual(domain.capsOf(data.settings, 'user.one@org.ge'), ['assign']);
+  assert.deepEqual(domain.capsOf(data.settings, 'userone@org.ge'), domain.ALL_CAPS);
+});

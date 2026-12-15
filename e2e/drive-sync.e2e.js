@@ -773,6 +773,235 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     assert.equal((await dataOf(owner)).settings.roleOf[VIEWER], 'dispatcher', 'იმპორტმა როლი არ შეცვალა');
   });
 
+  it('UC28 უსაფრთხოება და მდგრადობა: გასვლა revoke-ის გარეშე, შეზღუდული როლით მოწვევა (ჩავარდნა + მეტსახელი) და storage.persist()', async (t) => {
+    if (skip) return t.skip(skip);
+    // 1. storage.persist() უკვე მოთხოვნილია მონაცემებიან პროფილზე
+    assert.ok((await owner.eval(`window.__persistCalled`)) >= 1, 'storage.persist() გამოიძახა');
+
+    // 2. გასვლა (#drvLogout და #wcSwitch) ტოკენს მხოლოდ ლოკალურად შლის — oauth2.revoke არ იძახება
+    await openSettings(owner);
+    await owner.waitFor(`document.querySelector('#drvLogout')`);
+    await owner.eval(`(document.querySelector('#drvLogout').click(), true)`);
+    await owner.waitFor(`!Drive.signedIn()`);
+    assert.equal(await owner.eval(`window.__revoked`), 0, 'პარამეტრებიდან გასვლამ revoke არ გამოიძახა');
+    assert.equal(await owner.eval(`localStorage.getItem('ubnebi.gtoken')`), null);
+    await owner.waitFor(`document.querySelector('#drvLogin')`);
+    await owner.eval(`(document.querySelector('#drvLogin').click(), true)`);
+    await owner.waitFor(`Drive.signedIn() && LocalStore.meta.user === ${JSON.stringify(OWNER)}`);
+
+    const switcher = await env.person('switch@e2e.test');
+    assert.equal(await switcher.eval(`window.__persistCalled`), 0, 'ცარიელ საწყის ეკრანზე persist ჯერ არ ითხოვება');
+    await signIn(switcher);
+    await switcher.waitFor(`document.querySelector('#wcSwitch')`);
+    assert.ok((await switcher.eval(`window.__persistCalled`)) >= 1, 'შესვლისას ჩაწერამ persist მოითხოვა');
+    await switcher.clickEl('#wcSwitch');
+    await switcher.waitFor(`!Drive.signedIn() && document.querySelector('#wcLogin')`);
+    assert.equal(await switcher.eval(`window.__revoked`), 0, '„სხვა ანგარიში“ revoke-ს არ იძახებს');
+
+    // 3. შეზღუდული როლით მოწვევა: თუ გამოქვეყნება ჩავარდა, Drive-ის მოწვევა არ იგზავნება
+    await syncRun(owner, 'push');
+    await openSettings(owner);
+    await owner.waitFor(`document.querySelector('#drvInvite')`);
+    const TYPED = 'alias.disp@org.test';
+    const REAL = 'realdisp@e2e.test';
+    env.FD.aliases[TYPED] = REAL;
+    const permsBefore = env.folder().permissions.length;
+    env.hooks.fail = (i) => i.who === OWNER && i.url.includes('/upload/drive/v3/files/');
+    await owner.eval(`(() => {
+      const f = document.querySelector('#drvInvite');
+      f.email.value = ${JSON.stringify(TYPED)};
+      f.role.value = 'writer:dispatcher';
+      f.querySelector('button[type=submit]').click();
+      return true;
+    })()`);
+    await owner.waitFor(`!Sync.state.busy && document.querySelector('#drvInvite') && !document.querySelector('#drvInvite button[type=submit]').disabled && LocalStore.meta.dirty`);
+    assert.equal(env.folder().permissions.length, permsBefore, 'გამოქვეყნების ჩავარდნისას მოწვევა არ გაიგზავნა');
+    assert.equal(await owner.eval(`document.querySelector('#drvInvite select[name=role]').value`), 'writer:dispatcher', 'ჩავარდნისას არჩეული შეზღუდული როლი ფორმაში შენარჩუნდა');
+
+    // კავშირი აღდგა: ჯერ როლი ქვეყნდება, მერე მოწვევა იგზავნება, და როლი იწერება Drive-ის დაბრუნებულ მისამართზე (REAL)
+    env.hooks.fail = null;
+    await owner.eval(`(document.querySelector('#drvInvite button[type=submit]').click(), true)`);
+    for (let i = 0; i < 60 && env.folder().permissions.length === permsBefore; i++) await sleep(100);
+    await owner.waitFor(`!Sync.state.busy && !document.querySelector('#drvInvite button[type=submit]').disabled`);
+    assert.ok(env.folder().permissions.some((p) => p.emailAddress === REAL && p.role === 'writer'), 'Drive-ზე მოწვეულია ნამდვილი მისამართით');
+    const remote = await env.readJson(env.byName('db.json')[0]);
+    assert.equal(remote.settings.roleOf[REAL], 'dispatcher', 'როლი ჩაწერილია Drive-ის დაბრუნებულ მისამართზე');
+    assert.equal(remote.settings.roleOf[TYPED], undefined, 'დროებითი მეტსახელი გასუფთავდა');
+
+    // მოწვეული შემოდის ნამდვილი მისამართით და სრული რედაქტორი არ არის — მხოლოდ გაცემა შეუძლია
+    const disp = await env.person(REAL);
+    await join(disp);
+    assert.deepEqual(await disp.eval(`LocalStore.capabilities()`), ['assign']);
+  });
+
+  it('UC29 ტოკენის ვადა/hint/iPhone, სხვა ანგარიში, მოწყობილობიდან წაშლა, writersCanShare ფაილებზე და შეწყვეტილი შექმნა', async (t) => {
+    if (skip) return t.skip(skip);
+    // 1. db.json-სა და images.pack-ზეც writersCanShare === false-ია (საქაღალდის გარდა)
+    for (const f of [...env.byName('db.json'), ...env.byName('images.pack')]) {
+      assert.equal(f.writersCanShare, false, `${f.name} (${f.id}) writersCanShare უნდა იყოს false`);
+    }
+
+    // 2. 1-საათიანი ტოკენის ვადის გასვლა: ბანერი აფრთხილებს, შესვლა hint-ით და სინქრონულად ეშვება (ანგარიშის არჩევის გარეშე)
+    await owner.eval(`(() => {
+      switchView('dashboard');
+      Drive.state.tokenExp = Date.now() - 1000;
+      Sync.configure(null);
+      renderSync();
+      return true;
+    })()`);
+    await owner.waitFor(`!document.querySelector('#syncBanner').hidden && !!document.querySelector('#bannerLogin')`, { message: 'ვადაგასული სესიის ბანერი' });
+    assert.match(await owner.eval(`document.querySelector('#syncBanner').textContent`), /სესიის ვადა გავიდა/);
+
+    // სხვა ანგარიშით შესვლის მცდელობა: გასაგები შეცდომა, ხოლო meta.user (ჟურნალის ავტორი) არ იცვლება!
+    await owner.eval(`(() => { window.__loginAs = 'wrong@e2e.test'; return true; })()`);
+    const wrongErr = await owner.eval(`Drive.signIn('select_account').then(() => null, (e) => e.message)`);
+    assert.match(wrongErr || '', /ეს კრება სხვა ანგარიშითაა დაკავშირებული/);
+    assert.equal((await metaOf(owner)).user, OWNER, 'meta.user არ შეიცვალა სხვა ანგარიშზე');
+    await owner.eval(`(() => { window.__loginAs = null; return true; })()`);
+
+    // ბანერიდან განახლება: requestAccessToken სინქრონულად დაწკაპუნების იმავე ტიკში იძახება, hint = OWNER, prompt = ''
+    const syncTick = await owner.eval(`(() => {
+      const before = window.__tokenRequests.length;
+      document.querySelector('#bannerLogin').click();
+      const after = window.__tokenRequests.length;
+      return { syncCalled: after === before + 1, last: window.__tokenRequests[after - 1] };
+    })()`);
+    assert.equal(syncTick.syncCalled, true, 'requestAccessToken სინქრონულად დაწკაპუნების კონტექსტში გაეშვა (iPhone popup fix)');
+    assert.equal(syncTick.last.reqHint, OWNER, 'login_hint გადაეცა');
+    assert.equal(syncTick.last.prompt, '', 'ანგარიშის არჩევა აღარ მოითხოვება');
+    await owner.waitFor(`Drive.signedIn() && hasSync() && !Sync.state.busy`);
+
+    // გამოქვეყნებისას ტოკენის ვადა გავიდა: #syncPush სინქრონულად ანახლებს ტოკენს იმავე დაწკაპუნებაში
+    await apiCall(owner, 'POST', '/api/members', { name: 'საათის შემდეგ' });
+    const pushTick = await owner.eval(`(() => {
+      Drive.state.tokenExp = Date.now() - 1000;
+      const before = window.__tokenRequests.length;
+      document.querySelector('#syncPush').click();
+      return window.__tokenRequests.length === before + 1;
+    })()`);
+    assert.equal(pushTick, true, 'გამოქვეყნების დაწკაპუნებამ ტოკენი სინქრონულად მოითხოვა');
+    await owner.waitFor(`!LocalStore.meta.dirty && !Sync.state.busy`);
+
+    // 3. წვდომამოხსნილი რედაქტორი (UC9) შლის მონაცემებს თავისი მოწყობილობიდან („ამ მოწყობილობიდან წაშლა“)
+    assert.ok((await dataOf(editor)).territories.length > 0, 'წაშლამდე ასლი მოწყობილობაზეა');
+    await openSettings(editor);
+    await editor.waitFor(`document.querySelector('#drvWipe')`);
+    await editor.eval(`(document.querySelector('#drvWipe').click(), true)`);
+    await editor.waitFor(`document.querySelector('.modal .btn.danger')`);
+    await editor.eval(`(document.querySelector('.modal .btn.danger').click(), true)`);
+    await editor.waitFor(`!LocalStore.meta.drive && LocalStore.data.territories.length === 0 && LocalStore.data.members.length === 0 && !document.querySelector('#welcome').hidden`);
+    assert.deepEqual(await editor.eval(`LocalStore.sync.images.keys()`), [], 'სურათებიც წაიშალა მოწყობილობიდან');
+    assert.ok((await env.readJson(env.byName('db.json')[0])).territories.length > 0, 'Drive-ზე კრების მონაცემები ხელუხლებელია');
+
+    // 4. კრების შექმნის შუაში გაწყვეტა: ცარიელი/ორმაგი საქაღალდე არ რჩება
+    const CREATOR = 'atomic@e2e.test';
+    const creator = await env.person(CREATOR);
+    await signIn(creator);
+    await creator.waitFor(`document.querySelector('#wcCreate')`);
+    // images.pack-ის ატვირთვა ვარდება (საქაღალდე და db.json უკვე შეიქმნა)
+    let uploadCount = 0;
+    env.hooks.fail = (i) => i.who === CREATOR && i.method === 'POST' && i.url.includes('/upload/drive/v3/files') && ++uploadCount === 2;
+    await creator.fill('#wcCreate input[name=name]', 'შეწყვეტილი კრება');
+    await creator.eval(`(document.querySelector('#wcCreate button[type=submit]').click(), true)`);
+    await creator.waitFor(`document.querySelector('#wcCreate') && !Drive.state.folder`);
+    assert.equal(
+      env.files().filter((f) => f.ownerEmail === CREATOR && f.mimeType === 'application/vnd.google-apps.folder').length,
+      0,
+      'ჩავარდნილი შექმნის შემდეგ ცარიელი საქაღალდე წაიშალა'
+    );
+    // მეორე შემთხვევა: წაშლაც ჩავარდა (ოფლაინი) → საქაღალდე 'creating' ნიშნითაა (listMine-ში არ ჩანს) და ხელახლა ცდა იგივეს ასრულებს
+    uploadCount = 0;
+    env.hooks.fail = (i) =>
+      i.who === CREATOR && ((i.method === 'POST' && i.url.includes('/upload/drive/v3/files') && ++uploadCount === 2) || i.method === 'DELETE');
+    await creator.fill('#wcCreate input[name=name]', 'შეწყვეტილი კრება');
+    await creator.eval(`(document.querySelector('#wcCreate button[type=submit]').click(), true)`);
+    await creator.waitFor(`document.querySelector('#wcCreate') && !Drive.state.folder`);
+    assert.deepEqual(await creator.eval(`Drive.listMine()`), [], 'დაუსრულებელი საქაღალდე კრებების სიაში არ ჩანს');
+    env.hooks.fail = null;
+    await creator.fill('#wcCreate input[name=name]', 'შეწყვეტილი კრება');
+    await creator.eval(`(document.querySelector('#wcCreate button[type=submit]').click(), true)`);
+    await creator.waitFor(`Drive.state.folder && LocalStore.meta.lastPushAt && !Sync.state.busy && document.querySelector('#welcome').hidden`);
+    const creatorFolders = env.files().filter((f) => f.ownerEmail === CREATOR && f.mimeType === 'application/vnd.google-apps.folder');
+    assert.equal(creatorFolders.length, 1, 'მხოლოდ ერთი კრების საქაღალდე შეიქმნა, დუბლიკატის გარეშე');
+  });
+
+  it('UC30 სერიოზული რბოლები: გადაფარული გამოქვეყნების აღდგენა რამდენიმე rev-ის შემდეგაც და პარალელური სურათების შენარჩუნება images.pack-ში', async (t) => {
+    if (skip) return t.skip(skip);
+    // ახალი სრული რედაქტორი (UC27-ში viewer შეზღუდული იყო — მფლობელი ისევ სრულ რედაქტორად აქცევს)
+    await syncRun(owner, 'pull');
+    await viewer.eval(`(async () => { await Drive.connect(${JSON.stringify(env.folder().id)}); if (Drive.filesMissing()) { window.__picks = [${JSON.stringify([env.doc(env.byName('db.json')[0]), env.doc(env.byName('images.pack')[0])])}]; await Drive.pickFiles(); } Sync.configure(Drive.remote); return true; })()`);
+    await openSettings(owner);
+    const sel = `#drvMembers select[data-email="${VIEWER}"]`;
+    await owner.waitFor(`document.querySelector('${sel}')`);
+    await owner.eval(`(() => { const s = document.querySelector('${sel}'); s.value = 'writer:editor'; s.dispatchEvent(new Event('change')); return true; })()`);
+    await owner.waitFor(`!Sync.state.busy && !(LocalStore.data.settings.roleOf || {})[${JSON.stringify(VIEWER)}]`);
+    await syncRun(viewer, 'pull');
+    assert.ok((await viewer.eval(`LocalStore.capabilities()`)).includes('territories'));
+
+    // 1. გადაფარული გამოქვეყნება + მომდევნო rev-ები: მფლობელი ფარავს viewer-ის push-ს და მერე კიდევ 2-ჯერ აქვეყნებს
+    await apiCall(owner, 'POST', '/api/members', { name: 'მფლობელი-გადამფარავი-1' });
+    await apiCall(viewer, 'POST', '/api/members', { name: 'დაფარული-მრავალ-rev-ზე' });
+    const dbId = env.byName('db.json')[0].id;
+    let releaseOwner;
+    const heldOwner = new Promise((r) => (releaseOwner = r));
+    let ownerHeld = false;
+    env.hooks.gate = async (i) => {
+      if (i.who === OWNER && i.method === 'PATCH' && i.url.includes(`/upload/drive/v3/files/${dbId}`)) {
+        ownerHeld = true;
+        await heldOwner;
+      }
+    };
+    const pOwner = syncRun(owner, 'push');
+    for (let i = 0; i < 100 && !ownerHeld; i++) await sleep(50);
+    assert.ok(ownerHeld);
+    assert.equal((await syncRun(viewer, 'push')).status, 'pushed');
+    releaseOwner();
+    await pOwner;
+    env.hooks.gate = null;
+    // მფლობელი კიდევ 2 ახალ ვერსიას აქვეყნებს მანამ, სანამ viewer გახსნის/განაახლებს!
+    await apiCall(owner, 'POST', '/api/members', { name: 'მფლობელი-შემდეგი-2' });
+    assert.equal((await syncRun(owner, 'push')).status, 'pushed');
+    await apiCall(owner, 'POST', '/api/members', { name: 'მფლობელი-შემდეგი-3' });
+    assert.equal((await syncRun(owner, 'push')).status, 'pushed');
+
+    // viewer ანახლებს მაშინ, როცა Drive-ის rev უკვე base.rev + 2-ია და dirty === false-ია!
+    assert.equal((await metaOf(viewer)).dirty, false);
+    const rec = await syncRun(viewer, 'pull');
+    assert.equal(rec.status, 'merged', 'გადაფარვა მაინც აღმოჩნდა r.rev > base.rev-ზე');
+    assert.equal(rec.report && rec.report.recovered, true);
+    await viewer.eval(`(document.querySelector('[data-close]') && document.querySelector('[data-close]').click(), true)`);
+    assert.equal((await syncRun(viewer, 'push')).status, 'pushed');
+    await syncRun(owner, 'pull');
+    const allNames = (await dataOf(owner)).members.map((m) => m.name);
+    assert.ok(allNames.includes('დაფარული-მრავალ-rev-ზე') && allNames.includes('მფლობელი-შემდეგი-3'), 'არცერთი გამოქვეყნებული წევრი არ დაიკარგა');
+
+    // 2. პარალელური სურათების ატვირთვა: ორივე ამატებს სურათიან უბანს — images.pack-ში ორივე სურათი რჩება
+    const tOwner = await addTerritoryWithImage(owner, '81', 'წითელი სურათით', '#d00');
+    const tViewer = await addTerritoryWithImage(viewer, '82', 'მწვანე სურათით', '#0a0');
+    const packId = env.byName('images.pack')[0].id;
+    let releaseViewerPack;
+    const heldViewerPack = new Promise((r) => (releaseViewerPack = r));
+    let viewerAtPack = false;
+    // viewer-მა უკვე გაიარა peek(), ჩერდება images.pack-ის კითხვაზე, სანამ მფლობელი სრულად ატვირთავს თავის სურათს და db.json-ს
+    env.hooks.gate = async (i) => {
+      if (i.who === VIEWER && i.method === 'GET' && i.url.includes(`/drive/v3/files/${packId}`) && !viewerAtPack) {
+        viewerAtPack = true;
+        await heldViewerPack;
+      }
+    };
+    const viewerPush = syncRun(viewer, 'push');
+    for (let i = 0; i < 100 && !viewerAtPack; i++) await sleep(50);
+    assert.ok(viewerAtPack);
+    assert.equal((await syncRun(owner, 'push')).status, 'pushed');
+    releaseViewerPack();
+    const vr = await viewerPush;
+    env.hooks.gate = null;
+    assert.equal(vr.status, 'pushed');
+    const idx = await packIndex();
+    assert.ok(idx[tOwner.image], 'მფლობელის ახალი სურათი images.pack-ში შენარჩუნდა');
+    assert.ok(idx[tViewer.image], 'მეორე რედაქტორის ახალი სურათიც images.pack-შია');
+  });
+
   it('UC14 არცერთ გვერდზე JS შეცდომა არ არის', async (t) => {
     if (skip) return t.skip(skip);
     for (const p of [owner, editor, viewer]) {

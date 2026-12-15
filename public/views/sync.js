@@ -54,6 +54,14 @@ Views.syncBanner = (pending) => {
     <button class="btn sm primary" id="bannerPush">${ico('upload')}${_t('გამოქვეყნება')}</button>`;
 };
 
+/** ბანერი სათაურის ქვეშ, როცა კრება არჩეულია, მაგრამ Google-ის 1-საათიანი სესიის ვადა გავიდა. */
+Views.syncLoginBanner = (m) => {
+  const when = m.lastSync ? ` (${_t('ბოლო განახლება {when}', { when: fmtWhen(m.lastSync, true) })})` : '';
+  const extra = m.dirty ? ` ${_t('გამოუქვეყნებელი ცვლილებებიც გაქვთ.')}` : '';
+  return `${ico('alert')}<div class="notification__body">${_t('Google-ის სესიის ვადა გავიდა — ნაჩვენებია ბოლოს შენახული მონაცემები{when}.', { when })}${extra}</div>
+    <button class="btn sm primary" id="bannerLogin">${googleG()}${_t('განახლება')}</button>`;
+};
+
 /** მოდალის შიგთავსი: ამ მოწყობილობაზე სხვა მონაცემებია. m = { counts: {territories, members}, name } */
 Views.replaceLocal = (m) => `<p>${_t('ამ მოწყობილობაზე უკვე არის მონაცემები ({t} უბანი, {m} წევრი), რომლებიც კრებას „{name}“ არ ეკუთვნის.', { t: m.counts.territories, m: m.counts.members, name: esc(m.name) })}</p>
         <p>${_t('კრებასთან დასაკავშირებლად ისინი კრების მონაცემებით ჩანაცვლდება — ერთმანეთში არ აირევა. თუ ისინი გჭირდებათ, ჯერ ფაილში შეინახეთ.')}</p>

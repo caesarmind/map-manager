@@ -187,6 +187,7 @@ async function createOnDrive(name, setName) {
   const { data } = await LocalStore.sync.atomic(() => LocalStore.sync.snapshot());
   data.rev = 0;
   data.wid = Ubnebi.domain.makeCtx().uuid();
+  data.wids = [data.wid];
   const folder = await Drive.createCongregation(name, data);
   await LocalStore.sync.atomic(() => LocalStore.sync.adoptCreated(data, folder.id));
   Sync.configure(Drive.remote);

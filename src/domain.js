@@ -57,9 +57,26 @@
     { id: 'dispatcher', name: _t('უბნების გამცემი — მხოლოდ გაცემა/დაბრუნება'), caps: ['assign'], builtin: true },
   ];
   const allRoles = (s) => [...BUILTIN_ROLES, ...((s && s.roles) || [])];
+  /** Gmail-ში წერტილები, +ნიშანი და googlemail.com ერთი და იგივე საფოსტო ყუთია. */
+  function canonEmail(email) {
+    const e = String(email || '').trim().toLowerCase();
+    const m = /^([^@]+)@(gmail|googlemail)\.com$/.exec(e);
+    return m ? `${m[1].split('+')[0].replace(/\./g, '')}@gmail.com` : e;
+  }
+  /** რედაქტორს მინიჭებული როლის id (ან null — სრული რედაქტორი). */
+  function roleIdOf(s, email) {
+    if (!email || !s || !s.roleOf) return null;
+    const raw = String(email).trim().toLowerCase();
+    if (s.roleOf[raw]) return s.roleOf[raw];
+    const c = canonEmail(raw);
+    for (const [k, id] of Object.entries(s.roleOf)) {
+      if (canonEmail(k) === c) return id;
+    }
+    return null;
+  }
   /** რედაქტორის უფლებები: მინიჭებული როლის, თორემ — ყველაფერი. */
   function capsOf(s, email) {
-    const id = email && s && s.roleOf ? s.roleOf[String(email).toLowerCase()] : null;
+    const id = roleIdOf(s, email);
     const role = id && allRoles(s).find((r) => r.id === id);
     return role ? role.caps.filter((c) => CAPS[c]) : ALL_CAPS;
   }
@@ -83,6 +100,7 @@
   const CARD_KINDS = ['house', 'building', 'area', 'road', 'path', 'river', 'label', 'arrow'];
   const CARD_GEOMETRIES = ['Point', 'LineString', 'Polygon', 'MultiPolygon'];
   const CARD_MAX_OVERLAYS = 3000;
+  const WID_MAX = 100;
 
   class DomainError extends Error {
     constructor(status, message) {
@@ -146,8 +164,14 @@
       images: isObj(src.images) ? src.images : {},
       // ქმედებების ჟურნალი — ვინ, როდის, რა შეცვალა (ძველიდან ახლისკენ)
       log: list(src.log).filter((e) => isObj(e) && e.id && e.at),
-      // ბოლო გამოქვეყნების უნიკალური ნიშანი (sync.js) — rev-თან ერთად ამოწმებს, Drive-ზე ზუსტად ის ვერსიაა თუ არა
+      // ბოლო გამოქვეყნების უნიკალური ნიშანი და ბოლო WID_MAX გამოქვეყნების ისტორია (sync.js) —
+      // გადაფარული გამოქვეყნების ამოსაცნობად მაშინაც, როცა მას შემდეგ სხვებმა კიდევ გამოაქვეყნეს
       wid: typeof src.wid === 'string' ? src.wid : null,
+      wids: (() => {
+        const w = typeof src.wid === 'string' ? src.wid : null;
+        const arr = list(src.wids).filter((x) => typeof x === 'string');
+        return (w && !arr.includes(w) ? [w, ...arr] : arr).slice(0, WID_MAX);
+      })(),
     };
   }
 
@@ -914,7 +938,11 @@
       fail(400, _t('არასწორი ფაილის ფორმატი'));
     }
     const data = normalize(raw);
-    if (prev) data.log = unionLog(normalize(prev).log, data.log);
+    if (prev) {
+      const p = normalize(prev);
+      data.log = unionLog(p.log, data.log);
+      data.wids = [...new Set([...p.wids, ...data.wids])].slice(0, WID_MAX);
+    }
     log(data, ctx, {
       action: 'import',
       label: _t('მონაცემების იმპორტი: {territories} უბანი, {members} წევრი, {assignments} გაცემა', { territories: data.territories.length, members: data.members.length, assignments: data.assignments.length }),
@@ -957,6 +985,97 @@
   const toMap = (list) => new Map(list.map((x) => [x.id, x]));
   const tombKey = (t) => `${t.collection}:${t.id}`;
   const stampOf = (e) => (e && (e.updatedAt || e.createdAt)) || '';
+
+  /** როლების შერწყმა id-ით, რომ სხვადასხვა მოწყობილობაზე შექმნილი როლები ერთმანეთს არ გადაეფაროს. */
+  function mergeRoles(baseList, localList, remoteList, report) {
+    const B = toMap(baseList || []);
+    const L = toMap(localList || []);
+    const R = toMap(remoteList || []);
+    const out = [];
+    for (const id of new Set([...B.keys(), ...L.keys(), ...R.keys()])) {
+      const b = B.get(id);
+      const l = L.get(id);
+      const r = R.get(id);
+      const cl = !same(b, l);
+      const cr = !same(b, r);
+      if (!cl && !cr) {
+        if (b) out.push(b);
+      } else if (cl && !cr) {
+        if (l) out.push(l);
+        report.fromLocal++;
+      } else if (!cl && cr) {
+        if (r) out.push(r);
+        report.fromRemote++;
+      } else if (same(l, r)) {
+        if (r) out.push(r);
+        report.fromRemote++;
+      } else {
+        if (r) out.push(r);
+        report.fromRemote++;
+        report.conflicts.push({
+          collection: 'settings',
+          id: `roles:${id}`,
+          label: `${describe('settings', 'roles')} (${(r || l || b).name})`,
+          resolution: 'remote',
+          local: l ? _t('შეცვლილი') : _t('წაშლილი'),
+          remote: r ? _t('შეცვლილი') : _t('წაშლილი'),
+        });
+      }
+    }
+    return out;
+  }
+
+  /** roleOf-ის შერწყმა თითოეული ელფოსტის (canonEmail) დონეზე, რომ შეზღუდული როლი არ დაიკარგოს. */
+  function mergeRoleOf(baseMap, localMap, remoteMap, validRoleIds, report) {
+    const byCanon = (obj) => {
+      const m = new Map();
+      for (const [email, roleId] of Object.entries(obj || {})) {
+        const raw = String(email || '').trim().toLowerCase();
+        if (raw && roleId) m.set(canonEmail(raw), { email: raw, roleId });
+      }
+      return m;
+    };
+    const B = byCanon(baseMap);
+    const L = byCanon(localMap);
+    const R = byCanon(remoteMap);
+    const out = {};
+    for (const key of new Set([...B.keys(), ...L.keys(), ...R.keys()])) {
+      const b = B.get(key) || null;
+      const l = L.get(key) || null;
+      const r = R.get(key) || null;
+      const bId = b ? b.roleId : null;
+      const lId = l ? l.roleId : null;
+      const rId = r ? r.roleId : null;
+      const cl = bId !== lId;
+      const cr = bId !== rId;
+      let pick = null;
+      if (!cl && !cr) pick = r || l || b;
+      else if (cl && !cr) {
+        pick = l;
+        report.fromLocal++;
+      } else if (!cl && cr) {
+        pick = r;
+        report.fromRemote++;
+      } else if (lId === rId) {
+        pick = r || l;
+        report.fromRemote++;
+      } else {
+        pick = r;
+        report.fromRemote++;
+        const who = (r || l || b).email;
+        report.conflicts.push({
+          collection: 'settings',
+          id: `roleOf:${who}`,
+          label: `${describe('settings', 'roleOf')} (${who})`,
+          resolution: 'remote',
+          local: l ? _t('შეცვლილი') : _t('წაშლილი'),
+          remote: r ? _t('შეცვლილი') : _t('წაშლილი'),
+        });
+      }
+      if (pick && pick.roleId && validRoleIds.has(pick.roleId)) out[pick.email] = pick.roleId;
+    }
+    return out;
+  }
 
   function merge(base, local, remote, ctx) {
     ctx = makeCtx(ctx);
@@ -1014,9 +1133,10 @@
       out[col] = result;
     }
 
-    // პარამეტრები — ველის დონეზე
+    // პარამეტრები — ველის დონეზე, ხოლო roles და roleOf — ცალკეული როლის/ელფოსტის დონეზე
     const s = {};
     for (const k of new Set([...Object.keys(base.settings), ...Object.keys(local.settings), ...Object.keys(remote.settings)])) {
+      if (k === 'roles' || k === 'roleOf') continue;
       const b = base.settings[k];
       const l = local.settings[k];
       const r = remote.settings[k];
@@ -1032,6 +1152,9 @@
         else if (cr) report.fromRemote++;
       }
     }
+    s.roles = mergeRoles(base.settings.roles, local.settings.roles, remote.settings.roles, report);
+    const validRoleIds = new Set(allRoles(s).map((r) => r.id));
+    s.roleOf = mergeRoleOf(base.settings.roleOf, local.settings.roleOf, remote.settings.roleOf, validRoleIds, report);
     out.settings = { ...DEFAULT_SETTINGS, ...s };
 
     // საფლავის ქვები: ორივე მხარის გაერთიანება; აღდგენილი ჩანაწერის ქვა იშლება; ძველი — იწმინდება
@@ -1052,6 +1175,7 @@
     // ჟურნალი — ორივე მხრის ჩანაწერები ერთად
     out.log = unionLog(local.log, remote.log);
     out.wid = remote.wid;
+    out.wids = [...new Set([...(remote.wids || []), ...(local.wids || [])])].slice(0, WID_MAX);
 
     // ინვარიანტები
     const terrIds = new Set(out.territories.map((t) => t.id));
@@ -1116,6 +1240,7 @@
     describe,
     merge,
     SCHEMA_VERSION,
+    WID_MAX,
     DEFAULT_SETTINGS,
     NOTE_TYPES,
     CARD_KINDS,
@@ -1143,6 +1268,8 @@
     ALL_CAPS,
     BUILTIN_ROLES,
     allRoles,
+    canonEmail,
+    roleIdOf,
     capsOf,
   };
 });

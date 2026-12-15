@@ -172,9 +172,9 @@ async function init() {
       if (event === 'images') refresh().catch(() => renderSync());
       else renderSync();
     });
-    // გამოუქვეყნებელი ცვლილებებით გვერდის დახურვისას — გაფრთხილება
+    // გამოუქვეყნებელი ცვლილებებით გვერდის დახურვისას — გაფრთხილება (მაშინაც, თუ 1-საათიანი ტოკენის ვადა გავიდა)
     window.addEventListener('beforeunload', (e) => {
-      if (!hasSync() || !LocalStore.meta.dirty || isViewer()) return;
+      if (!(hasSync() || (hasDrive() && Drive.state.folder)) || !LocalStore.meta.dirty || isViewer()) return;
       e.preventDefault();
       e.returnValue = '';
     });

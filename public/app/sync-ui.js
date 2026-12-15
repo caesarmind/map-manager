@@ -14,14 +14,17 @@ function renderSync() {
     if (hasDrive()) {
       el.hidden = false;
       const st = Drive.state;
-      el.innerHTML = Views.syncBar(st.folder && !Drive.signedIn() ? { mode: 'login', folderName: st.folder.name } : { mode: 'setup' });
+      const expired = !!(st.folder && !Drive.signedIn());
+      el.innerHTML = Views.syncBar(expired ? { mode: 'login', folderName: st.folder.name } : { mode: 'setup' });
       const login = $('#driveLogin', el);
-      if (login) login.addEventListener('click', () => driveSignInAndSync('select_account'));
+      if (login) login.addEventListener('click', () => driveSignInAndSync(''));
       const setup = $('#driveSetup', el);
       if (setup) setup.addEventListener('click', () => switchView('settings'));
+      renderLoginBanner(expired);
       return;
     }
     el.hidden = true;
+    renderSyncBanner(false);
     return;
   }
   const st = Sync.state;
@@ -74,6 +77,21 @@ function renderSyncBanner(show) {
   $('#bannerPush', el).addEventListener('click', () => runSync('push'));
 }
 
+/** ბანერი ვადაგასულ Google სესიაზე: რომ ადამიანი ძველ მონაცემებს გაუფრთხილებლად არ უყურებდეს. */
+function renderLoginBanner(show) {
+  const el = $('#syncBanner');
+  if (!el) return;
+  show = show && view !== 'map' && !needsWelcome();
+  el.hidden = !show;
+  if (!show) return;
+  const meta = LocalStore.meta;
+  el.innerHTML = Views.syncLoginBanner({
+    lastSync: [meta.lastPullAt, meta.lastPushAt].filter(Boolean).sort().pop(),
+    dirty: !!(meta.dirty && !isViewer()),
+  });
+  $('#bannerLogin', el).addEventListener('click', () => driveSignInAndSync(''));
+}
+
 /**
  * ამ მოწყობილობაზე სხვა კრების (ან კრების გარეშე შეტანილი) მონაცემებია — ერთმანეთში არ ირევა.
  * აბრუნებს: 'save' (ჯერ ფაილში, მერე ჩანაცვლება) | 'replace' | 'cancel'.
@@ -105,6 +123,7 @@ function askReplaceLocal(counts, name) {
 async function runSync(kind, opts) {
   let r;
   try {
+    if (hasDrive() && Drive.state.folder && !Drive.signedIn()) await Drive.ensureToken();
     r = await (kind === 'pull' ? Sync.pull(opts) : Sync.push());
   } catch (e) {
     toast(_t('სინქრონიზაცია ვერ მოხერხდა: {error}', { error: e.message }), 'error');

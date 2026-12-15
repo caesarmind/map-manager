@@ -407,7 +407,7 @@ ${qrSvg}
       if (opt) opt.textContent = terrTitle(territory);
       drawBoundary();
       CardTools.updateBoundaryUi();
-      toast(_t('საზღვარი შენახულია'));
+      savedToast(_t('საზღვარი შენახულია'));
     } catch (e) {
       drawBoundary();
       toast(e.message, 'error');
@@ -624,11 +624,23 @@ ${qrSvg}
   }
 
   /* ---------- შენახვა ---------- */
-  function setSaveState(text, cls) {
+  function setSaveState(text, cls, hint) {
     const el = $('#saveState');
     el.textContent = text;
     el.className = `save-state ${cls || ''}`;
+    el.title = hint || '';
   }
+
+  /* ბარათის გვერდი Drive-თან არ სინქრონიზდება: კრებასთან დაკავშირებულ მოწყობილობაზე „შენახულია“
+     ნიშნავს მხოლოდ ამ მოწყობილობას — გამოქვეყნება მთავარი გვერდიდან ხდება. */
+  const PUBLISH_HINT = () => _t('ცვლილება ჯერ მხოლოდ ამ მოწყობილობაზეა — სხვებისთვის გამოსაქვეყნებლად დაბრუნდით მთავარ გვერდზე და დააჭირეთ „გამოქვეყნებას“');
+  const unpublished = () => !SERVER_MODE && !!window.LocalStore && !isViewer() && !!(LocalStore.meta.drive || LocalStore.meta.dataOf) && !!LocalStore.meta.dirty;
+  function showSaved() {
+    if (unpublished()) setSaveState(_t('შენახულია ამ მოწყობილობაზე'), 'dirty', PUBLISH_HINT());
+    else setSaveState(_t('შენახულია'), '');
+  }
+  /** შეტყობინება შენახვის შემდეგ: საჭიროებისას — რომ ჯერ არ გამოქვეყნებულა. */
+  const savedToast = (text) => toast(unpublished() ? `${text}. ${PUBLISH_HINT()}` : text);
 
   function markDirty() {
     if (loadingCard) return;
@@ -680,7 +692,7 @@ ${qrSvg}
       card.updatedAt = saved.updatedAt;
       card.createdAt = saved.createdAt;
       dirty = false;
-      setSaveState(_t('შენახულია'), '');
+      showSaved();
       territory.hasCard = true;
     } catch (e) {
       setSaveState(_t('ვერ შეინახა: {error}', { error: e.message }), 'error');
@@ -712,7 +724,7 @@ ${qrSvg}
     } catch (e) {
       /* ignore */
     }
-    showCard(existing ? _t('შენახულია') : _t('ახალი ბარათი'));
+    showCard(existing ? null : _t('ახალი ბარათი'));
   }
 
   /** შავი ბარათი — უბანი ჯერ არ არსებობს; მდგომარეობა ბრაუზერიდან აღდგება. */
@@ -815,7 +827,8 @@ ${qrSvg}
     layoutViewfinder();
     if (card.frame && !frameEditing) showFrameLayers();
     CardTools.reset();
-    setSaveState(stateText, '');
+    if (stateText === null) showSaved(); // შენახული ბარათი — საჭიროებისას „ჯერ არ გამოქვეყნებულა“
+    else setSaveState(stateText, '');
     dirty = false;
     loadingCard = false;
   }
@@ -895,7 +908,7 @@ ${qrSvg}
       fd.append('image', blob, fileName('.jpg'));
       const t = await api('PUT', `/api/territories/${territory.id}`, fd, true);
       Object.assign(territory, t);
-      toast(_t('ბარათი შენახულია უბნის {title} სურათად', { title: terrTitle(territory) }));
+      savedToast(_t('ბარათი შენახულია უბნის {title} სურათად', { title: terrTitle(territory) }));
     } catch (e) {
       toast(e.message, 'error');
     } finally {

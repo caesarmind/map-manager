@@ -156,6 +156,21 @@ test('პარამეტრები ველის დონეზე ე�
   assert.equal(report.conflicts.filter((c) => c.collection === 'settings').length, 1);
 });
 
+test('roles და roleOf ერწყმის ცალკეული როლისა და ელფოსტის დონეზე — შეზღუდული როლი არ იკარგება', () => {
+  const { base, local, remote } = scenario();
+  domain.settings.update(base, { roles: [{ id: 'r1', name: 'რუკა', caps: ['map'] }], roleOf: { 'keep@x': 'dispatcher' } }, at(T(1)));
+  const l = clone(base);
+  const r = clone(base);
+  domain.settings.update(l, { roles: [...l.settings.roles, { id: 'r2', name: 'წევრები', caps: ['members'] }], roleOf: { ...l.settings.roleOf, 'a.one@gmail.com': 'dispatcher' } }, at(T(2)));
+  domain.settings.update(r, { roles: [...r.settings.roles, { id: 'r3', name: 'ბარათები', caps: ['cards'] }], roleOf: { ...r.settings.roleOf, 'two@x': 'r3' } }, at(T(3)));
+  const { data, report } = domain.merge(base, l, r, mergeCtx);
+  assert.deepEqual(data.settings.roles.map((x) => x.id).sort(), ['r1', 'r2', 'r3']);
+  assert.equal(domain.roleIdOf(data.settings, 'keep@x'), 'dispatcher');
+  assert.equal(domain.roleIdOf(data.settings, 'aone@gmail.com'), 'dispatcher');
+  assert.equal(domain.roleIdOf(data.settings, 'two@x'), 'r3');
+  assert.equal(report.conflicts.length, 0);
+});
+
 test('ცარიელი base (პირველი შეერთება) — ორივე მხარის ყველაფერი ერთიანდება', () => {
   const { remote, t1 } = scenario();
   const local = domain.empty();

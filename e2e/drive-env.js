@@ -87,11 +87,25 @@ function personScript(email) {
   localStorage.setItem('ubnebi.google', JSON.stringify({ clientId: '123456-e2e.apps.googleusercontent.com', apiKey: 'e2e-key' }));
   window.__picks = [];
   window.__pickerOpened = 0;
+  window.__revoked = 0;
+  window.__persistCalled = 0;
+  window.__loginAs = null;
+  window.__tokenRequests = [];
+  if (navigator.storage) {
+    navigator.storage.persisted = () => Promise.resolve(false);
+    navigator.storage.persist = () => { window.__persistCalled++; return Promise.resolve(true); };
+  }
   const chain = (o, names) => { for (const n of names) o[n] = function () { return this; }; return o; };
   window.google = {
     accounts: { oauth2: {
-      initTokenClient: (o) => ({ requestAccessToken: () => setTimeout(() => o.callback({ access_token: 'fake-${email}-' + Date.now(), expires_in: 3600, scope: o.scope }), 0) }),
-      revoke: () => {},
+      initTokenClient: (o) => ({
+        requestAccessToken: (req) => {
+          const who = window.__loginAs || '${email}';
+          window.__tokenRequests.push({ initHint: o.hint || '', reqHint: (req && req.hint) || '', prompt: (req && req.prompt) || '' });
+          setTimeout(() => o.callback({ access_token: 'fake-' + who + '-' + Date.now(), expires_in: 3600, scope: o.scope }), 0);
+        },
+      }),
+      revoke: () => { window.__revoked++; },
     } },
     picker: {
       ViewId: { FOLDERS: 'folders', DOCS: 'docs' },

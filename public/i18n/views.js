@@ -416,6 +416,10 @@ I18N.add({
     ru: 'images.pack не найден — в настройках нажмите «Выбрать файлы»',
     en: 'images.pack not found — in Settings, click “Choose files”',
   },
+  'ეს კრება სხვა ანგარიშითაა დაკავშირებული ({email}). შედით იმავე ანგარიშით ან ჯერ მოხსენით კრება ამ მოწყობილობაზე.': {
+    ru: 'Это собрание подключено через другой аккаунт ({email}). Войдите с тем же аккаунтом или сначала отключите собрание на этом устройстве.',
+    en: 'This congregation is connected with another account ({email}). Sign in with that same account, or disconnect the congregation on this device first.',
+  },
 
   /* ---------------- store.js ---------------- */
   'IndexedDB ვერ გაიხსნა': { ru: 'Не удалось открыть IndexedDB', en: 'Could not open IndexedDB' },

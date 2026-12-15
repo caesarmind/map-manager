@@ -108,8 +108,25 @@
   const newStamp = () => (self.crypto && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
   const locked = (fn) => (navigator.locks ? navigator.locks.request('ubnebi-store', () => fn()) : fn());
 
+  let persistAsked = false;
+  /** ბრაუზერმა მოწყობილობის მონაცემები (განსაკუთრებით გამოუქვეყნებელი) ადგილის ნაკლებობისას თავად არ წაშალოს. */
+  function ensurePersisted() {
+    if (persistAsked || DEMO || window.UBNEBI_MODE === 'server') return;
+    persistAsked = true;
+    try {
+      const st = typeof navigator !== 'undefined' && navigator.storage;
+      if (!st || typeof st.persist !== 'function') return;
+      Promise.resolve(typeof st.persisted === 'function' ? st.persisted() : false)
+        .then((already) => (already ? true : st.persist()))
+        .catch(() => {});
+    } catch (e) {
+      /* ignore */
+    }
+  }
+
   /** ჩაწერა: მითითებული გასაღებები + ახალი ნიშანი — ერთ ტრანზაქციაში. */
   async function commit(parts) {
+    if (!DEMO) ensurePersisted();
     stamp = newStamp();
     const d = await openDb();
     await new Promise((resolve, reject) => {
@@ -130,6 +147,7 @@
     meta = { ...META0, ...saved };
     // ძველი ჩანაწერები: dataOf ჯერ არ იყო — თუ კრებასთანაა დაკავშირებული და სინქრონიზებულია, მისია
     if (!('dataOf' in saved)) meta.dataOf = meta.drive && (await kvGet('base')) ? meta.drive.id : null;
+    if (meta.drive && !meta.drive.accountEmail && meta.user) meta.drive = { ...meta.drive, accountEmail: meta.user };
     stamp = (await kvGet('stamp')) || null;
   }
 
@@ -150,6 +168,7 @@
       meta = { ...META0, user: 'demo' };
       await commit({ data, meta });
     }
+    if (!DEMO && (!isEmpty() || meta.drive || meta.dataOf)) ensurePersisted();
     await refreshUrls();
   })();
 
@@ -222,6 +241,7 @@
       const parts = { data };
       if (base !== undefined) {
         parts.base = base ? clone(base) : null;
+        meta.lastWid = null;
         if (base) meta.lastPullAt = new Date().toISOString();
       }
       if (dirty !== undefined) meta.dirty = dirty;
@@ -242,13 +262,14 @@
       if (changedMeanwhile) {
         data.rev = pushed.rev;
         data.wid = pushed.wid;
+        data.wids = [...(pushed.wids || [])];
       } else data = domain.normalize(clone(pushed));
       meta.lastWid = pushed.wid || null;
       meta.dirty = changedMeanwhile;
       meta.remoteSig = sig || null;
       meta.lastPushAt = new Date().toISOString();
       meta.lastPullAt = meta.lastPushAt;
-      // წინა საერთო ასლი რჩება: თუ ჩვენს გამოქვეყნებას ვინმე იმავე rev-ით გადაფარავს, ამით აღვადგენთ (sync.js)
+      // წინა საერთო ასლი რჩება: თუ ჩვენს გამოქვეყნებას ვინმე გადაფარავს, ამით აღვადგენთ (sync.js)
       await commit({ data, meta, base: clone(pushed), prevBase });
     },
 
@@ -274,6 +295,7 @@
     async adoptCreated(pushed, folderId) {
       data.rev = pushed.rev;
       data.wid = pushed.wid;
+      data.wids = [...(pushed.wids || [])];
       meta.dataOf = folderId;
       meta.lastWid = pushed.wid || null;
       meta.remoteSig = null;
@@ -686,11 +708,42 @@
     throw new Error(_t('გვერდი ვერ მოიძებნა'));
   }
 
+  /** ამ მოწყობილობიდან ყველა ლოკალური მონაცემის (ბაზა, სურათები, KML, კრების მიბმა) სრულად წაშლა. */
+  function wipe() {
+    return atomic(async () => {
+      const d = await openDb();
+      stamp = newStamp();
+      await new Promise((resolve, reject) => {
+        const t = d.transaction(['kv', 'images', 'kml'], 'readwrite');
+        t.objectStore('kv').clear();
+        t.objectStore('images').clear();
+        t.objectStore('kml').clear();
+        t.objectStore('kv').put(stamp, 'stamp');
+        t.oncomplete = () => resolve();
+        t.onerror = () => reject(t.error);
+        t.onabort = () => reject(t.error || new Error(_t('IndexedDB ტრანზაქცია გაუქმდა')));
+      });
+      for (const url of urls.values()) URL.revokeObjectURL(url);
+      urls.clear();
+      data = domain.empty();
+      meta = { ...META0 };
+      try {
+        localStorage.removeItem('ubnebi.gtoken');
+        localStorage.removeItem('ubnebi.join');
+        localStorage.removeItem('ubnebi.creating');
+      } catch (e) {
+        /* ignore */
+      }
+      if (channel) channel.postMessage(stamp);
+    });
+  }
+
   window.LocalStore = {
     ready,
     request,
     exportFile,
     importFolder,
+    wipe,
     capabilities,
     can,
     downloadKml,

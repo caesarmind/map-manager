@@ -552,6 +552,18 @@ I18N.add({
     en: 'Access will be removed — they will no longer see the congregation’s data on Drive. Continue?',
   },
   'წვდომა მოიხსნა': { ru: 'Доступ отозван', en: 'Access removed' },
+  'ამ მოწყობილობიდან წაშლა': { ru: 'Удалить с этого устройства', en: 'Delete from this device' },
+  'ამ მოწყობილობიდან წაიშლება კრების ყველა ლოკალური მონაცემი, სურათი და სესია (Google Drive-ზე არსებული ფაილები ხელუხლებელი დარჩება). გავაგრძელოთ?': {
+    ru: 'С этого устройства будут удалены все локальные данные собрания, изображения и сессия (файлы на Google Drive останутся нетронутыми). Продолжить?',
+    en: 'All local congregation data, images and session will be deleted from this device (files on Google Drive remain untouched). Continue?',
+  },
+  'მონაცემები წაიშალა ამ მოწყობილობიდან': { ru: 'Данные удалены с этого устройства', en: 'Data deleted from this device' },
+  'ბოლო განახლება {when}': { ru: 'последнее обновление {when}', en: 'last updated {when}' },
+  'გამოუქვეყნებელი ცვლილებებიც გაქვთ.': { ru: 'Есть также неопубликованные изменения.', en: 'You also have unpublished changes.' },
+  'Google-ის სესიის ვადა გავიდა — ნაჩვენებია ბოლოს შენახული მონაცემები{when}.': {
+    ru: 'Сессия Google истекла — показаны последние сохранённые данные{when}.',
+    en: 'Google session expired — showing the last saved data{when}.',
+  },
 
   // პარამეტრები
   'პარამეტრები': { ru: 'Настройки', en: 'Settings' },

@@ -41,7 +41,13 @@ Views.settings = {
     } else if (m.step === 'login') {
       body = `<p>${_t('კრების საერთო მონაცემები Google Drive-ზე ინახება — მფლობელის ანგარიშში. შედით Google-ით, რომ კრება შექმნათ ან მოწვევას დაეთანხმოთ.')}</p>
       ${m.folderName ? `<p>${_t('არჩეული კრება: {name}', { name: `<b>${esc(m.folderName)}</b>` })}</p>` : ''}
-      <div class="btn-row"><button class="btn btn-google" id="drvLogin">${googleG()}${_t('შესვლა Google-ით')}</button>${m.email ? `<span class="muted small">${_t('ბოლოს: {email}', { email: esc(m.email) })}</span>` : ''}</div>
+      <div class="btn-row">
+        <button class="btn btn-google" id="drvLogin">${googleG()}${_t('შესვლა Google-ით')}</button>
+        ${!m.folderName && m.email ? `<button class="btn sm" id="drvSwitch">${_t('სხვა ანგარიში')}</button>` : ''}
+        ${m.folderName ? `<button class="btn sm" id="drvLeave">${_t('ამ მოწყობილობაზე კრების მოხსნა')}</button>` : ''}
+        ${m.folderName ? `<button class="btn sm danger" id="drvWipe">${ico('trash')}${_t('ამ მოწყობილობიდან წაშლა')}</button>` : ''}
+        ${m.email ? `<span class="muted small">${_t('ბოლოს: {email}', { email: esc(m.email) })}</span>` : ''}
+      </div>
       ${S.driveConfig(m.config)}`;
     } else if (m.step === 'pick') {
       body = `<p>${_t('შესული ხართ როგორც {email}', { email: `<b>${esc(m.email)}</b>` })} <button class="btn sm" id="drvLogout">${_t('გასვლა')}</button></p>
@@ -80,6 +86,7 @@ Views.settings = {
       <div class="btn-row">
         <button class="btn sm" id="drvLeave">${_t('ამ მოწყობილობაზე კრების მოხსნა')}</button>
         <button class="btn sm" id="drvLogout">${_t('Google-იდან გასვლა')}</button>
+        <button class="btn sm danger" id="drvWipe">${ico('trash')}${_t('ამ მოწყობილობიდან წაშლა')}</button>
         ${m.filesMissing ? `<button class="btn sm primary" id="drvPickFiles">${ico('file')}${_t('ფაილების არჩევა')} (db.json, images.pack)</button>` : ''}
       </div>
       <div id="drvMembers"><p class="hint">${_t('წევრების სია იტვირთება…')}</p></div>
@@ -222,6 +229,7 @@ Views.settings = {
         <button class="btn" id="btnExport">${ico('download')}${_t('ექსპორტი (JSON)')}</button>
         <label class="btn">${ico('upload')}${_t('იმპორტი (JSON)')} <input type="file" id="importFile" accept="application/json,.json" hidden></label>
         ${m.serverMode ? '' : `<label class="btn">${ico('folder')}${_t('გადმოტანა data საქაღალდიდან')} <input type="file" id="importDir" webkitdirectory multiple hidden></label>`}
+        ${m.serverMode ? '' : `<button class="btn danger" id="btnWipe">${ico('trash')}${_t('ამ მოწყობილობიდან წაშლა')}</button>`}
       </div>
       ${m.app.version ? `<p class="hint small">${_t('პროგრამის ვერსია: {version}', { version: `<a href="${m.app.changelog}" target="_blank" rel="noopener">${m.app.version}</a>` })}${m.build ? ` · ${_t('აწყობა: {build}', { build: esc(m.build) })}` : ''}</p>` : ''}
       <p class="hint small"><a href="about.html">${_t('პროგრამის შესახებ')}</a> · <a href="about.html#data">${_t('რა ინფორმაცია ინახება და სად')}</a> · <a href="about.html#privacy">${_t('კონფიდენციალურობის პოლიტიკა')}</a></p>

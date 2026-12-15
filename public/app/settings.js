@@ -90,7 +90,9 @@ function bindDrivePanel(box) {
     renderSettings();
     renderSync();
   });
-  on('#drvLogin', 'click', (e) => busy(e.target, () => driveSignInAndSync('select_account')));
+  on('#drvLogin', 'click', (e) => busy(e.target, () => driveSignInAndSync(Drive.state.folder || Drive.state.email ? '' : 'select_account')));
+  on('#drvSwitch', 'click', (e) => busy(e.target, () => driveSignInAndSync('select_account')));
+  on('#drvWipe', 'click', () => wipeFromDevice());
   on('#drvLogout', 'click', () => {
     Drive.signOut();
     Sync.configure(null);
@@ -132,11 +134,29 @@ function bindDrivePanel(box) {
   on('#drvInvite', 'submit', (e) => {
     e.preventDefault();
     const f = e.target;
+    const snap = { email: f.email.value, role: f.role.value, message: f.message.value };
+    let sent = false;
     busy($('button[type=submit]', f), async () => {
       const [driveRole, appRole] = f.role.value.split(':');
-      await Drive.invite(f.email.value, driveRole, f.message.value);
-      if (driveRole === 'writer') await setAppRole(f.email.value, appRole);
-      toast(_t('მოწვევა გაიგზავნა: {email}', { email: f.email.value.trim() }));
+      const typed = String(f.email.value || '').trim().toLowerCase();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(typed)) throw new Error(_t('არასწორი ელფოსტა'));
+      // ჯერ როლი იწერება და ქვეყნდება, რომ ჩავარდნისას მოწვეული სრული რედაქტორი არ აღმოჩნდეს
+      if (driveRole === 'writer' && !(await setAppRole(typed, appRole))) return;
+      const perm = await Drive.invite(typed, driveRole, f.message.value);
+      sent = true;
+      const actual = String((perm && perm.emailAddress) || typed).trim().toLowerCase();
+      if (driveRole === 'writer' && actual && actual !== typed) {
+        await setAppRole(actual, appRole, typed);
+      }
+      toast(_t('მოწვევა გაიგზავნა: {email}', { email: actual || typed }));
+    }).then(() => {
+      if (sent) return;
+      const nf = $('#drvInvite');
+      if (nf) {
+        nf.email.value = snap.email;
+        nf.role.value = snap.role;
+        nf.message.value = snap.message;
+      }
     });
   });
   if ($('#drvMine', box)) loadMyCongregations(box);
@@ -147,15 +167,29 @@ function bindDrivePanel(box) {
 /* ---------------- როლების რედაქტორი (მხოლოდ მფლობელი) ---------------- */
 const allRoles = () => Ubnebi.domain.allRoles(state.settings);
 
-/** რედაქტორის აპის როლი (settings.roleOf) — გამოქვეყნდება, რომ მის მოწყობილობაზეც მოქმედებდეს. */
-async function setAppRole(email, roleId) {
-  const roleOf = { ...(state.settings.roleOf || {}) };
+/**
+ * რედაქტორის აპის როლი (settings.roleOf) — გამოქვეყნდება, რომ მის მოწყობილობაზეც მოქმედებდეს.
+ * აბრუნებს true-ს მხოლოდ მაშინ, როცა Drive-ზეც წარმატებით გამოქვეყნდა (ან სინქრონიზაცია ჩართული არაა).
+ */
+async function setAppRole(email, roleId, prevEmail) {
+  const prev = state.settings.roleOf || {};
+  const roleOf = { ...prev };
+  const targets = new Set([email, prevEmail].filter(Boolean).map((x) => Ubnebi.domain.canonEmail(x)));
+  for (const k of Object.keys(roleOf)) {
+    if (targets.has(Ubnebi.domain.canonEmail(k))) delete roleOf[k];
+  }
   const e = String(email || '').trim().toLowerCase();
-  if (!roleId || roleId === 'editor') delete roleOf[e];
-  else roleOf[e] = roleId;
-  await api('PUT', '/api/settings', { roleOf });
-  await refresh();
-  if (hasSync()) await runSync('push');
+  if (e && roleId && roleId !== 'editor') roleOf[e] = roleId;
+  const changed = Object.keys(roleOf).length !== Object.keys(prev).length || Object.keys(roleOf).some((k) => roleOf[k] !== prev[k]);
+  if (changed) {
+    await api('PUT', '/api/settings', { roleOf });
+    await refresh();
+  }
+  if (hasSync() && (changed || LocalStore.meta.dirty)) {
+    const r = await runSync('push');
+    if (!r || (r.status !== 'pushed' && r.status !== 'nothing') || LocalStore.meta.dirty) return false;
+  }
+  return true;
 }
 
 function renderRolesEditor(el) {
@@ -233,7 +267,7 @@ async function loadDriveMembers(box) {
   el.innerHTML = Views.settings.driveMembers({
     roles,
     rows: list.map((p) => {
-      const appRole = (state.settings.roleOf || {})[String(p.emailAddress || '').toLowerCase()] || 'editor';
+      const appRole = Ubnebi.domain.roleIdOf(state.settings, p.emailAddress) || 'editor';
       return {
         id: p.id,
         email: p.emailAddress || '',
@@ -251,11 +285,24 @@ async function loadDriveMembers(box) {
     s.addEventListener('change', async () => {
       try {
         const [driveRole, appRole] = s.value.split(':');
-        await Drive.changeRole(s.dataset.perm, driveRole);
-        if (driveRole === 'writer') await setAppRole(s.dataset.email, appRole);
+        const cur = list.find((p) => p.id === s.dataset.perm);
+        const restrictFirst = (!cur || cur.role !== 'writer') && driveRole === 'writer' && appRole && appRole !== 'editor';
+        if (restrictFirst && !(await setAppRole(s.dataset.email, appRole))) {
+          loadDriveMembers(box);
+          return;
+        }
+        if (!cur || cur.role !== driveRole) {
+          await Drive.changeRole(s.dataset.perm, driveRole);
+          if (cur) cur.role = driveRole;
+        }
+        if (driveRole === 'writer' && !restrictFirst && !(await setAppRole(s.dataset.email, appRole))) {
+          loadDriveMembers(box);
+          return;
+        }
         toast(_t('როლი შეიცვალა'));
       } catch (e) {
         toast(e.message, 'error');
+        loadDriveMembers(box);
       }
     })
   );
@@ -288,6 +335,8 @@ function renderSettings() {
     if (SERVER_MODE) location.href = '/api/export';
     else LocalStore.exportFile().catch((e) => toast(e.message, 'error'));
   });
+  const btnWipe = $('#btnWipe');
+  if (btnWipe) btnWipe.addEventListener('click', () => wipeFromDevice());
   const importDir = $('#importDir');
   if (importDir) {
     importDir.addEventListener('change', async (e) => {
@@ -373,4 +422,22 @@ function renderSettings() {
     if (!ok) return;
     await act(() => api('POST', '/api/import', parsed), _t('მონაცემები აღდგენილია'));
   });
+}
+
+/** ამ მოწყობილობიდან ყველა ლოკალური მონაცემისა და Google-ის სესიის სრულად წაშლა (Drive-ზე ხელუხლებელი რჩება). */
+async function wipeFromDevice() {
+  if (isDemo()) return LocalStore.exitDemo();
+  const ok = await confirmDialog(
+    _t('ამ მოწყობილობიდან წაიშლება კრების ყველა ლოკალური მონაცემი, სურათი და სესია (Google Drive-ზე არსებული ფაილები ხელუხლებელი დარჩება). გავაგრძელოთ?'),
+    { okLabel: _t('წაშლა'), danger: true }
+  );
+  if (!ok) return;
+  if (window.Sync) Sync.configure(null);
+  if (window.Drive) Drive.reset();
+  await LocalStore.wipe();
+  welcome.list = null;
+  view = 'dashboard';
+  await refresh();
+  renderSync();
+  toast(_t('მონაცემები წაიშალა ამ მოწყობილობიდან'));
 }

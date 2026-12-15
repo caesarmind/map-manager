@@ -28,6 +28,7 @@
   const APP_KEY = 'ubnebi'; // appProperties — ჩვენი საქაღალდეების ამოსაცნობად
   const TOKEN_KEY = 'ubnebi.gtoken';
   const CFG_KEY = 'ubnebi.google';
+  const CREATING_KEY = 'ubnebi.creating';
 
   /* ---------------- კონფიგურაცია ---------------- */
   // აწყობისას config.js-ში ჩაწერილი (google.config.json) ან ხელით შენახული (პარამეტრები)
@@ -61,7 +62,7 @@
   const listeners = new Set();
   const notify = () => listeners.forEach((fn) => fn(state));
 
-  const signedIn = () => !!state.token && Date.now() < state.tokenExp - 30000;
+  const signedIn = () => !!state.token && Date.now() < state.tokenExp - 60000;
   const connected = () => signedIn() && !!state.folder;
 
   /* ---------------- Google-ის სკრიპტები ---------------- */
@@ -93,10 +94,10 @@
   function restoreToken() {
     try {
       const t = JSON.parse(localStorage.getItem(TOKEN_KEY) || 'null');
+      if (t && t.email) state.email = t.email;
       if (t && t.token && t.exp > Date.now() + 60000) {
         state.token = t.token;
         state.tokenExp = t.exp;
-        state.email = t.email || null;
       }
     } catch (e) {
       /* ignore */
@@ -106,23 +107,35 @@
     localStorage.setItem(TOKEN_KEY, JSON.stringify({ token: state.token, exp: state.tokenExp, email: state.email }));
   }
 
-  /**
-   * ტოკენის მოთხოვნა. prompt: '' — ჩუმად (თუ თანხმობა უკვე იყო), 'consent' / 'select_account' — ფანჯრით.
-   * ბრაუზერი popup-ს მხოლოდ მომხმარებლის დაწკაპუნებაზე უშვებს — ამიტომ ავტომატურად არ ვიძახებთ.
-   */
-  async function signIn(prompt) {
-    const c = config();
-    if (!c) throw new Error(_t('Google-ის კონფიგურაცია არ არის (Client ID)'));
-    await loadGis();
-    const resp = await new Promise((resolve, reject) => {
-      const client = window.google.accounts.oauth2.initTokenClient({
+  /** GIS-ის popup-ის გაშვება სინქრონულად (დაწკაპუნების კონტექსტში, რომ iPhone/Safari-მ არ დაბლოკოს). */
+  function requestToken(c, prompt, hint) {
+    return new Promise((resolve, reject) => {
+      const cfg = {
         client_id: c.clientId,
         scope: SCOPE,
         callback: (r) => (r && r.access_token ? resolve(r) : reject(new Error((r && r.error_description) || (r && r.error) || _t('შესვლა ვერ მოხერხდა')))),
         error_callback: (e) => reject(new Error(e && e.type === 'popup_closed' ? _t('შესვლის ფანჯარა დაიხურა') : (e && e.message) || _t('შესვლა ვერ მოხერხდა'))),
-      });
-      client.requestAccessToken({ prompt: prompt || '' });
+      };
+      if (hint) cfg.hint = hint;
+      const client = window.google.accounts.oauth2.initTokenClient(cfg);
+      const req = { prompt: prompt || '' };
+      if (hint) req.hint = hint;
+      client.requestAccessToken(req);
     });
+  }
+
+  /**
+   * ტოკენის მოთხოვნა. prompt: '' — ჩუმად (თუ თანხმობა უკვე იყო, hint-ით ანგარიშის არჩევის გარეშე),
+   * 'consent' / 'select_account' — ფანჯრით. ბრაუზერი popup-ს მხოლოდ მომხმარებლის დაწკაპუნებაზე უშვებს.
+   */
+  async function signIn(prompt) {
+    const c = config();
+    if (!c) throw new Error(_t('Google-ის კონფიგურაცია არ არის (Client ID)'));
+    const p = state.needConsent ? 'consent' : prompt || '';
+    const bound = state.folder && state.folder.accountEmail ? state.folder.accountEmail : '';
+    const hint = p === 'select_account' ? '' : bound || state.email || '';
+    if (!(window.google && window.google.accounts)) await loadGis();
+    const resp = await requestToken(c, p, hint);
     // Google უფლებებს ცალ-ცალკე ჩამრთველებით აჩვენებს — Drive-ის გარეშე ტოკენი გამოუსადეგარია
     const granted = String(resp.scope || '').split(/\s+/);
     if (!granted.includes('https://www.googleapis.com/auth/drive.file')) {
@@ -130,37 +143,48 @@
       notify();
       throw new Error(_t('Google-ის ფანჯარაში Drive-ის უფლება არ იყო მონიშნული. შედით თავიდან და მონიშნეთ „See, edit, create, and delete only the specific Google Drive files you use with this app“'));
     }
+    const u = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: `Bearer ${resp.access_token}` } }).then((r) => r.json());
+    const email = u.email || null;
+    if (bound && email && window.Ubnebi.domain.canonEmail(email) !== window.Ubnebi.domain.canonEmail(bound)) {
+      throw new Error(_t('ეს კრება სხვა ანგარიშითაა დაკავშირებული ({email}). შედით იმავე ანგარიშით ან ჯერ მოხსენით კრება ამ მოწყობილობაზე.', { email: bound }));
+    }
     state.needConsent = false;
     state.token = resp.access_token;
     state.tokenExp = Date.now() + (Number(resp.expires_in) || 3600) * 1000;
-    const u = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: `Bearer ${state.token}` } }).then((r) => r.json());
-    state.email = u.email || null;
+    state.email = email;
     saveToken();
     await LocalStore.sync.setUser(state.email);
+    if (state.folder && !state.folder.accountEmail && state.email) {
+      await saveFolder({ ...state.folder, accountEmail: state.email });
+    }
     state.error = null;
     notify();
     return state.email;
   }
 
+  /** გასვლა მხოლოდ ამ მოწყობილობაზე: oauth2.revoke() Google-ის თანხმობას ყველა მოწყობილობაზე გააუქმებდა. */
   function signOut() {
-    if (state.token && window.google && window.google.accounts) {
-      try {
-        window.google.accounts.oauth2.revoke(state.token);
-      } catch (e) {
-        /* ignore */
-      }
-    }
     state.token = null;
     state.tokenExp = 0;
     localStorage.removeItem(TOKEN_KEY);
     notify();
   }
 
-  async function ensureToken() {
-    if (signedIn()) return state.token;
-    // ვადა გავიდა — ჩუმად ვცდილობთ; თუ ბრაუზერმა popup დაბლოკა, შეცდომა ზოლში ჩანს
-    await signIn('');
-    return state.token;
+  function reset() {
+    state.email = null;
+    state.token = null;
+    state.tokenExp = 0;
+    state.folder = null;
+    state.error = null;
+    state.needConsent = false;
+    packHeader = null;
+    notify();
+  }
+
+  function ensureToken() {
+    if (signedIn()) return Promise.resolve(state.token);
+    // ვადა გავიდა — სინქრონულად ვიწყებთ signIn-ს, რომ დაწკაპუნების კონტექსტი (iPhone) არ დაიკარგოს
+    return signIn('').then(() => state.token);
   }
 
   /* ---------------- Drive REST ---------------- */
@@ -247,7 +271,7 @@
     blob.size > MULTIPART_MAX ? resumable(method, path, metadata, blob, query) : multipart(method, path, metadata, blob, query);
 
   const FOLDER_FIELDS = 'id,name,webViewLink,capabilities(canEdit,canShare),owners(emailAddress,displayName),trashed,appProperties';
-  const FILE_FIELDS = 'id,name,size,trashed,appProperties,headRevisionId,md5Checksum';
+  const FILE_FIELDS = 'id,name,size,trashed,appProperties,headRevisionId,md5Checksum,modifiedTime';
   const children = (parentId, extra) =>
     drive('GET', '/files', {
       query: { q: `'${parentId}' in parents and trashed=false${extra ? ' and ' + extra : ''}`, fields: `files(${FILE_FIELDS},mimeType)`, pageSize: 100 },
@@ -266,19 +290,26 @@
   }
 
   async function saveFolder(folder) {
+    if (folder && !folder.accountEmail) folder = { ...folder, accountEmail: state.email || LocalStore.meta.user || '' };
     state.folder = folder;
-    await LocalStore.sync.setDrive(folder ? { id: folder.id, name: folder.name, dbId: folder.dbId, packId: folder.packId } : null);
+    await LocalStore.sync.setDrive(
+      folder ? { id: folder.id, name: folder.name, dbId: folder.dbId, packId: folder.packId, accountEmail: folder.accountEmail || '' } : null
+    );
     // მოხსნისას (folder = null) როლი რჩება: მოხსნამ უფლებები არ უნდა გაზარდოს
     if (folder) await LocalStore.sync.setRole(folder.role);
     notify();
+  }
+
+  function folderInfo(meta) {
+    const owner = (meta.owners || [])[0] || {};
+    return { id: meta.id, name: meta.name, webViewLink: meta.webViewLink, ownerEmail: owner.emailAddress || '', ownerName: owner.displayName || '', role: roleOf(meta) };
   }
 
   /** საქაღალდის მეტამონაცემები + როლი (გახსნისას და ყოველ განახლებაზე მოწმდება). */
   async function inspectFolder(id) {
     const meta = await drive('GET', `/files/${id}`, { query: { fields: FOLDER_FIELDS } });
     if (meta.trashed) throw new DriveError(404, _t('კრების საქაღალდე წაშლილია (ნაგავში)'));
-    const owner = (meta.owners || [])[0] || {};
-    return { id: meta.id, name: meta.name, webViewLink: meta.webViewLink, ownerEmail: owner.emailAddress || '', ownerName: owner.displayName || '', role: roleOf(meta) };
+    return folderInfo(meta);
   }
 
   /** საქაღალდის ორი ფაილის მოძებნა — მფლობელს ყველა უჩანს, მოწვეულს მხოლოდ არჩეულები. */
@@ -295,32 +326,91 @@
     return out;
   }
 
+  function readCreating() {
+    try {
+      return JSON.parse(localStorage.getItem(CREATING_KEY) || 'null');
+    } catch (e) {
+      return null;
+    }
+  }
+  function writeCreating(v) {
+    try {
+      if (v) localStorage.setItem(CREATING_KEY, JSON.stringify(v));
+      else localStorage.removeItem(CREATING_KEY);
+    } catch (e) {
+      /* ignore */
+    }
+  }
+
   async function createCongregation(name, data) {
     const clean = String(name || '').trim();
     if (!clean) throw new Error(_t('კრების დასახელება აუცილებელია'));
-    const folder = await drive('POST', '/files', {
-      query: { fields: FOLDER_FIELDS },
-      body: { name: `უბნები — ${clean}`, mimeType: FOLDER, writersCanShare: false, appProperties: { [APP_KEY]: 'congregation', congregation: clean } },
-    });
-    // ორივე ფაილი მაშინვე იქმნება (ცარიელი), რომ მოწვეულებმა ერთხელ აირჩიონ და მერე მხოლოდ განახლდეს
-    const db = await multipart(
-      'POST',
-      `${UPLOAD}/files`,
-      { name: DB_NAME, parents: [folder.id], mimeType: 'application/json', appProperties: { rev: '0', [APP_KEY]: 'db' } },
-      new Blob([JSON.stringify(data || {})], { type: 'application/json' }),
-      { fields: 'id' }
-    );
-    const packParts = imagepack.empty().parts;
-    const pk = await multipart(
-      'POST',
-      `${UPLOAD}/files`,
-      { name: PACK_NAME, parents: [folder.id], mimeType: 'application/octet-stream', appProperties: { [APP_KEY]: 'images' } },
-      new Blob(packParts, { type: 'application/octet-stream' }),
-      { fields: 'id' }
-    );
-    const info = await inspectFolder(folder.id);
-    await saveFolder({ ...info, dbId: db.id, packId: pk.id });
-    return state.folder;
+    await ensureToken();
+    // წინა შეწყვეტილი მცდელობა: იგივე სახელით ვაგრძელებთ, სხვა სახელით — ძველ დაუსრულებელს ვშლით
+    const prev = readCreating();
+    let folderId = null;
+    let existing = { dbId: null, packId: null };
+    if (prev && prev.id && (!prev.email || prev.email === state.email)) {
+      if (prev.name === clean) {
+        const m = await fileMeta(prev.id);
+        if (m) {
+          folderId = prev.id;
+          existing = await locateFiles(folderId);
+        } else writeCreating(null);
+      } else {
+        await drive('DELETE', `/files/${prev.id}`).catch(() => {});
+        writeCreating(null);
+      }
+    }
+    if (!folderId) {
+      // ჯერ 'creating' ნიშნით იქმნება, რომ შუაში გაწყვეტისას listMine()-ში ცარიელი კრება არ გამოჩნდეს
+      const created = await drive('POST', '/files', {
+        query: { fields: 'id' },
+        body: { name: `უბნები — ${clean}`, mimeType: FOLDER, writersCanShare: false, appProperties: { [APP_KEY]: 'creating', congregation: clean } },
+      });
+      folderId = created.id;
+      writeCreating({ id: folderId, name: clean, email: state.email || '' });
+    }
+    try {
+      // ორივე ფაილი მაშინვე იქმნება writersCanShare:false-ით, რომ რედაქტორმა ცალკე ვერ გააზიაროს
+      let dbId = existing.dbId;
+      if (!dbId) {
+        const db = await multipart(
+          'POST',
+          `${UPLOAD}/files`,
+          { name: DB_NAME, parents: [folderId], mimeType: 'application/json', writersCanShare: false, appProperties: { rev: '0', [APP_KEY]: 'db' } },
+          new Blob([JSON.stringify(data || {})], { type: 'application/json' }),
+          { fields: 'id' }
+        );
+        dbId = db.id;
+      }
+      let packId = existing.packId;
+      if (!packId) {
+        const packParts = imagepack.empty().parts;
+        const pk = await multipart(
+          'POST',
+          `${UPLOAD}/files`,
+          { name: PACK_NAME, parents: [folderId], mimeType: 'application/octet-stream', writersCanShare: false, appProperties: { [APP_KEY]: 'images' } },
+          new Blob(packParts, { type: 'application/octet-stream' }),
+          { fields: 'id' }
+        );
+        packId = pk.id;
+      }
+      const meta = await drive('PATCH', `/files/${folderId}`, {
+        query: { fields: FOLDER_FIELDS },
+        body: { appProperties: { [APP_KEY]: 'congregation', congregation: clean } },
+      });
+      writeCreating(null);
+      await saveFolder({ ...folderInfo(meta), dbId, packId });
+      return state.folder;
+    } catch (e) {
+      const deleted = await drive('DELETE', `/files/${folderId}`).then(
+        () => true,
+        () => false
+      );
+      if (deleted) writeCreating(null);
+      throw e;
+    }
   }
 
   /** ამ აპით შექმნილი/გახსნილი კრების საქაღალდეები (drive.file — მხოლოდ ისინი ჩანს). */
@@ -541,7 +631,8 @@
     async store(data, expectedRev) {
       const db = await locate('dbId', DB_NAME);
       const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
-      const props = { appProperties: { rev: String(data.rev), [APP_KEY]: 'db' } };
+      const isOwner = state.folder && state.folder.role === 'owner';
+      const props = { ...(isOwner ? { writersCanShare: false } : {}), appProperties: { rev: String(data.rev), [APP_KEY]: 'db' } };
       if (db) {
         const current = Number((db.appProperties && db.appProperties.rev) || 0);
         if (current !== expectedRev) throw new window.Sync.Conflict();
@@ -549,8 +640,8 @@
         return { rev: data.rev, sig: sigOf(saved) };
       } else {
         // მოწვეულმა db.json ვერ იპოვა (შიგთავსი არ უჩანს) — მეორე ფაილი არ უნდა შეიქმნას
-        if (state.folder.role !== 'owner') throw new Error(_t('db.json ვერ მოიძებნა — პარამეტრებში დააჭირეთ „ფაილების არჩევა“'));
-        const made = await upload('POST', `${UPLOAD}/files`, { name: DB_NAME, parents: [state.folder.id], mimeType: 'application/json', ...props }, blob, { fields: 'id,headRevisionId,md5Checksum' });
+        if (!isOwner) throw new Error(_t('db.json ვერ მოიძებნა — პარამეტრებში დააჭირეთ „ფაილების არჩევა“'));
+        const made = await upload('POST', `${UPLOAD}/files`, { name: DB_NAME, parents: [state.folder.id], mimeType: 'application/json', writersCanShare: false, ...props }, blob, { fields: 'id,headRevisionId,md5Checksum' });
         await saveFolder({ ...state.folder, dbId: made.id });
         return { rev: data.rev, sig: sigOf(made) };
       }
@@ -569,11 +660,13 @@
         buf = new Uint8Array(await media(p.id, [0, h.need - 1]).then((r) => r.arrayBuffer()));
         h = imagepack.readHeader(buf);
       }
-      packHeader = { id: p.id, index: h.index, dataStart: h.dataStart };
+      packHeader = { id: p.id, sig: sigOf(p), modifiedTime: p.modifiedTime || null, index: h.index, dataStart: h.dataStart };
       const out = {};
       for (const [id, e] of Object.entries(h.index)) out[id] = e[1];
       return out;
     },
+
+    packInfo: () => (packHeader ? { sig: packHeader.sig, modifiedTime: packHeader.modifiedTime } : null),
 
     /** ერთი სურათი პაკეტიდან — მხოლოდ მისი ბაიტები (Range). */
     async readImage(id) {
@@ -585,17 +678,19 @@
     },
 
     /** პაკეტის სრულად გადაწერა — ზუსტად ეს სურათები. entries: [{ id, blob }]. */
-    async writeImages(entries) {
+    async writeImages(entries, expectedSig) {
       const items = [];
       for (const e of entries) items.push({ id: e.id, type: e.blob.type || 'image/jpeg', bytes: new Uint8Array(await e.blob.arrayBuffer()) });
       const built = imagepack.build(items);
       const blob = new Blob(built.parts, { type: 'application/octet-stream' });
       const p = await locate('packId', PACK_NAME);
-      const props = { appProperties: { [APP_KEY]: 'images', count: String(items.length) } };
+      if (p && expectedSig && sigOf(p) && sigOf(p) !== expectedSig) throw new window.Sync.Conflict();
+      const isOwner = state.folder && state.folder.role === 'owner';
+      const props = { ...(isOwner ? { writersCanShare: false } : {}), appProperties: { [APP_KEY]: 'images', count: String(items.length) } };
       if (p) await upload('PATCH', `${UPLOAD}/files/${p.id}`, props, blob, { fields: 'id' });
       else {
-        if (state.folder.role !== 'owner') throw new Error(_t('images.pack ვერ მოიძებნა — პარამეტრებში დააჭირეთ „ფაილების არჩევა“'));
-        const made = await upload('POST', `${UPLOAD}/files`, { name: PACK_NAME, parents: [state.folder.id], mimeType: 'application/octet-stream', ...props }, blob, { fields: 'id' });
+        if (!isOwner) throw new Error(_t('images.pack ვერ მოიძებნა — პარამეტრებში დააჭირეთ „ფაილების არჩევა“'));
+        const made = await upload('POST', `${UPLOAD}/files`, { name: PACK_NAME, parents: [state.folder.id], mimeType: 'application/octet-stream', writersCanShare: false, ...props }, blob, { fields: 'id' });
         await saveFolder({ ...state.folder, packId: made.id });
       }
       packHeader = null;
@@ -607,9 +702,12 @@
     restoreToken();
     const saved = LocalStore.meta.drive;
     if (saved && saved.id) {
-      state.folder = { id: saved.id, name: saved.name, dbId: saved.dbId || null, packId: saved.packId || null, role: LocalStore.meta.role || 'editor', ownerEmail: '', webViewLink: null };
+      const accountEmail = saved.accountEmail || LocalStore.meta.user || '';
+      state.folder = { id: saved.id, name: saved.name, dbId: saved.dbId || null, packId: saved.packId || null, role: LocalStore.meta.role || 'editor', ownerEmail: '', accountEmail, webViewLink: null };
     }
     if (!state.email && LocalStore.meta.user) state.email = LocalStore.meta.user;
+    // GIS წინასწარ იტვირთება, რომ დაწკაპუნებისას (მაგ. iPhone-ზე) requestAccessToken სინქრონულად გაეშვას
+    if (config()) loadGis().catch(() => {});
     notify();
   }
 
@@ -623,6 +721,8 @@
     filesMissing,
     signIn,
     signOut,
+    reset,
+    ensureToken,
     restore,
     createCongregation,
     listMine,
