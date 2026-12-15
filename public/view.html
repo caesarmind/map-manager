@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ka">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>უბნები — სანახავად</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' fill='%23e36600'/%3E%3Cpath d='M12 14l7-3 10 3 7-3v22l-7 3-10-3-7 3z M19 11v22 M29 14v22' fill='none' stroke='%23fff' stroke-width='2.5' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="fonts.css">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="style.css">
+  <script>
+    (function () { try { var t = localStorage.getItem('theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {} })();
+  </script>
+  <style>
+    body { display: block; }
+    .view-wrap { max-width: 1100px; margin: 0 auto; padding: 1rem; }
+    .view-head h1 { margin: 0 0 .25rem; font-size: 1.5rem; }
+    .view-meta { color: var(--text-subdued); margin: 0 0 1rem; }
+    .view-counts { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+    .view-counts button { cursor: pointer; border: 2px solid transparent; }
+    .view-counts button[aria-pressed="true"] { border-color: currentColor; }
+    #viewMap { height: 55vh; min-height: 320px; border-radius: var(--radius-sm); margin-bottom: 1rem; }
+    .view-table-wrap { overflow-x: auto; }
+    .view-table td { white-space: nowrap; }
+    .view-table tr.hist td { white-space: normal; }
+    .view-table tr.t-row { cursor: pointer; }
+    .view-table tr.hist td { background: var(--bg-subtle, transparent); font-size: .875rem; }
+    .view-table tr.hist ul { margin: .25rem 0; padding-left: 1.25rem; }
+    .view-msg { max-width: 560px; margin: 15vh auto; text-align: center; }
+    .view-foot { color: var(--text-subdued); font-size: .8125rem; margin-top: 2rem; }
+  </style>
+</head>
+<body>
+  <div class="view-wrap" id="viewRoot"><p class="view-msg">იტვირთება…</p></div>
+  <script src="version.js"></script>
+  <script src="i18n.js"></script>
+  <script src="i18n/common.js"></script>
+  <script src="i18n/app.js"></script>
+  <script src="i18n/views.js"></script>
+  <script src="icons.js"></script>
+  <script src="theme.js"></script>
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="config.js"></script>
+  <script src="mapkit.js"></script>
+  <script src="src/dates.js"></script>
+  <script src="src/domain.js"></script>
+  <script src="views/common.js"></script>
+  <script src="share-core.js"></script>
+  <script src="view.js"></script>
+</body>
+</html>

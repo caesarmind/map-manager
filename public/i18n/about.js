@@ -237,7 +237,7 @@ I18N.add({
 
   // 9. კონფიდენციალურობა
   '9. კონფიდენციალურობის პოლიტიკა': { ru: '9. Политика конфиденциальности', en: '9. Privacy policy' },
-  'ბოლო განახლება: 2026 წლის 14 დეკემბერი': { ru: 'Последнее обновление: 14 декабря 2026 г.', en: 'Last updated: 14 December 2026' },
+  'ბოლო განახლება: 2026 წლის 15 დეკემბერი': { ru: 'Последнее обновление: 15 декабря 2026 г.', en: 'Last updated: 15 December 2026' },
   '<b>ვინ ვართ.</b> „უბნების მენეჯერი“ არის უფასო, არაკომერციული პროგრამა, რომელიც შექმნა მოხალისემ. ის არ არის დაკავშირებული jw.org-თან ან Watch Tower Bible and Tract Society-სთან.': {
     ru: '<b>Кто мы.</b> «Менеджер участков» — бесплатная некоммерческая программа, созданная добровольцем. Она не связана с jw.org или Watch Tower Bible and Tract Society.',
     en: '<b>Who we are.</b> Territory Manager is a free, non-commercial app made by a volunteer. It is not affiliated with jw.org or the Watch Tower Bible and Tract Society.',
@@ -327,5 +327,9 @@ I18N.add({
   'უბნების მენეჯერი · არაოფიციალური, არაკომერციული პროგრამა · <a href="./">პროგრამის გახსნა</a> · <a href="#privacy">კონფიდენციალურობა</a>': {
     ru: 'Менеджер участков · неофициальная некоммерческая программа · <a href="./">Открыть программу</a> · <a href="#privacy">Конфиденциальность</a>',
     en: 'Territory Manager · unofficial, non-commercial app · <a href="./">Open the app</a> · <a href="#privacy">Privacy</a>',
+  },
+  '<b>დროებითი ბმული.</b> თუ კრების პასუხისმგებელი სანახავ ბმულს შექმნის (მაგ. სარაიონოსთვის), ასლიდან ამოღებულია ტელეფონები, ელფოსტები და სურათები, ასლი კი მის მოწყობილობაზე იშიფრება. გასაღები მხოლოდ ბმულშია და სერვერზე არ იგზავნება. დაშიფრული ასლი ინახება მისსავე Google Drive-ზე ან ამ საიტზე, მის არჩევანზე. საიტზე ის მაქსიმუმ 30 დღე დევს და ვადის გასვლისას თავისით იშლება. ავტორს მისი წაკითხვა არ შეუძლია.': {
+    ru: '<b>Временная ссылка.</b> Если ответственный собрания создаёт ссылку для просмотра (например, для районного надзирателя), из копии удаляются телефоны, эл. адреса и изображения, а сама копия шифруется на его устройстве. Ключ есть только в ссылке и на сервер не отправляется. Зашифрованная копия хранится на его Google Диске или на этом сайте, по его выбору. На сайте она хранится не дольше 30 дней и удаляется сама по истечении срока. Автор не может её прочитать.',
+    en: '<b>Temporary link.</b> If a congregation coordinator creates a view link (for example, for the circuit overseer), phone numbers, emails and images are removed from the copy, and the copy is encrypted on their device. The key is only in the link and is never sent to a server. The encrypted copy is stored on their Google Drive or on this website, whichever they choose. On the website it is kept for at most 30 days and deletes itself when it expires. The author cannot read it.',
   },
 });

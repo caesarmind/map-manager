@@ -742,6 +742,8 @@
     ready,
     request,
     exportFile,
+    /** მონაცემების ასლი (დროებითი ბმულისთვის — share-core.js ფილტრავს). */
+    copyData: () => atomic(() => JSON.parse(JSON.stringify(data))),
     importFolder,
     wipe,
     capabilities,

@@ -1147,6 +1147,80 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     await owner.eval(`(window.__autoPushOff = true, true)`);
   });
 
+  it('UC34 დროებითი ბმული სანახავად: საიტი და Drive, ვადა, გაუქმება', async (t) => {
+    if (skip) return t.skip(skip);
+    await syncRun(owner, 'pull');
+    await owner.eval(`api('POST', '/api/members', { name: 'ბმულის წევრი', phone: '599 77 66 55' }).then(() => true)`);
+    const nTer = await owner.eval(`state.territories.length`);
+    await owner.eval(`(switchView('settings'), true)`);
+    await owner.waitFor(`!!document.querySelector('#shareForm')`, { message: 'ბმულის ფორმა' });
+
+    const create = async (store, days) => {
+      const before = await owner.eval(`document.querySelector('#shareCreated input') ? document.querySelector('#shareCreated input').value : ''`);
+      await owner.eval(`(() => { const f = document.querySelector('#shareForm'); f.store.value = '${store}'; f.days.value = '${days}'; return true; })()`);
+      await owner.clickEl('#shareCreate');
+      await owner.waitFor(`!!document.querySelector('#shareCreated input') && document.querySelector('#shareCreated input').value !== ${JSON.stringify(before)}`, { message: `ბმული შეიქმნა (${store})` });
+      return owner.eval(`document.querySelector('#shareCreated input').value`);
+    };
+    const anon = await env.browser.newPage({ isolated: true, route: env.driveRoute });
+    const open = async (url) => {
+      await anon.goto('about:blank');
+      await anon.goto(url);
+      await anon.waitFor(`!!document.querySelector('#viewRows') || !!document.querySelector('.view-msg h1')`, { message: 'სანახავი გვერდი' });
+      return anon.eval(`document.querySelector('.view-msg h1') ? document.querySelector('.view-msg h1').textContent : 'OK'`);
+    };
+
+    // 1. საიტზე: შესვლის გარეშე ჩანს უბნები; ტელეფონი და ელფოსტა — არა
+    const siteUrl = await create('w', 7);
+    assert.match(siteUrl, /\/view\.html#s=w&i=[\w-]+&k=[\w-]+&e=\d+$/);
+    assert.equal(await open(siteUrl), 'OK');
+    assert.equal(await anon.eval(`document.querySelectorAll('#viewRows tr.t-row').length`), nTer);
+    const text = await anon.eval(`document.body.innerText`);
+    assert.ok(!text.includes('599 77 66 55') && !text.includes('@'), 'ტელეფონი/ელფოსტა არ ჩანს');
+
+    // 2. Drive-ზე: ფაილი მფლობელის ფესვში, „ყველას“ წაკითხვით; ნახვა — შესვლის გარეშე
+    const driveUrl = await create('d', 3);
+    assert.match(driveUrl, /#s=d&/);
+    const shareFiles = () => env.files().filter((f) => f.appProperties && f.appProperties.ubnebiShare === '1');
+    assert.equal(shareFiles().length, 1);
+    assert.ok(shareFiles()[0].permissions.some((p) => p.type === 'anyone' && p.role === 'reader'));
+    assert.ok(!(shareFiles()[0].parents || []).length, 'კრების საქაღალდის გარეთ');
+    assert.equal(await open(driveUrl), 'OK');
+    assert.equal(await anon.eval(`document.querySelectorAll('#viewRows tr.t-row').length`), nTer);
+
+    // 3. სიაში ორივე ჩანს
+    assert.equal(await owner.eval(`document.querySelectorAll('[data-share-revoke]').length`), 2);
+
+    // 4. საიტი: ვადის შემდეგ საცავიდან თავისით ქრება
+    env.shareClock.offset = 8 * 86400000;
+    assert.equal(await open(siteUrl), 'ბმული აღარ მოქმედებს');
+    env.shareClock.offset = 0;
+
+    // 5. Drive: ვადაგასულ ფაილს მფლობელის აპი შლის
+    shareFiles()[0].appProperties.expiresAt = new Date(Date.now() - 1000).toISOString();
+    assert.equal(await owner.eval(`Drive.shareCleanup()`), 1);
+    assert.equal(shareFiles().length, 0);
+    assert.equal(await open(driveUrl), 'ბმული აღარ მოქმედებს');
+
+    // 6. გაუქმება ღილაკით
+    const url3 = await create('w', 1);
+    assert.equal(await open(url3), 'OK');
+    const n3 = await owner.eval(`[...document.querySelectorAll('tr [data-copy]')].findIndex((b) => b.dataset.copy === ${JSON.stringify(url3)})`);
+    assert.ok(n3 >= 0);
+    await owner.eval(`(document.querySelectorAll('tr [data-share-revoke]')[${n3}].click(), true)`);
+    await owner.waitFor(`!!document.querySelector('#cfYes')`);
+    await owner.clickEl('#cfYes');
+    await owner.waitFor(`![...document.querySelectorAll('tr [data-copy]')].some((b) => b.dataset.copy === ${JSON.stringify(url3)})`, { message: 'სიიდან მოიხსნა' });
+    assert.equal(await open(url3), 'ბმული აღარ მოქმედებს');
+
+    // 7. ბმული გასაღების გარეშე / სხვა გასაღებით
+    assert.equal(await open(siteUrl.replace(/&k=[\w-]+/, '')), 'ბმული არასრულია');
+    const url4 = await create('w', 1);
+    assert.equal(await open(url4.replace(/&k=[\w-]+/, '&k=' + 'A'.repeat(43))), 'ბმული დაზიანებულია');
+    const errs = anon.consoleErrors.filter((e) => !/Failed to load resource|ERR_|net::|status of (4|5)\d\d/.test(e));
+    assert.deepEqual(errs, []);
+  });
+
   it('UC14 არცერთ გვერდზე JS შეცდომა არ არის', async (t) => {
     if (skip) return t.skip(skip);
     for (const p of [owner, editor, viewer]) {

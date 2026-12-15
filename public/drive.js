@@ -564,6 +564,52 @@
     return drive('DELETE', `/files/${state.folder.id}/permissions/${permissionId}`);
   }
 
+  /* ---------------- დროებითი ბმულები ----------------
+     დაშიფრული ასლი მფლობელის Drive-ის ფესვში (კრების საქაღალდის გარეთ), „ბმულის მქონე ყველას“ წაკითხვით.
+     Drive „ყველას“ წვდომაზე ვადას არ უშვებს, ამიტომ ვადაგასულს მფლობელის აპი შლის (shareCleanup). */
+  const SHARE_PROP = 'ubnebiShare';
+
+  async function shareUpload(bytes, expiresAt) {
+    const meta = { name: `ubnebi-share-${Date.now()}.bin`, mimeType: 'application/octet-stream', appProperties: { [SHARE_PROP]: '1', expiresAt } };
+    const f = await multipart('POST', `${UPLOAD}/files`, meta, new Blob([bytes], { type: 'application/octet-stream' }), { fields: 'id' });
+    try {
+      await drive('POST', `/files/${f.id}/permissions`, { query: { fields: 'id' }, body: { type: 'anyone', role: 'reader' } });
+    } catch (e) {
+      await drive('DELETE', `/files/${f.id}`).catch(() => {});
+      throw e;
+    }
+    return f.id;
+  }
+
+  async function shareDelete(id) {
+    try {
+      await drive('DELETE', `/files/${id}`);
+    } catch (e) {
+      if (!(e instanceof DriveError && e.status === 404)) throw e;
+    }
+  }
+
+  /** ამ ანგარიშის ყველა დროებითი ბმულის ფაილი: [{ id, expiresAt }] */
+  async function shareList() {
+    const r = await drive('GET', '/files', {
+      query: { q: `'me' in owners and appProperties has { key='${SHARE_PROP}' and value='1' } and trashed=false`, fields: 'files(id,appProperties)', spaces: 'drive' },
+    });
+    return (r.files || []).map((f) => ({ id: f.id, expiresAt: (f.appProperties || {}).expiresAt || '' }));
+  }
+
+  /** ვადაგასულების წაშლა; აბრუნებს წაშლილების რაოდენობას. */
+  async function shareCleanup(now) {
+    const t = now || Date.now();
+    let n = 0;
+    for (const f of await shareList()) {
+      if (f.expiresAt && Date.parse(f.expiresAt) <= t) {
+        await shareDelete(f.id);
+        n++;
+      }
+    }
+    return n;
+  }
+
   /* ---------------- ფაილები (db.json, images.pack) ---------------- */
   /** ფაილის მეტამონაცემები id-ით; თუ წაშლილია ან აღარ ჩანს — null. */
   async function fileMeta(id) {
@@ -739,6 +785,10 @@
     invite,
     changeRole,
     revoke,
+    shareUpload,
+    shareDelete,
+    shareList,
+    shareCleanup,
     remote,
     onChange: (fn) => listeners.add(fn),
   };

@@ -419,6 +419,7 @@ function renderSettings() {
     });
   }
   if (!SERVER_MODE) renderDrivePanel();
+  if (!SERVER_MODE) renderSharePanel();
 
   $('#settingsForm').addEventListener('submit', async (e) => {
     e.preventDefault();

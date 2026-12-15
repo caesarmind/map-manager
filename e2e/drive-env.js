@@ -32,9 +32,10 @@ const VENDOR = {
 };
 
 /** აპის სტატიკური სერვერი ბრაუზერულ რეჟიმში (config.js — local, SW გამორთული). */
-function serveApp(port) {
+function serveApp(port, shareApi) {
   const server = http.createServer((req, res) => {
     const url = decodeURIComponent(req.url.split('?')[0]);
+    if (url === '/api/share' && shareApi) return shareApi(req, res);
     if (url === '/config.js') {
       res.writeHead(200, { 'Content-Type': TYPES['.js'] });
       return res.end("window.UBNEBI_MODE = 'local';\n");
@@ -142,7 +143,10 @@ async function startDrive() {
     return { skip: 'Chrome/Edge ვერ მოიძებნა (CHROME_PATH)' };
   }
   const port = await freePort();
-  const server = await serveApp(port);
+  const shareMod = require(path.join(ROOT, 'api', 'share.js'));
+  const shareClock = { offset: 0 };
+  const shareApi = shareMod.createHandler(shareMod.memoryKv(() => Date.now() + shareClock.offset), { now: () => Date.now() + shareClock.offset });
+  const server = await serveApp(port, shareApi);
   const base = `http://127.0.0.1:${port}`;
   await waitHttp(`${base}/config.js`);
 
@@ -168,7 +172,7 @@ async function startDrive() {
     const headers = { ...req.headers };
     // მომხმარებელი ერთ საცავში იცვლება — მოთხოვნები სათითაოდ
     const run = queue.then(async () => {
-      if (who) FD.me = who;
+      FD.me = who || ''; // შესვლის გარეშე (view.html, API გასაღებით) — ანონიმური
       const init = { method: req.method, headers };
       if (body && !['GET', 'HEAD'].includes(req.method)) init.body = body;
       const res = await drive.fetch(url, init);
@@ -217,7 +221,7 @@ async function startDrive() {
     rmTmp(tmp);
   }
 
-  return { base, FD, hooks, person, tab, files, byName, folder, readJson, doc, stop };
+  return { base, FD, hooks, person, tab, files, byName, folder, readJson, doc, stop, shareClock, browser, driveRoute };
 }
 
 module.exports = { startDrive };

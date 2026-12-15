@@ -180,12 +180,52 @@ Views.settings = {
    * პარამეტრების გვერდი. m = { s (state.settings), serverMode, notif ('granted'|'denied'|'default'|'unsupported'),
    *   app (APP: { version, changelog }), build (აწყობის ნომერი ან '') }
    */
+  /**
+   * დროებითი ბმული სანახავად (სარაიონო და სხვ.).
+   * m = { driveOk, store ('d'|'w'), days, created (ახლახან შექმნილი ბმული ან ''), links: [{ n, url, store, expiresAt }] }
+   */
+  sharePanel: (m) => `
+    ${panelHead(_t('დროებითი ბმული სანახავად'), 'clock')}
+    <p class="hint">${_t('მაგ. სარაიონო ზედამხედველისთვის: ბმულით ხედავს უბნებს, რუკას და ისტორიას — შესვლის გარეშე, მხოლოდ სანახავად. ტელეფონები, ელფოსტები და სურათები ასლში არ შედის. ასლი დაშიფრულია და გასაღები მხოლოდ ბმულშია; ვისაც ბმული აქვს, ის ნახავს — გაუგზავნეთ პირადად.')}</p>
+    <form id="shareForm" class="form">
+      <div class="row2">
+        <label>${_t('ვადა (დღე)')}<input name="days" type="number" min="1" max="30" value="${esc(m.days)}" required></label>
+        <label>${_t('სად ინახება ასლი')}<select name="store">
+          <option value="d" ${m.store === 'd' ? 'selected' : ''} ${m.driveOk ? '' : 'disabled'}>${_t('ჩემს Google Drive-ზე')}${m.driveOk ? '' : ` — ${_t('საჭიროა შესვლა')}`}</option>
+          <option value="w" ${m.store === 'w' ? 'selected' : ''}>${_t('საიტზე (დაშიფრული, ვადის შემდეგ თავისით იშლება)')}</option>
+        </select></label>
+      </div>
+      <div class="btn-row"><button class="btn primary" type="submit" id="shareCreate">${ico('eye')}${_t('ბმულის შექმნა')}</button></div>
+    </form>
+    ${
+      m.created
+        ? `<div class="notification notification--success" id="shareCreated">${ico('check-circle')}<div class="notification__body"><p>${_t('ბმული მზადაა. დააკოპირეთ და გაუგზავნეთ:')}</p>
+        <p><input class="share-url" readonly value="${esc(m.created)}"></p>
+        <div class="btn-row"><button class="btn sm" type="button" data-copy="${esc(m.created)}">${ico('copy')}${_t('კოპირება')}</button></div></div></div>`
+        : ''
+    }
+    ${
+      m.links.length
+        ? `<h3>${_t('მოქმედი ბმულები ამ მოწყობილობიდან')}</h3>
+      <table class="table"><thead><tr><th>${_t('ვადა')}</th><th>${_t('სად')}</th><th></th></tr></thead><tbody>
+      ${m.links
+        .map(
+          (l) => `<tr><td>${esc(fmtWhen(l.expiresAt, true))}</td><td>${l.store === 'd' ? 'Google Drive' : _t('საიტი')}</td>
+          <td class="actions"><button class="btn sm" type="button" data-copy="${esc(l.url)}">${ico('copy')}${_t('კოპირება')}</button>
+          <button class="btn sm danger" type="button" data-share-revoke="${l.n}">${ico('trash')}${_t('გაუქმება')}</button></td></tr>`
+        )
+        .join('')}
+      </tbody></table>`
+        : ''
+    }`,
+
   page: (m) => {
     const s = m.s;
     const notif = m.notif;
     return `
     ${pageHead(_t('პარამეტრები'), _t('კრება, შეხსენებები, იერსახე, სარეზერვო ასლი'))}
     ${m.serverMode ? '' : '<section class="panel" id="drivePanel"></section>'}
+    ${m.serverMode ? '' : '<section class="panel" id="sharePanel"></section>'}
     <section class="panel">
       ${panelHead(_t('კრება და ვადები'), 'settings')}
       <form id="settingsForm" class="form">

@@ -51,7 +51,7 @@
     if (f.ownerEmail === FD.me) return true;
     // გაზიარება მშობლის საქაღალდიდან მემკვიდრეობით
     const perms = allPerms(f);
-    return perms.some((p) => p.emailAddress === FD.me);
+    return perms.some((p) => p.type === 'anyone' || (FD.me && p.emailAddress === FD.me));
   }
   function allPerms(f) {
     let out = [...f.permissions];
@@ -84,6 +84,7 @@
 
   function matchQ(f, q) {
     if (/trashed=false/.test(q) && f.trashed) return false;
+    if (/'me' in owners/.test(q) && f.ownerEmail !== FD.me) return false;
     const parent = /'([^']+)' in parents/.exec(q);
     if (parent && !(f.parents || []).includes(parent[1])) return false;
     const name = /name='([^']+)'/.exec(q);
@@ -156,6 +157,11 @@
       if (f.ownerEmail !== FD.me) return err(403, 'The user does not have sufficient permissions');
       if (req.method === 'POST') {
         const body = await req.json();
+        if (body.type === 'anyone') {
+          const pa = { id: nid('p'), type: 'anyone', role: body.role };
+          f.permissions.push(pa);
+          return json(200, pa);
+        }
         const canonical = (FD.aliases && FD.aliases[body.emailAddress]) || body.emailAddress;
         const p = { id: nid('p'), type: 'user', role: body.role, emailAddress: canonical, displayName: canonical.split('@')[0] };
         f.permissions.push(p);
@@ -261,7 +267,9 @@
     if (/^https:\/\/www\.googleapis\.com\//.test(url)) {
       const req = new Request(url, init);
       const auth = req.headers.get('Authorization') || '';
-      if (!/^Bearer fake-/.test(auth)) return Promise.resolve(err(401, 'Invalid Credentials'));
+      // შესვლის გარეშე — მხოლოდ „ბმულის მქონე ყველასთვის“ გაზიარებული ფაილის წაკითხვა (API გასაღებით, როგორც Drive-ში)
+      const anon = req.method === 'GET' && /[?&]alt=media/.test(url) && !auth;
+      if (!anon && !/^Bearer fake-/.test(auth)) return Promise.resolve(err(401, 'Invalid Credentials'));
       return handle(req);
     }
     return realFetch.call(window, input, init);
