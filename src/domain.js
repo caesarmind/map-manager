@@ -1170,17 +1170,6 @@
     out.settings = { ...DEFAULT_SETTINGS, ...s };
 
     // საფლავის ქვები: ორივე მხარის გაერთიანება; აღდგენილი ჩანაწერის ქვა იშლება; ძველი — იწმინდება
-    // ერთ მხარეს წევრი წაიშალა, მეორეზე იმავე დროს მას უბანი გაეცა — წევრი ბრუნდება (ტელეფონი შეხსენებისთვის)
-    const memberIds = new Set(out.members.map((m) => m.id));
-    for (const a of out.assignments) {
-      if (a.returnedAt || !a.memberId || memberIds.has(a.memberId)) continue;
-      const m = [local, remote, base].map((d) => d && (d.members || []).find((x) => x.id === a.memberId)).find(Boolean);
-      if (!m) continue;
-      out.members.push(JSON.parse(JSON.stringify(m)));
-      memberIds.add(m.id);
-      report.restored.push({ collection: 'members', id: m.id, label: describe('members', m) });
-    }
-
     const alive = new Set();
     for (const col of COLLECTIONS) for (const e of out[col]) alive.add(`${col}:${e.id}`);
     const stones = new Map();
@@ -1231,6 +1220,21 @@
         touch(out, a, ctx);
         report.autoReturned.push({ collection: 'assignments', id: a.id, label: describe('assignments', a) });
       }
+    }
+
+    // ერთ მხარეს წევრი წაიშალა, მეორეზე იმავე დროს მას უბანი გაეცა — წევრი ბრუნდება (ტელეფონი შეხსენებისთვის).
+    // ინვარიანტების შემდეგ: წაშლილი უბნის ან ავტომატურად დაბრუნებული გაცემის გამო წევრი ტყუილად არ აღდგება
+    const memberIds = new Set(out.members.map((m) => m.id));
+    for (const a of out.assignments) {
+      if (a.returnedAt || !a.memberId || memberIds.has(a.memberId)) continue;
+      const m = [local, remote, base].map((d) => d && (d.members || []).find((x) => x.id === a.memberId)).find(Boolean);
+      if (!m) continue;
+      out.members.push(JSON.parse(JSON.stringify(m)));
+      memberIds.add(m.id);
+      const restoredM = out.members[out.members.length - 1];
+      touch(out, restoredM, ctx);
+      out.tombstones = out.tombstones.filter((t) => tombKey(t) !== `members:${m.id}`);
+      report.restored.push({ collection: 'members', id: m.id, label: describe('members', m) });
     }
 
     // უბნის ნომერი ორჯერ (ორივემ ერთი და იგივე ნომრით შექმნა) — უფრო ახალს ერქმევა „№ (2)“

@@ -92,13 +92,15 @@ function terrNotesModel(id) {
 
 function territoryForm(t) {
   const isEdit = !!t;
+  let previewUrl = null; // სურათის გადახედვა; წინა თავისუფლდება ახლის არჩევისას და ფანჯრის დახურვისას
   const ctx = detailCtx;
   openModal({
     title: isEdit ? _t('უბნის რედაქტირება — {title}', { title: terrTitle(t) }) : _t('ახალი უბანი'),
     body: Views.territories.form(t || null),
+    // ფანჯრის დახურვისას (შენახვითაც) ბოლო გადახედვის blob URL თავისუფლდება
+    onClose: () => previewUrl && URL.revokeObjectURL(previewUrl),
     onMount(el) {
       const form = $('#terrForm', el);
-      let previewUrl = null; // წინა გადახედვა თავისუფლდება (blob URL მეხსიერებაში რჩებოდა)
       form.image.addEventListener('change', () => {
         const f = form.image.files[0];
         if (previewUrl) URL.revokeObjectURL(previewUrl);

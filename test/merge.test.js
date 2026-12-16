@@ -230,3 +230,23 @@ test('ერთ მხარეს წაშლილ წევრს მეო�
   assert.equal(report.restored.length, 1);
   assert.ok(report.notable > 0);
 });
+
+test('წაშლილი წევრი არ აღდგება, თუ მისი გაცემის უბანიც წაიშალა; აღდგენილს ახალი updatedAt აქვს', () => {
+  const { base, t2 } = scenario();
+  const k = domain.members.create(base, { name: 'კახა' }, at(T(1)));
+  const l = clone(base);
+  const r = clone(base);
+  domain.members.remove(l, k.id, at(T(2)));
+  domain.territories.remove(l, t2.id, at(T(2)));
+  domain.assignments.create(r, { territoryId: t2.id, memberId: k.id, assignedAt: '2026-09-03' }, at(T(3)));
+  const { data, report } = domain.merge(base, l, r, mergeCtx);
+  assert.ok(!data.members.some((x) => x.id === k.id), 'უბანი წაშლილია — წევრი არ ბრუნდება');
+  assert.equal(report.restored.length, 0);
+  assert.ok(data.tombstones.some((x) => x.collection === 'members' && x.id === k.id));
+
+  // იგივე, უბნის წაშლის გარეშე — აღდგება, updatedAt შერწყმის დროისაა
+  const l2 = clone(base);
+  domain.members.remove(l2, k.id, at(T(2)));
+  const out = domain.merge(base, l2, r, mergeCtx).data;
+  assert.equal(out.members.find((x) => x.id === k.id).updatedAt, T(20));
+});

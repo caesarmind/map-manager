@@ -1281,6 +1281,24 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     assert.equal(await owner.eval(`noteMode === null && view === 'territories'`), true);
   });
 
+  it('UC36 გამოქვეყნებისას სხვისი ცვლილება შემოერწყა — ეკრანი და ვერსიის ნომერი ახლდება', async (t) => {
+    if (skip) return t.skip(skip);
+    await syncRun(owner, 'pull');
+    await syncRun(viewer, 'pull');
+    await viewer.eval(`api('POST', '/api/members', { name: 'სხვისი წევრი' }).then(() => true)`);
+    assert.equal((await syncRun(viewer, 'push')).status, 'pushed');
+    // ამ მოწყობილობაზეც არის ცვლილება → push ჯერ ერწყმის, მერე აქვეყნებს
+    await owner.eval(`(switchView('members'), true)`);
+    await owner.eval(`api('POST', '/api/members', { name: 'ჩემი წევრი' }).then(() => true)`);
+    const r = await syncRun(owner, 'push');
+    assert.equal(r.status, 'pushed');
+    assert.ok(r.report, 'შერწყმა მოხდა');
+    assert.equal(await owner.eval(`document.querySelector('#view-members').textContent.includes('სხვისი წევრი')`), true);
+    const rev = (await env.readJson(env.byName('db.json')[0])).rev;
+    assert.equal(await owner.eval(`baseInfo && baseInfo.rev`), rev);
+    assert.equal(await owner.eval(`pendingCount`), null);
+  });
+
   it('UC14 არცერთ გვერდზე JS შეცდომა არ არის', async (t) => {
     if (skip) return t.skip(skip);
     for (const p of [owner, editor, viewer]) {

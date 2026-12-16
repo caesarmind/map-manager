@@ -225,11 +225,15 @@ async function runSync(kind, opts) {
   };
   // მონაცემი შეიცვალა? თუ არა (მხოლოდ გამოქვეყნება ან „უკვე უახლესია“), გვერდს არ ვხატავთ თავიდან —
   // თორემ ავტომატური გამოქვეყნება ღია ფორმას წაშლიდა და კურსორს წაართმევდა
-  const changed = r.discarded || !['pushed', 'nothing', 'current'].includes(r.status);
+  // r.report — გამოქვეყნებამდე სხვისი ცვლილებები შემოერწყა, ანუ ლოკალური მონაცემი შეიცვალა
+  const changed = r.discarded || !!r.report || !['pushed', 'nothing', 'current'].includes(r.status);
   if (changed) {
     await refresh();
     if (view === 'settings') renderSettings(); // თარიღები/ვერსია პანელშიც განახლდეს
-  } else renderSync();
+  } else {
+    await updatePending(); // ვერსიის ნომერი და გამოუქვეყნებელთა რაოდენობა ზოლში
+    renderSync();
+  }
   if (r.discarded) {
     toast(_t('თქვენ მხოლოდ ნახვის უფლება გაქვთ — ამ მოწყობილობის გამოუქვეყნებელი ცვლილებები გაუქმდა და ჩანს კრების მონაცემები'), 'info');
   } else if (r.status === 'empty' && hasDrive() && Drive.state.folder && Drive.state.folder.role !== 'owner') {
