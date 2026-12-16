@@ -1205,13 +1205,17 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     // 6. გაუქმება ღილაკით
     const url3 = await create('w', 1);
     assert.equal(await open(url3), 'OK');
+    await create('w', 1); // კიდევ ერთი გადახატვა იმავე გვერდზე — ძველი მსმენელი url3-ის ინდექსს „იცნობს“
     const n3 = await owner.eval(`[...document.querySelectorAll('tr [data-copy]')].findIndex((b) => b.dataset.copy === ${JSON.stringify(url3)})`);
     assert.ok(n3 >= 0);
+    // რამდენიმე გადახატვის შემდეგაც ერთი დაწკაპუნება = ერთი გაუქმება (მსმენელები არ გროვდება)
+    await owner.eval(`(() => { window.__del = 0; window.__cf = 0; const cd = confirmDialog; confirmDialog = (...x) => (window.__cf++, cd(...x)); const f = window.fetch; window.fetch = (u, o) => { if (o && o.method === 'DELETE') window.__del++; return f(u, o); }; return true; })()`);
     await owner.eval(`(document.querySelectorAll('tr [data-share-revoke]')[${n3}].click(), true)`);
     await owner.waitFor(`!!document.querySelector('#cfYes')`);
     await owner.clickEl('#cfYes');
     await owner.waitFor(`![...document.querySelectorAll('tr [data-copy]')].some((b) => b.dataset.copy === ${JSON.stringify(url3)})`, { message: 'სიიდან მოიხსნა' });
     assert.equal(await open(url3), 'ბმული აღარ მოქმედებს');
+    assert.deepEqual(await owner.eval(`[window.__cf, window.__del]`), [1, 1], 'ერთი დადასტურება და ერთი DELETE');
 
     // 7. ბმული გასაღების გარეშე / სხვა გასაღებით
     assert.equal(await open(siteUrl.replace(/&k=[\w-]+/, '')), 'ბმული არასრულია');
@@ -1224,6 +1228,17 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     await viewer.waitFor(`!!document.querySelector('#sharePanel')`);
     assert.equal(await viewer.eval(`document.querySelector('#sharePanel').hidden`), true);
     assert.match(await viewer.eval(`shareCreate(7, 'w').then(() => 'ok', (e) => e.message)`), /მფლობელი/);
+    // მნახველს ბეჭდვის გვერდზე შესანახი ღილაკები არ უჩანს (ბეჭდვა — ჩანს)
+    await viewer.goto(`${env.base}/print.html`);
+    await viewer.waitFor(`!!document.querySelector('#terrList label')`, { message: 'print.html ჩაიტვირთა' });
+    // (ამ „მნახველს“ წინა ტესტებში აპის როლი ენიჭება — ღილაკები მისი ახლანდელი უფლებების მიხედვით უნდა ჩანდეს)
+    const caps = await viewer.eval(`[LocalStore.can('cards'), LocalStore.can('territories')]`);
+    assert.deepEqual(await viewer.eval(`['#btnBatch', '#btnSaveAll', '#btnPrint'].map((s) => getComputedStyle(document.querySelector(s)).display !== 'none')`), [...caps, true]);
+    // უფლების გარეშე — დამალულია
+    await viewer.eval(`(() => { LocalStore.can = () => false; document.dispatchEvent(new Event('DOMContentLoaded')); return true; })()`);
+    await viewer.waitFor(`getComputedStyle(document.querySelector('#btnBatch')).display === 'none' && getComputedStyle(document.querySelector('#btnSaveAll')).display === 'none'`, { message: 'შესანახი ღილაკები დამალულია' });
+    await viewer.goto(`${env.base}/`);
+    await viewer.waitFor(`window.LocalStore && window.Drive && !!document.querySelector('#syncBar')`);
     // 9. მკაცრი რეჟიმის გამორთვა მხოლოდ მფლობელს შეუძლია (პირდაპირი მოთხოვნითაც)
     assert.equal(await owner.eval(`LocalStore.capFor('PUT', '/api/settings', { strictRoles: false })`), 'owner');
     assert.equal(await owner.eval(`LocalStore.capFor('PUT', '/api/settings', { warnDays: 10 })`), 'settings');

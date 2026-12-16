@@ -97,7 +97,8 @@ function renderSharePanel() {
       btn.disabled = false;
     }
   });
-  box.addEventListener('click', async (e) => {
+  // box (#sharePanel) ყოველ გადახატვაზე იგივე ელემენტია — ჩანაცვლება და არა დამატება, რომ მსმენელები არ დაგროვდეს
+  box.onclick = async (e) => {
     const copy = e.target.closest('[data-copy]');
     if (copy) {
       try {
@@ -123,7 +124,7 @@ function renderSharePanel() {
         toast(err.message, 'error');
       }
     }
-  });
+  };
   shareCleanupOnce();
 }
 

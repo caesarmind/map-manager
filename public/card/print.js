@@ -148,6 +148,9 @@
   /* ---------- პაკეტური გენერაცია ---------- */
 
   /** ბარათის შევსება იმით, რაც აკლია: ჩარჩო საზღვარზე მორგებით, QR შუაში, კორპუსი სახელიდან; ინახავს. */
+  /** უფლება ამ მოწყობილობაზე (სერვერულ რეჟიმში როლები არ არის). */
+  const canDo = (cap) => SERVER_MODE || !window.LocalStore || LocalStore.can(cap);
+
   async function completeCard(t, existing) {
     if (!t.geometry) return existing;
     const card = { ...CardModel.defaults(data.settings), ...(existing || {}) };
@@ -157,6 +160,7 @@
       const p = CardModel.innerPoint(t.geometry);
       if (p) card.qr = { lat: p.lat, lng: p.lng, mode: 'gmaps' };
     }
+    if (!canDo('cards')) return card; // შენახვის უფლება არ აქვს — ბარათი მხოლოდ დასახატად, მეხსიერებაში
     const saved = await api('PUT', `/api/cards/${t.id}`, card);
     t.hasCard = true;
     t.cardFrame = !!saved.frame;
@@ -254,6 +258,9 @@
     $('#btnPrint').addEventListener('click', () => window.print());
     $('#btnBatch').addEventListener('click', batchCreate);
     $('#btnSaveAll').addEventListener('click', saveAllImages);
+    // ვისაც ბარათების/უბნების შეცვლის უფლება არ აქვს, მას შესანახი ღილაკები არ უჩანს (ბეჭდვა — კი)
+    if (!canDo('cards')) $('#btnBatch').style.display = 'none';
+    if (!canDo('territories')) $('#btnSaveAll').style.display = 'none';
     if (ids.length || params.get('all')) renderCards();
   }
 
