@@ -69,6 +69,7 @@ function renderWelcome() {
     eldersHref: eldersHref(),
     app: APP,
     build: window.UBNEBI_VERSION,
+    inApp: inAppBrowser(),
   });
   bindWelcome(el);
   if (Drive.signedIn() && welcome.list === null && !welcome.busy && !pendingInvite()) loadWelcomeList();
@@ -114,12 +115,32 @@ function openWelcomeCongregation(f) {
   });
 }
 
+/** სხვა პროგრამის შიგნით გახსნილი გვერდი (Messenger, Facebook, Instagram, Viber…): Google ასეთ ფანჯარაში
+    შესვლას ბლოკავს (disallowed_useragent), ამიტომ წინასწარ ვეუბნებით, რომ ჩვეულებრივ ბრაუზერში გახსნას. */
+function inAppBrowser(ua = navigator.userAgent) {
+  const standalone = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  if (standalone) return false; // მთავარ ეკრანზე დაყენებული აპი
+  if (/FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|Viber|TikTok|musical_ly|Snapchat/i.test(ua)) return true;
+  if (/Android/.test(ua) && /; wv\)/.test(ua)) return true; // Android WebView
+  if (/iPhone|iPad|iPod/.test(ua) && !/Safari\//.test(ua)) return true; // iOS-ის ჩაშენებული ფანჯარა
+  return false;
+}
+
 function bindWelcome(el) {
   const on = (sel, ev, fn) => {
     const x = $(sel, el);
     if (x) x.addEventListener(ev, fn);
   };
   I18N.bindLangSelect($('#wcLang', el));
+  on('#wcDiag', 'click', () => openModal({ title: _t('ტექნიკური ინფორმაცია'), body: Views.diag({ share: !!navigator.share }), wide: true, onMount: bindDiag }));
+  on('#wcCopyLink', 'click', async () => {
+    try {
+      await navigator.clipboard.writeText(location.href);
+      toast(_t('ბმული დაკოპირდა. ჩასვით Chrome-ში ან Safari-ში.'));
+    } catch (e) {
+      toast(location.href, 'info');
+    }
+  });
   on('#wcLogin', 'click', async (e) => {
     e.currentTarget.disabled = true;
     try {

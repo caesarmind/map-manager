@@ -13,9 +13,13 @@
  */
 const crypto = require('crypto');
 
-const MAX_BYTES = 2 * 1024 * 1024; // base64url სტრიქონის ზომა
+// base64url სტრიქონის ზომა. 156 უბნიანი კრება შეკუმშვისა და დაშიფვრის შემდეგ ≈ 54 KB-ია: 512 KB ათმაგი მარაგია
+const MAX_BYTES = 512 * 1024;
 const MAX_DAYS = 30;
 const RATE_PER_HOUR = 30; // ახალი ბმული ერთი IP-დან საათში
+// ყველა IP-დან ერთად დღეში მიღებული ბაიტები. ჩანაწერი მაქს. 30 დღე ცოცხლობს, ამიტომ საცავში ერთდროულად
+// ≈ 30 × ეს ზღვარია: 8 MB-ზე ≈ 240 MB, რაც Upstash-ის უფასო 256 MB-ში ეტევა (≈ 150 ჩვეულებრივი ბმული დღეში)
+const DAILY_BYTES = (Number(process.env.SHARE_DAILY_MB) || 8) * 1024 * 1024;
 
 const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
 const newId = () => crypto.randomBytes(16).toString('base64url');
@@ -34,9 +38,9 @@ function upstashKv() {
     get: (k) => cmd(['GET', k]),
     set: (k, v, ttl) => cmd(['SET', k, v, 'EX', String(ttl), 'NX']),
     del: (k) => cmd(['DEL', k]),
-    incr: async (k, ttl) => {
-      const n = await cmd(['INCR', k]);
-      if (n === 1) await cmd(['EXPIRE', k, String(ttl)]);
+    incr: async (k, ttl, by = 1) => {
+      const n = await cmd(['INCRBY', k, String(by)]);
+      if (n === by) await cmd(['EXPIRE', k, String(ttl)]);
       return n;
     },
   };
@@ -60,9 +64,9 @@ function memoryKv(now) {
       return 'OK';
     },
     del: async (k) => (m.delete(k) ? 1 : 0),
-    incr: async (k, ttl) => {
+    incr: async (k, ttl, by = 1) => {
       const e = live(k) || { v: 0, until: clock() + ttl * 1000 };
-      e.v += 1;
+      e.v += by;
       m.set(k, e);
       return e.v;
     },
@@ -119,6 +123,10 @@ function createHandler(getKv, opts) {
         if (data.length > MAX_BYTES) return send(res, 413, { error: 'ზედმეტად დიდია' });
         if (!(ttl > 0) || ttl > MAX_DAYS * 86400 + 3600) return send(res, 400, { error: 'expiresAt' });
         if (typeof b.ownerKey !== 'string' || b.ownerKey.length < 16) return send(res, 400, { error: 'ownerKey' });
+        const day = new Date(clock()).toISOString().slice(0, 10);
+        if ((await kv.incr(`bytes:${day}`, 2 * 86400, data.length)) > (o.dailyBytes || DAILY_BYTES)) {
+          return send(res, 429, { error: 'დღევანდელი ლიმიტი ამოიწურა — გამოიყენეთ Drive-ზე ბმული ან სცადეთ ხვალ' });
+        }
         const nid = newId();
         await kv.set(key(nid), JSON.stringify({ data, expiresAt: new Date(exp).toISOString(), owner: sha(b.ownerKey) }), ttl);
         return send(res, 200, { id: nid });
@@ -141,3 +149,4 @@ function createHandler(getKv, opts) {
 module.exports = createHandler(upstashKv);
 module.exports.createHandler = createHandler;
 module.exports.memoryKv = memoryKv;
+module.exports.MAX_BYTES = MAX_BYTES;

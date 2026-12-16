@@ -49,5 +49,7 @@ test('views იტვირთება Node-ში და აწყობს HT
   assert.match(html, /ტესტი &lt;b&gt;/);
   assert.match(html, /№5/);
   assert.match(html, /№7 · ცენტრი/);
-  assert.match(html, /3 დღით გადაცილებული/);
+  assert.match(html, /3 დღით გადაცილებული/);  // თარიღი HTML-ში esc-ის გარეშე ისმება: არათარიღი არ უნდა გავიდეს
+  const fmt = vm.runInContext('[fmtDate("2026-05-01"), fmtDate("1-1-<img src=x>"), fmtDate(null), fmtWhen("<img>")]', ctx);
+  assert.deepEqual(fmt, ['01.05.2026', '—', '—', '—']);
 });

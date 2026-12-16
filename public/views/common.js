@@ -14,17 +14,18 @@ const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const pad = (n) => String(n).padStart(2, '0');
 
+/** 'YYYY-MM-DD' → 'DD.MM.YYYY'. სხვა ფორმატი (მაგ. სხვისი მოწყობილობიდან ჩამოსული დაზიანებული ველი) — '—':
+    შედეგი HTML-ში esc-ის გარეშე ისმება, ამიტომ აქ ციფრებისა და წერტილების გარდა არაფერი უნდა გავიდეს. */
 function fmtDate(iso) {
-  if (!iso) return '—';
-  const [y, m, d] = iso.split('-');
-  return `${d}.${m}.${y}`;
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(typeof iso === 'string' ? iso : '');
+  return m ? `${m[3]}.${m[2]}.${m[1]}` : '—';
 }
 
 /** თარიღი და დრო ჩვენებისთვის: დღეს — მხოლოდ დრო, სხვაგვარად — რიცხვიც. */
 function fmtWhen(iso, full = false) {
   if (!iso) return '—';
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
+  if (Number.isNaN(d.getTime())) return '—';
   const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   const date = `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`;
   const today = new Date();

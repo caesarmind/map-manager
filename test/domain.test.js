@@ -270,3 +270,26 @@ test('წევრის გარეშე (ძველი/იმპორტ�
     assert.equal(a.assignedAt, '2025-01-02');
   }
 });
+
+test('normalize: HTML-ში ჩასასმელი ველები მოწმდება (id, ბმულები, ტიპი, თარიღები, რიცხვები)', () => {
+  const evil = {
+    members: [{ id: '"><img src=x>', name: 'x' }, { id: 'm1', name: 'y' }],
+    territories: [{ id: 't1', number: '1', image: 'a"b.jpg' }],
+    assignments: [
+      { id: 'a1', territoryId: 't1', memberId: 'm1', assignedAt: '1-1-<img>', dueAt: '2026-01-01' },
+      { id: 'a2', territoryId: 't1', memberId: 'm1', assignedAt: '2026-01-01', dueAt: '2026-02-01', returnedAt: '<img>' },
+    ],
+    notes: [{ id: 'n1', type: '"><img>', text: 't', lat: 1, lng: 1, territoryId: '<x>' }],
+    settings: { warnDays: '"><img>', defaultMonths: '6', cardCenter: { lat: '<x>', lng: 1 } },
+    log: [{ id: 'l1', at: '2026-01-01T00:00:00Z', collection: '<img>' }],
+  };
+  const d = domain.normalize(evil);
+  assert.deepEqual(d.members.map((m) => m.id), ['m1']);
+  assert.equal(d.territories[0].image, null);
+  assert.deepEqual(d.assignments.map((a) => [a.id, a.returnedAt]), [['a2', null]]);
+  assert.deepEqual([d.notes[0].type, d.notes[0].territoryId], ['info', null]);
+  assert.deepEqual([d.settings.warnDays, d.settings.defaultMonths], [14, 6]);
+  assert.deepEqual(d.settings.cardCenter, domain.DEFAULT_SETTINGS.cardCenter);
+  assert.equal(d.log[0].collection, null);
+  assert.equal(evil.notes[0].type, '"><img>', 'შემავალი ობიექტი არ იცვლება');
+});

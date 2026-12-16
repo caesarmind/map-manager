@@ -41,7 +41,8 @@ async function shot(p, name) {
   fs.mkdirSync(process.env.E2E_SHOTS, { recursive: true });
   fs.writeFileSync(require('path').join(process.env.E2E_SHOTS, `${name}.png`), Buffer.from(data, 'base64'));
 }
-const openSettings = (p) => p.eval(`(view === 'settings' ? renderSettings() : switchView('settings'), true)`);
+// პარამეტრები ქვეგვერდებადაა: 'access' — წევრები და როლები, 'drive' — Drive და ასლები, 'cong' — კრება, 'help' — დახმარება
+const openSettings = (p, sub = 'access') => p.eval(`(openSettingsAt(${JSON.stringify(sub)}), true)`);
 const syncRun = (p, kind) => p.eval(`runSync(${JSON.stringify(kind)}).then((r) => r && { status: r.status, report: r.report || null })`);
 const dataOf = (p) => p.eval(`JSON.parse(JSON.stringify(LocalStore.data))`);
 const metaOf = (p) => p.eval(`JSON.parse(JSON.stringify(LocalStore.meta))`);
@@ -86,6 +87,9 @@ async function packIndex() {
   return imagepack.readHeader(buf).index;
 }
 
+/** ყოველდღიური ასლების ქვესაქაღალდე („ასლები“) — კრების საქაღალდე არ არის. */
+const isBackupDir = (f) => !!(f.appProperties && f.appProperties.ubnebi === 'backups');
+
 const welcomeShown = (p) => p.eval(`!document.querySelector('#welcome').hidden`);
 
 /** შესვლა: ცარიელ მოწყობილობაზე — საწყისი ეკრანიდან, სხვაგვარად — პარამეტრებიდან. */
@@ -94,7 +98,7 @@ async function signIn(p) {
     await p.waitFor(`document.querySelector('#wcLogin')`, { message: 'საწყისი ეკრანის შესვლის ღილაკი' });
     await p.clickEl('#wcLogin');
   } else {
-    await openSettings(p);
+    await openSettings(p, 'drive');
     await p.waitFor(`document.querySelector('#drvLogin')`, { message: 'შესვლის ღილაკი' });
     await p.clickEl('#drvLogin');
   }
@@ -164,6 +168,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
       [EDITOR, 'writer'],
       [VIEWER, 'reader'],
     ]) {
+      await owner.fill('#drvInvite input[name=name]', email === EDITOR ? 'ლევან რედაქტორი' : 'გიორგი მნახველი');
       await owner.fill('#drvInvite input[name=email]', email);
       await owner.eval(`(document.querySelector('#drvInvite select[name=role]').value = ${JSON.stringify(role)}, true)`);
       const before = env.folder().permissions.length;
@@ -173,6 +178,15 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     }
     const perms = Array.from(env.folder().permissions, (p) => `${p.emailAddress}:${p.role}`).sort();
     assert.deepEqual(perms, [`${EDITOR}:writer`, `${VIEWER}:reader`]);
+    // მოწვევისას მითითებული სახელები კრების მონაცემებშია
+    const names = await owner.eval(`state.settings.names`);
+    assert.equal(names[EDITOR], 'ლევან რედაქტორი');
+    assert.equal(names[VIEWER], 'გიორგი მნახველი');
+    await owner.waitFor(`[...document.querySelectorAll('#drvMembers tr')].some((r) => r.textContent.includes('ლევან რედაქტორი'))`, { message: 'სახელი წევრების სიაში' });
+    await shot(owner, 'access-names');
+    await owner.eval(`(openSettingsAt(''), true)`);
+    await shot(owner, 'settings-overview');
+    await openSettings(owner);
     assert.ok(env.FD.log.some((l) => /permissions\?.*sendNotificationEmail=true/.test(l)), 'წერილს Drive აგზავნის');
     // გაზიარება საქაღალდეზეა — ფაილებს ცალკე უფლება არ აქვთ (მემკვიდრეობით)
     assert.equal(env.byName('db.json')[0].permissions.length, 0);
@@ -200,15 +214,20 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     await editor.waitFor(`document.querySelector('#drvMembers table') || document.querySelector('#drvMembers').textContent === ''`);
     assert.equal(await editor.eval(`!!document.querySelector('#drvInvite')`), false);
     assert.equal(await editor.eval(`document.querySelectorAll('#drvMembers select[data-perm]').length`), 0);
+    // მფლობელის მითითებული სახელით ესალმება დაფაზე
+    await editor.eval(`(switchView('dashboard'), renderDashboard(), true)`);
+    assert.equal(await editor.eval(`document.querySelector('#view-dashboard .page-title').textContent`), 'სალამი, ლევან!');
+    await shot(editor, 'dashboard-hello');
   });
 
   it('UC4 რედაქტორის ცვლილება → გამოქვეყნება → მფლობელი იღებს', async (t) => {
     if (skip) return t.skip(skip);
+    const revBefore = Number(env.byName('db.json')[0].appProperties.rev);
     await apiCall(editor, 'POST', '/api/territories', { number: '2', name: 'რედაქტორის უბანი' });
     assert.equal((await metaOf(editor)).dirty, true);
     const r = await syncRun(editor, 'push');
     assert.equal(r.status, 'pushed');
-    assert.equal(env.byName('db.json')[0].appProperties.rev, '2');
+    assert.equal(env.byName('db.json')[0].appProperties.rev, String(revBefore + 1));
     savedVersion = await env.readJson(env.byName('db.json')[0]);
     const p = await syncRun(owner, 'pull');
     assert.equal(p.status, 'updated');
@@ -331,7 +350,9 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     assert.equal((await syncRun(owner, 'pull')).status, 'current', 'ტესტის პირობა: მფლობელი უახლესზეა');
     const [db] = env.byName('db.json');
     // Drive-ის ვერსიის აღდგენა: შიგთავსი ძველია (ძველი rev/wid შიგნით), appProperties.rev — ახლანდელი
+    // აღდგენა Drive-ში ახალ ვერსიად იწერება — მისი ავტორი ის არის, ვინც აღადგინა (აქ მფლობელი)
     db.content = new Blob([JSON.stringify(savedVersion)], { type: 'application/json' });
+    db.revisions.push({ blob: db.content, by: db.ownerEmail, at: new Date().toISOString() });
     const pulled = await syncRun(owner, 'pull');
     assert.equal(pulled.status, 'updated');
     assert.deepEqual(terrNumbers(await dataOf(owner)), terrNumbers(savedVersion));
@@ -412,7 +433,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     const r = await viewer.eval(`Sync.pull().then((r) => r.status, (e) => 'error: ' + e.message)`);
     assert.equal(r, 'empty', 'რედაქტორი ახალ ფაილს ვერ ხედავს, სანამ ხელახლა არ აირჩევს');
     // „ფაილების არჩევა“ — და ისევ მუშაობს
-    await openSettings(viewer);
+    await openSettings(viewer, 'drive');
     await viewer.waitFor(`document.querySelector('#drvPickFiles')`, { message: '„ფაილების არჩევა“ ღილაკი', timeout: 3000 }).catch(async (e) => {
       throw new Error(e.message + ' | ' + JSON.stringify(await viewer.eval(`({ missing: Drive.filesMissing(), folder: Drive.state.folder, signed: Drive.signedIn(), panel: (document.querySelector('#drivePanel') || {}).innerText })`)));
     });
@@ -571,6 +592,21 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     const NEW = 'new@e2e.test';
     const p = await env.person(NEW);
     await shot(p, 'welcome-login');
+    // სხვა პროგრამის შიგნით გახსნილი გვერდი: Google-ით შესვლამდე ვეუბნებით, რომ ბრაუზერში გახსნას
+    const uas = {
+      chromeAndroid: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+      webviewAndroid: 'Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36',
+      messenger: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [FBAN/MessengerForiOS;FBAV/470.0]',
+      safariIos: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
+      iosWebview: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148',
+      viber: 'Mozilla/5.0 (Linux; Android 13; SM-A536B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36 Viber/21.0',
+    };
+    assert.deepEqual(
+      await p.eval(`Object.fromEntries(Object.entries(${JSON.stringify(uas)}).map(([k, ua]) => [k, inAppBrowser(ua)]))`),
+      { chromeAndroid: false, webviewAndroid: true, messenger: true, safariIos: false, iosWebview: true, viber: true }
+    );
+    assert.equal(await p.eval(`!!document.querySelector('#wcInApp')`), false, 'ჩვეულებრივ ბრაუზერში გაფრთხილება არ ჩანს');
+    assert.match(await p.eval(`Views.welcome({ step: 'login', inApp: true })`), /id="wcInApp"[\s\S]*id="wcCopyLink"[\s\S]*id="wcLogin"/);
     await signIn(p);
     await p.waitFor(`document.querySelector('#wcJoin') && document.querySelector('#wcCreate')`, { message: 'ორი ბარათი' });
     assert.equal(await p.eval(`document.querySelectorAll('[data-wc-open]').length`), 0, 'სხვისი კრება სიაში არ ჩანს');
@@ -578,7 +614,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     await p.fill('#wcCreate input[name=name]', 'ახალი კრება');
     await p.clickEl('#wcCreate button[type=submit]');
     await p.waitFor(`Drive.state.folder && LocalStore.meta.lastPushAt && !Sync.state.busy && document.querySelector('#welcome').hidden`, { message: 'კრება შეიქმნა' });
-    assert.equal(env.files().filter((f) => f.mimeType === 'application/vnd.google-apps.folder' && f.ownerEmail === NEW).length, 1);
+    assert.equal(env.files().filter((f) => f.mimeType === 'application/vnd.google-apps.folder' && f.ownerEmail === NEW && !isBackupDir(f)).length, 1);
     assert.equal((await dataOf(p)).settings.congregationName, 'ახალი კრება');
     await p.waitFor(`document.querySelector('.start-hint [data-action=terr-add]')`, { message: '„დაიწყეთ“ მინიშნება ცარიელ კრებაზე' });
     await shot(p, 'welcome-created');
@@ -607,6 +643,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     const url = new URL(link[1]);
     assert.equal(url.searchParams.get('join'), env.folder().id);
     assert.equal(url.searchParams.get('f'), `${env.byName('db.json')[0].id},${env.byName('images.pack')[0].id}`);
+    await owner.fill('#drvInvite input[name=name]', 'სტუმარი ტესტი');
     await owner.fill('#drvInvite input[name=email]', GUEST);
     const before = env.folder().permissions.length;
     await owner.clickEl('#drvInvite button[type=submit]');
@@ -709,7 +746,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     const before = await dataOf(owner);
     await owner.eval(`(async () => { await Drive.disconnect(); Sync.configure(null); return true; })()`);
     await owner.eval(`createOnDrive('ახალი ანგარიშით', false).then((r) => r && r.status)`);
-    const folders = env.files().filter((f) => f.mimeType === 'application/vnd.google-apps.folder' && f.ownerEmail === OWNER);
+    const folders = env.files().filter((f) => f.mimeType === 'application/vnd.google-apps.folder' && f.ownerEmail === OWNER && !isBackupDir(f));
     assert.equal(folders.length, 2, 'ახალი საქაღალდე შეიქმნა');
     const fresh = env.byName('db.json').find((f) => f.parents.includes(folders[1].id));
     const remote = await env.readJson(fresh);
@@ -779,7 +816,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     assert.ok((await owner.eval(`window.__persistCalled`)) >= 1, 'storage.persist() გამოიძახა');
 
     // 2. გასვლა (#drvLogout და #wcSwitch) ტოკენს მხოლოდ ლოკალურად შლის — oauth2.revoke არ იძახება
-    await openSettings(owner);
+    await openSettings(owner, 'drive');
     await owner.waitFor(`document.querySelector('#drvLogout')`);
     await owner.eval(`(document.querySelector('#drvLogout').click(), true)`);
     await owner.waitFor(`!Drive.signedIn()`);
@@ -809,6 +846,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     env.hooks.fail = (i) => i.who === OWNER && i.url.includes('/upload/drive/v3/files/');
     await owner.eval(`(() => {
       const f = document.querySelector('#drvInvite');
+      f.name.value = 'დისპეტჩერი ალიასი';
       f.email.value = ${JSON.stringify(TYPED)};
       f.role.value = 'writer:dispatcher';
       f.querySelector('button[type=submit]').click();
@@ -890,7 +928,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
 
     // 3. წვდომამოხსნილი რედაქტორი (UC9) შლის მონაცემებს თავისი მოწყობილობიდან („ამ მოწყობილობიდან წაშლა“)
     assert.ok((await dataOf(editor)).territories.length > 0, 'წაშლამდე ასლი მოწყობილობაზეა');
-    await openSettings(editor);
+    await openSettings(editor, 'drive');
     await editor.waitFor(`document.querySelector('#drvWipe')`);
     await editor.eval(`(document.querySelector('#drvWipe').click(), true)`);
     await editor.waitFor(`document.querySelector('.modal .btn.danger')`);
@@ -927,7 +965,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     await creator.fill('#wcCreate input[name=name]', 'შეწყვეტილი კრება');
     await creator.eval(`(document.querySelector('#wcCreate button[type=submit]').click(), true)`);
     await creator.waitFor(`Drive.state.folder && LocalStore.meta.lastPushAt && !Sync.state.busy && document.querySelector('#welcome').hidden`);
-    const creatorFolders = env.files().filter((f) => f.ownerEmail === CREATOR && f.mimeType === 'application/vnd.google-apps.folder');
+    const creatorFolders = env.files().filter((f) => f.ownerEmail === CREATOR && f.mimeType === 'application/vnd.google-apps.folder' && !isBackupDir(f));
     assert.equal(creatorFolders.length, 1, 'მხოლოდ ერთი კრების საქაღალდე შეიქმნა, დუბლიკატის გარეშე');
   });
 
@@ -1082,6 +1120,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     const msg = await owner.eval(`document.querySelector('#drvInvite textarea[name=message]').value`);
     const url = new URL(/(https?:\/\/\S+\?join=\S+)/.exec(msg)[1]);
     const before = env.folder().permissions.length;
+    await owner.fill('#drvInvite input[name=name]', 'სტუმარი ტესტი');
     await owner.fill('#drvInvite input[name=email]', REAL);
     await owner.clickEl('#drvInvite button[type=submit]');
     for (let i = 0; i < 50 && env.folder().permissions.length === before; i++) await sleep(100);
@@ -1152,7 +1191,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     await syncRun(owner, 'pull');
     await owner.eval(`api('POST', '/api/members', { name: 'ბმულის წევრი', phone: '599 77 66 55' }).then(() => true)`);
     const nTer = await owner.eval(`state.territories.length`);
-    await owner.eval(`(switchView('settings'), true)`);
+    await openSettings(owner);
     await owner.waitFor(`!!document.querySelector('#shareForm')`, { message: 'ბმულის ფორმა' });
 
     const create = async (store, days) => {
@@ -1184,7 +1223,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     const shareFiles = () => env.files().filter((f) => f.appProperties && f.appProperties.ubnebiShare === '1');
     assert.equal(shareFiles().length, 1);
     assert.ok(shareFiles()[0].permissions.some((p) => p.type === 'anyone' && p.role === 'reader'));
-    assert.ok(!(shareFiles()[0].parents || []).length, 'კრების საქაღალდის გარეთ');
+    assert.ok(!(shareFiles()[0].parents || []).includes(env.folder().id), 'კრების საქაღალდის გარეთ');
     assert.equal(await open(driveUrl), 'OK');
     assert.equal(await anon.eval(`document.querySelectorAll('#viewRows tr.t-row').length`), nTer);
 
@@ -1224,7 +1263,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     // 8. ბმულს მხოლოდ მფლობელი ქმნის: კრებასთან დაკავშირებულ არამფლობელს (მნახველს) განყოფილება არ უჩანს, shareCreate უარს ამბობს
     // (Drive-თან კავშირის გარეშე მოწყობილობა თავის ლოკალურ ასლს ფლობს და შეუძლია — ისევე, როგორც JSON-ის ექსპორტი)
     assert.ok(await viewer.eval(`!!(LocalStore.meta.drive || LocalStore.meta.dataOf)`), 'მნახველი კრებასთანაა დაკავშირებული');
-    await viewer.eval(`(switchView('settings'), true)`);
+    await openSettings(viewer);
     await viewer.waitFor(`!!document.querySelector('#sharePanel')`);
     assert.equal(await viewer.eval(`document.querySelector('#sharePanel').hidden`), true);
     assert.match(await viewer.eval(`shareCreate(7, 'w').then(() => 'ok', (e) => e.message)`), /მფლობელი/);
@@ -1258,7 +1297,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     await syncRun(owner, 'pull');
     const remoteHas = async (name) => (await env.readJson(env.byName('db.json')[0])).members.some((m) => m.name === name);
     // 1. პარამეტრებში აკრეფილი ტექსტი (ჯერ შეუნახავი) ავტომატური გამოქვეყნების შემდეგაც რჩება
-    await owner.eval(`(switchView('settings'), true)`);
+    await openSettings(owner, 'cong');
     await owner.waitFor(`!!document.querySelector('#settingsForm')`);
     await owner.eval(`(() => { const i = document.querySelector('#settingsForm [name=congregationName]'); i.value = 'აკრეფილი, შეუნახავი'; i.__mark = 1; i.focus(); return true; })()`);
     await owner.eval(`(window.__autoPushOff = false, window.__autoPushMs = 300, true)`);
@@ -1338,6 +1377,405 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     await owner.waitFor(`!!document.querySelector('#cfYes')`);
     await owner.eval(`(document.querySelector('#cfYes').click(), true)`);
     await owner.waitFor(`view === 'members' && !editing`);
+  });
+
+  it('UC38 ყოველდღიური ასლი Drive-ზე (მხოლოდ მფლობელი) და საათის აცდენის გაფრთხილება', async (t) => {
+    if (skip) return t.skip(skip);
+    const day = await owner.eval(`Ubnebi.dates.localDate()`);
+    const name = `db-${day}.json`;
+    // წინა ტესტების სინქრონიზაციამ დღევანდელი ასლი უკვე შექმნა — ვშლით და თავიდან ვამოწმებთ
+    for (const f of env.byName(name)) env.FD.files.delete(f.id);
+    await owner.eval(`(localStorage.removeItem('ubnebi.backupDay'), true)`);
+    await viewer.eval(`(localStorage.removeItem('ubnebi.backupDay'), true)`);
+    await syncRun(viewer, 'pull');
+    await sleep(300);
+    assert.equal(env.byName(name).length, 0, 'რედაქტორი ასლს არ ქმნის');
+    await syncRun(owner, 'pull');
+    for (let i = 0; i < 50 && !env.byName(name).length; i++) await sleep(100);
+    const [copy] = env.byName(name);
+    assert.ok(copy, 'მფლობელის სინქრონიზაციის შემდეგ ასლი არსებობს');
+    const cong = await owner.eval(`({ id: Drive.state.folder.id, dbId: Drive.state.folder.dbId })`);
+    const dir = env.files().find((f) => f.id === copy.parents[0]);
+    assert.equal(dir.name, 'ასლები');
+    assert.deepEqual([...dir.parents], [cong.id], 'ასლები კრების საქაღალდეშია');
+    const saved = await env.readJson(copy);
+    assert.equal(saved.rev, (await env.readJson(env.files().find((f) => f.id === cong.dbId))).rev, 'ასლი საერთო ასლს ემთხვევა');
+    // დღეში ერთხელ: მეორე სინქრონიზაცია ახალს არ ქმნის
+    await owner.eval(`(localStorage.removeItem('ubnebi.backupDay'), true)`);
+    await syncRun(owner, 'pull');
+    await sleep(500);
+    assert.equal(env.byName(name).length, 1);
+    assert.equal(env.files().filter((f) => isBackupDir(f) && !f.trashed && f.parents.includes(cong.id)).length, 1);
+    // რა რჩება: ბოლო 14 დღე + თითო თვეზე პირველი, 12 თვე
+    const names = [];
+    for (let d = new Date('2025-06-01T12:00:00Z'); d <= new Date('2026-12-16T12:00:00Z'); d = new Date(d.getTime() + 86400000)) names.push(`db-${d.toISOString().slice(0, 10)}.json`);
+    const drop = new Set(await owner.eval(`Drive.backupsToDrop(${JSON.stringify(names)})`));
+    const kept = names.filter((n) => !drop.has(n));
+    assert.equal(kept.length, 14 + 12, 'ბოლო 14 დღე (03–16.12) და 2026 წლის 12 თვის პირველი ასლი');
+    assert.ok(kept.includes('db-2026-12-16.json') && kept.includes('db-2026-12-01.json') && kept.includes('db-2026-01-01.json'));
+    assert.ok(!kept.includes('db-2025-12-01.json') && !kept.includes('db-2026-12-02.json'));
+
+    // საათი 10 წუთით წინაა → გამოქვეყნების შემდეგ ერთხელ გაფრთხილება
+    await owner.eval(`(() => { window.__realNow = Date.now; const skew = 10 * 60000; Date.now = () => window.__realNow() + skew; return true; })()`);
+    await owner.eval(`api('POST', '/api/members', { name: 'საათის ტესტი' }).then(() => true)`);
+    assert.equal((await syncRun(owner, 'push')).status, 'pushed');
+    await owner.eval(`(Date.now = window.__realNow, true)`);
+    assert.ok((await owner.eval(`Drive.state.clockSkewMs`)) > 9 * 60000);
+    assert.match(await owner.eval(`document.querySelector('#toast').textContent`), /10 წუთით წინ/);
+  });
+
+  it('UC39 რედაქტორის ჩაწერილი HTML მფლობელთან არ ეშვება; 100 გამოქვეყნების შემდეგ წაშლილი არ ცოცხლდება', async (t) => {
+    if (skip) return t.skip(skip);
+    // 1. უბნის ნომერი ჩვეულებრივი ფორმით — რუკის წარწერაში ტექსტად
+    await syncRun(viewer, 'pull');
+    const evil = '<img src=x onerror="window.__xss=(window.__xss||0)+1">';
+    await apiCall(viewer, 'POST', '/api/territories', { number: evil, geometry: JSON.stringify({ type: 'Polygon', coordinates: [[[41.86, 42.5], [41.87, 42.5], [41.87, 42.51], [41.86, 42.5]]] }) });
+    // 2. თარიღი და id პირდაპირ db.json-ში (ინტერფეისის გვერდის ავლით)
+    await viewer.eval(`LocalStore.sync.atomic(async () => {
+      const d = LocalStore.data;
+      const t = d.territories.find((x) => x.number.startsWith('<img'));
+      const now = new Date().toISOString();
+      d.assignments.push({ id: 'xss-a', territoryId: t.id, memberId: d.members[0].id, memberName: 'x', territoryNumber: '1', assignedAt: '2026-01-01', dueAt: ${JSON.stringify(evil)}, returnedAt: null, notes: '', createdAt: now, updatedAt: now });
+      d.assignments.push({ id: 'xss-b', territoryId: t.id, memberId: d.members[0].id, memberName: 'x', territoryNumber: '1', assignedAt: '2026-01-01', dueAt: '2026-02-01', returnedAt: ${JSON.stringify('1-1-' + 'X')}.replace('X', ${JSON.stringify(evil)}), notes: '', createdAt: now, updatedAt: now });
+      d.notes.push({ id: '"><img src=x onerror="window.__xss=(window.__xss||0)+1">', type: 'info', text: 'x', lat: 42.5, lng: 41.86 });
+      await LocalStore.sync.save();
+    }).then(() => LocalStore.sync.setDirty(true)).then(() => true)`);
+    assert.equal((await syncRun(viewer, 'push')).status, 'pushed');
+    await owner.eval(`(window.__xss = 0, true)`);
+    await syncRun(owner, 'pull');
+    for (const v of ['dashboard', 'territories', 'members', 'journal', 'map']) {
+      await owner.eval(`(terrTab = 'all', switchView(${JSON.stringify(v)}), true)`);
+      await sleep(400);
+    }
+    await owner.eval(`(showTerritory(state.territories.find((x) => x.number.startsWith('<img')).id), true)`);
+    await sleep(400);
+    assert.equal(await owner.eval(`window.__xss || 0`), 0, 'ჩაწერილი HTML არ გაეშვა');
+    assert.ok(await owner.eval(`[...document.querySelectorAll('.terr-label')].some((x) => x.textContent.includes('<img'))`), 'ნომერი რუკაზე ტექსტად ჩანს');
+    await owner.eval(`(closeModal(false), switchView('dashboard'), true)`);
+
+    // 3. რედაქტორი ქმნის და აქვეყნებს, მფლობელი შლის, მერე 100-ზე მეტი გამოქვეყნება — რედაქტორი ჩანაწერს არ აცოცხლებს
+    await syncRun(owner, 'push');
+    await syncRun(viewer, 'pull');
+    const ghost = await viewer.eval(`api('POST', '/api/members', { name: 'მოჩვენება' })`);
+    assert.equal((await syncRun(viewer, 'push')).status, 'pushed');
+    await syncRun(owner, 'pull');
+    await owner.eval(`api('DELETE', '/api/members/${ghost.id}').then(() => true)`);
+    const mid = await owner.eval(`state.members[0].id`);
+    for (let i = 0; i < 101; i++) {
+      await owner.eval(`api('PUT', '/api/members/${mid}', { notes: 'n${i}' }).then(() => true)`);
+      assert.equal((await syncRun(owner, 'push')).status, 'pushed');
+    }
+    const r = await syncRun(viewer, 'pull');
+    assert.ok(!(r.report && r.report.recovered), 'გადაფარვად არ ითვლება');
+    assert.equal(await viewer.eval(`LocalStore.data.members.some((m) => m.id === ${JSON.stringify(ghost.id)})`), false);
+    const dbId = await owner.eval(`Drive.state.folder.dbId`);
+    assert.equal((await env.readJson(env.files().find((f) => f.id === dbId))).members.some((m) => m.id === ghost.id), false);
+  });
+
+  it('UC40 როლს Drive-ის ისტორია იცავს: გამცემის პირდაპირ ჩაწერილი უბანი და როლი უკუიგდება, გაცემა რჩება', async (t) => {
+    if (skip) return t.skip(skip);
+    const dbIdOwner = await owner.eval(`Drive.state.folder.dbId`);
+    const remote = async () => env.readJson(env.files().find((f) => f.id === dbIdOwner));
+    const closeReport = (p) => p.eval(`(document.querySelector('#modal-root .overlay') && closeModal(false), true)`);
+    // მფლობელი viewer@-ს „გამცემად“ ნიშნავს
+    await syncRun(owner, 'pull');
+    await apiCall(owner, 'PUT', '/api/settings', { roleOf: { ...(await owner.eval(`LocalStore.data.settings.roleOf`)), [VIEWER]: 'dispatcher' } });
+    assert.equal((await syncRun(owner, 'push')).status, 'pushed');
+    await syncRun(viewer, 'pull');
+    assert.deepEqual(await viewer.eval(`LocalStore.capabilities()`), ['assign']);
+
+    // გამცემი აპის გვერდის ავლით ფაილში წერს: უბნის სახელი, თავისი როლი; და ერთი ნამდვილი დაბრუნება
+    const open = await viewer.eval(`LocalStore.data.assignments.find((a) => !a.returnedAt && /^\\d{4}-\\d{2}-\\d{2}$/.test(a.dueAt))`);
+    assert.ok(open, 'ტესტის პირობა: ღია გაცემა არსებობს');
+    const terr = await owner.eval(`LocalStore.data.territories.find((x) => x.id === ${JSON.stringify(open.territoryId)})`);
+    await apiCall(viewer, 'POST', `/api/assignments/${open.id}/return`, { returnedAt: open.assignedAt });
+    await viewer.eval(`LocalStore.sync.atomic(async () => {
+      const d = LocalStore.data;
+      d.territories.find((x) => x.id === ${JSON.stringify(terr.id)}).name = 'გამცემმა გადაარქვა';
+      d.settings.roleOf[${JSON.stringify(VIEWER)}] = 'editor';
+      await LocalStore.sync.save();
+    }).then(() => LocalStore.sync.setDirty(true)).then(() => true)`);
+    assert.equal((await syncRun(viewer, 'push')).status, 'pushed');
+    assert.equal((await remote()).settings.roleOf[VIEWER], 'editor', 'ტესტის პირობა: ყალბი ვერსია Drive-ზეა');
+
+    // მფლობელი ჩამოტვირთავს: ყალბი ნაწილი უკუიგდება, დაბრუნება რჩება, ანგარიშში ჩანს ვინ და რა
+    const pulled = await syncRun(owner, 'pull');
+    await closeReport(owner);
+    const rej = (pulled.report && pulled.report.rejected) || [];
+    assert.deepEqual(rej.map((x) => [x.collection, x.by]).sort(), [['settings', VIEWER], ['territories', VIEWER]]);
+    const od = await dataOf(owner);
+    assert.equal(od.settings.roleOf[VIEWER], 'dispatcher');
+    assert.equal(od.territories.find((x) => x.id === terr.id).name, terr.name);
+    assert.equal(od.assignments.find((a) => a.id === open.id).returnedAt, open.assignedAt, 'დაბრუნება მიღებულია');
+    // გასწორება ქვეყნდება — Drive-ზეც წინა მდგომარეობაა
+    if ((await metaOf(owner)).dirty) assert.equal((await syncRun(owner, 'push')).status, 'pushed');
+    const fixed = await remote();
+    assert.equal(fixed.settings.roleOf[VIEWER], 'dispatcher');
+    assert.equal(fixed.territories.find((x) => x.id === terr.id).name, terr.name);
+
+    // გამცემის მოწყობილობაც ბრუნდება: უფლებები ისევ მხოლოდ გაცემა
+    await syncRun(viewer, 'pull');
+    await closeReport(viewer);
+    assert.deepEqual(await viewer.eval(`LocalStore.capabilities()`), ['assign']);
+    assert.equal((await dataOf(viewer)).territories.find((x) => x.id === terr.id).name, terr.name);
+
+    // ჩვეულებრივი გაცემა აპიდან — შემოწმებას გადის უარყოფის გარეშე
+    const member = (await dataOf(viewer)).members.find((m) => m.active !== false);
+    await apiCall(viewer, 'POST', '/api/assignments', { territoryId: terr.id, memberId: member.id });
+    assert.equal((await syncRun(viewer, 'push')).status, 'pushed');
+    const ok = await syncRun(owner, 'pull');
+    assert.ok(!(ok.report && ok.report.rejected), 'ნამდვილი გაცემა უარყოფილი არ არის');
+    assert.ok((await dataOf(owner)).assignments.some((a) => a.territoryId === terr.id && !a.returnedAt));
+
+    // მფლობელის მიერ როლის შეცვლა კი მიიღება ყველასთან
+    await apiCall(owner, 'PUT', '/api/settings', { roleOf: { ...(await owner.eval(`LocalStore.data.settings.roleOf`)), [VIEWER]: 'editor' } });
+    assert.equal((await syncRun(owner, 'push')).status, 'pushed');
+    const got = await syncRun(viewer, 'pull');
+    assert.ok(!(got.report && got.report.rejected));
+    assert.equal((await viewer.eval(`LocalStore.capabilities()`)).length, 7, 'მფლობელის ვერსია — როლი შეიცვალა');
+  });
+
+  it('UC41 გრძელი ისტორია: ერთი ავტორის ზედიზედ ვერსიები ერთად მოწმდება, სხვისი შუაში — ცალკე', async (t) => {
+    if (skip) return t.skip(skip);
+    const closeReport = (p) => p.eval(`(document.querySelector('#modal-root .overlay') && closeModal(false), true)`);
+    const setRole = async (role) => {
+      await syncRun(owner, 'pull');
+      await apiCall(owner, 'PUT', '/api/settings', { roleOf: { ...(await owner.eval(`LocalStore.data.settings.roleOf`)), [VIEWER]: role } });
+      assert.equal((await syncRun(owner, 'push')).status, 'pushed');
+    };
+    await setRole('dispatcher');
+    await syncRun(viewer, 'pull');
+    const vd = await dataOf(viewer);
+    const terr = vd.territories.find((x) => !vd.assignments.some((a) => a.territoryId === x.id && !a.returnedAt));
+    assert.ok(terr, 'ტესტის პირობა: თავისუფალი უბანი');
+    const member = vd.members.find((m) => m.active !== false);
+    const cycle = async () => {
+      await apiCall(viewer, 'POST', '/api/assignments', { territoryId: terr.id, memberId: member.id });
+      assert.equal((await syncRun(viewer, 'push')).status, 'pushed');
+      const a = (await dataOf(viewer)).assignments.find((x) => x.territoryId === terr.id && !x.returnedAt);
+      await apiCall(viewer, 'POST', `/api/assignments/${a.id}/return`, {});
+      assert.equal((await syncRun(viewer, 'push')).status, 'pushed');
+    };
+
+    // გამცემი: ორი ციკლი და შუაში ყალბი სახელი; შემდეგ რედაქტორის ვერსია; შემდეგ გამცემის კიდევ ორი ციკლი
+    await cycle();
+    await viewer.eval(`LocalStore.sync.atomic(async () => {
+      LocalStore.data.territories.find((x) => x.id === ${JSON.stringify(terr.id)}).name = 'გრძელ ისტორიაში გადარქმეული';
+      await LocalStore.sync.save();
+    }).then(() => LocalStore.sync.setDirty(true)).then(() => true)`);
+    assert.equal((await syncRun(viewer, 'push')).status, 'pushed');
+    await cycle();
+    // შუაში სხვა ავტორის (რედაქტორის) ჩვეულებრივი გამოქვეყნება — პირდაპირ Drive-ზე, მისი სახელით
+    const [db] = env.byName('db.json');
+    const cur = JSON.parse(await db.content.text());
+    const em = cur.members.find((m) => m.active !== false);
+    em.phone = '555 41 41 41';
+    em.updatedAt = new Date().toISOString();
+    cur.rev += 1;
+    cur.wid = 'e2e-uc41-editor';
+    cur.wids = [...(cur.wids || []), cur.wid];
+    db.content = new Blob([JSON.stringify(cur)], { type: 'application/json' });
+    db.appProperties = { ...(db.appProperties || {}), rev: String(cur.rev) };
+    db.revisions.push({ blob: db.content, by: EDITOR, at: new Date().toISOString() });
+    await syncRun(viewer, 'pull');
+    await cycle();
+    await cycle();
+
+    // მფლობელი: 12 ვერსია, სამი ავტორის რიგი → ჩამოიტვირთება მხოლოდ ორი (გამცემის და რედაქტორის რიგის ბოლო)
+    const pulled = await owner.eval(`(async () => {
+      const R = Drive.remote, orig = R.revisionData; let n = 0;
+      R.revisionData = (id) => (n++, orig(id));
+      try { const r = await runSync('pull'); return { r, n }; } finally { R.revisionData = orig; }
+    })()`);
+    await closeReport(owner);
+    assert.equal(pulled.n, 2, 'ჩამოტვირთული ძველი ვერსიები');
+    const rej = (pulled.r.report && pulled.r.report.rejected) || [];
+    assert.deepEqual(rej.map((x) => [x.collection, x.id, x.by]), [['territories', terr.id, VIEWER]], 'ყალბი სახელი — ერთხელ');
+    const od = await dataOf(owner);
+    assert.equal(od.territories.find((x) => x.id === terr.id).name, terr.name);
+    assert.equal(od.assignments.filter((a) => a.territoryId === terr.id).length - vd.assignments.filter((a) => a.territoryId === terr.id).length, 4, 'ოთხივე გაცემა მიღებულია');
+    assert.equal(od.members.find((m) => m.id === em.id).phone, '555 41 41 41', 'რედაქტორის ცვლილება მიღებულია');
+    if ((await metaOf(owner)).dirty) assert.equal((await syncRun(owner, 'push')).status, 'pushed');
+    await syncRun(viewer, 'pull');
+    await closeReport(viewer);
+    await setRole('editor');
+    await syncRun(viewer, 'pull');
+  });
+
+  it('UC42 ორი ჩანართი: ერთში კრების მოხსნა და ხელახლა არჩევა მეორესაც გადაჰყვება — ძველზე არ რჩება', async (t) => {
+    if (skip) return t.skip(skip);
+    const folderId = await owner.eval(`Drive.state.folder.id`);
+    const tab2 = await env.tab(owner);
+    await tab2.waitFor(`window.Drive && Drive.state.folder && Drive.state.folder.id === ${JSON.stringify(folderId)}`, { message: 'მეორე ჩანართი კრებაზეა' });
+    // პირველ ჩანართში კრება მოიხსნა — მეორე ჩანართიც კრების გარეშეა და ძველს აღარ მიმართავს
+    await owner.eval(`Drive.disconnect().then(() => (Sync.configure(null), true))`);
+    await tab2.waitFor(`!Drive.state.folder && !Sync.state.remote`, { message: 'მეორე ჩანართმა მოხსნა დაინახა' });
+    // ისევ იგივე კრება — მეორე ჩანართი ხელახლა უერთდება და მისი ჩამოტვირთვა „სხვა კრებას“ არ ხედავს
+    await owner.eval(`Drive.connect(${JSON.stringify(folderId)}).then(() => (Sync.configure(Drive.remote), true))`);
+    await tab2.waitFor(`Drive.state.folder && Drive.state.folder.id === ${JSON.stringify(folderId)} && !!Sync.state.remote`, { message: 'მეორე ჩანართი ისევ კრებაზეა' });
+    const r = await syncRun(tab2, 'pull');
+    assert.notEqual(r.status, 'foreign');
+    assert.equal((await metaOf(owner)).drive.id, folderId, 'საერთო კავშირი ადგილზეა');
+    assert.equal((await syncRun(owner, 'pull')).status === 'foreign', false);
+  });
+
+  it('UC43 ტექნიკური ინფორმაცია: მდგომარეობა და ბოლო შეცდომები ერთ ტექსტში, ტოკენის გარეშე', async (t) => {
+    if (skip) return t.skip(skip);
+    // შეცდომები: დაუჭერელი promise, Drive-ის 404 და შეცდომის შეტყობინება ეკრანზე
+    await owner.eval(`(Diag.clear(), setTimeout(() => Promise.reject(new Error('UC43 promise')), 0), true)`);
+    await owner.eval(`Drive.connect('no-such-folder-uc43').then(() => 'ok', (e) => e.message)`);
+    await owner.eval(`(toast('UC43 ეკრანზე ნაჩვენები', 'error'), true)`);
+    await owner.waitFor(`Diag.list().some((e) => e.kind === 'promise')`, { message: 'promise ჩაიწერა' });
+    await openSettings(owner, 'help');
+    await owner.waitFor(`(document.querySelector('#diagText') || {}).textContent && document.querySelector('#diagText').textContent.includes('errors (')`, { message: 'ტექსტი შეივსო' });
+    const text = await owner.eval(`document.querySelector('#diagText').textContent`);
+    const version = await owner.eval(`UBNEBI_APP.version`);
+    for (const s of [`version: ${version}`, `account: ${OWNER}`, 'google session: valid', 'congregation: ', 'role: owner', 'unpublished changes: ', 'storage: ', '[promise]', 'UC43 promise', '[drive]', '→ 404', '[shown]', 'UC43 ეკრანზე ნაჩვენები'])
+      assert.ok(text.includes(s), `ტექსტში არ არის „${s}“:\n${text}`);
+    const token = await owner.eval(`Drive.state.token`);
+    assert.ok(token && !text.includes(token), 'ტოკენი ტექსტში არ ხვდება');
+    // ახალი შეცდომა პირველია; გასუფთავების შემდეგ — „none“
+    const errs = text.slice(text.indexOf('errors ('));
+    assert.ok(errs.indexOf('UC43 ეკრანზე ნაჩვენები') < errs.indexOf('UC43 promise'), 'ბოლო შეცდომა ზემოთაა');
+    await owner.eval(`(document.querySelector('#diagClear').click(), true)`);
+    await owner.waitFor(`document.querySelector('#diagText').textContent.includes('errors (0)')`, { message: 'გასუფთავდა' });
+    await owner.eval(`(switchView('dashboard'), true)`);
+    // განზრახ გამოწვეული შეცდომა UC14-ს არ ეხება
+    for (let i = owner.consoleErrors.length - 1; i >= 0; i--) if (/UC43/.test(owner.consoleErrors[i])) owner.consoleErrors.splice(i, 1);
+    // საწყის ეკრანზეც ხელმისაწვდომია (შესვლამდე)
+    const fresh = await env.person('diag-uc43@e2e.test');
+    await fresh.waitFor(`document.querySelector('#wcDiag')`, { message: 'ბმული საწყის ეკრანზე' });
+    await fresh.eval(`(document.querySelector('#wcDiag').click(), true)`);
+    await fresh.waitFor(`(document.querySelector('#modal-root #diagText') || {}).textContent && document.querySelector('#modal-root #diagText').textContent.includes('google session')`, { message: 'ფანჯარაში ტექსტი' });
+  });
+
+  it('UC44 მფლობელობის გადაცემა: შეთავაზება, გაუქმება, მიღება; ძველი მფლობელი რედაქტორია, მისი ადრინდელი ცვლილებები მიიღება', async (t) => {
+    if (skip) return t.skip(skip);
+    const kit = () => [env.folder(), env.byName('db.json')[0], env.byName('images.pack')[0]];
+    const pendingFor = (f, email) => [...f.permissions].some((p) => p.emailAddress === email && p.pendingOwner);
+    // ყოველდღიური ასლების საქაღალდე (UC38-ში შეიქმნა) — ახალი მფლობელის აპს არ უჩანს, გადაცემას ხელს უშლის
+    const ourBackups = new Set(env.files().filter((f) => f.appProperties && f.appProperties.ubnebi === 'backups' && f.parents.includes(env.folder().id)).map((f) => f.id));
+    const backupDirs = () => env.files().filter((f) => ourBackups.has(f.id));
+    assert.ok(backupDirs().some((d) => d.parents.includes(env.folder().id)), 'ტესტის პირობა: ასლების საქაღალდე კრების საქაღალდეშია');
+    const NEW = VIEWER; // ამ ეტაპზე viewer@ სრული რედაქტორია (editor@-ს წვდომა წინა ტესტებში მოეხსნა)
+    const fresh = viewer;
+    const observer = await env.person('guest@e2e.test');
+    await join(observer);
+    await syncRun(owner, 'pull');
+    await syncRun(fresh, 'pull');
+
+    // მფლობელი სთავაზობს რედაქტორს (ნაგულისხმევად თვითონ რედაქტორად რჩება)
+    const offer = async () => {
+      // მიმოხილვაში მფლობელს „მფლობელობის გადაცემა“ ჩანს და წევრების სიაში მიჰყავს
+      await owner.eval(`(openSettingsAt(''), true)`);
+      await owner.waitFor(`[...document.querySelectorAll('.set-row')].some((r) => /მფლობელობის გადაცემა/.test(r.textContent))`, { message: 'გადაცემის სტრიქონი მიმოხილვაში' });
+      await owner.eval(`([...document.querySelectorAll('.set-row')].find((r) => /მფლობელობის გადაცემა/.test(r.textContent)).click(), true)`);
+      await owner.waitFor(`document.querySelector('button[data-handover="${NEW}"]')`, { message: 'გადაცემის ღილაკი რედაქტორის სტრიქონში' });
+      assert.equal(await owner.eval(`!!document.querySelector('button[data-handover="${OWNER}"]')`), false, 'საკუთარ თავს — არა');
+      await owner.clickEl(`button[data-handover="${NEW}"]`);
+      await owner.waitFor(`document.querySelector('#handoverForm')`, { message: 'გადაცემის ფანჯარა' });
+      await owner.clickEl('#handoverForm button[type=submit]');
+      await owner.waitFor(`LocalStore.data.settings.handover && !LocalStore.meta.dirty && !Sync.state.busy && document.querySelector('#handoverNotice')`, { message: 'შეთავაზება გამოქვეყნდა' });
+    };
+    await offer();
+    assert.ok(kit().every((f) => pendingFor(f, NEW)), 'pendingOwner სამივე ფაილზე');
+    assert.ok(backupDirs().every((d) => !d.parents.includes(env.folder().id) && d.parents.includes('root')), 'ასლები ძველი მფლობელის Drive-ის ფესვშია');
+    assert.equal(await owner.eval(`document.querySelectorAll('button[data-handover]').length`), 0, 'ერთდროულად ერთი შეთავაზება');
+
+    // გაუქმება — Drive-ზეც და მონაცემებშიც
+    await owner.clickEl('#handoverCancel');
+    await owner.waitFor(`!LocalStore.data.settings.handover && !LocalStore.meta.dirty && !Sync.state.busy`, { message: 'შეთავაზება გაუქმდა' });
+    assert.ok(kit().every((f) => !pendingFor(f, NEW)), 'pendingOwner მოიხსნა');
+    assert.ok(backupDirs().every((d) => d.parents.includes(env.folder().id) && d.appProperties.ubnebi === 'backups'), 'გაუქმებისას ასლები უკან დაბრუნდა');
+    await syncRun(fresh, 'pull');
+    await fresh.waitFor(`!document.querySelector('#handoverBar') || document.querySelector('#handoverBar').hidden`, { message: 'გაუქმებულ შეთავაზებას რედაქტორი აღარ ხედავს' });
+
+    // ხელახლა; შემდეგ მფლობელი როლს ცვლის — ამ ცვლილებას guest@ მხოლოდ გადაცემის შემდეგ ჩამოტვირთავს
+    await offer();
+    const roles = await owner.eval(`LocalStore.data.settings.roles`);
+    await apiCall(owner, 'PUT', '/api/settings', { roles: [...roles, { id: 'uc44', name: 'UC44 როლი', caps: ['assign', 'members'] }] });
+    assert.equal((await syncRun(owner, 'push')).status, 'pushed');
+    assert.equal(await observer.eval(`LocalStore.data.settings.roles.some((r) => r.id === 'uc44')`), false);
+
+    // რედაქტორი ზოლში ხედავს შეთავაზებას და იღებს
+    await syncRun(fresh, 'pull');
+    await fresh.waitFor(`document.querySelector('#handoverBar:not([hidden]) #handoverAccept')`, { message: 'შეთავაზების ზოლი ახალ მფლობელთან' });
+    assert.equal(await observer.eval(`!!document.querySelector('#handoverBar:not([hidden])')`), false, 'სხვა წევრი ზოლს ვერ ხედავს');
+    await fresh.clickEl('#handoverAccept');
+    await fresh.waitFor(`document.querySelector('#cfYes')`, { message: 'დადასტურება' });
+    await fresh.clickEl('#cfYes');
+    await fresh.waitFor(`Drive.state.folder.role === 'owner' && !LocalStore.data.settings.handover && !LocalStore.meta.dirty && !Sync.state.busy`, { message: 'მფლობელობა მიღებულია და გამოქვეყნდა', timeout: 20000 });
+    assert.ok(kit().every((f) => f.ownerEmail === NEW), 'სამივე ფაილის მფლობელი ახალია');
+    assert.ok(backupDirs().every((d) => d.ownerEmail === OWNER && !d.parents.includes(env.folder().id)), 'ძველი ასლები ძველ მფლობელთან დარჩა');
+    assert.ok(kit().every((f) => f.permissions.some((p) => p.emailAddress === OWNER && p.role === 'writer')), 'ძველი მფლობელი რედაქტორია');
+    const former = await fresh.eval(`LocalStore.data.settings.formerOwners`);
+    assert.deepEqual(former.map((o) => o.email), [OWNER]);
+
+    // guest@ ძველი მფლობელის ცვლილებას (როლი) ახლა იღებს: ის მაშინ მფლობელი იყო, უარყოფა არ უნდა მოხდეს
+    const r = await syncRun(observer, 'pull');
+    assert.ok(!(r.report && r.report.rejected), JSON.stringify(r.report && r.report.rejected));
+    assert.equal(await observer.eval(`LocalStore.data.settings.roles.some((r) => r.id === 'uc44')`), true);
+
+    // ძველი მფლობელი: ახლა რედაქტორია, მფლობელის ღილაკები აღარ აქვს, რედაქტირება კი შეუძლია
+    await syncRun(owner, 'pull');
+    assert.equal((await metaOf(owner)).role, 'editor');
+    await apiCall(owner, 'POST', '/api/members', { name: 'UC44 წევრი' });
+    assert.equal((await syncRun(owner, 'push')).status, 'pushed');
+    const r2 = await syncRun(fresh, 'pull');
+    assert.ok(!(r2.report && r2.report.rejected), JSON.stringify(r2.report && r2.report.rejected));
+    assert.ok((await dataOf(fresh)).members.some((m) => m.name === 'UC44 წევრი'));
+    // ყოფილი მფლობელის ახალი ვერსიები უკვე რედაქტორისაა: ფაილში პირდაპირ ჩაწერილი როლი უკუიგდება
+    await owner.eval(`LocalStore.sync.atomic(async () => {
+      LocalStore.data.settings.roleOf['forged-uc44@e2e.test'] = 'editor';
+      await LocalStore.sync.save();
+    }).then(() => LocalStore.sync.setDirty(true)).then(() => true)`);
+    assert.equal((await syncRun(owner, 'push')).status, 'pushed');
+    const r3 = await syncRun(fresh, 'pull');
+    await fresh.eval(`(document.querySelector('#modal-root .overlay') && closeModal(false), true)`);
+    assert.deepEqual(((r3.report && r3.report.rejected) || []).map((x) => [x.collection, x.by]), [['settings', OWNER]]);
+    assert.equal((await dataOf(fresh)).settings.roleOf['forged-uc44@e2e.test'], undefined);
+    if ((await metaOf(fresh)).dirty) assert.equal((await syncRun(fresh, 'push')).status, 'pushed');
+    await syncRun(owner, 'pull');
+    await owner.eval(`(document.querySelector('#modal-root .overlay') && closeModal(false), true)`);
+
+    // მფლობელი ყოფილ მფლობელს მნახველად აქცევს: db.json-სა და images.pack-ზე დარჩენილი პირდაპირი უფლებაც იცვლება
+    const pidOld = 'u-' + OWNER;
+    await fresh.eval(`Drive.changeRole(${JSON.stringify(pidOld)}, 'reader').then(() => true)`);
+    assert.ok(kit().every((f) => !f.permissions.some((p) => p.emailAddress === OWNER && p.role === 'writer')), 'არცერთ ფაილზე რედაქტორი აღარ არის');
+    await fresh.eval(`Drive.changeRole(${JSON.stringify(pidOld)}, 'writer').then(() => true)`);
+    assert.ok(kit().every((f) => f.permissions.filter((p) => p.emailAddress === OWNER).every((p) => p.role === 'writer')));
+    await syncRun(owner, 'pull');
+
+    // როლებს კი ვეღარ ცვლის — ახლა რედაქტორია
+    const caught = await owner.eval(`api('PUT', '/api/settings', { roles: [] }).then(() => 'ok', (e) => e.message)`);
+    assert.notEqual(caught, 'ok', 'აპი რედაქტორს როლების შეცვლას არ აძლევს');
+    await shot(fresh, 'uc44-new-owner');
+
+    // უკან გადაცემა, ამჯერად „წვდომას დავკარგავ“: მიღების შემდეგ გადამცემს სამივე ფაილზე წვდომა ეხსნება
+    await syncRun(fresh, 'pull');
+    await openSettings(fresh);
+    await fresh.waitFor(`document.querySelector('button[data-handover="${OWNER}"]')`, { message: 'უკან გადაცემის ღილაკი' });
+    await fresh.clickEl(`button[data-handover="${OWNER}"]`);
+    await fresh.waitFor(`document.querySelector('#handoverForm')`, { message: 'გადაცემის ფანჯარა (უკან)' });
+    await fresh.eval(`(document.querySelector('#handoverForm input[name=keep][value="0"]').checked = true, true)`);
+    await fresh.clickEl('#handoverForm button[type=submit]');
+    await fresh.waitFor(`LocalStore.data.settings.handover && LocalStore.data.settings.handover.keep === false && !LocalStore.meta.dirty && !Sync.state.busy`, { message: 'შეთავაზება (წვდომის დაკარგვით)' });
+    await syncRun(owner, 'pull');
+    await owner.waitFor(`document.querySelector('#handoverBar:not([hidden]) #handoverAccept')`, { message: 'ზოლი ძველ მფლობელთან' });
+    await owner.clickEl('#handoverAccept');
+    await owner.waitFor(`document.querySelector('#cfYes')`, { message: 'დადასტურება (უკან)' });
+    await owner.clickEl('#cfYes');
+    await owner.waitFor(`Drive.state.folder.role === 'owner' && !LocalStore.data.settings.handover && !LocalStore.meta.dirty && !Sync.state.busy`, { message: 'უკან მიღებულია', timeout: 20000 });
+    assert.ok(kit().every((f) => f.ownerEmail === OWNER), 'მფლობელი ისევ owner@');
+    assert.ok(kit().every((f) => !f.permissions.some((p) => p.emailAddress === NEW)), 'გადამცემს წვდომა მოეხსნა სამივე ფაილზე');
+    // დაბრუნებულ მფლობელს პირველი გადაცემისას გატანილი ასლები საქაღალდეში უბრუნდება
+    if (backupDirs().length) {
+      assert.ok(backupDirs().every((f) => f.parents.includes(env.folder().id) && f.appProperties.ubnebi === 'backups' && f.ownerEmail === OWNER), 'ძველი ასლები საქაღალდეში დაბრუნდა');
+    }
+    assert.deepEqual((await owner.eval(`LocalStore.data.settings.formerOwners`)).map((o) => o.email).sort(), [NEW, OWNER].sort());
+    // წასულ გადამცემს ზოგადი „ფაილი ვერ მოიძებნა“ კი არა, ახსნა უჩანს
+    await fresh.eval(`runSync('pull').then(() => true)`);
+    await fresh.waitFor(`/წვდომა აღარ აქვს/.test(document.querySelector('#toast').textContent)`, { message: 'წასულ მფლობელს ახსნა უჩანს' });
   });
 
   it('UC14 არცერთ გვერდზე JS შეცდომა არ არის', async (t) => {

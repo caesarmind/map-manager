@@ -19,7 +19,7 @@ function renderSync() {
       const login = $('#driveLogin', el);
       if (login) login.addEventListener('click', () => driveSignInAndSync(''));
       const setup = $('#driveSetup', el);
-      if (setup) setup.addEventListener('click', () => switchView('settings'));
+      if (setup) setup.addEventListener('click', () => openSettingsAt('drive'));
       renderLoginBanner(expired);
       return;
     }
@@ -225,6 +225,16 @@ async function runSync(kind, opts) {
     if (window.Sync && Sync.state.busy) await waitSyncIdle();
     r = await (kind === 'pull' ? Sync.pull(opts) : Sync.push());
   } catch (e) {
+    // მფლობელობა გადავეცი და წვდომის დაკარგვა ავირჩიე — Drive-ის 404/403 მოსალოდნელია, ზოგადი შეცდომა კი დამაბნეველია
+    const h = state.settings && state.settings.handover;
+    const c = Ubnebi.domain.canonEmail;
+    if (e && (e.status === 403 || e.status === 404) && h && !h.keep && Drive.state.email && c(h.from) === c(Drive.state.email)) {
+      // ავტომატურ სინქრონიზაციაზე — ერთხელ, რომ ყოველ ცდაზე არ ამოხტეს
+      if (!auto || !runSync.lostShown) toast(_t('მფლობელობა გადაეცა {email}-ს და ამ ანგარიშს კრებაზე წვდომა აღარ აქვს. მოწყობილობიდან კრების წასაშლელად: პარამეტრები → „ამ მოწყობილობიდან წაშლა“.', { email: personName(h.to) }), 'error');
+      runSync.lostShown = true;
+      renderSync();
+      return null;
+    }
     // ავტომატურ გამოქვეყნებაზე ხმაურს არ ვქმნით: შეცდომა ზოლში ჩანს და თავიდან ვცდით
     if (!auto) toast(_t('სინქრონიზაცია ვერ მოხერხდა: {error}', { error: e.message }), 'error');
     renderSync();
@@ -275,10 +285,46 @@ async function runSync(kind, opts) {
     if (auto && document.querySelector('#modal-root .overlay')) toast(_t('სხვების ცვლილებები შეერწყა თქვენსას — დეტალები ჟურნალშია'), 'info');
     else showSyncReport(r.report);
   }
+  if (r.status === 'pushed') warnClockSkew();
+  backupOnce();
   if (window.Registry) Registry.ping(); // კრებების აღრიცხვა ადმინისტრატორისთვის — დღეში ერთხელ, ფონურად
   // ჩამოტვირთვის შემდეგ (მაგ. შესვლა ვადის გასვლის მერე) გამოუქვეყნებელი ცვლილებები თავისით მიდის
   if (kind === 'pull') scheduleAutoPush(1000);
   return r;
+}
+
+/** მფლობელის მოწყობილობა დღეში ერთხელ ინახავს საერთო ასლს Drive-ზე (Drive.dailyBackup) — ფონურად, ჩუმად. */
+let backupRunning = false;
+async function backupOnce() {
+  if (backupRunning || !hasDrive() || !Drive.connected() || Drive.state.folder.role !== 'owner') return;
+  backupRunning = true;
+  try {
+    const base = await LocalStore.sync.getBase();
+    // მფლობელობის შეთავაზებისას ასლები საქაღალდიდან გატანილია — ახალი აქ გადაცემას ისევ შეუშლიდა ხელს
+    if ((base && base.settings && base.settings.handover) || (state.settings && state.settings.handover)) return;
+    await Drive.dailyBackup(base, Ubnebi.dates.localDate());
+  } catch (e) {
+    /* ასლი შემდეგ სინქრონიზაციაზე ისევ ეცდება */
+  } finally {
+    backupRunning = false;
+  }
+}
+
+/** მოწყობილობის საათი ცდება: ერთსა და იმავე ველზე კონფლიქტს „უფრო ახალი“ იგებს, ამიტომ ცდომილი საათის
+    ძველი ცვლილება ახალს გადაფარავდა. ერთხელ სესიაში ვეუბნებით. */
+const CLOCK_SKEW_WARN_MS = 5 * 60 * 1000;
+let clockWarned = false;
+function warnClockSkew() {
+  const skew = window.Drive && Drive.state.clockSkewMs;
+  if (clockWarned || typeof skew !== 'number' || Math.abs(skew) < CLOCK_SKEW_WARN_MS) return;
+  clockWarned = true;
+  const min = Math.round(Math.abs(skew) / 60000);
+  toast(
+    skew > 0
+      ? _t('ამ მოწყობილობის საათი {n} წუთით წინ არის. ჩართეთ „დრო ავტომატურად“ ტელეფონის ან კომპიუტერის პარამეტრებში, თორემ სხვების ახალი ცვლილებები შეიძლება თქვენმა ძველმა გადაფაროს.', { n: min })
+      : _t('ამ მოწყობილობის საათი {n} წუთით უკან არის. ჩართეთ „დრო ავტომატურად“ ტელეფონის ან კომპიუტერის პარამეტრებში, თორემ თქვენი ცვლილებები შეიძლება სხვებისამ გადაფაროს.', { n: min }),
+    'error'
+  );
 }
 
 /** Google-ით შესვლა (მომხმარებლის დაწკაპუნებაზე) → თუ კრება არჩეულია, სინქრონიზაცია. */
@@ -294,8 +340,7 @@ async function driveSignInAndSync(prompt) {
     await runSync('pull');
   } else {
     renderSync();
-    if (view === 'settings') renderSettings();
-    else switchView('settings');
+    openSettingsAt('drive');
   }
   return true;
 }

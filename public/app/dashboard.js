@@ -28,6 +28,8 @@ function dashboardModel() {
   const canM = can('members');
   return {
     congName: state.settings.congregationName,
+    // „სალამი, ლევან!“ — თუ მფლობელმა ჩემი სახელი მიუთითა
+    hello: SERVER_MODE ? null : Ubnebi.domain.firstName(state.settings, (window.Drive && Drive.state.email) || (window.LocalStore && LocalStore.meta.user)),
     a2hs: needsA2hs(),
     // მკაცრი რეჟიმი და ჩემთვის როლი ვერ მოიძებნა — რატომ ვერაფერს ვცვლი
     noRole:

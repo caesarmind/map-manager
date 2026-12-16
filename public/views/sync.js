@@ -36,7 +36,7 @@ Views.syncBar = (m) => {
   const tip = m.error
     ? m.error
     : [
-        b ? `${_t('საერთო ასლი: ვერსია {rev}', { rev: b.rev })}${b.updatedAt ? ', ' + _t('ბოლო ცვლილება {when}', { when: fmtWhen(b.updatedAt, true) }) : ''}${b.updatedBy ? ' — ' + b.updatedBy : ''}` : _t('საერთო ასლი ჯერ არ ჩამოსულა'),
+        b ? `${_t('საერთო ასლი: ვერსია {rev}', { rev: b.rev })}${b.updatedAt ? ', ' + _t('ბოლო ცვლილება {when}', { when: fmtWhen(b.updatedAt, true) }) : ''}${b.updatedBy ? ' — ' + personName(b.updatedBy) : ''}` : _t('საერთო ასლი ჯერ არ ჩამოსულა'),
         m.lastPullAt ? _t('ბოლო განახლება ამ მოწყობილობაზე: {when}', { when: fmtWhen(m.lastPullAt, true) }) : _t('ჯერ არ განახლებულა'),
         m.lastPushAt ? _t('ბოლო გამოქვეყნება: {when}', { when: fmtWhen(m.lastPushAt, true) }) : '',
       ]
@@ -74,7 +74,7 @@ Views.replaceLocal = (m) => `<p>${_t('ამ მოწყობილობა�
           <button class="btn primary" data-choice="save">${ico('download')}${_t('ფაილში შენახვა და ჩანაცვლება')}</button>
         </div>`;
 
-/** შერწყმის ანგარიშის მოდალის შიგთავსი. report = { recovered, conflicts, autoReturned, dropped, renamed } (Sync-ის პასუხიდან) */
+/** შერწყმის ანგარიშის მოდალის შიგთავსი. report = { recovered, conflicts, autoReturned, dropped, renamed, rejected } (Sync-ის პასუხიდან) */
 Views.syncReport = (report) => {
   const rows = [];
   if (report.recovered) {
@@ -91,7 +91,13 @@ Views.syncReport = (report) => {
   for (const a of report.autoReturned) rows.push(`<li>${ico('return')} <b>${esc(a.label)}</b> — ${_t('უბანი პარალელურად სხვაზეც გაიცა; ეს გაცემა ავტომატურად დაბრუნებულია')}</li>`);
   for (const d of report.dropped) rows.push(`<li>${ico('trash')} <b>${esc(d.label)}</b> — ${esc(d.reason)}</li>`);
   for (const r of report.renamed) rows.push(`<li>${ico('hash')} <b>${esc(r.label)}</b> — ${_t('ეს ნომერი სხვამაც დაამატა')}</li>`);
-  return `<p class="hint">${_t('თქვენი და სხვების ცვლილებები ერთმანეთს შეერწყა. ეს ჩანაწერები ორივე მხარეს იყო შეცვლილი — გადაამოწმეთ:')}</p>
+  const rejected = report.rejected || [];
+  for (const x of rejected) rows.push(`<li>${ico('alert')} <b>${esc(x.label)}</b> — ${_t('{who}-ს ამის შეცვლის უფლება არ აქვს; დარჩა წინა მდგომარეობა', { who: esc(x.by) })}</li>`);
+  const onlyRejected = rejected.length && rows.length === rejected.length;
+  const hint = onlyRejected
+    ? _t('Drive-ზე ატვირთული ვერსია შეიცავდა ცვლილებებს, რომლებიც მის ავტორს როლით არ ეკუთვნის. ისინი არ მიიღება და წინა მდგომარეობა ყველასთან აღდგება:')
+    : _t('თქვენი და სხვების ცვლილებები ერთმანეთს შეერწყა. ეს ჩანაწერები ორივე მხარეს იყო შეცვლილი — გადაამოწმეთ:');
+  return `<p class="hint">${hint}</p>
       <ul class="sync-report">${rows.join('')}</ul>
       <div class="form-actions"><button class="btn primary" data-close>${_t('გასაგებია')}</button></div>`;
 };

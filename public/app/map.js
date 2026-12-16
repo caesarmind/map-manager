@@ -228,7 +228,7 @@ function refreshMapLayers() {
     const worst = ts.reduce((a, b) => (STATUS_RANK[b.status] > STATUS_RANK[a.status] ? b : a));
     layer._baseStyle = styleFor(worst);
     layer.setStyle(layer._baseStyle);
-    layer.bindTooltip(stackLabel(ts), { permanent: true, direction: 'center', className: 'terr-label' });
+    layer.bindTooltip(esc(stackLabel(ts)), { permanent: true, direction: 'center', className: 'terr-label' });
     const ids = ts.map((t) => t.id);
     layer.bindPopup(() => (ids.length === 1 ? popupHtml(ids[0]) : stackPopupHtml(ids)), { maxWidth: 320 });
     layer.territoryId = ids[0];

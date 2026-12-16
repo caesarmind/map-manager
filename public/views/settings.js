@@ -29,8 +29,9 @@ Views.settings = {
    *              base: null | { rev, updatedAt, updatedBy }, lastPullAt, lastPushAt, dirty, pending (რიცხვი ან null),
    *              filesMissing, roles: [{ id, name }], inviteLink }
    */
-  drivePanel: (m) => {
+  drivePanel: (m, part = 'drive') => {
     const S = Views.settings;
+    if (part === 'access') return S.accessPanel(m);
     const head = panelHead(_t('კრება Google Drive-ზე'), 'cloud');
     if (m.step === 'demo')
       return `${head}<p>${_t('სადემონსტრაციო ვერსიაში Google Drive გამორთულია. საკუთარი კრებისთვის გამოდით დემოდან და შედით Google-ით.')}</p>
@@ -72,11 +73,11 @@ Views.settings = {
       const f = m.folder;
       const b = m.base;
       body = `<p><b>${esc(f.name)}</b>${f.webViewLink ? ` <a href="${esc(f.webViewLink)}" target="_blank" rel="noopener">${_t('Drive-ში ნახვა')} ${ico('external')}</a>` : ''}<br>
-        <span class="muted">${_t('თქვენ: {email} — {role}', { email: esc(m.email), role: m.roleLabel })}${f.ownerEmail && !m.owner ? ` · ${_t('მფლობელი: {email}', { email: esc(f.ownerEmail) })}` : ''}</span></p>
+        <span class="muted">${_t('თქვენ: {email} — {role}', { email: esc(m.email), role: m.roleLabel })}${f.ownerEmail && !m.owner ? ` · ${_t('მფლობელი: {email}', { email: esc(personName(f.ownerEmail)) })}` : ''}</span></p>
       <table class="table sync-info"><tbody>
         <tr><td>${_t('საერთო ასლი (Drive)')}</td><td>${
           b
-            ? `${_t('ვერსია {rev}', { rev: b.rev })}${b.updatedAt ? ` · ${_t('ბოლო ცვლილება {when}', { when: `<b>${esc(fmtWhen(b.updatedAt, true))}</b>` })}` : ''}${b.updatedBy ? ` — ${esc(b.updatedBy)}` : ''}`
+            ? `${_t('ვერსია {rev}', { rev: b.rev })}${b.updatedAt ? ` · ${_t('ბოლო ცვლილება {when}', { when: `<b>${esc(fmtWhen(b.updatedAt, true))}</b>` })}` : ''}${b.updatedBy ? ` — ${esc(personName(b.updatedBy))}` : ''}`
             : _t('ჯერ არ ჩამოსულა')
         }</td></tr>
         <tr><td>${_t('ბოლო განახლება ამ მოწყობილობაზე')}</td><td>${m.lastPullAt ? esc(fmtWhen(m.lastPullAt, true)) : '—'}</td></tr>
@@ -89,12 +90,28 @@ Views.settings = {
         <button class="btn sm danger" id="drvWipe">${ico('trash')}${_t('ამ მოწყობილობიდან წაშლა')}</button>
         ${m.filesMissing ? `<button class="btn sm primary" id="drvPickFiles">${ico('file')}${_t('ფაილების არჩევა')} (db.json, images.pack)</button>` : ''}
       </div>
+      ${S.driveConfig(m.config)}`;
+    }
+    return `${head}${body}`;
+  },
+
+  /** „წევრები და წვდომა“ ქვეგვერდი: ვის აქვს წვდომა, როლები, მოწვევა. კრება Drive-ზე უნდა იყოს დაკავშირებული. */
+  accessPanel: (m) => {
+    const S = Views.settings;
+    const head = panelHead(_t('ვის აქვს წვდომა'), 'users');
+    if (m.step !== 'folder')
+      return `${head}<p>${m.step === 'demo' ? _t('სადემონსტრაციო ვერსიაში Google Drive გამორთულია. საკუთარი კრებისთვის გამოდით დემოდან და შედით Google-ით.') : _t('წევრები და როლები ჩანს, როცა კრება Google Drive-ზეა დაკავშირებული.')}</p>
+      ${m.step === 'demo' ? '' : `<div class="btn-row"><button class="btn primary" type="button" data-sub="drive" data-anchor="drivePanel">${ico('cloud')}${_t('კრება Google Drive-ზე')}</button></div>`}`;
+    return `${head}
       <div id="drvMembers"><p class="hint">${_t('წევრების სია იტვირთება…')}</p></div>
       ${m.owner ? '<div id="drvRoles"></div>' : ''}
       ${
         m.owner
           ? `<h3>${_t('მოწვევა')}</h3>
         <form id="drvInvite" class="form">
+          <label>${_t('სახელი და გვარი')}<input name="name" required autocomplete="off" list="inviteNames" maxlength="80" placeholder="${_t('მაგ. ლევან ბერიძე')}"></label>
+          <datalist id="inviteNames">${(m.memberNames || []).map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
+          <p class="hint">${_t('ასე გამოჩნდება პროგრამაში ყველასთან — წევრების სიაში, ცვლილებების ავტორად და მისალმებაში. შეგიძლიათ აირჩიოთ წევრების სიიდან.')}</p>
           <div class="row2">
             <label>Gmail<input name="email" type="email" required placeholder="name@gmail.com"></label>
             <label>${_t('როლი')}<select name="role">${S.roleOptions(m.roles, 'writer:editor')}<option value="reader">${_t('მნახველი — მხოლოდ ნახვა')}</option></select></label>
@@ -103,10 +120,7 @@ Views.settings = {
           <button class="btn primary" type="submit">${_t('მოწვევის გაგზავნა')}</button>
         </form>`
           : ''
-      }
-      ${S.driveConfig(m.config)}`;
-    }
-    return `${head}${body}`;
+      }`;
   },
 
   /** როლების რედაქტორი (მხოლოდ მფლობელი). m = { caps: { key: label }, builtin: [როლი], custom: [როლი] }; როლი = { id, name, caps: [key] } */
@@ -120,7 +134,7 @@ Views.settings = {
         .join('');
     return `<h3>${_t('როლები')}</h3>
     <p class="hint">${_t('რედაქტორს (Drive-ზე „რედაქტირების“ უფლებით) აპში შეგიძლიათ როლით შეუზღუდოთ, რისი გაკეთება შეუძლია — მაგ. მხოლოდ უბნების გაცემა/დაბრუნება. როლი ვინმეს წევრების სიაში ან მოწვევისას მიანიჭეთ. მნახველს არაფრის შეცვლა არ შეუძლია.')}</p>
-    <div class="notification notification--info">${ico('info')}<div class="notification__body">${_t('როლები პროგრამის შიგნით მოქმედებს. Drive-ზე რედაქტორს კრების ფაილის პირდაპირ შეცვლა ტექნიკურად მაინც შეუძლია, ამიტომ რედაქტორად მხოლოდ სანდო ძმები მოიწვიეთ. ვისაც მხოლოდ ნახვა სჭირდება, მიანიჭეთ „მნახველი“: მას ფაილის შეცვლა Drive-იც არ აძლევს.')}</div></div>
+    <div class="notification notification--info">${ico('info')}<div class="notification__body">${_t('როლებს კრების ყველა მოწყობილობა ამოწმებს Drive-ის ისტორიით, სადაც ჩანს, ვინ ატვირთა თითოეული ვერსია. თუ რედაქტორი კრების ფაილში პირდაპირ შეცვლის იმას, რაც მის როლს არ ეკუთვნის (მაგ. თავის როლს), ეს ცვლილება არ მიიღება და ყველასთან წინა მდგომარეობა აღდგება. მაინც, რედაქტორად მხოლოდ სანდო ძმები მოიწვიეთ. ვისაც მხოლოდ ნახვა სჭირდება, მიანიჭეთ „მნახველი“: მას ფაილის შეცვლა Drive-იც არ აძლევს.')}</div></div>
     <div class="roles-list">
       ${m.builtin.map((r) => `<div class="role-card"><b>${esc(r.name)}</b> <span class="muted small">${_t('ჩაშენებული')}</span><div class="role-caps">${capBoxes(r, true)}</div></div>`).join('')}
       ${m.custom
@@ -156,7 +170,7 @@ Views.settings = {
    *       appRole (აპის როლის id), roleName (აპის როლის სახელი), roleLabel (Drive-ის როლის წარწერა) }
    */
   driveMembers: (m) =>
-    `<h3>${_t('ვის აქვს წვდომა')}</h3><div class="table-wrap"><table class="table"><tbody>${m.rows
+    `<h3>${_t('ვის აქვს წვდომა')}</h3>${m.handover ? Views.settings.handoverNotice(m.handover, m.owner) : ''}<div class="table-wrap"><table class="table"><tbody>${m.rows
       .map((p) => {
         const warn = p.unassigned
           ? `<div class="small role-warn">${ico('alert')} ${
@@ -168,13 +182,48 @@ Views.settings = {
         const none = p.unassigned ? `<option value="" selected disabled>${_t('— როლი არ არის —')}</option>` : '';
         const control = p.editable
           ? `<select data-perm="${esc(p.id)}" data-email="${esc(p.email)}" aria-label="${_t('როლი')}">${none}${Views.settings.roleOptions(m.roles, p.driveRole === 'writer' && !p.unassigned ? `writer:${p.appRole}` : '')}<option value="reader" ${p.driveRole === 'reader' ? 'selected' : ''}>${_t('მნახველი — მხოლოდ ნახვა')}</option></select>
+             ${m.canHand && p.driveRole === 'writer' && !p.isMe ? `<button class="btn sm" data-handover="${esc(p.email)}" title="${_t('მფლობელობის გადაცემა')}">${ico('hand-out', '', _t('მფლობელობის გადაცემა'))}</button>` : ''}
              <button class="btn sm danger" data-revoke="${esc(p.id)}" title="${_t('წვდომის მოხსნა')}">${ico('trash', '', _t('წვდომის მოხსნა'))}</button>`
           : p.driveRole === 'writer'
             ? esc(p.roleName)
             : p.roleLabel;
-        return `<tr><td>${esc(p.name)}${p.isMe ? ` <span class="muted">(${_t('თქვენ')})</span>` : ''}<div class="small muted">${esc(p.email)}</div>${warn}</td><td class="nowrap">${control}</td></tr>`;
+        const rename = m.owner
+          ? ` <button class="btn sm rename-btn" data-rename="${esc(p.email)}" data-name="${esc(p.given || '')}" title="${_t('სახელის შეცვლა')}">${ico('edit', '', _t('სახელის შეცვლა'))}</button>`
+          : '';
+        const noName = m.owner && !p.given ? `<div class="small muted">${_t('სახელი არ არის მითითებული')}</div>` : '';
+        return `<tr><td>${esc(p.name)}${p.isMe ? ` <span class="muted">(${_t('თქვენ')})</span>` : ''}${rename}<div class="small muted">${esc(p.email)}</div>${noName}${warn}</td><td class="nowrap">${control}</td></tr>`;
       })
       .join('')}</tbody></table></div>`,
+
+  /** მიმდინარე შეთავაზება წევრების სიის თავზე. h = settings.handover */
+  handoverNotice: (h, owner) => `<div class="notification notification--info" id="handoverNotice">${ico('info')}<div class="notification__body">
+      <p>${esc(_t('მფლობელობა შეთავაზებულია: {to}. გადაცემა დასრულდება, როცა ის პროგრამაში დაადასტურებს.', { to: personName(h.to) }))}
+      ${esc(h.keep ? _t('{from} შემდეგ რედაქტორად დარჩება.', { from: personName(h.from) }) : _t('{from} შემდეგ წვდომას დაკარგავს.', { from: personName(h.from) }))}</p>
+      ${owner ? `<div class="btn-row"><button class="btn sm" id="handoverCancel">${_t('შეთავაზების გაუქმება')}</button></div>` : ''}
+    </div></div>`,
+
+  /** მფლობელობის გადაცემის ფანჯარა. m = { email } */
+  handoverBody: (m) => `<form id="handoverForm" class="form">
+      <p>${esc(_t('{email} გახდება კრების მფლობელი: მხოლოდ ის შეძლებს მოწვევას, როლების მინიჭებას და მფლობელობის კვლავ გადაცემას. კრების ფაილები მის Google Drive-ზე გადავა.', { email: personName(m.email) }))}</p>
+      <p>${_t('გადაცემა დასრულდება, როცა ის პროგრამაში შევა და დაადასტურებს. მანამდე შეგიძლიათ გააუქმოთ.')}</p>
+      <p class="small muted">${_t('ძველი ყოველდღიური ასლები (საქაღალდე „ასლები“) თქვენს Google Drive-ზე დარჩება; ახალ მფლობელთან ასლები თავიდან დაიწყება.')}</p>
+      <fieldset class="choice"><legend>${_t('მე გადაცემის შემდეგ')}</legend>
+        <label><input type="radio" name="keep" value="1" checked> ${_t('დავრჩები რედაქტორად')}</label>
+        <label><input type="radio" name="keep" value="0"> ${_t('წვდომას დავკარგავ')}</label>
+      </fieldset>
+      <div class="form-actions"><button class="btn" type="button" id="hoNo">${_t('გაუქმება')}</button><button class="btn primary" type="submit">${_t('შეთავაზება')}</button></div>
+    </form>`,
+
+  /** სახელის შეცვლის ფანჯარა. m = { email, name } */
+  renameBody: (m) => `<form id="renameForm" class="form">
+      <p class="small muted">${esc(m.email)}</p>
+      <label>${_t('სახელი და გვარი')}<input name="name" required maxlength="80" value="${esc(m.name || '')}" autocomplete="off" list="inviteNames"></label>
+      <div class="form-actions"><button class="btn" type="button" id="rnNo">${_t('გაუქმება')}</button><button class="btn primary" type="submit">${_t('შენახვა')}</button></div>
+    </form>`,
+
+  /** ახალი მფლობელის ზოლი. h = settings.handover */
+  handoverBar: (h) => `${ico('info')}<span>${esc(_t('{from} გთავაზობთ კრების მფლობელობას.', { from: personName(h.from) }))}</span>
+    <button class="btn sm primary" id="handoverAccept">${_t('მიღება')}</button>`,
 
   /**
    * პარამეტრების გვერდი. m = { s (state.settings), serverMode, notif ('granted'|'denied'|'default'|'unsupported'),
@@ -219,36 +268,82 @@ Views.settings = {
         : ''
     }`,
 
-  page: (m) => {
+  /**
+   * პარამეტრები. m.sub = '' — მიმოხილვა (JW ანგარიშის გვერდის სტილი: ჯგუფები, სტრიქონი → ქვეგვერდი);
+   * სხვაგვარად ქვეგვერდი: 'cong' | 'access' | 'drive' | 'me' | 'help'.
+   * m = { sub, s (state.settings), serverMode, notif, app, build, share, overview: { sub, left: [ჯგუფი], right: [ჯგუფი] } }
+   */
+  page: (m) => (m.sub ? Views.settings.subPage(m) : Views.settings.overview(m)),
+
+  /** ჯგუფი = { title, rows: [{ sub, anchor, icon, label, value, danger, href }] } */
+  overview: (m) => {
+    const row = (r) => {
+      const inner = `${ico(r.icon, 'set-row__icon')}<span class="set-row__text"><span class="set-row__label">${esc(r.label)}</span>${
+        r.value ? `<span class="set-row__value">${esc(r.value)}</span>` : ''
+      }</span>${ico(r.href ? 'external' : 'chevron-right', 'set-row__chev')}`;
+      const cls = `set-row${r.danger ? ' set-row--danger' : ''}`;
+      return r.href
+        ? `<a class="${cls}" href="${esc(r.href)}">${inner}</a>`
+        : `<button type="button" class="${cls}" data-sub="${esc(r.sub)}"${r.anchor ? ` data-anchor="${esc(r.anchor)}"` : ''}>${inner}</button>`;
+    };
+    const group = (g) => `<section class="set-group"><h2>${esc(g.title)}</h2><div class="set-card">${g.rows.map(row).join('')}</div></section>`;
+    const o = m.overview;
+    return `${pageHead(_t('პარამეტრები'), esc(o.sub))}
+    <div class="set-grid"><div>${o.left.map(group).join('')}</div><div>${o.right.map(group).join('')}</div></div>`;
+  },
+
+  /** ქვეგვერდის სათაურები (მიმოხილვის ჯგუფებიც იგივეა) */
+  subTitle: (sub, serverMode) =>
+    ({
+      cong: _t('კრება'),
+      access: _t('წევრები და წვდომა'),
+      drive: serverMode ? _t('სარეზერვო ასლი') : _t('Drive და ასლები'),
+      me: _t('ამ მოწყობილობაზე'),
+      help: _t('დახმარება'),
+    })[sub] || _t('პარამეტრები'),
+
+  subPage: (m) => {
+    const S = Views.settings;
+    const body = {
+      cong: () => S.secCong(m),
+      access: () => '<section class="panel" id="accessPanel"></section><section class="panel" id="sharePanel"></section>',
+      drive: () => `${m.serverMode ? '' : '<section class="panel" id="drivePanel"></section>'}${S.secBackup(m)}`,
+      me: () => `${S.secLook(m)}${S.secNotif(m)}`,
+      help: () => S.secHelp(m),
+    }[m.sub];
+    return `<button type="button" class="ctx-link" data-sub="">${ico('chevron-left')}${_t('პარამეტრები')}</button>
+    ${pageHead(S.subTitle(m.sub, m.serverMode), '')}
+    ${body ? body() : ''}`;
+  },
+
+  secCong: (m) => {
     const s = m.s;
-    const notif = m.notif;
-    return `
-    ${pageHead(_t('პარამეტრები'), _t('კრება, შეხსენებები, იერსახე, სარეზერვო ასლი'))}
-    ${m.serverMode ? '' : '<section class="panel" id="drivePanel"></section>'}
-    ${m.serverMode ? '' : '<section class="panel" id="sharePanel"></section>'}
-    <section class="panel">
-      ${panelHead(_t('კრება და ვადები'), 'settings')}
+    return `<section class="panel">
+      ${panelHead(_t('დასახელება და ვადები'), 'settings')}
       <form id="settingsForm" class="form">
         <label>${_t('კრების დასახელება')}<input name="congregationName" value="${esc(s.congregationName)}" placeholder="${_t('მაგ. თბილისი-ვაკე')}"></label>
         <div class="row2">
-          <label>${_t('უბნის სტანდარტული ვადა (თვე)')}<input type="number" name="defaultMonths" min="1" max="24" value="${s.defaultMonths}" required></label>
-          <label>${_t('გაფრთხილება ვადის გასვლამდე (დღე)')}<input type="number" name="warnDays" min="0" max="120" value="${s.warnDays}" required></label>
+          <label>${_t('უბნის სტანდარტული ვადა (თვე)')}<input type="number" name="defaultMonths" min="1" max="24" value="${esc(s.defaultMonths)}" required></label>
+          <label>${_t('გაფრთხილება ვადის გასვლამდე (დღე)')}<input type="number" name="warnDays" min="0" max="120" value="${esc(s.warnDays)}" required></label>
         </div>
+        <h3 id="setReminders">${_t('შეხსენების ტექსტები')}</h3>
         <label>${_t('შეხსენების ტექსტი — ვადაგადაცილებული')}<textarea name="reminderOverdue" rows="3">${esc(s.reminderOverdue)}</textarea></label>
         <label>${_t('შეხსენების ტექსტი — ვადა ახლოვდება')}<textarea name="reminderSoon" rows="3">${esc(s.reminderSoon)}</textarea></label>
         <p class="hint">${_t('ცვლადები: {name} — წევრი, {number} — უბნის №, {territory} — დასახელება, {assignedAt} — გაცემის თარიღი, {dueAt} — ვადა, {days} — დღეები.')}</p>
-        <h3>${_t('უბნის ბარათები')}</h3>
+        <h3 id="setCards">${_t('უბნის ბარათები')}</h3>
         <div class="row2">
-          <label>${_t('ცენტრი — განედი (lat)')}<input type="number" name="cardCenterLat" step="0.000001" min="-90" max="90" value="${s.cardCenter ? s.cardCenter.lat : ''}" required></label>
-          <label>${_t('ცენტრი — გრძედი (lng)')}<input type="number" name="cardCenterLng" step="0.000001" min="-180" max="180" value="${s.cardCenter ? s.cardCenter.lng : ''}" required></label>
+          <label>${_t('ცენტრი — განედი (lat)')}<input type="number" name="cardCenterLat" step="0.000001" min="-90" max="90" value="${esc(s.cardCenter ? s.cardCenter.lat : '')}" required></label>
+          <label>${_t('ცენტრი — გრძედი (lng)')}<input type="number" name="cardCenterLng" step="0.000001" min="-180" max="180" value="${esc(s.cardCenter ? s.cardCenter.lng : '')}" required></label>
         </div>
         <label>${_t('დასახლება სათაურში (ნაგულისხმევი ახალი ბარათისთვის)')}<input name="cardLocality" value="${esc(s.cardLocality || '')}" placeholder="${_t('მაგ. ზუგდიდი')}"></label>
         <p class="hint">${_t('ბარათზე კომპასის ისარი ცენტრისკენ იყურება (მაგ. ქალაქის ცენტრი ან სამეფო დარბაზი). კოორდინატები Google Maps-იდან: მარჯვენა ღილაკი წერტილზე → პირველი სტრიქონი.')}</p>
         <div class="form-actions"><button type="submit" class="btn primary">${_t('შენახვა')}</button></div>
       </form>
-    </section>
-    <section class="panel">
-      ${panelHead(_t('იერსახე'), 'palette')}
+    </section>`;
+  },
+
+  secLook: () => `<section class="panel">
+      ${panelHead(_t('იერსახე და ენა'), 'palette')}
       <div class="form"><div class="row2"><label>${_t('თემა')}
         <select id="themeSel">
           <option value="auto">${_t('სისტემის მიხედვით')}</option>
@@ -260,16 +355,19 @@ Views.settings = {
         ${I18N.langSelect('langSel')}
       </label></div></div>
       <p class="hint">${_t('იერსახე JW Hub-ის ბრენდ-ბუქს მიჰყვება: თბილი ნაცრისფრები, ლურჯი ღილაკები და ბმულები, Noto Sans Georgian. მუქ თემაში პალიტრა ბრუნდება. არჩევანი ამ ბრაუზერში ინახება (ბმულითაც: <code>?theme=dark</code>).')}</p>
-    </section>
-    <section class="panel">
+    </section>`,
+
+  notifLabel: (notif) =>
+    notif === 'granted' ? _t('ჩართულია') : notif === 'denied' ? _t('დაბლოკილია ბრაუზერში') : notif === 'unsupported' ? _t('ბრაუზერი არ უჭერს მხარს') : _t('გამორთულია'),
+
+  secNotif: (m) => `<section class="panel" id="notifPanel">
       ${panelHead(_t('შეხსენებები'), 'bell')}
       <p>${_t('ვადაგადაცილებული უბნები ყოველთვის ჩანს „დაფაზე“ და მენიუში წითელი ნიშნით. დამატებით, ბრაუზერს შეუძლია დღეში ერთხელ შეტყობინება გაჩვენოთ, როცა პროგრამას გახსნით.')}</p>
-      <p>${_t('ბრაუზერის შეტყობინებები:')} <b id="notifStatus">${
-        notif === 'granted' ? _t('ჩართულია') : notif === 'denied' ? _t('დაბლოკილია ბრაუზერში') : notif === 'unsupported' ? _t('ბრაუზერი არ უჭერს მხარს') : _t('გამორთულია')
-      }</b></p>
-      ${notif === 'default' ? `<button class="btn" id="btnNotify">${ico('bell')}${_t('შეტყობინებების ჩართვა')}</button>` : ''}
-    </section>
-    <section class="panel">
+      <p>${_t('ბრაუზერის შეტყობინებები:')} <b id="notifStatus">${Views.settings.notifLabel(m.notif)}</b></p>
+      ${m.notif === 'default' ? `<button class="btn" id="btnNotify">${ico('bell')}${_t('შეტყობინებების ჩართვა')}</button>` : ''}
+    </section>`,
+
+  secBackup: (m) => `<section class="panel" id="backupPanel">
       ${panelHead(_t('სარეზერვო ასლი'), 'save')}
       ${
         m.serverMode
@@ -282,8 +380,24 @@ Views.settings = {
         ${m.serverMode ? '' : `<label class="btn">${ico('folder')}${_t('გადმოტანა data საქაღალდიდან')} <input type="file" id="importDir" webkitdirectory multiple hidden></label>`}
         ${m.serverMode ? '' : `<button class="btn danger" id="btnWipe">${ico('trash')}${_t('ამ მოწყობილობიდან წაშლა')}</button>`}
       </div>
-      ${m.app.version ? `<p class="hint small">${_t('პროგრამის ვერსია: {version}', { version: `<a href="${m.app.changelog}" target="_blank" rel="noopener">${m.app.version}</a>` })}${m.build ? ` · ${_t('აწყობა: {build}', { build: esc(m.build) })}` : ''}</p>` : ''}
-      <p class="hint small"><a href="about.html">${_t('პროგრამის შესახებ')}</a> · <a href="about.html#data">${_t('რა ინფორმაცია ინახება და სად')}</a> · <a href="about.html#privacy">${_t('კონფიდენციალურობის პოლიტიკა')}</a></p>
-    </section>`;
-  },
+    </section>`,
+
+  secHelp: (m) => `<section class="panel" id="diagPanel">
+      ${panelHead(_t('ტექნიკური ინფორმაცია'), 'info')}
+      ${Views.diag({ share: m.share })}
+    </section>
+    <section class="panel">
+      ${panelHead(_t('პროგრამის შესახებ'), 'doc')}
+      ${m.app.version ? `<p>${_t('პროგრამის ვერსია: {version}', { version: `<a href="${m.app.changelog}" target="_blank" rel="noopener">${m.app.version}</a>` })}${m.build ? ` · ${_t('აწყობა: {build}', { build: esc(m.build) })}` : ''}</p>` : ''}
+      <p><a href="about.html">${_t('პროგრამის შესახებ')}</a> · <a href="about.html#data">${_t('რა ინფორმაცია ინახება და სად')}</a> · <a href="about.html#privacy">${_t('კონფიდენციალურობის პოლიტიკა')}</a></p>
+    </section>`,
 };
+
+/** ტექნიკური ინფორმაცია: რამე არ გამოდის — ადამიანი აკოპირებს და მფლობელს უგზავნის. */
+Views.diag = (m = {}) => `<p class="hint">${_t('თუ რამე არ გამოდის ან უცნაურად მუშაობს, დააკოპირეთ ეს ტექსტი და გაუგზავნეთ კრების მფლობელს. მასში ჩანს პროგრამის ვერსია, მოწყობილობა, სინქრონიზაციის მდგომარეობა და ბოლო შეცდომები. კრების მონაცემები (სახელები, ტელეფონები) და პაროლები მასში არ არის.')}</p>
+      <div class="btn-row">
+        <button class="btn primary" id="diagCopy">${ico('copy')}${_t('კოპირება')}</button>
+        ${m.share ? `<button class="btn" id="diagShare">${ico('send')}${_t('გაგზავნა')}</button>` : ''}
+        <button class="btn" id="diagClear">${ico('trash')}${_t('შეცდომების გასუფთავება')}</button>
+      </div>
+      <details class="diag"><summary>${_t('ტექსტის ნახვა')}</summary><pre class="diag-text" id="diagText">${_t('იტვირთება…')}</pre></details>`;

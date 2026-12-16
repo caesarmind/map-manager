@@ -103,7 +103,7 @@ Views.journal = {
         .map((p) => `<option value="${esc(p)}" ${f.by === p ? 'selected' : ''}>${p ? esc(p) : _t('ეს კომპიუტერი / უცნობი')}</option>`)
         .join('')}</select>
       <select id="logCol" aria-label="${_t('რა')}"><option value="">${_t('ყველაფერი')}</option>${m.cols
-        .map((c) => `<option value="${c.value}" ${f.col === c.value ? 'selected' : ''}>${c.label}</option>`)
+        .map((c) => `<option value="${esc(c.value)}" ${f.col === c.value ? 'selected' : ''}>${esc(c.label)}</option>`)
         .join('')}</select>
       <label class="nowrap">${_t('დან')} <input type="date" id="logFrom" value="${esc(f.from)}"></label>
       <label class="nowrap">${_t('მდე')} <input type="date" id="logTo" value="${esc(f.to)}"></label>

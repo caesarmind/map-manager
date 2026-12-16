@@ -404,6 +404,8 @@ select { -webkit-appearance: none; appearance: none; padding-right: 2rem; backgr
 .table tbody tr:hover { background: var(--gray-100); }
 .table tr.inactive td { color: var(--text-subdued); }
 .table td.actions, .table td.nowrap { white-space: nowrap; }
+/* „ვის აქვს წვდომა“: როლის სია ღილაკებს ცხრილის გარეთ არ უნდა უბიძგებდეს */
+#drvMembers td.nowrap select { width: auto; max-width: 16rem; min-width: 9rem; margin-right: 4px; }
 .table .icon-btn { width: 36px; height: 36px; }
 :root[data-theme="dark"] .table th, :root[data-theme="dark"] .table td, :root[data-theme="dark"] .table thead th { border-color: var(--gray-300); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .table th, :root:not([data-theme="light"]) .table td, :root:not([data-theme="light"]) .table thead th { border-color: var(--gray-300); } }
@@ -826,6 +828,8 @@ body.welcome-mode .layout__content, body.welcome-mode #syncBar, body.welcome-mod
 .btn.lg { font-size: 1.125rem; padding: .875rem 1.75rem; min-height: 52px; }
 .link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--link); text-decoration: underline; cursor: pointer; }
 .link-btn:hover { color: var(--link-hover); }
+.rename-btn { padding: .125rem .375rem; margin-inline-start: .25rem; vertical-align: middle; }
+.rename-btn svg { width: 16px; height: 16px; }
 .start-hint .link-block__side { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; }
 
 /* Google-ით შესვლა — Google-ის ბრენდინგის ღილაკი (ღია: თეთრი, მუქი: #131314), ფერადი G */
@@ -847,3 +851,32 @@ body.welcome-mode .layout__content, body.welcome-mode #syncBar, body.welcome-mod
   padding: 8px 16px; background: var(--badge-warning-bg); color: var(--badge-warning-text); border-bottom: 1px solid var(--status-warning); font-size: 14px; }
 .demo-bar > svg { flex: none; }
 .demo-bar > span { flex: 1 1 260px; }
+/* მფლობელობის გადაცემის ფანჯარა: არჩევანი */
+.choice { border: 1px solid var(--border-default); border-radius: 6px; padding: 8px 12px; margin: 12px 0; }
+.choice > legend { padding: 0 4px; font-weight: 600; }
+.form .choice > label { display: flex; flex-direction: row; align-items: center; gap: 8px; padding: 4px 0; font-weight: normal; }
+
+/* ტექნიკური ინფორმაცია (პარამეტრები, საწყისი ეკრანი) */
+.diag { margin-top: 12px; }
+.diag > summary { cursor: pointer; color: var(--link); }
+.diag-text { margin: 8px 0 0; padding: 10px 12px; max-height: 50vh; overflow: auto; white-space: pre-wrap; word-break: break-word; font: 12px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; border: 1px solid var(--border-default); border-radius: 6px; }
+
+/* ---------- პარამეტრები: მიმოხილვა (JW ანგარიშის გვერდის სტილი) ---------- */
+.set-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 0 2rem; align-items: start; }
+.set-group { margin-bottom: 1.75rem; }
+.set-group h2 { font-size: 1.25rem; font-weight: 400; margin: 0 0 .75rem; color: var(--text-heading); }
+@media (min-width: 768px) { .set-group h2 { font-size: 1.5rem; } }
+.set-card { background: var(--bg-card); border: 1px solid var(--border-card); border-radius: var(--radius-sm); }
+.set-row { display: flex; align-items: center; gap: .875rem; width: 100%; padding: .875rem 1rem; border: 0; border-top: 1px solid var(--border-subtle); background: none; color: inherit; font: inherit; text-align: start; text-decoration: none; cursor: pointer; }
+.set-row:first-child { border-top: 0; }
+.set-row:hover, .set-row:focus-visible { background: var(--bg-hover); text-decoration: none; }
+.set-row__icon { width: 24px; height: 24px; flex: none; color: var(--link-nav); }
+.set-row__text { display: flex; flex-direction: column; gap: .125rem; min-width: 0; flex: 1; }
+.set-row__label { color: var(--link-nav); }
+.set-row__value { font-size: .875rem; color: var(--text-subdued); overflow-wrap: anywhere; }
+.set-row__chev { width: 20px; height: 20px; flex: none; color: var(--text-subdued); }
+.set-row--danger .set-row__icon, .set-row--danger .set-row__label { color: var(--status-error, #c3332d); }
+/* ქვეგვერდის კონტექსტური ბმული (ბრენდ-ბუქის side-nav__context-link) */
+.ctx-link { display: inline-flex; align-items: center; gap: .375rem; margin: 0 0 .75rem; padding: .25rem 0; border: 0; background: none; color: var(--link-nav); font: inherit; cursor: pointer; }
+.ctx-link:hover { text-decoration: underline; }
+.ctx-link svg { width: 18px; height: 18px; }

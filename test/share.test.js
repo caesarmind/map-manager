@@ -112,3 +112,16 @@ test('/api/share: ცუდი მოთხოვნები', async () => {
   assert.equal((await call(h, { method: 'PUT', url: '/api/share' })).status, 405);
   assert.equal((await call(api.createHandler(() => null), { method: 'GET', url: '/api/share?id=x' })).status, 503);
 });
+
+test('/api/share: ზომის ზღვარი და დღიური ბაიტების ზღვარი ყველა IP-ზე ერთად', async () => {
+  let now = Date.parse('2026-12-15T10:00:00Z');
+  const h = api.createHandler(api.memoryKv(() => now), { now: () => now, dailyBytes: 10 });
+  const ownerKey = 'o'.repeat(32);
+  const ok = () => new Date(now + 86400000).toISOString();
+  const post = (data, ip) => call(h, { method: 'POST', url: '/api/share', body: { data, expiresAt: ok(), ownerKey }, headers: { 'x-real-ip': ip } });
+  assert.equal((await post('A'.repeat(api.MAX_BYTES + 1), '9.9.9.9')).status, 413);
+  assert.equal((await post('QUJDQUJD', '1.1.1.1')).status, 200);
+  assert.equal((await post('QUJD', '2.2.2.2')).status, 429, 'სხვა IP-დანაც: დღის ბიუჯეტი ამოიწურა');
+  now += 86400000; // ახალი დღე
+  assert.equal((await post('QUJD', '3.3.3.3')).status, 200);
+});

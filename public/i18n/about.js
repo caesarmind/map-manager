@@ -147,9 +147,9 @@ I18N.add({
     en: 'A folder named “უბნები — ‹congregation›” with two files: <code>db.json</code> (data) and <code>images.pack</code> (images). This is the shared copy that changes travel through.',
   },
   'ჩვენს სერვერზე — არაფერი': { ru: 'На нашем сервере — ничего', en: 'On our server — nothing' },
-  'საიტის ჰოსტინგი (Vercel) მხოლოდ პროგრამის ფაილებს აწვდის. კრების მონაცემები იქ არ გადის და არ ინახება.': {
-    ru: 'Хостинг сайта (Vercel) только отдаёт файлы программы. Данные собрания через него не проходят и там не хранятся.',
-    en: 'The site host (Vercel) only serves the app’s files. Congregation data never passes through it and is not stored there.',
+  'საიტის ჰოსტინგი (Vercel) მხოლოდ პროგრამის ფაილებს აწვდის. კრების მონაცემები იქ არ გადის და არ ინახება. ერთი გამონაკლისი: თუ მფლობელი დროებით ბმულს „საიტზე“ ქმნის, საიტის საცავში ბმულის ვადამდე დევს მონაცემების შემოკლებული ასლი, დაშიფრული. გასაღები მხოლოდ ბმულშია და საიტზე არ მოდის.': {
+    ru: 'Хостинг сайта (Vercel) только отдаёт файлы программы. Данные собрания через него не проходят и там не хранятся. Одно исключение: если владелец создаёт временную ссылку «на сайте», до конца её срока в хранилище сайта лежит сокращённая копия данных в зашифрованном виде. Ключ есть только в ссылке и на сайт не попадает.',
+    en: 'The site host (Vercel) only serves the app’s files. Congregation data never passes through it and is not stored there. One exception: if the owner creates a temporary link “on the site”, a shortened, encrypted copy of the data stays in the site’s storage until the link expires. The key is only in the link and never reaches the site.',
   },
   'რას იგებს პროგრამის ავტორი': { ru: 'Что узнаёт автор программы', en: 'What the app’s author learns' },
   'მხოლოდ კრებების სიას სტატისტიკისთვის: <b>კრების სახელი</b>, ანონიმური კოდი (Drive-ის საქაღალდიდან გამოთვლილი, საიდანაც საქაღალდე ვერ მოიძებნება), <b>პროგრამის ვერსია</b> და <b>ბოლო აქტივობის თარიღი</b> — დღეში ერთხელ. ელფოსტა, წევრები, უბნები და სხვა მონაცემები არ იგზავნება.': {
@@ -192,6 +192,11 @@ I18N.add({
   'ქუჩებისა და შენობების მოტანა ბარათის დამხაზველში': { ru: 'Загрузка улиц и зданий в редактор карточек', en: 'Fetching streets and buildings for the card editor' },
   'კრებების აღრიცხვა (სახელი, ანონიმური კოდი, ვერსია)': { ru: 'Учёт собраний (название, анонимный код, версия)', en: 'The congregation list (name, anonymous code, version)' },
   'საიტის ფაილების მიწოდება': { ru: 'Раздача файлов сайта', en: 'Serving the site’s files' },
+  'Upstash (საიტის საცავი)': { ru: 'Upstash (хранилище сайта)', en: 'Upstash (site storage)' },
+  'მხოლოდ დროებითი ბმული „საიტზე“: დაშიფრული ასლი, ვადის გასვლისას თავისით იშლება': {
+    ru: 'Только временная ссылка «на сайте»: зашифрованная копия, удаляется сама по истечении срока',
+    en: 'Only a temporary link “on the site”: an encrypted copy that deletes itself when it expires',
+  },
   'მხოლოდ მაშინ, როცა თვითონ აჭერთ „შეხსენებას“ — იხსნება შესაბამისი პროგრამა მზა ტექსტით': {
     ru: 'Только когда вы сами нажимаете «Напоминание» — открывается соответствующее приложение с готовым текстом',
     en: 'Only when you tap “Reminder” yourself: the matching app opens with the text ready',
@@ -202,6 +207,10 @@ I18N.add({
   'ყველა მომხმარებლის მოწყობილობაზე მონაცემების სრული ასლია — თუ Drive-ზე რამე დაიკარგა, ნებისმიერი ასლიდან კრება ხელახლა ქვეყნდება.': {
     ru: 'На устройстве каждого пользователя есть полная копия данных — если что-то пропадёт на Drive, собрание можно заново опубликовать из любой копии.',
     en: 'Every user’s device holds a full copy of the data. If something is lost on Drive, the congregation can be published again from any copy.',
+  },
+  'მფლობელის პროგრამა დღეში ერთხელ ინახავს <code>db.json</code>-ის ასლს კრების საქაღალდის ქვესაქაღალდეში „ასლები“: ბოლო 14 დღე და თითო თვეზე ერთი, 12 თვე. დასაბრუნებლად: გადმოწერეთ ფაილი → პროგრამაში „იმპორტი“ → „გამოქვეყნება“.': {
+    ru: 'Программа владельца раз в день сохраняет копию <code>db.json</code> во вложенную папку «ასლები» (копии) в папке собрания: последние 14 дней и по одной за месяц, 12 месяцев. Чтобы вернуть: скачайте файл → в программе «Импорт» → «Опубликовать».',
+    en: 'Once a day the owner’s app saves a copy of <code>db.json</code> into the “ასლები” (backups) subfolder of the congregation folder: the last 14 days plus one per month for 12 months. To restore: download the file → “Import” in the app → “Publish”.',
   },
   'Google Drive ინახავს <code>db.json</code>-ის წინა ვერსიებს (ჩვეულებრივ 30 დღე ან ბოლო 100 ვერსია). ძველი ვერსიის დასაბრუნებლად: Drive-ში „Manage versions“ → გადმოწერა → პროგრამაში „იმპორტი“ → „გამოქვეყნება“.': {
     ru: 'Google Drive хранит предыдущие версии <code>db.json</code> (обычно 30 дней или последние 100 версий). Чтобы вернуть старую версию: в Drive «Управление версиями» (Manage versions) → скачать → в программе «Импорт» → «Опубликовать».',

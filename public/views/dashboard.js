@@ -32,7 +32,7 @@ function dashboardStart(start) {
  */
 Views.dashboard = (m) => `
     ${pageHead(
-      _t('დაფა'),
+      m.hello ? esc(_t('სალამი, {name}!', { name: m.hello })) : _t('დაფა'),
       `${m.congName ? esc(m.congName) + ' · ' : ''}${_t('{n} უბანი', { n: m.total })} · ${_t('{n} აქტიური წევრი', { n: m.activeMembers })}`,
       `<button class="btn" data-action="quick-assign">${ico('hand-out')}${_t('გაცემა')}</button>
        <button class="btn primary" data-action="quick-return">${ico('return')}${_t('დაბრუნება')}</button>`

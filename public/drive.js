@@ -58,7 +58,15 @@
     folder: null, // { id, name, webViewLink, ownerEmail, role, dbId, packId }
     error: null,
     needConsent: false, // წინა შესვლისას Drive-ის უფლება არ მოგვცეს — შემდეგზე თანხმობის ეკრანი ძალით
+    clockSkewMs: null, // ამ მოწყობილობის საათი მინუს Google-ის საათი (ბოლო ჩაწერისას); კონფლიქტს updatedAt წყვეტს
   };
+
+  /** ჩაწერის პასუხის modifiedTime Google-ის საათია: ვადარებთ მოთხოვნის შუა მომენტს. */
+  function noteServerTime(modifiedTime, sentAt) {
+    const server = Date.parse(modifiedTime || '');
+    if (!Number.isFinite(server)) return;
+    state.clockSkewMs = Math.round((sentAt + Date.now()) / 2 - server);
+  }
   const listeners = new Set();
   const notify = () => listeners.forEach((fn) => fn(state));
 
@@ -207,7 +215,14 @@
       headers['Content-Type'] = 'application/json';
       body = JSON.stringify(body);
     }
-    const res = await fetch(u, { method, headers, body, cache: 'no-store' });
+    const what = `${method} ${u.pathname.replace(/^\/(upload\/)?drive\/v3/, '').replace(/[\w-]{20,}/g, (id) => '…' + id.slice(-6))}`;
+    let res;
+    try {
+      res = await fetch(u, { method, headers, body, cache: 'no-store' });
+    } catch (e) {
+      if (window.Diag) Diag.log('network', `${what}: ${e.message}`);
+      throw e;
+    }
     if (res.status === 401 && retry) {
       state.token = null;
       return drive(method, path, opts, false);
@@ -220,6 +235,7 @@
       } catch (e) {
         /* ignore */
       }
+      if (window.Diag) Diag.log('drive', `${what} → ${res.status}: ${msg}`);
       throw new DriveError(res.status, describeError(res.status, msg));
     }
     if (o.raw) return res;
@@ -556,12 +572,164 @@
     });
   }
 
+  /* ყოფილ მფლობელს (გადაცემის შემდეგ) db.json-სა და images.pack-ზე საკუთარი, პირდაპირი უფლება რჩება —
+     საქაღალდის უფლების შეცვლა მათ არ ეხება. ამიტომ როლის შეცვლა და მოხსნა ჯერ საქაღალდეზე ხდება,
+     მერე კი ფაილებზე, თუ იქ უფლება კიდევ დარჩა (მემკვიდრეობითი საქაღალდესთან ერთად უკვე შეიცვალა). */
+  // საქაღალდის უფლების შეცვლის შემდეგ Drive ფაილის სიაში ძველ (მემკვიდრეობით) უფლებას ცოტა ხანს კიდევ აჩვენებს,
+  // შეცვლაზე კი „Permission not found“-ს აბრუნებს — ეს უკვე გაქრა, შეცდომა არ არის (ნამდვილ Google-ზე ნანახი)
+  const gone404 = (p) =>
+    p.catch((e) => {
+      if (!(e instanceof DriveError && e.status === 404)) throw e;
+    });
+
+  async function directLeft(permissionId) {
+    const out = [];
+    for (const [key, name] of [['dbId', DB_NAME], ['packId', PACK_NAME]]) {
+      const f = await locate(key, name);
+      if (!f) continue;
+      const r = await drive('GET', `/files/${f.id}/permissions`, { query: { fields: 'permissions(id,role)' } });
+      const p = (r.permissions || []).find((x) => x.id === permissionId);
+      if (p) out.push({ fileId: f.id, role: p.role });
+    }
+    return out;
+  }
+
   async function changeRole(permissionId, role) {
-    return drive('PATCH', `/files/${state.folder.id}/permissions/${permissionId}`, { query: { fields: 'id,role' }, body: { role } });
+    const res = await drive('PATCH', `/files/${state.folder.id}/permissions/${permissionId}`, { query: { fields: 'id,role' }, body: { role } });
+    for (const x of await directLeft(permissionId)) {
+      if (x.role !== role && x.role !== 'owner') await gone404(drive('PATCH', `/files/${x.fileId}/permissions/${permissionId}`, { query: { fields: 'id,role' }, body: { role } }));
+    }
+    return res;
   }
 
   async function revoke(permissionId) {
-    return drive('DELETE', `/files/${state.folder.id}/permissions/${permissionId}`);
+    try {
+      await drive('DELETE', `/files/${state.folder.id}/permissions/${permissionId}`);
+    } catch (e) {
+      if (e.status !== 404) throw e; // საქაღალდეზე უკვე მოხსნილია (შეწყვეტილი მცდელობა) — ფაილებს მაინც ვამოწმებთ
+    }
+    for (const x of await directLeft(permissionId)) {
+      if (x.role !== 'owner') await gone404(drive('DELETE', `/files/${x.fileId}/permissions/${permissionId}`));
+    }
+  }
+
+  /* ---------------- მფლობელობის გადაცემა ----------------
+     Drive-ში მფლობელობა ფაილ-ფაილ გადადის: საქაღალდე, db.json, images.pack. მფლობელი სთავაზობს
+     (pendingOwner), ახალი მფლობელი თავისი აპიდან იღებს (transferOwnership) — ასე ორივე ჩვეულებრივ
+     Gmail-ზე მუშაობს (შემოწმებულია ნამდვილ Google-ზე, spike/transfer.html). ძველი მფლობელი რედაქტორი ხდება. */
+  const canonOf = (e) => window.Ubnebi.domain.canonEmail(e);
+
+  async function kitIds() {
+    if (!state.folder) throw new Error(_t('კრება არ არის არჩეული'));
+    const db = await locate('dbId', DB_NAME);
+    const pack = await locate('packId', PACK_NAME);
+    return [state.folder.id, db && db.id, pack && pack.id].filter(Boolean);
+  }
+
+  async function permOf(fileId, email) {
+    const r = await drive('GET', `/files/${fileId}/permissions`, { query: { fields: 'permissions(id,type,role,emailAddress,pendingOwner)' } });
+    const c = canonOf(email);
+    return (r.permissions || []).find((p) => p.type === 'user' && p.emailAddress && canonOf(p.emailAddress) === c) || null;
+  }
+
+  /* Drive საქაღალდესთან ერთად შიგთავსსაც გადასცემს, ახალი მფლობელის აპს კი (drive.file) ყოველდღიური ასლების
+     საქაღალდე არ უჩანს — მისი გამო მთელი გადაცემა უარყოფილია (შემოწმებულია ნამდვილ Google-ზე). ამიტომ
+     შეთავაზებისას „ასლები“ ძველი მფლობელის Drive-ის ფესვში გადადის (მისი რჩება), გაუქმებისას — ბრუნდება. */
+  const PARKED_PROP = 'ubnebiBackupsOf';
+  async function parkBackups(on) {
+    const f = state.folder;
+    // drive.file-ით „ჩემი Drive“-ის ფესვი (files/root) არ ჩანს, მისი id კი კრების საქაღალდის მშობელია
+    const meta = await drive('GET', `/files/${f.id}`, { query: { fields: 'parents' } });
+    const rootId = (meta.parents && meta.parents[0]) || 'root';
+    if (on) {
+      const dirs = await children(f.id, `mimeType='${FOLDER}' and appProperties has { key='${APP_KEY}' and value='backups' }`);
+      for (const d of dirs) {
+        await drive('PATCH', `/files/${d.id}`, {
+          query: { addParents: rootId, removeParents: f.id, fields: 'id' },
+          body: { name: `${BACKUP_DIR} — ${f.name}`, appProperties: { [APP_KEY]: 'backups-parked', [PARKED_PROP]: f.id } },
+        });
+      }
+      return dirs.length;
+    }
+    const r = await drive('GET', '/files', {
+      query: { q: `mimeType='${FOLDER}' and appProperties has { key='${PARKED_PROP}' and value='${f.id}' } and trashed=false`, fields: 'files(id,parents)' },
+    });
+    for (const d of r.files || []) {
+      await drive('PATCH', `/files/${d.id}`, {
+        query: { addParents: f.id, removeParents: (d.parents || []).join(',') || rootId, fields: 'id' },
+        body: { name: BACKUP_DIR, appProperties: { [APP_KEY]: 'backups', [PARKED_PROP]: null } },
+      });
+    }
+    return (r.files || []).length;
+  }
+
+  /** on=true — შეთავაზება (ადამიანი რედაქტორი უნდა იყოს), on=false — გაუქმება. */
+  async function offerOwnership(email, on) {
+    if (on) {
+      // ჯერ შემოწმება, რომ ადამიანს წვდომა აქვს — ასლები მანამდე არ გადავიტანოთ
+      if (!(await permOf(state.folder.id, email))) throw new Error(_t('{email} კრებაზე წვდომა არ აქვს', { email }));
+      await parkBackups(true);
+      try {
+        await setPending(email, true);
+      } catch (e) {
+        // შეთავაზება შუაში ჩავარდა — ასლები უკან ბრუნდება და დასმული ნიშნები იხსნება, რომ ნახევრად არ დარჩეს
+        await setPending(email, false).catch(() => {});
+        await parkBackups(false).catch(() => {});
+        throw e;
+      }
+      return;
+    }
+    await setPending(email, false);
+    await parkBackups(false);
+  }
+
+  async function setPending(email, on) {
+    for (const id of await kitIds()) {
+      const p = await permOf(id, email);
+      if (!p) {
+        if (on) throw new Error(_t('{email} კრებაზე წვდომა არ აქვს', { email }));
+        continue;
+      }
+      if (p.role === 'owner' || (!on && !p.pendingOwner)) continue;
+      await drive('PATCH', `/files/${id}/permissions/${p.id}`, { query: { fields: 'id,role,pendingOwner' }, body: { role: 'writer', pendingOwner: !!on } });
+    }
+  }
+
+  /** ახალი მფლობელის მხარე. შეწყვეტის შემდეგ თავიდან გაშვება უსაფრთხოა: უკვე მიღებულს გამოტოვებს. */
+  async function acceptOwnership() {
+    const about = await drive('GET', '/about', { query: { fields: 'user(permissionId,emailAddress)' } });
+    const pid = about.user && about.user.permissionId;
+    const me = canonOf(state.email || (about.user && about.user.emailAddress));
+    for (const id of await kitIds()) {
+      const f = await drive('GET', `/files/${id}`, { query: { fields: 'owners(emailAddress)' } });
+      if ((f.owners || []).some((o) => canonOf(o.emailAddress) === me)) continue;
+      await drive('PATCH', `/files/${id}/permissions/${pid}`, { query: { transferOwnership: 'true', fields: 'id,role' }, body: { role: 'owner' } });
+    }
+    const info = await inspectFolder(state.folder.id);
+    await saveFolder({ ...state.folder, ...info });
+    if (info.role !== 'owner') return null;
+    // თუ ადრე ამ კრების მფლობელი ვიყავი, ჩემი მაშინ გატანილი ასლები საქაღალდეში ბრუნდება
+    await parkBackups(false).catch(() => {});
+    // ძველი მფლობელის ბოლო ვერსიის დრო Drive-ის საათით (არა მოწყობილობის): ამის შემდეგ მისი ვერსიები რედაქტორისაა
+    let until = null;
+    try {
+      const hist = await remote.revisions();
+      const last = hist && hist.list[hist.list.length - 1];
+      until = (last && last.at) || null;
+    } catch (e) {
+      /* ისტორია არ ჩანს */
+    }
+    return { until: until || new Date().toISOString() };
+  }
+
+  /** ძველი მფლობელის წვდომის მოხსნა სამივე ფაილზე. თავიდან გაშვება უსაფრთხოა. */
+  async function removeEverywhere(email) {
+    let pid = null;
+    for (const id of await kitIds()) {
+      const p = await permOf(id, email);
+      if (p && p.role !== 'owner') pid = p.id;
+    }
+    if (pid) await revoke(pid);
   }
 
   /* ---------------- დროებითი ბმულები ----------------
@@ -608,6 +776,58 @@
       }
     }
     return n;
+  }
+
+  /* ---------------- ყოველდღიური ასლები ----------------
+     Drive ჩვეულებრივი ფაილის ძველ ვერსიებს 30 დღეში ან 100 ახალი ვერსიის შემდეგ შლის, ავტომატური
+     გამოქვეყნება კი ვერსიებს სწრაფად ხარჯავს. ამიტომ მფლობელის აპი დღეში ერთხელ საერთო ასლს ინახავს
+     კრების საქაღალდის ქვესაქაღალდეში „ასლები“: ბოლო BACKUP_DAYS დღე და თითო თვეზე ერთი, BACKUP_MONTHS თვე.
+     აღდგენა: ფაილის ჩამოტვირთვა Drive-იდან → პარამეტრები → იმპორტი. */
+  const BACKUP_DIR = 'ასლები';
+  const BACKUP_DAYS = 14;
+  const BACKUP_MONTHS = 12;
+  const BACKUP_KEY = 'ubnebi.backupDay';
+
+  /** რომელი ასლები რჩება: names — 'db-YYYY-MM-DD.json'; აბრუნებს წასაშლელების სიას. */
+  function backupsToDrop(names) {
+    const days = names.map((n) => (/^db-(\d{4}-\d{2}-\d{2})\.json$/.exec(n) || [])[1]).filter(Boolean).sort().reverse();
+    const keep = new Set(days.slice(0, BACKUP_DAYS));
+    const months = new Map(); // თვე → ამ თვის პირველი ასლი
+    for (const d of [...days].reverse()) if (!months.has(d.slice(0, 7))) months.set(d.slice(0, 7), d);
+    [...months.values()].sort().reverse().slice(0, BACKUP_MONTHS).forEach((d) => keep.add(d));
+    return days.filter((d) => !keep.has(d)).map((d) => `db-${d}.json`);
+  }
+
+  /** დღის ასლი (მხოლოდ მფლობელი; დღეში ერთხელ). json — საერთო ასლი, როგორც Drive-ზეა. აბრუნებს true-ს, თუ შეინახა. */
+  async function dailyBackup(json, day) {
+    const f = state.folder;
+    if (!f || f.role !== 'owner' || !signedIn() || !json) return false;
+    let done = {};
+    try {
+      done = JSON.parse(localStorage.getItem(BACKUP_KEY) || '{}') || {};
+    } catch (e) {
+      done = {};
+    }
+    if (done[f.id] === day) return false;
+    const dirs = await children(f.id, `mimeType='${FOLDER}' and appProperties has { key='${APP_KEY}' and value='backups' }`);
+    let dirId = dirs[0] && dirs[0].id;
+    if (!dirId) {
+      const made = await drive('POST', '/files', {
+        query: { fields: 'id' },
+        body: { name: BACKUP_DIR, mimeType: FOLDER, parents: [f.id], writersCanShare: false, appProperties: { [APP_KEY]: 'backups' } },
+      });
+      dirId = made.id;
+    }
+    const existing = await children(dirId);
+    const name = `db-${day}.json`;
+    if (!existing.some((x) => x.name === name)) {
+      await upload('POST', `${UPLOAD}/files`, { name, parents: [dirId], mimeType: 'application/json', writersCanShare: false, appProperties: { [APP_KEY]: 'backup' } }, new Blob([JSON.stringify(json)], { type: 'application/json' }), { fields: 'id' });
+    }
+    const drop = new Set(backupsToDrop([...existing.map((x) => x.name), name]));
+    for (const x of existing) if (drop.has(x.name)) await drive('DELETE', `/files/${x.id}`).catch(() => {});
+    done[f.id] = day;
+    localStorage.setItem(BACKUP_KEY, JSON.stringify(done));
+    return true;
   }
 
   /* ---------------- ფაილები (db.json, images.pack) ---------------- */
@@ -678,6 +898,36 @@
       return { rev, data, sig: h.sig };
     },
 
+    /**
+     * db.json-ის ვერსიები ავტორებით (ძველიდან ახლისკენ) — ვინ რა ატვირთა, Drive-ის მიხედვით (sync.js ამოწმებს,
+     * ჰქონდა თუ არა ავტორს ამის უფლება). owner — ფაილის მფლობელი. null — ისტორია არ ჩანს.
+     */
+    async revisions() {
+      const db = await locate('dbId', DB_NAME);
+      if (!db) return null;
+      const f = await drive('GET', `/files/${db.id}`, { query: { fields: 'owners(emailAddress,permissionId)' } });
+      const owner = (f.owners || [])[0] || {};
+      const list = [];
+      let pageToken;
+      do {
+        const r = await drive('GET', `/files/${db.id}/revisions`, {
+          query: { fields: 'nextPageToken,revisions(id,modifiedTime,lastModifyingUser(emailAddress,permissionId))', pageSize: 1000, ...(pageToken ? { pageToken } : {}) },
+        });
+        for (const x of r.revisions || []) {
+          const u = x.lastModifyingUser || {};
+          list.push({ id: x.id, at: x.modifiedTime || null, email: u.emailAddress ? String(u.emailAddress).toLowerCase() : null, pid: u.permissionId || null });
+        }
+        pageToken = r.nextPageToken;
+      } while (pageToken);
+      return { owner: { email: owner.emailAddress ? String(owner.emailAddress).toLowerCase() : null, pid: owner.permissionId || null }, list };
+    },
+
+    /** ერთი ძველი ვერსიის შიგთავსი (JSON). */
+    async revisionData(revId) {
+      const db = await locate('dbId', DB_NAME);
+      return drive('GET', `/files/${db.id}/revisions/${encodeURIComponent(revId)}`, { query: { alt: 'media' }, raw: true }).then((r) => r.json());
+    },
+
     async store(data, expectedRev) {
       const db = await locate('dbId', DB_NAME);
       const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
@@ -686,7 +936,9 @@
       if (db) {
         const current = Number((db.appProperties && db.appProperties.rev) || 0);
         if (current !== expectedRev) throw new window.Sync.Conflict();
-        const saved = await upload('PATCH', `${UPLOAD}/files/${db.id}`, props, blob, { fields: 'id,headRevisionId,md5Checksum' });
+        const sentAt = Date.now();
+        const saved = await upload('PATCH', `${UPLOAD}/files/${db.id}`, props, blob, { fields: 'id,headRevisionId,md5Checksum,modifiedTime' });
+        noteServerTime(saved.modifiedTime, sentAt);
         return { rev: data.rev, sig: sigOf(saved) };
       } else {
         // მოწვეულმა db.json ვერ იპოვა (შიგთავსი არ უჩანს) — მეორე ფაილი არ უნდა შეიქმნას
@@ -748,13 +1000,33 @@
   };
 
   /* ---------------- გახსნისას ---------------- */
+  const storedFolder = () => {
+    const saved = LocalStore.meta.drive;
+    if (!saved || !saved.id) return null;
+    const accountEmail = saved.accountEmail || LocalStore.meta.user || '';
+    return { id: saved.id, name: saved.name, dbId: saved.dbId || null, packId: saved.packId || null, role: LocalStore.meta.role || 'editor', ownerEmail: '', accountEmail, webViewLink: null };
+  };
+
+  /**
+   * სხვა ჩანართმა კრება შეცვალა, მოხსნა ან მოწყობილობიდან წაშალა — ეს ჩანართიც იმავე კრებაზე გადადის.
+   * თორემ ძველ კრებაზე დარჩენილი ჩანართი ახალ მონაცემებს „სხვა კრებისად“ ჩათვლიდა და გაუქმებისას
+   * საერთო კავშირს მოხსნიდა. აბრუნებს, შეიცვალა თუ არა.
+   */
+  function adoptStored() {
+    const next = storedFolder();
+    const same = (next && next.id) === (state.folder && state.folder.id) && (next && next.dbId) === (state.folder && state.folder.dbId) && (next && next.packId) === (state.folder && state.folder.packId);
+    restoreToken();
+    if (same) return false;
+    state.folder = next;
+    packHeader = null;
+    notify();
+    return true;
+  }
+
   async function restore() {
     restoreToken();
-    const saved = LocalStore.meta.drive;
-    if (saved && saved.id) {
-      const accountEmail = saved.accountEmail || LocalStore.meta.user || '';
-      state.folder = { id: saved.id, name: saved.name, dbId: saved.dbId || null, packId: saved.packId || null, role: LocalStore.meta.role || 'editor', ownerEmail: '', accountEmail, webViewLink: null };
-    }
+    const saved = storedFolder();
+    if (saved) state.folder = saved;
     if (!state.email && LocalStore.meta.user) state.email = LocalStore.meta.user;
     // GIS წინასწარ იტვირთება, რომ დაწკაპუნებისას (მაგ. iPhone-ზე) requestAccessToken სინქრონულად გაეშვას
     if (config()) loadGis().catch(() => {});
@@ -774,6 +1046,7 @@
     reset,
     ensureToken,
     restore,
+    adoptStored,
     createCongregation,
     listMine,
     connect,
@@ -785,10 +1058,15 @@
     invite,
     changeRole,
     revoke,
+    offerOwnership,
+    acceptOwnership,
+    removeEverywhere,
     shareUpload,
     shareDelete,
     shareList,
     shareCleanup,
+    dailyBackup,
+    backupsToDrop,
     remote,
     onChange: (fn) => listeners.add(fn),
   };

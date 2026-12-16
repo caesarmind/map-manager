@@ -11,6 +11,7 @@
  *   list: [{ id, name, owners: [{ emailAddress }] }],  — 'list': ამ ანგარიშის კრებები
  *   eldersHref,                     — უხუცესების პრეზენტაციის ბმული ამ ენაზე
  *   app, build                      — ვერსია ქვედა ხაზისთვის (APP, UBNEBI_VERSION)
+ *   inApp                           — გვერდი სხვა პროგრამის (Messenger…) შიგნითაა: Google-ით შესვლა იქ არ მუშაობს
  * }
  */
 Views.welcome = (m) => {
@@ -24,6 +25,11 @@ Views.welcome = (m) => {
     const inv = m.invite;
     body = `${brand}
       <p class="welcome__lead">${inv ? (inv.name ? _t('თქვენ მოგიწვიეს კრებაში {name}. შედით Google-ით იმ ანგარიშით, რომელზეც მოწვევა მოვიდა.', { name: `<b>${esc(inv.name)}</b>` }) : _t('თქვენ მოგიწვიეს კრებაში. შედით Google-ით იმ ანგარიშით, რომელზეც მოწვევა მოვიდა.')) : _t('კრების უბნები, წევრები და ბარათები ერთ ადგილას.')}</p>
+      ${m.inApp ? `<section class="welcome__card welcome__invite" id="wcInApp">
+        <h2>${ico('alert')}${_t('გახსენით ჩვეულებრივ ბრაუზერში')}</h2>
+        <p>${_t('ბმული სხვა პროგრამის (Messenger, Facebook, Viber…) შიგნით გაიხსნა. Google ასეთ ფანჯარაში შესვლას არ უშვებს. დააჭირეთ მენიუს (⋮ ან ···) და აირჩიეთ „ბრაუზერში გახსნა“, ან დააკოპირეთ ბმული და ჩასვით Chrome-ში ან Safari-ში.')}</p>
+        <button class="btn" id="wcCopyLink">${ico('copy')}${_t('ბმულის კოპირება')}</button>
+      </section>` : ''}
       <button class="btn btn-google lg" id="wcLogin">${googleG()}${_t('შესვლა Google-ით')}</button>
       <p class="welcome__note">${_t('კრების მონაცემები მფლობელის Google Drive-ზე ინახება. შედით იმ ანგარიშით, რომლითაც კრება შექმენით ან მოწვევა მიიღეთ.')}</p>
       <p class="welcome__alt"><button class="link-btn" id="wcLocal">${_t('სადემონსტრაციო ვერსიის ნახვა')}</button> — ${_t('გამოგონილი მონაცემებით, ანგარიშის გარეშე; ამ მოწყობილობაზე არაფერი რჩება')}</p>
@@ -86,7 +92,9 @@ Views.welcome = (m) => {
   // შეუსვლელს სრული ბლოკი უკვე აქვს (welcomeInfo); დანარჩენ ნაბიჯებზე — მოკლე ბმულები
   const about = m.step === 'login' ? '' : `<p class="welcome__about"><a href="about.html">${_t('პროგრამის შესახებ')}</a> · <a href="about.html#data">${_t('რა ინფორმაცია ინახება')}</a> · <a href="about.html#privacy">${_t('კონფიდენციალურობა')}</a></p>`;
   const langPick = `<p class="welcome__lang" style="margin-top:16px;text-align:center">${ico('globe')} <label>${_t('ენა')} ${I18N.langSelect('wcLang')}</label></p>${m.app && m.app.version ? `<p class="welcome__ver muted small" style="text-align:center">${_t('უბნების მენეჯერი')}${appVersionHtml(m.app, m.build)}</p>` : ''}`;
-  return `<div class="welcome__inner">${body}${about}${langPick}</div>`;
+  // რამე არ გამოდის — ტექნიკური ინფორმაცია მფლობელისთვის (შესვლამდეც)
+  const diag = `<p class="welcome__diag muted small" style="text-align:center"><button class="link-btn" id="wcDiag">${_t('ტექნიკური ინფორმაცია')}</button></p>`;
+  return `<div class="welcome__inner">${body}${about}${langPick}${diag}</div>`;
 };
 
 /** საწყის ეკრანზე, შესვლამდე: რა არის პროგრამა, სად ინახება მონაცემები, ბმულები about.html-ზე. */

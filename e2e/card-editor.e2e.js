@@ -491,6 +491,17 @@ describe('ბარათის რედაქტორი — use cases', { ti
     assert.equal(await P().eval(`document.querySelector('#terrList input[value="${env.ids.t3}"]').disabled`), true);
   });
 
+  it('UC17a ბარათისა და ბეჭდვის გვერდის შეცდომები ტექნიკურ ჟურნალში ხვდება', async (t) => {
+    if (skip) return t.skip(skip);
+    for (const url of [`print.html?ids=${env.ids.t2}`, `card.html?t=${env.ids.t1}`]) {
+      await P().goto(`${env.base}/${url}`);
+      await P().waitFor(`!!window.Diag`, { message: `${url}: diag.js ჩაიტვირთა` });
+      const n = await P().eval(`(Diag.clear(), Diag.log('js', 'ტესტი ${url}'), Diag.list().length)`);
+      assert.equal(n, 1);
+    }
+    await P().eval(`(Diag.clear(), true)`);
+  });
+
   it('UC18 არცერთ სცენარში JS-შეცდომა არ მომხდარა', (t) => {
     if (skip) return t.skip(skip);
     const errs = env.page.consoleErrors.filter((e) => !/Failed to load resource|ERR_BLOCKED_BY_CLIENT|404/.test(e));

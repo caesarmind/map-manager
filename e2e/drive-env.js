@@ -211,7 +211,7 @@ async function startDrive() {
   // Drive-ის შიგთავსი Node-იდან (შემოწმებისთვის)
   const files = () => [...FD.files.values()];
   const byName = (name) => files().filter((f) => f.name === name && !f.trashed);
-  const folder = () => files().find((f) => f.mimeType === 'application/vnd.google-apps.folder');
+  const folder = () => files().find((f) => f.mimeType === 'application/vnd.google-apps.folder' && !(f.appProperties && f.appProperties.ubnebi === 'backups'));
   const readJson = async (f) => JSON.parse(await f.content.text());
   const doc = (f) => ({ id: f.id, name: f.name, mimeType: f.mimeType });
 

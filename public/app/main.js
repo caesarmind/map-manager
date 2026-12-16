@@ -152,11 +152,13 @@ async function init() {
   }
   $$('a[data-elders]').forEach((a) => (a.href = eldersHref()));
   renderDemoBar();
-  $$('.tab').forEach((b) => b.addEventListener('click', () => switchView(b.dataset.view)));
+  // მენიუდან „პარამეტრები“ ყოველთვის მიმოხილვას ხსნის (ქვეგვერდიდანაც)
+  $$('.tab').forEach((b) => b.addEventListener('click', () => (b.dataset.view === 'settings' ? openSettingsAt('') : switchView(b.dataset.view))));
   $$('.tab-link').forEach((a) =>
     a.addEventListener('click', (e) => {
       e.preventDefault();
-      switchView(a.dataset.view);
+      if (a.dataset.view === 'settings') openSettingsAt('');
+      else switchView(a.dataset.view);
     })
   );
   bindNav();
@@ -188,11 +190,13 @@ async function init() {
   // სხვა ჩანართმა ან „უკან“ ღილაკით აღდგენილმა გვერდმა მონაცემები შეცვალა — ეკრანი ახლით
   // (მაგ. ბარათის რედაქტორი სხვა ჩანართში) — და ცვლილება ავტომატურად გამოქვეყნდება
   if (!SERVER_MODE && window.LocalStore)
-    LocalStore.onExternalChange(() =>
-      refresh()
+    LocalStore.onExternalChange(() => {
+      // სხვა ჩანართმა კრება შეცვალა ან მოხსნა — აქაც იგივე, რომ ძველ კრებაზე არ დავრჩეთ
+      if (window.Drive && Drive.available() && window.Sync && Drive.adoptStored()) Sync.configure(Drive.connected() ? Drive.remote : null);
+      return refresh()
         .then(() => scheduleAutoPush())
-        .catch(() => renderSync())
-    );
+        .catch(() => renderSync());
+    });
   if (!SERVER_MODE && window.Sync) {
     Sync.onChange((st, event) => {
       // ფონურად ჩამოტვირთული სურათები — სია თავიდან უნდა დაიხატოს

@@ -658,7 +658,7 @@
     if (/^\/api\/(notes|congregation)/.test(path)) return 'map';
     if (/^\/api\/settings$/.test(path)) {
       const keys = Object.keys(body || {});
-      if (keys.some((k) => k === 'roles' || k === 'roleOf' || k === 'strictRoles')) return 'owner';
+      if (keys.some((k) => window.Ubnebi.domain.ROLE_KEYS.includes(k))) return 'owner';
       if (keys.length && keys.every((k) => k === 'paperMarkAt')) return 'assign';
       return 'settings';
     }
@@ -672,7 +672,7 @@
   /** იმპორტი როლებს არ ცვლის: ძველი ასლის აღდგენა მფლობელის ახლანდელ განაწილებას არ აბრუნებს. */
   function keepRoles(next) {
     if (!connected()) return next;
-    next.settings = { ...next.settings, roles: data.settings.roles, roleOf: data.settings.roleOf, strictRoles: data.settings.strictRoles };
+    for (const k of window.Ubnebi.domain.ROLE_KEYS) next.settings = { ...next.settings, [k]: data.settings[k] };
     return next;
   }
 

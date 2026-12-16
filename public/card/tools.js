@@ -145,7 +145,7 @@
           fillOpacity: 1,
         });
         if (p.label) {
-          layer.bindTooltip(String(p.label), { permanent: true, direction: 'right', className: 'house-lbl', offset: [Math.max(4, 9 * s), 0] });
+          layer.bindTooltip(esc(p.label), { permanent: true, direction: 'right', className: 'house-lbl', offset: [Math.max(4, 9 * s), 0] });
         }
       } else if (p.kind === 'label' && g.type === 'Point') {
         const size = LABEL_SIZES[p.size] || LABEL_SIZES.M;

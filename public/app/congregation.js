@@ -29,7 +29,7 @@ function refreshCongLayers() {
       fillColor: congColor(),
       fillOpacity: 0.05,
     });
-    if (c.name) layer.bindTooltip(String(c.name), { permanent: true, direction: 'center', className: 'cong-label' });
+    if (c.name) layer.bindTooltip(esc(c.name), { permanent: true, direction: 'center', className: 'cong-label' });
     congGroup.addLayer(layer);
     congLayerById[c.id] = layer;
   }

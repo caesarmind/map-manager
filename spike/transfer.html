@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ცდა: მფლობელობის გადაცემა</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 860px; margin: 24px auto; padding: 0 16px; }
+  h1 { font-size: 20px; } h2 { font-size: 16px; margin: 22px 0 6px; }
+  button { font: inherit; padding: 8px 14px; margin: 4px 6px 4px 0; cursor: pointer; }
+  select, input { font: inherit; padding: 7px; min-width: 280px; }
+  #log { white-space: pre-wrap; background: #111; color: #d6f5d6; padding: 12px; font: 12.5px/1.45 ui-monospace, Consolas, monospace; min-height: 220px; max-height: 520px; overflow: auto; }
+  .who { font-weight: 600; } .muted { color: #666; font-size: 13px; }
+  fieldset { border: 1px solid #ccc; margin: 12px 0; padding: 10px 14px; }
+</style>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="https://apis.google.com/js/api.js"></script>
+</head>
+<body>
+<h1>ცდა: კრების მფლობელობის გადაცემა (ნამდვილი Google Drive)</h1>
+<p class="muted">ამოწმებს, გადის თუ არა გადაცემა პროგრამის უფლებით (<code>drive.file</code>) და <code>writersCanShare:false</code> ფაილებზე. გამოიყენეთ მხოლოდ სატესტო კრებაზე.</p>
+
+<fieldset>
+  <button id="login">შესვლა Google-ით</button> <span class="who" id="who">— არ ხართ შესული</span>
+  <div><button id="list">კრებების სია</button> <select id="folders"></select></div>
+  <button id="status">მდგომარეობა</button>
+</fieldset>
+
+<fieldset>
+  <legend>0. მომზადება — ძველი მფლობელი</legend>
+  <button id="create">სატესტო კრების შექმნა</button>
+  <div><input id="inviteEmail" placeholder="მოსაწვევის Gmail"> <button id="invite">მოწვევა რედაქტორად</button></div>
+  <div class="muted">ID-ები (მეორე ბრაუზერისთვის): <input id="ids" style="min-width:560px" placeholder="folder,db,pack"></div>
+</fieldset>
+
+<fieldset>
+  <legend>0. მომზადება — ახალი მფლობელი</legend>
+  <button id="useIds">ID-ებით არჩევა (Picker-ის გარეშე)</button>
+  <button id="picker">Picker: სამივეს მონიშვნა</button> <input id="apiKey" placeholder="API key (Picker)">
+</fieldset>
+
+<fieldset>
+  <legend>ძველი მფლობელი (Chrome)</legend>
+  <select id="members"></select>
+  <div><button id="offer">1. მფლობელობის შეთავაზება</button> <button id="cancel">შეთავაზების გაუქმება</button></div>
+</fieldset>
+
+<fieldset>
+  <legend>ახალი მფლობელი (Edge)</legend>
+  <button id="accept">2. მიღება</button>
+</fieldset>
+
+<h2>ჟურნალი <button id="copy">კოპირება</button> <button id="clear">გასუფთავება</button></h2>
+<div id="log"></div>
+
+<script>
+'use strict';
+const API_KEY_EL = () => document.querySelector('#apiKey').value.trim();
+const APP_ID = '477877907876';
+const CLIENT_ID = '477877907876-5v7uin2uvbrvio99pjk6grnri3gti8uo.apps.googleusercontent.com';
+const SCOPE = 'https://www.googleapis.com/auth/drive.file openid email profile';
+const API = 'https://www.googleapis.com/drive/v3';
+const FOLDER = 'application/vnd.google-apps.folder';
+const $ = (s) => document.querySelector(s);
+let token = null;
+let me = null; // { emailAddress, permissionId }
+
+function log(...a) {
+  const line = a.map((x) => (typeof x === 'string' ? x : JSON.stringify(x, null, 1))).join(' ');
+  $('#log').textContent += line + '\n';
+  $('#log').scrollTop = 1e9;
+}
+// ელფოსტა ჟურნალში შემოკლებით: ჟურნალი ჩატში ჩაისმება
+const short = (e) => (e ? e.replace(/^(.{3}).*(@.*)$/, '$1…$2') : e);
+
+async function drive(method, path, { query, body } = {}) {
+  const url = new URL(API + path);
+  Object.entries(query || {}).forEach(([k, v]) => url.searchParams.set(k, v));
+  const res = await fetch(url, {
+    method,
+    headers: { Authorization: 'Bearer ' + token, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const text = await res.text();
+  let json = null;
+  try { json = text ? JSON.parse(text) : null; } catch (e) { /* */ }
+  if (!res.ok) {
+    const err = (json && json.error) || {};
+    const reason = err.errors && err.errors[0] && err.errors[0].reason;
+    throw Object.assign(new Error(`${res.status} ${reason || ''} — ${err.message || text.slice(0, 200)}`), { status: res.status, reason });
+  }
+  return json;
+}
+/** ცდა: შედეგი ან შეცდომა ჟურნალში, გამონაკლისის გარეშე. */
+async function attempt(label, fn) {
+  try {
+    const r = await fn();
+    log('  ✔', label, r === undefined ? '' : r);
+    return r;
+  } catch (e) {
+    log('  ✖', label, '→', e.message);
+    return null;
+  }
+}
+
+$('#login').onclick = () => {
+  const client = google.accounts.oauth2.initTokenClient({
+    client_id: CLIENT_ID,
+    scope: SCOPE,
+    prompt: 'select_account',
+    callback: async (resp) => {
+      if (resp.error) return log('შესვლა ვერ მოხერხდა:', resp.error);
+      token = resp.access_token;
+      const about = await drive('GET', '/about', { query: { fields: 'user(emailAddress,permissionId)' } });
+      me = about.user;
+      $('#who').textContent = me.emailAddress;
+      log(`შესული: ${short(me.emailAddress)} (permissionId ${me.permissionId})`);
+    },
+  });
+  client.requestAccessToken();
+};
+
+$('#list').onclick = async () => {
+  const r = await attempt('კრებების სია', () =>
+    drive('GET', '/files', { query: { q: `mimeType='${FOLDER}' and appProperties has { key='ubnebi' and value='congregation' } and trashed=false`, fields: 'files(id,name,owners(emailAddress))', pageSize: 50 } }).then((x) => x.files || [])
+  );
+  $('#folders').innerHTML = (r || []).map((f) => `<option value="${f.id}">${f.name} — ${(f.owners || []).map((o) => o.emailAddress).join(', ')}</option>`).join('');
+  if (r && r.length) await loadMembers();
+};
+$('#folders').onchange = loadMembers;
+
+const folderId = () => $('#folders').value || ($('#ids').value.split(',')[0] || '').trim();
+
+$('#create').onclick = async () => {
+  log('\n== სატესტო კრების შექმნა ==');
+  const folder = await attempt('საქაღალდე', () =>
+    drive('POST', '/files', { query: { fields: 'id,name' }, body: { name: 'უბნები — ტესტი გადაცემა', mimeType: FOLDER, writersCanShare: false, appProperties: { ubnebi: 'congregation' } } })
+  );
+  if (!folder) return;
+  const db = await attempt('db.json', () =>
+    drive('POST', '/files', { query: { fields: 'id' }, body: { name: 'db.json', parents: [folder.id], mimeType: 'application/json', writersCanShare: false, appProperties: { rev: '0', ubnebi: 'db' } } })
+  );
+  const pack = await attempt('images.pack', () =>
+    drive('POST', '/files', { query: { fields: 'id' }, body: { name: 'images.pack', parents: [folder.id], mimeType: 'application/octet-stream', writersCanShare: false, appProperties: { ubnebi: 'images' } } })
+  );
+  $('#ids').value = [folder.id, db && db.id, pack && pack.id].join(',');
+  $('#folders').innerHTML = `<option value="${folder.id}">${folder.name}</option>`;
+};
+
+$('#invite').onclick = async () => {
+  const email = $('#inviteEmail').value.trim();
+  log(`\n== მოწვევა → ${short(email)} ==`);
+  await attempt('permissions.create writer (საქაღალდე)', () =>
+    drive('POST', `/files/${folderId()}/permissions`, { query: { sendNotificationEmail: 'true', fields: 'id,role' }, body: { type: 'user', role: 'writer', emailAddress: email } })
+  );
+  await loadMembers();
+};
+
+$('#useIds').onclick = () => {
+  const id = folderId();
+  $('#folders').innerHTML = `<option value="${id}">${id}</option>`;
+  log('არჩეულია ID-ით:', id);
+};
+
+$('#picker').onclick = async () => {
+  await new Promise((res) => gapi.load('picker', res));
+  const gp = google.picker;
+  const ids = $('#ids').value.split(',').map((x) => x.trim()).filter(Boolean);
+  const view = new gp.DocsView(gp.ViewId.DOCS).setIncludeFolders(true).setSelectFolderEnabled(true).setFileIds(ids.join(','));
+  new gp.PickerBuilder()
+    .setDeveloperKey(API_KEY_EL())
+    .setAppId(APP_ID)
+    .setOAuthToken(token)
+    .enableFeature(gp.Feature.MULTISELECT_ENABLED)
+    .addView(view)
+    .setCallback((d) => {
+      if (d.action === gp.Action.PICKED) {
+        log('Picker: მონიშნულია', (d.docs || []).map((x) => x.name));
+        $('#folders').innerHTML = `<option value="${ids[0]}">${ids[0]}</option>`;
+      } else if (d.action === gp.Action.CANCEL) log('Picker: გაუქმდა');
+    })
+    .build()
+    .setVisible(true);
+};
+
+/** საქაღალდე + რასაც პროგრამა მასში ხედავს (db.json, images.pack, ასლების საქაღალდე…). */
+async function items() {
+  const id = folderId();
+  if (!id) throw new Error('ჯერ აირჩიეთ კრება („კრებების სია“)');
+  const out = [{ id, name: '(საქაღალდე)' }];
+  const kids = await attempt('საქაღალდის შიგთავსი', () =>
+    drive('GET', '/files', { query: { q: `'${id}' in parents and trashed=false`, fields: 'files(id,name,mimeType)', pageSize: 100 } }).then((x) => x.files || [])
+  );
+  for (const k of kids || []) out.push({ id: k.id, name: k.name + (k.mimeType === FOLDER ? '/' : '') });
+  return out;
+}
+
+async function loadMembers() {
+  const perms = await attempt('წევრები (საქაღალდის permissions)', () =>
+    drive('GET', `/files/${folderId()}/permissions`, { query: { fields: 'permissions(id,type,role,emailAddress,pendingOwner)' } }).then((x) => x.permissions || [])
+  );
+  $('#members').innerHTML = (perms || [])
+    .filter((p) => p.type === 'user' && p.role !== 'owner')
+    .map((p) => `<option value="${p.emailAddress}">${p.emailAddress} — ${p.role}</option>`)
+    .join('');
+}
+
+$('#status').onclick = async () => {
+  log('\n== მდგომარეობა ==');
+  for (const it of await items()) {
+    log(it.name);
+    await attempt('ფაილი', () =>
+      drive('GET', `/files/${it.id}`, { query: { fields: 'owners(emailAddress),ownedByMe,writersCanShare,capabilities(canEdit,canShare,canChangeViewersCanCopyContent)' } }).then((m) => ({
+        owners: (m.owners || []).map((o) => short(o.emailAddress)),
+        ownedByMe: m.ownedByMe,
+        writersCanShare: m.writersCanShare,
+        cap: m.capabilities,
+      }))
+    );
+    await attempt('permissions', () =>
+      drive('GET', `/files/${it.id}/permissions`, { query: { fields: 'permissions(id,type,role,emailAddress,pendingOwner)' } }).then((x) =>
+        (x.permissions || []).map((p) => `${short(p.emailAddress) || p.type}:${p.role}${p.pendingOwner ? ':PENDING-OWNER' : ''}`)
+      )
+    );
+  }
+};
+
+async function setPending(value) {
+  const email = $('#members').value;
+  if (!email) return log('ჯერ აირჩიეთ წევრი');
+  log(`\n== ${value ? 'შეთავაზება' : 'გაუქმება'} → ${short(email)} ==`);
+  for (const it of await items()) {
+    log(it.name);
+    const perms = await attempt('permissions.list', () => drive('GET', `/files/${it.id}/permissions`, { query: { fields: 'permissions(id,role,emailAddress)' } }).then((x) => x.permissions || []));
+    let p = (perms || []).find((x) => x.emailAddress === email);
+    if (!p && value) {
+      // მემკვიდრეობით მიღებული წვდომა ფაილზე ცალკე არ ჩანს — ვქმნით პირდაპირს
+      p = await attempt('permissions.create (writer + pendingOwner)', () =>
+        drive('POST', `/files/${it.id}/permissions`, { query: { sendNotificationEmail: 'false', fields: 'id,role,pendingOwner' }, body: { type: 'user', role: 'writer', emailAddress: email, pendingOwner: true } })
+      );
+      continue;
+    }
+    if (!p) continue;
+    await attempt(`permissions.update pendingOwner=${value}`, () =>
+      drive('PATCH', `/files/${it.id}/permissions/${p.id}`, { query: { fields: 'id,role,pendingOwner' }, body: { role: 'writer', pendingOwner: value } })
+    );
+  }
+  log('დასრულდა. დააჭირეთ „მდგომარეობა“.');
+}
+$('#offer').onclick = () => setPending(true);
+$('#cancel').onclick = () => setPending(false);
+
+$('#accept').onclick = async () => {
+  if (!me) return log('ჯერ შედით');
+  log(`\n== მიღება: ${short(me.emailAddress)} ==`);
+  for (const it of await items()) {
+    log(it.name);
+    await attempt('permissions.update role=owner transferOwnership=true', () =>
+      drive('PATCH', `/files/${it.id}/permissions/${me.permissionId}`, { query: { transferOwnership: 'true', fields: 'id,role' }, body: { role: 'owner' } })
+    );
+  }
+  log('დასრულდა. დააჭირეთ „მდგომარეობა“ ორივე ბრაუზერში.');
+};
+
+// ბმულიდან: ?ids=folder,db,pack&key=API_KEY — მეორე ბრაუზერს ხელით შევსება არ სჭირდება
+(() => {
+  const q = new URLSearchParams(location.search);
+  if (q.get('ids')) $('#ids').value = q.get('ids');
+  if (q.get('key')) $('#apiKey').value = q.get('key');
+})();
+$('#copy').onclick = () => navigator.clipboard.writeText($('#log').textContent).then(() => log('(დაკოპირდა)'));
+$('#clear').onclick = () => ($('#log').textContent = '');
+window.addEventListener('unhandledrejection', (e) => log('✖', e.reason && e.reason.message));
+</script>
+</body>
+</html>

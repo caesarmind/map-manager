@@ -73,9 +73,17 @@
     if (!revs.has(blob)) revs.set(blob, `${revRun}-${++revSeq}`);
     return revs.get(blob);
   };
+  /** შიგთავსის ჩაწერა = ახალი ვერსია (revisions), ავტორით — როგორც Drive-ში lastModifyingUser */
+  function setContent(f, blob) {
+    f.content = blob;
+    f.revisions = f.revisions || [];
+    f.revisions.push({ blob, by: FD.me, at: new Date().toISOString() });
+  }
+  const userOf = (email) => ({ kind: 'drive#user', emailAddress: email, displayName: email.split('@')[0], permissionId: `u-${email}` });
+
   function view(f, fields) {
     const out = { id: f.id, name: f.name, mimeType: f.mimeType, appProperties: f.appProperties, trashed: !!f.trashed, parents: f.parents, size: f.content ? String(f.content.size) : undefined, headRevisionId: f.content ? revOf(f.content) : undefined };
-    out.owners = [{ emailAddress: f.ownerEmail, displayName: f.ownerEmail.split('@')[0] }];
+    out.owners = [userOf(f.ownerEmail)];
     out.capabilities = { canEdit: canEdit(f), canShare: f.ownerEmail === FD.me };
     out.webViewLink = `https://drive.google.com/drive/folders/${f.id}`;
     out.modifiedTime = new Date().toISOString();
@@ -120,10 +128,12 @@
         if (!f || !canSee(f)) return err(404, 'File not found');
         if (!canEdit(f)) return err(403, 'The user does not have sufficient permissions');
         if (s.metadata.writersCanShare !== undefined && f.ownerEmail !== FD.me) return err(403, 'Only owner can change writersCanShare');
-        Object.assign(f, { appProperties: { ...f.appProperties, ...(s.metadata.appProperties || {}) }, content: blob, ...(s.metadata.writersCanShare !== undefined ? { writersCanShare: s.metadata.writersCanShare } : {}) });
+        Object.assign(f, { appProperties: { ...f.appProperties, ...(s.metadata.appProperties || {}) }, ...(s.metadata.writersCanShare !== undefined ? { writersCanShare: s.metadata.writersCanShare } : {}) });
+        setContent(f, blob);
         return json(200, view(f));
       }
-      const f = { id: nid('f'), name: s.metadata.name, mimeType: s.metadata.mimeType || blob.type, parents: s.metadata.parents || [], appProperties: s.metadata.appProperties || {}, ownerEmail: FD.me, trashed: false, content: blob, permissions: [], writersCanShare: s.metadata.writersCanShare };
+      const f = { id: nid('f'), name: s.metadata.name, mimeType: s.metadata.mimeType || blob.type, parents: s.metadata.parents || [], appProperties: s.metadata.appProperties || {}, ownerEmail: FD.me, trashed: false, content: null, permissions: [], writersCanShare: s.metadata.writersCanShare };
+      setContent(f, blob);
       files.set(f.id, f);
       return json(200, view(f));
     }
@@ -135,15 +145,19 @@
         if (!f || !canSee(f)) return err(404, 'File not found');
         if (!canEdit(f)) return err(403, 'The user does not have sufficient permissions');
         if (metadata.writersCanShare !== undefined && f.ownerEmail !== FD.me) return err(403, 'Only owner can change writersCanShare');
-        Object.assign(f, { appProperties: { ...f.appProperties, ...(metadata.appProperties || {}) }, content: blob, ...(metadata.writersCanShare !== undefined ? { writersCanShare: metadata.writersCanShare } : {}) });
+        Object.assign(f, { appProperties: { ...f.appProperties, ...(metadata.appProperties || {}) }, ...(metadata.writersCanShare !== undefined ? { writersCanShare: metadata.writersCanShare } : {}) });
+        setContent(f, blob);
         return json(200, view(f));
       }
-      const f = { id: nid('f'), name: metadata.name, mimeType: metadata.mimeType || blob.type, parents: metadata.parents || [], appProperties: metadata.appProperties || {}, ownerEmail: FD.me, trashed: false, content: blob, permissions: [], writersCanShare: metadata.writersCanShare };
+      const f = { id: nid('f'), name: metadata.name, mimeType: metadata.mimeType || blob.type, parents: metadata.parents || ['root'], appProperties: metadata.appProperties || {}, ownerEmail: FD.me, trashed: false, content: null, permissions: [], writersCanShare: metadata.writersCanShare };
       const parent = files.get((metadata.parents || [])[0]);
       if (parent && !canEdit(parent)) return err(403, 'Insufficient permissions for the parent');
+      setContent(f, blob);
       files.set(f.id, f);
       return json(200, view(f));
     }
+
+    if (path === '/drive/v3/about') return json(200, { user: userOf(FD.me) });
 
     // ---- permissions ----
     let m = /^\/drive\/v3\/files\/([^/]+)\/permissions(?:\/([^/]+))?$/.exec(path);
@@ -151,8 +165,34 @@
       const f = files.get(m[1]);
       if (!f || !canSee(f)) return err(404, 'File not found');
       if (req.method === 'GET') {
-        const perms = [{ id: 'owner', type: 'user', role: 'owner', emailAddress: f.ownerEmail, displayName: f.ownerEmail.split('@')[0] }, ...f.permissions];
-        return json(200, { permissions: perms });
+        // როგორც Drive-ში: შვილზე მშობლისგან მემკვიდრეობით მიღებული უფლებებიც ჩანს (იგივე id-ით)
+        const direct = [{ id: `u-${f.ownerEmail}`, type: 'user', role: 'owner', emailAddress: f.ownerEmail, displayName: f.ownerEmail.split('@')[0] }, ...f.permissions];
+        const inherited = allPerms(f).filter((p) => !direct.some((d) => d.id === p.id || (p.emailAddress && d.emailAddress === p.emailAddress)));
+        // pendingOwner ფაილ-ფაილ ინიშნება — მემკვიდრეობით არ გადადის
+        return json(200, { permissions: [...direct.map((p) => ({ pendingOwner: false, ...p })), ...inherited.map((p) => ({ ...p, pendingOwner: false }))] });
+      }
+      // მფლობელობის მიღება: მხოლოდ საკუთარ, შეთავაზებულ (pendingOwner) უფლებაზე
+      if (req.method === 'PATCH' && url.searchParams.get('transferOwnership') === 'true' && f.ownerEmail !== FD.me) {
+        const body = await req.json();
+        const mine = f.permissions.find((x) => x.id === m[2] && x.emailAddress === FD.me);
+        if (body.role !== 'owner' || !mine || !mine.pendingOwner) return err(403, 'The user does not have sufficient permissions');
+        const old = f.ownerEmail;
+        // როგორც Drive-ში: საქაღალდესთან ერთად გადადის შიგნით არსებული ყველაფერი, რაც ძველ მფლობელს ეკუთვნის —
+        // drive.file-ით ახალი მფლობელის აპს ყველა მათგანზე უნდა ჰქონდეს წვდომა
+        const kids = [];
+        const walk = (pid) => {
+          for (const c of files.values()) if ((c.parents || []).includes(pid) && !c.trashed && c.ownerEmail === old) (kids.push(c), walk(c.id));
+        };
+        walk(f.id);
+        const hidden = kids.find((c) => !opened(FD.me).has(c.id));
+        if (hidden) return err(403, `The user has not granted the app ${'477877907876'} write access to the child file ${hidden.id}, which would be affected by the operation on the parent.`);
+        for (const x of [f, ...kids]) {
+          x.ownerEmail = FD.me;
+          x.permissions = x.permissions.filter((p) => p.emailAddress !== FD.me);
+          if (!x.permissions.some((p) => p.emailAddress === old)) x.permissions.push({ id: `u-${old}`, type: 'user', role: 'writer', emailAddress: old, displayName: old.split('@')[0] });
+        }
+        FD.log.push(`  owner ${f.name}: ${old} → ${FD.me}`);
+        return json(200, { id: m[2], role: 'owner' });
       }
       if (f.ownerEmail !== FD.me) return err(403, 'The user does not have sufficient permissions');
       if (req.method === 'POST') {
@@ -163,16 +203,26 @@
           return json(200, pa);
         }
         const canonical = (FD.aliases && FD.aliases[body.emailAddress]) || body.emailAddress;
-        const p = { id: nid('p'), type: 'user', role: body.role, emailAddress: canonical, displayName: canonical.split('@')[0] };
+        const p = { id: `u-${canonical}`, type: 'user', role: body.role, emailAddress: canonical, displayName: canonical.split('@')[0], pendingOwner: !!body.pendingOwner };
         f.permissions.push(p);
         FD.log.push(`  email → ${canonical}: ${url.searchParams.get('emailMessage')}`);
         return json(200, p);
       }
       if (req.method === 'PATCH') {
         const body = await req.json();
-        const p = f.permissions.find((x) => x.id === m[2]);
-        if (!p) return err(404, 'Permission not found');
-        p.role = body.role;
+        let p = f.permissions.find((x) => x.id === m[2]);
+        if (!p) {
+          // მემკვიდრეობითი უფლების შეცვლა შვილზე — Drive პირდაპირ ასლს ქმნის
+          const inh = allPerms(f).find((x) => x.id === m[2]);
+          if (!inh) return err(404, 'Permission not found');
+          p = { ...inh };
+          f.permissions.push(p);
+        }
+        if (body.role) p.role = body.role;
+        if (body.pendingOwner !== undefined) {
+          if (body.pendingOwner && p.role !== 'writer') return err(400, 'pendingOwner requires writer');
+          p.pendingOwner = !!body.pendingOwner;
+        }
         return json(200, p);
       }
       if (req.method === 'DELETE') {
@@ -181,7 +231,25 @@
       }
     }
 
+    // ---- revisions (ვერსიები ავტორით) ----
+    m = /^\/drive\/v3\/files\/([^/]+)\/revisions(?:\/([^/]+))?$/.exec(path);
+    if (m && req.method === 'GET') {
+      const f = files.get(m[1]);
+      if (!f || !canSee(f)) return err(404, 'File not found');
+      const revs = (f.revisions || []).map((r) => ({ id: revOf(r.blob), modifiedTime: r.at, lastModifyingUser: userOf(r.by), blob: r.blob }));
+      if (!m[2]) return json(200, { revisions: revs.map(({ blob, ...r }) => ({ kind: 'drive#revision', ...r })) });
+      const r = revs.find((x) => x.id === m[2]);
+      if (!r) return err(404, 'Revision not found');
+      if (url.searchParams.get('alt') === 'media') return new Response(r.blob, { status: 200, headers: { 'Content-Type': f.mimeType } });
+      const { blob, ...meta } = r;
+      return json(200, meta);
+    }
+    /** ტესტებისთვის: Drive ძველ ვერსიებს შლის (30 დღე) — ვტოვებთ მხოლოდ ბოლო keep ვერსიას */
+    // (FD.pruneRevisions ქვემოთ)
+
     // ---- files ----
+    // drive.file: „ჩემი Drive“-ის ფესვი პირდაპირ არ ჩანს (ნამდვილ Google-ზე 404)
+    if (path === '/drive/v3/files/root') return err(404, 'File not found: root');
     m = /^\/drive\/v3\/files\/([^/]+)$/.exec(path);
     if (m) {
       const f = files.get(m[1]);
@@ -206,7 +274,17 @@
         if (body.name !== undefined) f.name = body.name;
         if (body.trashed !== undefined) f.trashed = !!body.trashed;
         if (body.writersCanShare !== undefined) f.writersCanShare = body.writersCanShare;
-        if (body.appProperties) f.appProperties = { ...f.appProperties, ...body.appProperties };
+        if (body.appProperties) {
+          f.appProperties = { ...f.appProperties, ...body.appProperties };
+          for (const k of Object.keys(f.appProperties)) if (f.appProperties[k] === null) delete f.appProperties[k];
+        }
+        // საქაღალდეებს შორის გადატანა (addParents / removeParents) — მხოლოდ მფლობელს
+        const add = url.searchParams.get('addParents');
+        const rem = url.searchParams.get('removeParents');
+        if (add || rem) {
+          if (f.ownerEmail !== FD.me) return err(403, 'The user does not have sufficient permissions');
+          f.parents = [...(f.parents || []).filter((x) => !rem || !rem.split(',').includes(x)), ...(add ? add.split(',') : [])];
+        }
         return json(200, view(f));
       }
       if (req.method === 'DELETE') {
@@ -230,7 +308,7 @@
         const body = await req.json();
         const parent = files.get((body.parents || [])[0]);
         if (parent && !canEdit(parent)) return err(403, 'Insufficient permissions for the parent');
-        const f = { id: nid('d'), name: body.name, mimeType: body.mimeType, parents: body.parents || [], appProperties: body.appProperties || {}, ownerEmail: FD.me, trashed: false, content: null, permissions: [], writersCanShare: body.writersCanShare };
+        const f = { id: nid('d'), name: body.name, mimeType: body.mimeType, parents: body.parents || ['root'], appProperties: body.appProperties || {}, ownerEmail: FD.me, trashed: false, content: null, permissions: [], writersCanShare: body.writersCanShare };
         files.set(f.id, f);
         return json(200, view(f));
       }
@@ -248,7 +326,12 @@
   const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
   FD.save = async () => {
     const out = [];
-    for (const f of files.values()) out.push({ ...f, content: f.content ? { type: f.content.type, data: b64(await f.content.arrayBuffer()) } : null });
+    const enc = async (b) => (b ? { type: b.type, data: b64(await b.arrayBuffer()) } : null);
+    for (const f of files.values()) {
+      const revisions = [];
+      for (const r of f.revisions || []) revisions.push({ ...r, blob: r.blob === f.content ? 'head' : await enc(r.blob) });
+      out.push({ ...f, content: await enc(f.content), revisions });
+    }
     sessionStorage.setItem('fakeDrive', JSON.stringify({ seq, me: FD.me, listAccessible: FD.listAccessible, files: out }));
   };
   (function restore() {
@@ -258,8 +341,18 @@
     seq = s.seq;
     FD.me = s.me;
     FD.listAccessible = s.listAccessible;
-    for (const f of s.files) files.set(f.id, { ...f, content: f.content ? new Blob([unb64(f.content.data)], { type: f.content.type }) : null });
+    const dec = (c) => (c ? new Blob([unb64(c.data)], { type: c.type }) : null);
+    for (const f of s.files) {
+      const content = dec(f.content);
+      const revisions = (f.revisions || []).map((r) => ({ ...r, blob: r.blob === 'head' ? content : dec(r.blob) }));
+      files.set(f.id, { ...f, content, revisions });
+    }
   })();
+
+  FD.pruneRevisions = (id, keep) => {
+    const f = files.get(id);
+    if (f && f.revisions) f.revisions = f.revisions.slice(-keep);
+  };
 
   const realFetch = window.fetch;
   window.fetch = function (input, init) {

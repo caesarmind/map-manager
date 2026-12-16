@@ -23,6 +23,11 @@ const partStyle = () => ({ color: cssVar('--draft'), weight: 3, dashArray: '6 4'
 
 let state = null;
 let view = 'dashboard';
+
+/** ადამიანის სახელი ჩვენებისთვის: მფლობელის მითითებული (settings.names), თორემ ელფოსტა. იერსახეც იყენებს. */
+function personName(email) {
+  return Ubnebi.domain.displayName(state && state.settings, email);
+}
 let terrTab = 'available';
 let terrSearch = '';
 let terrView = localStorage.getItem('terrView') === 'list' ? 'list' : 'grid';
@@ -96,4 +101,5 @@ async function refresh() {
   render();
   if (!SERVER_MODE) await updatePending();
   renderSync();
+  renderHandoverBar();
 }

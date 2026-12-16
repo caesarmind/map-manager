@@ -62,6 +62,7 @@
       return await fn();
     } catch (e) {
       state.error = e.message;
+      if (window.Diag) Diag.log('sync', `${text}: ${e.message}`);
       throw e;
     } finally {
       state.busy = false;
@@ -172,6 +173,7 @@
       notify('images');
     } catch (e) {
       state.error = e.message;
+      if (window.Diag) Diag.log('images', e.message);
       notify();
     } finally {
       pullingImages = false;
@@ -196,12 +198,20 @@
     return report;
   }
 
-  async function takeRemote(r) {
+  async function takeRemote(r, dirty) {
     const incoming = incomingOf(r);
-    await LocalStore.sync.replace(incoming, { base: incoming, dirty: false, sig: r.sig });
+    await LocalStore.sync.replace(incoming, { base: incoming, dirty: !!dirty, sig: r.sig });
+  }
+
+  function withRejected(report, rejected) {
+    if (!rejected.length) return report;
+    report.rejected = rejected;
+    report.notable = (report.notable || 0) + rejected.length;
+    return report;
   }
 
   const widOf = (x) => (x && typeof x.wid === 'string' ? x.wid : null);
+  const REV_PARALLEL = 4; // ერთდროულად ჩამოსატვირთი ძველი ვერსიები
 
   /**
    * remote-ის ვერსიის მიღება ლოკალურ ასლში. „უახლესია“ მხოლოდ მაშინ, როცა rev-იც და ჩაწერის
@@ -211,6 +221,83 @@
    * მეორე შემთხვევაში დაფარული მხარე თავის ცვლილებას ბოლოს წინა საერთო ასლთან (prevBase) ადარებს
    * და ხელახლა ერწყმის, რომ არაფერი დაიკარგოს.
    */
+  /**
+   * ავტორის შემოწმება: db.json-ში ყველა რედაქტორი წერს, ამიტომ ფაილში ჩაწერილ როლს არ ვენდობით.
+   * Drive-ის ვერსიების ისტორიით (ვინ ატვირთა — ამის გაყალბება შეუძლებელია) ყოველ ახალ ვერსიას წინა სანდო
+   * მდგომარეობას ვადარებთ (domain.verifyStep): როლებს მხოლოდ მფლობელი ცვლის, დანარჩენს — როლის უფლებით.
+   * აბრუნებს { r, rejected, unverified } — r.data უკვე გაწმენდილია.
+   */
+  async function verifyRemote(r, base) {
+    const since = LocalStore.meta.remoteSig;
+    if (!remote.revisions || !base || !since || since === r.sig) return { r, rejected: [] };
+    let hist;
+    try {
+      hist = await remote.revisions();
+    } catch (e) {
+      hist = null;
+    }
+    if (!hist) return { r, rejected: [], unverified: true };
+    const from = hist.list.findIndex((x) => x.id === since);
+    const to = hist.list.findIndex((x) => x.id === r.sig);
+    // ჩვენი ბოლო ვერსია ისტორიიდან გაქრა (Drive ძველს 30 დღეში შლის) — შემოწმება ვეღარ ხერხდება
+    if (from < 0 || to <= from) return { r, rejected: [], unverified: true };
+    const steps = hist.list.slice(from + 1, to + 1);
+    const canon = domain.canonEmail;
+    const same = (x, o) => (!!x.pid && !!o.pid && x.pid === o.pid) || (!!x.email && !!o.email && canon(x.email) === canon(o.email));
+    const isCurOwner = (x) => same(x, hist.owner);
+    const trustedBase = domain.normalize(base);
+    // მფლობელობის გადაცემის შემდეგ ძველი მფლობელის მაშინდელი ვერსიებიც მფლობელისაა. ამ სიას მხოლოდ
+    // ახლანდელი მფლობელი წერს (ROLE_KEYS), ამიტომ ვენდობით სანდო ასლისას და მფლობელის ბოლო ვერსიისას.
+    const formerOf = (d) => (d && d.settings && Array.isArray(d.settings.formerOwners) ? d.settings.formerOwners : []);
+    let former = formerOf(trustedBase);
+    const wasOwner = (x) =>
+      former.some((o) => same(x, { email: o.email }) && (!x.at || !o.until || Date.parse(x.at) <= Date.parse(o.until)));
+    const isOwner = (x) => isCurOwner(x) || wasOwner(x);
+    const head = domain.normalize(r.data);
+    const fullCaps = (x) => domain.capsOf(trustedBase.settings, x.email).length === domain.ALL_CAPS.length;
+    const rolesSame = domain.ROLE_KEYS.every((k) => JSON.stringify(trustedBase.settings[k]) === JSON.stringify(head.settings[k]));
+    // ხშირი შემთხვევა: ყველა ავტორს ყველაფრის უფლება აქვს და როლები არ შეცვლილა — ჩამოსატვირთი არაფერია
+    if (steps.every((x) => isOwner(x) || (rolesSame && fullCaps(x)))) return { r, rejected: [] };
+    // ერთი ავტორის ზედიზედ ვერსიებიდან ვამოწმებთ მხოლოდ ბოლოს: ავტორი პასუხობს მის ჯამურ ცვლილებაზე,
+    // შუალედურ მდგომარეობაზე სხვას არაფერი აუშენებია. ასე გამცემის დღის მუშაობა ერთი ჩამოტვირთვაა.
+    const who = (x) => (x.pid ? 'p:' + x.pid : x.email ? 'e:' + canon(x.email) : 'r:' + x.id);
+    const runs = steps.filter((x, i) => i === steps.length - 1 || who(steps[i + 1]) !== who(x));
+    // დანარჩენებს რამდენიმეს ერთდროულად ვტვირთავთ — Drive-ზე ერთი ვერსია ~1–2 წამია
+    const bodies = new Array(runs.length);
+    let next = 0;
+    const worker = async () => {
+      while (next < runs.length - 1) {
+        const i = next++;
+        bodies[i] = await remote.revisionData(runs[i].id);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(REV_PARALLEL, runs.length - 1) }, worker));
+    for (let i = runs.length - 1; i >= 0; i--) {
+      if (!isCurOwner(runs[i])) continue;
+      former = [...former, ...formerOf(i === runs.length - 1 ? head : domain.normalize(bodies[i]))];
+      break;
+    }
+    let trusted = trustedBase;
+    let prevActual = trustedBase; // ის ვერსია, რაზეც ავტორმა ააშენა (უარყოფილიც მასშია — ეს ავტორის ცვლილება არ არის)
+    const rejected = [];
+    for (let i = 0; i < runs.length; i++) {
+      const x = runs[i];
+      const cur = i === runs.length - 1 ? head : domain.normalize(bodies[i]);
+      const res = domain.verifyStep(trusted, cur, { owner: isOwner(x), email: x.email }, prevActual);
+      trusted = res.data;
+      prevActual = cur;
+      // ავტორის მომდევნო ვერსიებს იგივე ცვლილება მოჰყვება — ანგარიშში ერთხელ
+      for (const it of res.rejected) {
+        const by = x.email || '?';
+        if (!rejected.some((y) => y.collection === it.collection && y.id === it.id && y.by === by)) rejected.push({ ...it, by });
+      }
+    }
+    if (!rejected.length) return { r, rejected };
+    return { r: { ...r, data: trusted }, rejected };
+  }
+
+  const rejectedReport = (rejected) => ({ conflicts: [], autoReturned: [], dropped: [], renamed: [], restored: [], rejected, notable: rejected.length });
+
   function integrate(r, opts) {
     // ბლოკში: სანამ ვერწყმით, ამ მოწყობილობის სხვა გვერდმა ლოკალური ასლი არ უნდა შეცვალოს
     return LocalStore.sync.atomic(() => integrateNow(r, opts || {}));
@@ -226,12 +313,18 @@
       await LocalStore.sync.takeAs(incomingOf(r), where, r.sig);
       return { status: 'updated', rev: r.rev };
     }
+    const base = await LocalStore.sync.getBase();
+    const checked = await verifyRemote(r, base);
+    r = checked.r;
+    const rejected = checked.rejected;
+    if (window.Diag && checked.unverified) Diag.log('verify', 'revision history unavailable — accepted without author check');
+    if (window.Diag && rejected.length)
+      Diag.log('rejected', `${rejected.length} change(s) not allowed by role: ${[...new Set(rejected.map((x) => `${x.by} → ${x.collection}`))].join(', ')}`);
     // მნახველი ვერ აქვეყნებს — მისი გამოუქვეყნებელი ცვლილებები (მაგ. როლის შეცვლამდე) საერთოს არ უნდა ფარავდეს
     if (meta.role === 'viewer' && meta.dirty) {
       await takeRemote(r);
-      return { status: 'updated', rev: r.rev, discarded: true };
+      return { status: 'updated', rev: r.rev, discarded: true, ...(rejected.length ? { report: rejectedReport(rejected) } : {}) };
     }
-    const base = await LocalStore.sync.getBase();
     const remoteWid = widOf(r.data);
     if (base && base.rev === r.rev && widOf(base) === remoteWid) {
       await LocalStore.sync.noteRemote(r.sig);
@@ -248,20 +341,23 @@
       widOf(base) === mine &&
       r.rev >= base.rev &&
       remoteWid !== mine &&
-      (hasWids ? !r.data.wids.includes(mine) : base.rev === r.rev);
+      // wids ბოლო WID_MAX გამოქვეყნებას ინახავს: თუ მას შემდეგ მეტი გამოქვეყნდა, ჩვენი ნიშანი სიიდან
+      // უბრალოდ ამოვარდა და ეს გადაფარვას არ ნიშნავს (თორემ prevBase-თან შერწყმა წაშლილს გააცოცხლებდა)
+      (hasWids ? !r.data.wids.includes(mine) && r.rev - base.rev < (domain.WID_MAX || 100) : base.rev === r.rev);
     if (overwritten) {
       // ჩვენი გამოქვეყნება სხვამ გადაფარა (მაშინაც, თუ მას შემდეგ კიდევ გამოაქვეყნეს) — სამმხრივი შერწყმა prevBase-თან
       const prev = await LocalStore.sync.getPrevBase();
-      const report = await mergeIn(prev, r);
+      const report = withRejected(await mergeIn(prev, r), rejected);
       report.recovered = true;
       report.notable = (report.notable || 0) + 1;
       return { status: 'merged', rev: r.rev, report };
     }
     if (!LocalStore.meta.dirty) {
-      await takeRemote(r);
-      return { status: 'updated', rev: r.rev, restored };
+      // უარყოფილი ცვლილებები Drive-ზეც უნდა გასწორდეს — გამოქვეყნება (მნახველს არ შეუძლია)
+      await takeRemote(r, rejected.length > 0 && meta.role !== 'viewer');
+      return { status: 'updated', rev: r.rev, restored, ...(rejected.length ? { report: rejectedReport(rejected) } : {}) };
     }
-    const report = await mergeIn(base, r);
+    const report = withRejected(await mergeIn(base, r), rejected);
     return { status: 'merged', rev: r.rev, report, restored };
   }
 
@@ -324,13 +420,14 @@
           const res = await integrate(r);
           if (res.status === 'foreign') return res;
           behind = res.status !== 'current';
-          if (res.status === 'updated') {
+          if (res.report) report = report ? mergeReports(report, res.report) : res.report;
+          if (res.status === 'updated' && !LocalStore.meta.dirty) {
             // ჩვენი არაფერი გვაქვს გამოსაქვეყნებელი — უბრალოდ ავიღეთ ახალი
+            // (თუ უფლების გარეშე ცვლილება გავასწორეთ, dirty-ა და გასწორება ქვეყნდება)
             state.lastPullAt = new Date().toISOString();
             pullImages();
             return { status: 'updated', rev: remoteRev, report };
           }
-          if (res.report) report = report ? mergeReports(report, res.report) : res.report;
         }
         try {
           // სურათები ყოველთვის მოწმდება — თუ პაკეტს რამე აკლია, აღდგება (მონაცემები არც კი უნდა იყოს შეცვლილი)
@@ -408,12 +505,19 @@
     },
   };
 
+  // დეველოპმენტის პარამეტრები (?remote=fake, ?user=, ?role=) მხოლოდ ამ კომპიუტერზე: გამოქვეყნებულ საიტზე
+  // ?user=<სხვისი ელფოსტა> ან ?role=owner ნებისმიერს მისცემდა სხვის სახელს ან ყველა უფლებას
+  const DEV_HOST = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
   const params = new URLSearchParams(location.search);
-  if (params.get('remote') === 'fake') localStorage.setItem('ubnebi.remote', 'fake');
-  if (params.get('remote') === 'none') localStorage.removeItem('ubnebi.remote');
-  if (params.get('user')) LocalStore.sync.setUser(params.get('user'));
-  if (params.get('role')) LocalStore.sync.setRole(params.get('role'));
-  if (localStorage.getItem('ubnebi.remote') === 'fake') remote = FakeRemote;
+  if (DEV_HOST) {
+    if (params.get('remote') === 'fake') localStorage.setItem('ubnebi.remote', 'fake');
+    if (params.get('remote') === 'none') localStorage.removeItem('ubnebi.remote');
+    if (params.get('user')) LocalStore.sync.setUser(params.get('user'));
+    if (params.get('role')) LocalStore.sync.setRole(params.get('role'));
+    if (localStorage.getItem('ubnebi.remote') === 'fake') remote = FakeRemote;
+  } else {
+    localStorage.removeItem('ubnebi.remote');
+  }
 
   window.Sync = {
     Conflict,

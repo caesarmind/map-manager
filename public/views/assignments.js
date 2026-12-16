@@ -21,7 +21,7 @@ Views.assignments = {
   /** დაბრუნების ფორმა. m = { a (ჩანაწერი), today } */
   returnForm: (m) => `<form id="returnForm" class="form">
       <p class="line">${ico('user')}<b>${esc(m.a.memberName)}</b> · ${_t('გაცემულია {assigned}, ვადა {due}', { assigned: fmtDate(m.a.assignedAt), due: fmtDate(m.a.dueAt) })}</p>
-      <label>${_t('დაბრუნების თარიღი')} *<input type="date" name="returnedAt" value="${m.today}" min="${m.a.assignedAt}" required></label>
+      <label>${_t('დაბრუნების თარიღი')} *<input type="date" name="returnedAt" value="${m.today}" min="${esc(m.a.assignedAt)}" required></label>
       <label>${_t('შენიშვნა')}<input name="notes" placeholder="${_t('მაგ. სრულად დამუშავდა')}"></label>
       <div class="form-actions"><button type="button" class="btn" data-close>${_t('გაუქმება')}</button><button type="submit" class="btn primary">${ico('return')}${_t('დაბრუნება')}</button></div>
     </form>`,
@@ -68,9 +68,9 @@ Views.assignments = {
         .map((mb) => `<option value="${mb.id}" ${mb.id === a.memberId ? 'selected' : ''}>${esc(mb.name)}</option>`)
         .join('')}</select></label>
       <div class="row3">
-        <label>${_t('გაცემა')} *<input type="date" name="assignedAt" value="${a.assignedAt}" required></label>
-        <label>${_t('ვადა')} *<input type="date" name="dueAt" value="${a.dueAt}" required></label>
-        <label>${_t('დაბრუნება')}<input type="date" name="returnedAt" value="${a.returnedAt || ''}"></label>
+        <label>${_t('გაცემა')} *<input type="date" name="assignedAt" value="${esc(a.assignedAt)}" required></label>
+        <label>${_t('ვადა')} *<input type="date" name="dueAt" value="${esc(a.dueAt)}" required></label>
+        <label>${_t('დაბრუნება')}<input type="date" name="returnedAt" value="${esc(a.returnedAt || '')}"></label>
       </div>
       <p class="hint">${_t('დაბრუნების თარიღი ცარიელი = უბანი ისევ გაცემულია.')}</p>
       <label>${_t('შენიშვნა')}<input name="notes" value="${esc(a.notes || '')}"></label>

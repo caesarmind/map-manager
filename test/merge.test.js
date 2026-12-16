@@ -301,3 +301,29 @@ test('იდენტური ცვლილება ორივე მხ�
   assert.equal(report.notable, 0);
   assert.equal(data.territories.length, base.territories.length);
 });
+
+test('ძველი საერთო ასლით შერწყმა სხვის მიერ წაშლილ ჩანაწერს არ აცოცხლებს', () => {
+  // prevBase-ით აღდგენის სცენარი: base-ში ჩანაწერი ჯერ არ იყო, ლოკალურად არის, remote-მა ის მერე წაშალა
+  const { base } = scenario();
+  const local = clone(base);
+  const ghost = domain.members.create(local, { name: 'მოჩვენება' }, at(T(2)));
+  const remote = clone(local);
+  domain.members.remove(remote, ghost.id, at(T(3), 'b@x'));
+  const { data, report } = domain.merge(base, local, remote, mergeCtx);
+  assert.equal(data.members.some((x) => x.id === ghost.id), false);
+  assert.ok(data.tombstones.some((t) => t.id === ghost.id), 'საფლავის ქვა რჩება');
+  assert.equal(report.dropped.length, 1);
+  // სიმეტრიულად: ლოკალური წაშლა, remote-ს კი ძველი ასლი აქვს
+  const r2 = domain.merge(base, remote, local, mergeCtx);
+  assert.equal(r2.data.members.some((x) => x.id === ghost.id), false);
+});
+
+test('ახლად შექმნილი ჩანაწერი რჩება, თუ მასზე ახალი წაშლა არ არის', () => {
+  const { base } = scenario();
+  const local = clone(base);
+  const fresh = domain.members.create(local, { name: 'ახალი' }, at(T(4)));
+  const remote = clone(base);
+  remote.tombstones.push({ collection: 'members', id: fresh.id, deletedAt: T(3), deletedBy: 'b@x' });
+  const { data } = domain.merge(base, local, remote, mergeCtx);
+  assert.ok(data.members.some((x) => x.id === fresh.id), 'წაშლაზე ახალი ჩანაწერი იგებს');
+});

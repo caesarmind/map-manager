@@ -39,6 +39,12 @@
     roleOf: {},
     // მკაცრი რეჟიმი: რედაქტორი, რომელსაც როლი არ აქვს მინიჭებული, ვერაფერს ცვლის (თორემ — სრული რედაქტორია)
     strictRoles: false,
+    // მფლობელობის გადაცემა: მიმდინარე შეთავაზება { from, to, keep, at } (keep — ძველი მფლობელი რედაქტორად რჩება)
+    // და ყოფილი მფლობელები [{ email, until }] — მათი ძველი ვერსიები ავტორის შემოწმებისას მფლობელისად ითვლება
+    handover: null,
+    formerOwners: [],
+    // ადამიანების სახელები, როგორც კრებაში იციან ({ email: 'სახელი გვარი' }) — მფლობელი უთითებს მოწვევისას
+    names: {},
   };
 
   /* ---------------- როლები ----------------
@@ -76,6 +82,24 @@
     }
     return null;
   }
+  /** მფლობელის მითითებული სახელი (ან null) — ელფოსტის Gmail-ის ვარიანტებითაც. */
+  function nameOf(s, email) {
+    if (!email || !s || !s.names) return null;
+    const raw = String(email).trim().toLowerCase();
+    if (s.names[raw]) return s.names[raw];
+    const c = canonEmail(raw);
+    for (const [k, n] of Object.entries(s.names)) {
+      if (canonEmail(k) === c) return n;
+    }
+    return null;
+  }
+  /** ჩვენებისთვის: სახელი, თუ მითითებულია, თორემ ელფოსტა. */
+  const displayName = (s, email) => nameOf(s, email) || String(email || '');
+  /** მისალმებისთვის: სახელის პირველი სიტყვა. */
+  const firstName = (s, email) => {
+    const n = nameOf(s, email);
+    return n ? n.split(/\s+/)[0] : null;
+  };
   /** რედაქტორის უფლებები: მინიჭებული როლის; როლის გარეშე — ყველაფერი, მკაცრ რეჟიმში კი არაფერი. */
   function capsOf(s, email) {
     const id = roleIdOf(s, email);
@@ -145,28 +169,84 @@
     };
   }
 
-  /* ---------------- data shape ---------------- */
+  /* ---------------- data shape ----------------
+     მონაცემები სხვა მოწყობილობიდანაც მოდის (Drive-ის db.json, იმპორტი), ანუ შეიძლება ხელით იყოს შეცვლილი.
+     ის ველები, რომლებიც HTML-ში ატრიბუტად ან კლასად ისმება (id-ები, ბმულები, ტიპები, თარიღები, რიცხვითი
+     პარამეტრები), აქ მოწმდება; არასწორი ჩანაწერი არ იტვირთება, არასწორი არასავალდებულო ველი ცარიელდება. */
+  const SAFE_ID = /^[\w.:-]{1,100}$/;
+  const safeId = (v) => typeof v === 'string' && SAFE_ID.test(v);
+  const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+  const dateOrNull = (v) => (typeof v === 'string' && DATE_RE.test(v) ? v : null);
+  const LOG_COLLECTIONS = new Set([...COLLECTIONS, 'settings']);
+
+  /** ერთი ჩანაწერის შემოწმება კოლექციის მიხედვით: null — არ იტვირთება; სხვაგვარად ის ან გასწორებული ასლი. */
+  function cleanRecord(col, x) {
+    if (!isObj(x) || !safeId(x.id)) return null;
+    let out = x;
+    const fix = (k, v) => {
+      if (out[k] === v) return;
+      if (out === x) out = { ...x };
+      out[k] = v;
+    };
+    if (col === 'territories') {
+      if (x.image != null && !safeId(x.image)) fix('image', null);
+    } else if (col === 'assignments') {
+      if (!safeId(x.territoryId) || !safeId(x.memberId)) return null;
+      if (!dateOrNull(x.assignedAt) || !dateOrNull(x.dueAt)) return null;
+      fix('returnedAt', dateOrNull(x.returnedAt));
+      fix('remindedAt', dateOrNull(x.remindedAt));
+    } else if (col === 'notes') {
+      if (!NOTE_TYPES.includes(x.type)) fix('type', 'info');
+      if (x.territoryId != null && !safeId(x.territoryId)) fix('territoryId', null);
+    }
+    return out;
+  }
+
+  function cleanSettings(raw) {
+    const s = { ...DEFAULT_SETTINGS, ...(isObj(raw) ? raw : {}) };
+    const int = (v, lo, hi) => Number.isInteger(Number(v)) && Number(v) >= lo && Number(v) <= hi;
+    if (!int(s.defaultMonths, 1, 24)) s.defaultMonths = DEFAULT_SETTINGS.defaultMonths;
+    else s.defaultMonths = Number(s.defaultMonths);
+    if (!int(s.warnDays, 0, 120)) s.warnDays = DEFAULT_SETTINGS.warnDays;
+    else s.warnDays = Number(s.warnDays);
+    const c = s.cardCenter;
+    if (!isObj(c) || !Number.isFinite(c.lat) || !Number.isFinite(c.lng)) s.cardCenter = DEFAULT_SETTINGS.cardCenter;
+    return s;
+  }
+
   function normalize(raw) {
     const src = isObj(raw) ? raw : {};
     const list = (v) => (Array.isArray(v) ? v : []);
+    const records = (col) => {
+      const arr = list(src[col]);
+      const out = [];
+      for (const x of arr) {
+        const r = cleanRecord(col, x);
+        if (r) out.push(r);
+      }
+      // არაფერი შეცვლილა — იგივე მასივი (გამოძახებები ზოგჯერ იგივე ობიექტს ელიან)
+      return out.length === arr.length && out.every((r, i) => r === arr[i]) ? arr : out;
+    };
     return {
       schemaVersion: SCHEMA_VERSION,
       rev: Number.isInteger(src.rev) && src.rev >= 0 ? src.rev : 0,
       updatedAt: typeof src.updatedAt === 'string' ? src.updatedAt : null,
       updatedBy: typeof src.updatedBy === 'string' ? src.updatedBy : null,
-      settings: { ...DEFAULT_SETTINGS, ...(isObj(src.settings) ? src.settings : {}) },
-      members: list(src.members),
-      territories: list(src.territories),
-      assignments: list(src.assignments),
-      congregation: list(src.congregation),
-      notes: list(src.notes),
+      settings: cleanSettings(src.settings),
+      members: records('members'),
+      territories: records('territories'),
+      assignments: records('assignments'),
+      congregation: records('congregation'),
+      notes: records('notes'),
       // უბნის ბარათები (რუკის ჩარჩო, ნახაზები, QR) — id = უბნის id
-      cards: list(src.cards),
+      cards: records('cards'),
       tombstones: list(src.tombstones),
       // სურათების ინდექსი: image id → { ref, size, uploadedAt, uploadedBy } — სად დევს remote-ზე
       images: isObj(src.images) ? src.images : {},
       // ქმედებების ჟურნალი — ვინ, როდის, რა შეცვალა (ძველიდან ახლისკენ)
-      log: list(src.log).filter((e) => isObj(e) && e.id && e.at),
+      log: list(src.log)
+        .filter((e) => isObj(e) && e.id && e.at)
+        .map((e) => (e.collection == null || LOG_COLLECTIONS.has(e.collection) ? e : { ...e, collection: null })),
       // ბოლო გამოქვეყნების უნიკალური ნიშანი და ბოლო WID_MAX გამოქვეყნების ისტორია (sync.js) —
       // გადაფარული გამოქვეყნების ამოსაცნობად მაშინაც, როცა მას შემდეგ სხვებმა კიდევ გამოაქვეყნეს
       wid: typeof src.wid === 'string' ? src.wid : null,
@@ -919,6 +999,31 @@
             .filter(([, id]) => id)
         );
       }
+      if (b.handover !== undefined) {
+        const h = b.handover;
+        if (h === null) s.handover = null;
+        else {
+          if (!isObj(h) || !str(h.to).includes('@') || !str(h.from).includes('@')) fail(400, _t('არასწორი შეთავაზება'));
+          s.handover = { from: str(h.from).toLowerCase(), to: str(h.to).toLowerCase(), keep: h.keep !== false, at: str(h.at) || new Date().toISOString() };
+        }
+      }
+      if (b.names !== undefined) {
+        if (!isObj(b.names)) fail(400, _t('არასწორი სახელები'));
+        const out = {};
+        for (const [email, name] of Object.entries(b.names).slice(0, 500)) {
+          const e = str(email).toLowerCase();
+          const n = str(name).replace(/\s+/g, ' ').trim().slice(0, 80);
+          if (e.includes('@') && n) out[e] = n;
+        }
+        s.names = out;
+      }
+      if (b.formerOwners !== undefined) {
+        if (!Array.isArray(b.formerOwners)) fail(400, _t('არასწორი შეთავაზება'));
+        s.formerOwners = b.formerOwners
+          .filter((o) => isObj(o) && str(o.email).includes('@') && !Number.isNaN(Date.parse(o.until)))
+          .slice(-20)
+          .map((o) => ({ email: str(o.email).toLowerCase(), until: new Date(o.until).toISOString() }));
+      }
       // „ქაღალდზე გადატანილია“ — ამ მომენტამდე უბნების მოძრაობა ქაღალდის ჩანაწერში უკვე გადატანილია
       if (b.paperMarkAt !== undefined) {
         const v = b.paperMarkAt === null || b.paperMarkAt === '' ? null : String(b.paperMarkAt);
@@ -967,6 +1072,22 @@
 
   const TOMBSTONE_TTL_MS = 400 * 86400000;
 
+  // პარამეტრების სახელები ანგარიშებისთვის (როლების უარყოფა, კონფლიქტები) — იგივე, რაც ჟურნალში
+  const SETTING_LABEL = {
+    congregationName: _t('კრების სახელი'),
+    defaultMonths: _t('ვადა (თვე)'),
+    warnDays: _t('გაფრთხილება (დღე)'),
+    reminderOverdue: _t('შეხსენების ტექსტი (ვადაგადაცილებული)'),
+    reminderSoon: _t('შეხსენების ტექსტი (ახლოვდება)'),
+    cardCenter: _t('ბარათის ცენტრი'),
+    cardLocality: _t('ბარათის დასახლება'),
+    paperMarkAt: _t('ქაღალდზე გადატანა'),
+    roles: _t('როლები'),
+    roleOf: _t('როლების მინიჭება'),
+    strictRoles: _t('მკაცრი რეჟიმი'),
+    names: _t('სახელები'),
+  };
+
   function describe(collection, e) {
     if (!e) return collection;
     switch (collection) {
@@ -983,7 +1104,7 @@
       case 'cards':
         return _t('უბნის ბარათი [{id}]', { id: String(e.id).slice(0, 8) });
       case 'settings':
-        return _t('პარამეტრი „{key}“', { key: e });
+        return _t('პარამეტრი „{key}“', { key: SETTING_LABEL[e] || e });
       default:
         return collection;
     }
@@ -1136,8 +1257,21 @@
         const changedL = !same(b, l);
         const changedR = !same(b, r);
         let pick;
+        // საერთო ასლში არ არის, ერთ მხარეს არის, მეორე მხარეს კი მასზე ახალი საფლავის ქვა დევს: base ძველია
+        // (მაგ. prevBase-ით აღდგენისას) და ჩანაწერი მეორე მხარემ უკვე წაშალა — არ უნდა გაცოცხლდეს
+        const buried = (e, stones) => {
+          const t = stones.get(`${col}:${id}`);
+          return !!(t && t.deletedAt && t.deletedAt >= stampOf(e));
+        };
         if (!changedL && !changedR) pick = b;
-        else if (changedL && !changedR) {
+        else if (!b && l && !r && buried(l, tr)) {
+          pick = null;
+          report.fromRemote++;
+          report.dropped.push({ collection: col, id, label: describe(col, l), reason: _t('წაშლილია სხვა მოწყობილობაზე') });
+        } else if (!b && r && !l && buried(r, tl)) {
+          pick = null;
+          report.fromLocal++;
+        } else if (changedL && !changedR) {
           pick = l;
           report.fromLocal++;
         } else if (!changedL && changedR) {
@@ -1312,6 +1446,86 @@
     return { data: out, report };
   }
 
+  /* ---------------- ვერსიის შემოწმება ავტორის მიხედვით ----------------
+     db.json-ში ყველა რედაქტორი წერს, ამიტომ ფაილში ჩაწერილ როლს ვერ ვენდობით. Drive კი ყოველ ვერსიაზე
+     ინახავს, ვინ ატვირთა (revisions → lastModifyingUser), და ამას ვერავინ გააყალბებს. sync.js ყოველ ახალ
+     ვერსიას წინა სანდო მდგომარეობას ადარებს და ავტორს უტოვებს მხოლოდ იმას, რისი უფლებაც ჰქონდა:
+     როლებს — მხოლოდ მფლობელი, დანარჩენს — როლის უფლებების მიხედვით (როლები წინა სანდო ვერსიიდან). */
+  const ROLE_KEYS = ['roles', 'roleOf', 'strictRoles', 'handover', 'formerOwners', 'names'];
+  const COLLECTION_CAP = { members: 'members', territories: 'territories', cards: 'cards', notes: 'map', congregation: 'map', assignments: 'history' };
+  // „გაცემის“ უფლებით არსებულ გაცემაში იცვლება მხოლოდ ეს ველები (დაბრუნება, შეხსენება, შენიშვნა)
+  const ASSIGN_FIELDS = new Set(['returnedAt', 'returnRecordedAt', 'remindedAt', 'notes', 'updatedAt', 'updatedBy']);
+
+  /** ავტორს ამ ჩანაწერის ასე შეცვლა „გაცემის“ უფლებით შეეძლო? (ახალი გაცემა, დაბრუნება, შეხსენება) */
+  function assignChangeOk(p, c) {
+    if (!c) return false; // წაშლა — ისტორიის შესწორებაა
+    if (!p) return true; // ახალი გაცემა
+    const keys = new Set([...Object.keys(p), ...Object.keys(c)]);
+    for (const k of keys) {
+      if (same(p[k], c[k])) continue;
+      if (!ASSIGN_FIELDS.has(k)) return false;
+      if (k === 'returnedAt' && p.returnedAt) return false; // უკვე დაბრუნებულის თარიღი — ისტორიაა
+    }
+    return true;
+  }
+
+  /**
+   * ერთი ვერსიის შემოწმება. prev — წინა სანდო მდგომარეობა, cur — ავტორის ატვირთული ვერსია,
+   * who = { owner: bool, email }, base — წინა ვერსია Drive-ზე, რაზეც ავტორმა ააშენა (არასავალდებულო).
+   * აბრუნებს { data, rejected: [{ collection, id, label }] }: data = cur, ოღონდ ის, რისი უფლებაც
+   * ავტორს არ ჰქონდა, prev-ის მდგომარეობაშია. base-ით: რაც ავტორს არ შეუცვლია (cur = base), prev-ისაა —
+   * სხვისი უარყოფილი ცვლილება, რომელიც მას უბრალოდ მოჰყვა, მის სახელით არ „ლეგალურდება“.
+   */
+  function verifyStep(prev, cur, who, base) {
+    const owner = !!(who && who.owner);
+    const caps = new Set(owner ? ALL_CAPS : capsOf(prev.settings, who && who.email));
+    const out = { ...cur, settings: { ...cur.settings }, tombstones: [...cur.tombstones] };
+    const rejected = [];
+
+    // პარამეტრები: როლები — მხოლოდ მფლობელი; დანარჩენი — „პარამეტრების“ უფლებით (ქაღალდის ნიშანი — „გაცემით“)
+    const keys = new Set([...Object.keys(prev.settings), ...Object.keys(cur.settings)]);
+    for (const k of keys) {
+      if (same(prev.settings[k], cur.settings[k])) continue;
+      const touched = !base || !same(base.settings[k], cur.settings[k]);
+      const ok = touched && (owner || (!ROLE_KEYS.includes(k) && (caps.has('settings') || (k === 'paperMarkAt' && caps.has('assign')))));
+      if (ok) continue;
+      if (prev.settings[k] === undefined) delete out.settings[k];
+      else out.settings[k] = prev.settings[k];
+      if (touched) rejected.push({ collection: 'settings', id: k, label: describe('settings', k) });
+    }
+
+    for (const col of COLLECTIONS) {
+      const allowed = caps.has(COLLECTION_CAP[col]);
+      if (allowed && !base) continue;
+      const assignOnly = col === 'assignments' && caps.has('assign');
+      const p = toMap(prev[col]);
+      const c = toMap(cur[col]);
+      const b = base ? toMap(base[col]) : null;
+      const back = new Map(); // id → წინა ჩანაწერი (ან null — ახალი ჩანაწერი არ უნდა დარჩეს)
+      for (const id of new Set([...p.keys(), ...c.keys()])) {
+        const pe = p.get(id) || null;
+        const ce = c.get(id) || null;
+        if (same(pe, ce)) continue;
+        if (b && same(b.get(id) || null, ce)) {
+          back.set(id, pe); // ავტორს არ შეუცვლია — სანდო მდგომარეობა რჩება
+          continue;
+        }
+        if (allowed || (assignOnly && assignChangeOk(pe, ce))) continue;
+        back.set(id, pe);
+        rejected.push({ collection: col, id, label: describe(col, ce || pe) });
+      }
+      if (!back.size) continue;
+      const list = out[col].filter((x) => !back.has(x.id) || back.get(x.id)).map((x) => (back.has(x.id) ? back.get(x.id) : x));
+      for (const [id, pe] of back) if (pe && !c.has(id)) list.push(pe); // წაშლილი ბრუნდება
+      out[col] = list;
+      // საფლავის ქვები: ამ ჩანაწერებზე — ისე, როგორც prev-ში იყო
+      const prevStones = new Map(prev.tombstones.filter((t) => t.collection === col && back.has(t.id)).map((t) => [t.id, t]));
+      out.tombstones = out.tombstones.filter((t) => !(t.collection === col && back.has(t.id)));
+      for (const t of prevStones.values()) out.tombstones.push(t);
+    }
+    return { data: out, rejected };
+  }
+
   return {
     describe,
     merge,
@@ -1346,6 +1560,11 @@
     allRoles,
     canonEmail,
     roleIdOf,
+    nameOf,
+    displayName,
+    firstName,
     capsOf,
+    ROLE_KEYS,
+    verifyStep,
   };
 });

@@ -45,19 +45,25 @@ function drivePanelModel() {
     filesMissing: Drive.filesMissing(),
     roles: owner ? allRoles() : [],
     inviteLink: owner ? inviteLink(f, location.origin + location.pathname) : '',
+    // მოწვევისას სახელის შესავსებად — პროგრამის წევრების სია
+    memberNames: owner ? [...new Set(state.members.map((x) => x.name).filter(Boolean))].sort((a, b) => a.localeCompare(b)) : [],
   };
 }
 
 function renderDrivePanel() {
-  const box = $('#drivePanel');
-  if (!box || !window.Drive) return;
+  if (!window.Drive) return;
+  const boxes = [
+    ['drive', $('#drivePanel')],
+    ['access', $('#accessPanel')],
+  ].filter(([, b]) => b);
+  if (!boxes.length) return;
   const m = drivePanelModel();
-  box.innerHTML = Views.settings.drivePanel(m);
-  if (m.step === 'demo') {
-    $('#drvDemoExit', box).addEventListener('click', () => LocalStore.exitDemo());
-    return;
+  for (const [part, box] of boxes) {
+    box.innerHTML = Views.settings.drivePanel(m, part);
+    const exit = $('#drvDemoExit', box);
+    if (exit) exit.addEventListener('click', () => LocalStore.exitDemo());
+    if (m.step !== 'demo') bindDrivePanel(box);
   }
-  bindDrivePanel(box);
 }
 
 function bindDrivePanel(box) {
@@ -134,25 +140,40 @@ function bindDrivePanel(box) {
   on('#drvInvite', 'submit', (e) => {
     e.preventDefault();
     const f = e.target;
-    const snap = { email: f.email.value, role: f.role.value, message: f.message.value };
+    const snap = { name: f.name.value, email: f.email.value, role: f.role.value, message: f.message.value };
     let sent = false;
     busy($('button[type=submit]', f), async () => {
       const [driveRole, appRole] = f.role.value.split(':');
       const typed = String(f.email.value || '').trim().toLowerCase();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(typed)) throw new Error(_t('არასწორი ელფოსტა'));
+      const fullName = String(f.name.value || '').trim();
+      if (!fullName) throw new Error(_t('მიუთითეთ სახელი და გვარი'));
+      // სახელი ჯერ ლოკალურად იწერება — როლთან ერთად ქვეყნდება (მნახველისთვის — ქვემოთ)
+      const hadName = Ubnebi.domain.nameOf(state.settings, typed);
+      await setPersonName(typed, fullName, false);
       // ჯერ როლი იწერება და ქვეყნდება, რომ ჩავარდნისას მოწვეული სრული რედაქტორი არ აღმოჩნდეს
       if (driveRole === 'writer' && !(await setAppRole(typed, appRole))) return;
-      const perm = await Drive.invite(typed, driveRole, f.message.value);
+      if (driveRole !== 'writer' && hasSync()) await runSync('push');
+      let perm;
+      try {
+        perm = await Drive.invite(typed, driveRole, f.message.value);
+      } catch (err) {
+        // მოწვევა ვერ გაიგზავნა (მაგ. მცდარი მისამართი) — ახლახან ჩაწერილი სახელი სიაში არ რჩება
+        if (!hadName) await setPersonName(typed, '', false).catch(() => {});
+        throw err;
+      }
       sent = true;
       const actual = String((perm && perm.emailAddress) || typed).trim().toLowerCase();
-      if (driveRole === 'writer' && actual && actual !== typed) {
-        await setAppRole(actual, appRole, typed);
+      if (actual && actual !== typed) {
+        await setPersonName([typed, actual], fullName, driveRole !== 'writer');
+        if (driveRole === 'writer') await setAppRole(actual, appRole, typed);
       }
-      toast(_t('მოწვევა გაიგზავნა: {email}', { email: actual || typed }));
+      toast(_t('მოწვევა გაიგზავნა: {email}', { email: `${fullName} (${actual || typed})` }));
     }).then(() => {
       if (sent) return;
       const nf = $('#drvInvite');
       if (nf) {
+        nf.name.value = snap.name;
         nf.email.value = snap.email;
         nf.role.value = snap.role;
         nf.message.value = snap.message;
@@ -171,6 +192,41 @@ const allRoles = () => Ubnebi.domain.allRoles(state.settings);
  * რედაქტორის აპის როლი (settings.roleOf) — გამოქვეყნდება, რომ მის მოწყობილობაზეც მოქმედებდეს.
  * აბრუნებს true-ს მხოლოდ მაშინ, როცა Drive-ზეც წარმატებით გამოქვეყნდა (ან სინქრონიზაცია ჩართული არაა).
  */
+/**
+ * ადამიანის სახელი (settings.names) — მხოლოდ მფლობელი. publish=true — მაშინვე ქვეყნდება.
+ * emails — ერთი ან რამდენიმე მისამართი (მაგ. აკრეფილი და Google-ის ნამდვილი).
+ */
+async function setPersonName(emails, name, publish = true) {
+  const c = Ubnebi.domain.canonEmail;
+  const list = [].concat(emails).filter(Boolean).map((e) => String(e).trim().toLowerCase());
+  const targets = new Set(list.map(c));
+  const names = Object.fromEntries(Object.entries(state.settings.names || {}).filter(([k]) => !targets.has(c(k))));
+  const n = String(name || '').replace(/\s+/g, ' ').trim();
+  if (n) for (const e of list) names[e] = n;
+  await api('PUT', '/api/settings', { names });
+  await refresh();
+  if (publish && hasSync()) await runSync('push');
+}
+
+function renameDialog(email, name) {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (v) => {
+      if (done) return;
+      done = true;
+      resolve(v);
+    };
+    const m = openModal({ title: _t('სახელის შეცვლა'), body: Views.settings.renameBody({ email, name }), onClose: () => finish(null) });
+    $('#rnNo', m).onclick = () => closeModal(false);
+    $('#renameForm', m).addEventListener('submit', (e) => {
+      e.preventDefault();
+      finish(e.target.name.value);
+      closeModal(false);
+    });
+    setTimeout(() => $('#renameForm input[name=name]', m).focus(), 0);
+  });
+}
+
 async function setAppRole(email, roleId, prevEmail) {
   const prev = state.settings.roleOf || {};
   const roleOf = { ...prev };
@@ -312,9 +368,13 @@ async function loadDriveMembers(box) {
   const me = Drive.state.email;
   const roles = allRoles();
   const strict = !!state.settings.strictRoles;
+  const handover = state.settings.handover || null;
   el.innerHTML = Views.settings.driveMembers({
     roles,
     strict,
+    owner,
+    handover,
+    canHand: owner && !handover,
     rows: list.map((p) => {
       const assigned = Ubnebi.domain.roleIdOf(state.settings, p.emailAddress);
       const appRole = assigned || 'editor';
@@ -323,7 +383,9 @@ async function loadDriveMembers(box) {
         unassigned: p.role === 'writer' && !assigned,
         id: p.id,
         email: p.emailAddress || '',
-        name: p.displayName || p.emailAddress,
+        // მფლობელის მითითებული სახელი; თუ არ არის — Google-ის სახელი ან ელფოსტა
+        given: Ubnebi.domain.nameOf(state.settings, p.emailAddress) || '',
+        name: Ubnebi.domain.nameOf(state.settings, p.emailAddress) || p.displayName || p.emailAddress,
         isMe: p.emailAddress === me,
         editable: owner && p.role !== 'owner',
         driveRole: p.role,
@@ -358,6 +420,22 @@ async function loadDriveMembers(box) {
       }
     })
   );
+  $$('button[data-handover]', el).forEach((b) => b.addEventListener('click', () => offerHandover(b.dataset.handover, box)));
+  $$('button[data-rename]', el).forEach((b) =>
+    b.addEventListener('click', async () => {
+      const n = await renameDialog(b.dataset.rename, b.dataset.name);
+      if (n === null) return;
+      try {
+        await setPersonName(b.dataset.rename, n);
+        toast(_t('სახელი შეინახა'));
+      } catch (e) {
+        toast(e.message, 'error');
+      }
+      loadDriveMembers(box);
+    })
+  );
+  const hoCancel = $('#handoverCancel', el);
+  if (hoCancel) hoCancel.addEventListener('click', () => cancelHandover(hoCancel, box));
   $$('button[data-revoke]', el).forEach((b) =>
     b.addEventListener('click', async () => {
       const ok = await confirmDialog(_t('წვდომა მოეხსნება — ის ვეღარ ნახავს კრების მონაცემებს Drive-ზე. გავაგრძელოთ?'), { okLabel: _t('მოხსნა'), danger: true });
@@ -373,17 +451,154 @@ async function loadDriveMembers(box) {
   );
 }
 
+/* ---------------- პარამეტრების გვერდი: მიმოხილვა და ქვეგვერდები ---------------- */
+/** '' — მიმოხილვა; სხვაგვარად ქვეგვერდი (Views.settings.subTitle-ის გასაღებები) */
+let settingsSub = '';
+let settingsAnchor = '';
+
+/** პარამეტრების გახსნა კონკრეტულ ქვეგვერდზე (მაგ. სინქრონიზაციის ზოლიდან → 'drive'). */
+function openSettingsAt(sub, anchor) {
+  settingsSub = sub || '';
+  settingsAnchor = anchor || '';
+  if (view === 'settings') {
+    if (!settingsAnchor) window.scrollTo(0, 0);
+    renderSettings(); // ღუზას (თუ არის) თავად ახვევს
+  } else {
+    const a = settingsAnchor;
+    switchView('settings'); // გვერდს თავში აბრუნებს — ღუზაზე მერე გადავდივართ
+    const t = a && view === 'settings' && document.getElementById(a);
+    if (t) t.scrollIntoView({ block: 'start' });
+  }
+}
+
+const THEME_LABEL = () => ({ auto: _t('სისტემის მიხედვით'), light: _t('ნათელი'), dark: _t('მუქი') });
+const LANG_LABEL = { ka: 'ქართული', ru: 'Русский', en: 'English' };
+
+/** მიმოხილვის ჯგუფები — თითო სტრიქონი მოკლე შეჯამებით, დაჭერით ქვეგვერდი იხსნება. */
+function settingsOverviewModel() {
+  const s = state.settings;
+  const S = Views.settings;
+  const drive = !SERVER_MODE && window.Drive;
+  const st = drive ? Drive.state : {};
+  const folder = drive && !isDemo() ? st.folder : null;
+  const signed = drive && Drive.signedIn();
+  const who = folder ? `${personName(st.email)} · ${ROLE_LABEL[folder.role] || folder.role}` : '';
+  const cong = {
+    title: S.subTitle('cong'),
+    rows: [
+      {
+        sub: 'cong',
+        icon: 'building',
+        label: _t('დასახელება და ვადები'),
+        value: [s.congregationName || '—', _t('{n} თვე', { n: s.defaultMonths }), _t('გაფრთხილება {n} დღით ადრე', { n: s.warnDays })].join(' · '),
+      },
+      { sub: 'cong', anchor: 'setReminders', icon: 'message', label: _t('შეხსენების ტექსტები') },
+      {
+        sub: 'cong',
+        anchor: 'setCards',
+        icon: 'card',
+        label: _t('უბნის ბარათები'),
+        value: s.cardLocality || (s.cardCenter ? `${s.cardCenter.lat}, ${s.cardCenter.lng}` : ''),
+      },
+    ],
+  };
+  const groups = { left: [cong], right: [] };
+  if (!SERVER_MODE) {
+    const access = { title: S.subTitle('access'), rows: [] };
+    access.rows.push({
+      sub: 'access',
+      icon: 'users',
+      label: folder && folder.role === 'owner' ? _t('ვის აქვს წვდომა, როლები, მოწვევა') : _t('ვის აქვს წვდომა'),
+      value: folder ? _t('თქვენ: {role}', { role: ROLE_LABEL[folder.role] || folder.role }) : _t('კრება Drive-ზე არ არის დაკავშირებული'),
+    });
+    // მფლობელობის გადაცემა: მფლობელს ყოველთვის, სხვებს — როცა შეთავაზება მიმდინარეობს (ღილაკები წევრების სიაშია)
+    const h = s.handover;
+    if (folder && (folder.role === 'owner' || h))
+      access.rows.push({
+        sub: 'access',
+        anchor: 'accessPanel',
+        icon: 'hand-out',
+        label: _t('მფლობელობის გადაცემა'),
+        value: h ? _t('შეთავაზებულია: {to}', { to: personName(h.to) }) : _t('წევრების სიაში, რედაქტორის სტრიქონში'),
+      });
+    if (typeof shareAllowed === 'function' && shareAllowed())
+      access.rows.push({ sub: 'access', anchor: 'sharePanel', icon: 'eye', label: _t('დროებითი ბმული სანახავად') });
+    groups.left.push(access);
+  }
+  const meta = !SERVER_MODE && window.LocalStore ? LocalStore.meta : {};
+  const syncVal = isDemo()
+    ? _t('სადემონსტრაციო ვერსია')
+    : folder
+      ? [folder.name, meta.dirty ? _t('გამოუქვეყნებელი ცვლილებაა') : meta.lastPullAt ? _t('ბოლოს: {when}', { when: fmtWhen(meta.lastPullAt, true) }) : '']
+          .filter(Boolean)
+          .join(' · ')
+      : signed
+        ? _t('შესული ხართ როგორც {email}', { email: st.email })
+        : _t('შესული არ ხართ');
+  const backup = {
+    title: S.subTitle('drive', SERVER_MODE),
+    rows: [
+      ...(SERVER_MODE ? [] : [{ sub: 'drive', icon: 'cloud', label: _t('კრება Google Drive-ზე'), value: syncVal }]),
+      { sub: 'drive', anchor: 'backupPanel', icon: 'save', label: _t('სარეზერვო ასლი, ექსპორტი, იმპორტი') },
+      ...(SERVER_MODE ? [] : [{ sub: 'drive', anchor: 'backupPanel', icon: 'trash', label: _t('ამ მოწყობილობიდან წაშლა'), danger: true }]),
+    ],
+  };
+  const notif = 'Notification' in window ? Notification.permission : 'unsupported';
+  const me = {
+    title: S.subTitle('me'),
+    rows: [
+      {
+        sub: 'me',
+        icon: 'palette',
+        label: _t('იერსახე და ენა'),
+        value: `${THEME_LABEL()[localStorage.getItem('theme') || 'auto'] || THEME_LABEL().auto} · ${LANG_LABEL[I18N.lang] || I18N.lang}`,
+      },
+      { sub: 'me', anchor: 'notifPanel', icon: 'bell', label: _t('შეხსენებები'), value: S.notifLabel(notif) },
+    ],
+  };
+  const help = {
+    title: S.subTitle('help'),
+    rows: [
+      { sub: 'help', icon: 'info', label: _t('ტექნიკური ინფორმაცია'), value: APP.version ? _t('ვერსია {v}', { v: APP.version }) : '' },
+      { href: 'about.html', icon: 'doc', label: _t('პროგრამის შესახებ, კონფიდენციალურობა') },
+    ],
+  };
+  groups.right.push(backup, me, help);
+  return { sub: [s.congregationName, who].filter(Boolean).join(' · '), ...groups };
+}
+
 function renderSettings() {
-  $('#view-settings').innerHTML = Views.settings.page({
+  const root = $('#view-settings');
+  const sub = settingsSub;
+  root.innerHTML = Views.settings.page({
+    sub,
     s: state.settings,
     serverMode: SERVER_MODE,
     notif: 'Notification' in window ? Notification.permission : 'unsupported',
     app: APP,
     build: window.UBNEBI_VERSION || '',
+    share: !!navigator.share,
+    overview: sub ? null : settingsOverviewModel(),
   });
-  I18N.bindLangSelect($('#langSel'));
+  // ნავიგაცია: სტრიქონი/ღილაკი data-sub-ით (ერთხელ მიბმული — root რჩება, შიგთავსი იცვლება)
+  if (!root.dataset.nav) {
+    root.dataset.nav = '1';
+    root.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-sub]');
+      if (!b || !root.contains(b)) return;
+      e.preventDefault();
+      openSettingsAt(b.dataset.sub, b.dataset.anchor);
+    });
+  }
+  const on = (sel, ev, fn) => {
+    const el = $(sel, root);
+    if (el) el.addEventListener(ev, fn);
+  };
+  const langSel = $('#langSel', root);
+  if (langSel) I18N.bindLangSelect(langSel);
+  bindDiag($('#diagPanel', root));
 
-  $('#btnExport').addEventListener('click', () => {
+  on('#btnExport', 'click', () => {
     if (SERVER_MODE) location.href = '/api/export';
     else LocalStore.exportFile().catch((e) => toast(e.message, 'error'));
   });
@@ -421,7 +636,7 @@ function renderSettings() {
   if (!SERVER_MODE) renderDrivePanel();
   if (!SERVER_MODE && typeof renderSharePanel === 'function') renderSharePanel();
 
-  $('#settingsForm').addEventListener('submit', async (e) => {
+  on('#settingsForm', 'submit', async (e) => {
     e.preventDefault();
     const f = e.target;
     await act(
@@ -438,14 +653,16 @@ function renderSettings() {
       _t('პარამეტრები შენახულია')
     );
   });
-  const themeSel = $('#themeSel');
-  themeSel.value = localStorage.getItem('theme') || 'auto';
-  if (!themeSel.value) themeSel.value = 'auto'; // უცნობი (ძველი) მნიშვნელობა → სისტემის მიხედვით
-  themeSel.addEventListener('change', () => {
-    localStorage.setItem('theme', themeSel.value);
-    if (window.applyTheme) applyTheme(themeSel.value);
-    toast(_t('იერსახე შეიცვალა'));
-  });
+  const themeSel = $('#themeSel', root);
+  if (themeSel) {
+    themeSel.value = localStorage.getItem('theme') || 'auto';
+    if (!themeSel.value) themeSel.value = 'auto'; // უცნობი (ძველი) მნიშვნელობა → სისტემის მიხედვით
+    themeSel.addEventListener('change', () => {
+      localStorage.setItem('theme', themeSel.value);
+      if (window.applyTheme) applyTheme(themeSel.value);
+      toast(_t('იერსახე შეიცვალა'));
+    });
+  }
   const btnNotify = $('#btnNotify');
   if (btnNotify) {
     btnNotify.addEventListener('click', async () => {
@@ -457,7 +674,7 @@ function renderSettings() {
       }
     });
   }
-  $('#importFile').addEventListener('change', async (e) => {
+  on('#importFile', 'change', async (e) => {
     const file = e.target.files[0];
     if (!file) return;
     let parsed;
@@ -475,6 +692,11 @@ function renderSettings() {
     if (!ok) return;
     await act(() => api('POST', '/api/import', parsed), _t('მონაცემები აღდგენილია'));
   });
+  if (settingsAnchor) {
+    const target = document.getElementById(settingsAnchor);
+    settingsAnchor = '';
+    if (target) target.scrollIntoView({ block: 'start' });
+  }
 }
 
 /** ამ მოწყობილობიდან ყველა ლოკალური მონაცემისა და Google-ის სესიის სრულად წაშლა (Drive-ზე ხელუხლებელი რჩება). */
@@ -494,4 +716,64 @@ async function wipeFromDevice() {
   await refresh();
   renderSync();
   toast(_t('მონაცემები წაიშალა ამ მოწყობილობიდან'));
+}
+
+/** ტექნიკური ინფორმაცია (პარამეტრები ან საწყისი ეკრანის ფანჯარა): ტექსტი, კოპირება, გაგზავნა, გასუფთავება. */
+function bindDiag(root) {
+  if (!root || !window.Diag) return;
+  const pre = $('#diagText', root);
+  let text = '';
+  const fill = async () => {
+    try {
+      text = await Diag.report();
+    } catch (e) {
+      text = `report failed: ${e.message}`;
+    }
+    if (pre) pre.textContent = text;
+    return text;
+  };
+  fill();
+  const copy = async () => {
+    try {
+      // კოპირება დაწკაპუნების მომენტშივე უნდა დაიწყოს (Safari, Chrome) — ტექსტი კი შეიძლება ჯერ აიწყობოდეს:
+      // ClipboardItem ახალ ტექსტს დაპირებად იღებს; ძველ ბრაუზერზე — უკვე აწყობილი ტექსტი
+      if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+        const blob = fill().then((t) => new Blob([t], { type: 'text/plain' }));
+        await navigator.clipboard.write([new ClipboardItem({ 'text/plain': blob })]);
+      } else await navigator.clipboard.writeText(text || (await fill()));
+      toast(_t('დაკოპირდა — ჩასვით წერილში და გაუგზავნეთ კრების მფლობელს'));
+    } catch (e) {
+      // კოპირება დაბლოკილია (ძველი ბრაუზერი, არა-https) — ტექსტს ვაჩენთ და ვნიშნავთ, ხელით დასაკოპირებლად
+      const d = pre && pre.closest('details');
+      if (d) d.open = true;
+      if (pre) {
+        const r = document.createRange();
+        r.selectNodeContents(pre);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(r);
+      }
+      toast(_t('ავტომატური კოპირება ვერ მოხერხდა — ტექსტი მონიშნულია, დააკოპირეთ ხელით'), 'info');
+    }
+  };
+  const btnCopy = $('#diagCopy', root);
+  if (btnCopy) btnCopy.addEventListener('click', copy);
+  const btnShare = $('#diagShare', root);
+  if (btnShare)
+    btnShare.addEventListener('click', async () => {
+      // ტექსტი გახსნისას უკვე აიწყო — share დაწკაპუნებისთანავე უნდა გაეშვას (iPhone-ზე ლოდინის მერე უარყოფს)
+      const t = text || (await fill());
+      try {
+        await navigator.share({ title: _t('უბნების მენეჯერი — ტექნიკური ინფორმაცია'), text: t });
+      } catch (e) {
+        if (e && e.name !== 'AbortError') copy();
+      }
+    });
+  const btnClear = $('#diagClear', root);
+  if (btnClear)
+    btnClear.addEventListener('click', async () => {
+      Diag.clear();
+      await fill();
+      toast(_t('შეცდომების სია გასუფთავდა'));
+    });
 }

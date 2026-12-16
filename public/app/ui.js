@@ -18,6 +18,8 @@ async function act(fn, successMsg) {
 /* ---------------- toast & modal ---------------- */
 let toastTimer;
 function toast(msg, type = 'ok') {
+  // რაც ადამიანმა შეცდომად ნახა, ტექნიკურ ინფორმაციაშიც ჩანს (პარამეტრები → ტექნიკური ინფორმაცია)
+  if (type === 'error' && window.Diag) Diag.log('shown', msg);
   const el = $('#toast');
   const icon = type === 'error' ? 'error' : type === 'warning' ? 'alert' : type === 'info' ? 'info' : 'check-circle';
   el.innerHTML = Views.toast(icon);

@@ -23,6 +23,8 @@ const domain = require('./src/domain');
 const { localDate } = require('./src/dates');
 
 const PORT = Number(process.env.PORT) || 3000;
+// სერვერს პაროლი არ აქვს: ნაგულისხმევად მხოლოდ ამ კომპიუტერიდან იხსნება. ქსელიდან (მაგ. ტელეფონით) — HOST=0.0.0.0
+const HOST = process.env.HOST || '127.0.0.1';
 const app = express();
 
 let data = db.load();
@@ -398,7 +400,7 @@ app.use((err, req, res, next) => {
   res.status(status).json({ error: err.message || 'სერვერის შეცდომა' });
 });
 
-app.listen(PORT, () => {
+app.listen(PORT, HOST, () => {
   const url = `http://localhost:${PORT}`;
   console.log(`უბნების მენეჯერი გაშვებულია: ${url}`);
   console.log(`მონაცემები: ${db.DATA_DIR}`);

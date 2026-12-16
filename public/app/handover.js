@@ -1,0 +1,131 @@
+/* ---------------- მფლობელობის გადაცემა ----------------
+   მფლობელი სთავაზობს რედაქტორს (Drive: pendingOwner საქაღალდეზე, db.json-სა და images.pack-ზე
+   + settings.handover), ახალი მფლობელი თავისი აპიდან იღებს. მიღების შემდეგ ის ძველ მფლობელს
+   formerOwners-ში წერს — ავტორის შემოწმება მის ადრინდელ ცვლილებებს არ უარყოფს — და, თუ ასე აირჩიეს,
+   წვდომას უხსნის. კრებას ერთი მფლობელი ჰყავს და გადაცემას მხოლოდ ის იწყებს. */
+
+function handoverDialog(email) {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (v) => {
+      if (done) return;
+      done = true;
+      resolve(v);
+    };
+    const m = openModal({ title: _t('მფლობელობის გადაცემა'), body: Views.settings.handoverBody({ email }), onClose: () => finish(null) });
+    $('#hoNo', m).onclick = () => closeModal(false);
+    $('#handoverForm', m).addEventListener('submit', (e) => {
+      e.preventDefault();
+      finish(e.target.keep.value === '1');
+      closeModal(false);
+    });
+  });
+}
+
+async function offerHandover(email, box) {
+  const keep = await handoverDialog(email);
+  if (keep === null) return;
+  try {
+    await Drive.offerOwnership(email, true);
+    await api('PUT', '/api/settings', { handover: { from: Drive.state.email, to: email, keep, at: new Date().toISOString() } });
+    await refresh();
+    await runSync('push');
+    toast(_t('შეთავაზება გაიგზავნა. {email} პროგრამაში შესვლისას დაინახავს და დაადასტურებს.', { email: personName(email) }));
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+  if (box && box.isConnected) loadDriveMembers(box);
+}
+
+async function cancelHandover(btn, box) {
+  const h = state.settings.handover;
+  if (!h) return;
+  btn.disabled = true;
+  try {
+    await Drive.offerOwnership(h.to, false);
+    await api('PUT', '/api/settings', { handover: null });
+    await refresh();
+    await runSync('push');
+    toast(_t('შეთავაზება გაუქმდა'));
+  } catch (e) {
+    toast(e.message, 'error');
+    btn.disabled = false;
+  }
+  if (box && box.isConnected) loadDriveMembers(box);
+}
+
+/** შეთავაზება ამ ანგარიშისთვის (ახალი მფლობელის მხარე) ან null. */
+function handoverForMe() {
+  const h = state && state.settings && state.settings.handover;
+  if (!h || !hasDrive() || !Drive.state.folder || !Drive.state.email) return null;
+  const c = Ubnebi.domain.canonEmail;
+  return c(h.to) === c(Drive.state.email) ? h : null;
+}
+
+function renderHandoverBar() {
+  const h = handoverForMe();
+  const old = $('#handoverBar');
+  if (!h) {
+    if (old) old.hidden = true;
+    return;
+  }
+  const bar = old || document.createElement('div');
+  if (!old) {
+    bar.id = 'handoverBar';
+    bar.className = 'demo-bar';
+    document.body.prepend(bar);
+  }
+  bar.hidden = false;
+  bar.innerHTML = Views.settings.handoverBar(h);
+  $('#handoverAccept', bar).addEventListener('click', (e) => acceptHandover(e.currentTarget));
+}
+
+async function acceptHandover(btn) {
+  const h = handoverForMe();
+  if (!h) return;
+  const ok = await confirmDialog(
+    _t('თქვენ გახდებით კრების მფლობელი, ფაილები თქვენს Google Drive-ზე გადმოვა. {from} {after}. გავაგრძელოთ?', {
+      from: personName(h.from),
+      after: h.keep ? _t('რედაქტორად დარჩება') : _t('წვდომას დაკარგავს'),
+    }),
+    { okLabel: _t('მიღება') }
+  );
+  if (!ok) return;
+  btn.disabled = true;
+  try {
+    // ჯერ უახლესი ასლი — სანამ ძველი მფლობელი ჯერ კიდევ მფლობელია, მისი ცვლილებები ჩვეულებრივ მოწმდება
+    await runSync('pull');
+    const got = await Drive.acceptOwnership();
+    if (!got) throw new Error(_t('Drive-მა მფლობელობა ვერ გადმოგცათ. სცადეთ თავიდან.'));
+    // წვდომის მოხსნა — სანამ შეთავაზება მონაცემებში წერია: თუ აქ შეწყდა, ზოლი რჩება და „მიღება“ თავიდან ცდის
+    if (!h.keep) await Drive.removeEverywhere(h.from);
+    const c = Ubnebi.domain.canonEmail;
+    const body = {
+      handover: null,
+      formerOwners: [...(state.settings.formerOwners || []).filter((o) => c(o.email) !== c(h.from)), { email: h.from, until: got.until }],
+    };
+    // ძველი მფლობელი რჩება — ცალსახად „რედაქტორი“ (როლის გარეშე სიაში გაფრთხილება ჩანდა, მკაცრ რეჟიმში კი ვერაფერს შეცვლიდა)
+    if (h.keep && !Ubnebi.domain.roleIdOf(state.settings, h.from)) {
+      body.roleOf = { ...state.settings.roleOf, [h.from]: 'editor' };
+    }
+    // წავიდა — მისი როლიც აღარ სჭირდება სიას
+    if (!h.keep) {
+      body.roleOf = Object.fromEntries(Object.entries(state.settings.roleOf || {}).filter(([k]) => c(k) !== c(h.from)));
+    }
+    await api('PUT', '/api/settings', body);
+    await refresh();
+    await runSync('push');
+    toast(_t('ახლა თქვენ ხართ კრების მფლობელი'));
+  } catch (e) {
+    const child = /child file/i.test(e.message || '');
+    toast(
+      child
+        ? _t('კრების საქაღალდეში არის ფაილი, რომელიც ამ პროგრამას არ უჩანს (მაგ. Drive-ში ხელით დამატებული). სთხოვეთ {from}-ს, ის საქაღალდიდან გაიტანოს, შემდეგ კვლავ დააჭირეთ „მიღებას“.', { from: personName(h.from) })
+        : e.message,
+      'error'
+    );
+    btn.disabled = false;
+  }
+  await refresh();
+  if (view === 'settings') renderSettings();
+}
