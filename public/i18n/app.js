@@ -981,4 +981,7 @@ I18N.add({
   'ჩემს Google Drive-ზე': { ru: 'На моём Google Диске', en: 'On my Google Drive' },
   'ჯერ არ დაბრუნებულა': { ru: 'ещё не возвращён', en: 'not returned yet' },
   'დროებით ბმულს კრების მფლობელი ქმნის': { ru: 'Временную ссылку создаёт владелец собрания', en: 'Only the congregation owner can create temporary links' },
+  'სხვების ცვლილებები შეერწყა თქვენსას — დეტალები ჟურნალშია': { ru: 'Изменения других объединены с вашими — подробности в журнале', en: 'Others’ changes were merged with yours — details are in the log' },
+  'წევრი წაშლილი იყო, მაგრამ პარალელურად უბანი გაეცა — წევრი აღდგენილია': { ru: 'Возвещатель был удалён, но одновременно ему выдали участок — возвещатель восстановлен', en: 'The member had been deleted, but a territory was assigned to them at the same time — the member was restored' },
+  'ატვირთული KML ფაილები ამ მოწყობილობაზე ინახება (Drive-ზე და სარეზერვო ასლში არ გადადის) — აქედან ნებისმიერ დროს შეგიძლიათ საზღვრები რუკაზე დაამატოთ. რუკაზე დამატებული საზღვრები ყველასთან სინქრონიზდება.': { ru: 'Загруженные KML-файлы хранятся на этом устройстве (на Google Диск и в резервную копию не попадают) — отсюда границы можно добавить на карту в любое время. Добавленные на карту границы синхронизируются у всех.', en: 'Uploaded KML files are stored on this device (not on Drive or in backups) — you can add boundaries from them to the map at any time. Boundaries added to the map sync to everyone.' },
 });

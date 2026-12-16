@@ -589,7 +589,8 @@
     try {
       before = domain.territories.get(data, id).image;
       const t = await mutate(() => domain.territories.update(data, id, { ...fieldsOf(fd), image }, ctx()));
-      if (before && before !== t.image) await removeImage(before);
+      // სურათი შეიძლება რამდენიმე უბანს ჰქონდეს (მაგ. ერთი სკანი ორ უბანზე) — ვშლით მხოლოდ თუ სხვა აღარავის აქვს
+      if (before && before !== t.image && !data.territories.some((x) => x.image === before)) await removeImage(before);
       return t;
     } catch (e) {
       await removeImage(image);
@@ -601,7 +602,7 @@
 
   async function deleteTerritory(id) {
     const t = await mutate(() => domain.territories.remove(data, id, ctx()));
-    await removeImage(t.image);
+    if (t.image && !data.territories.some((x) => x.image === t.image)) await removeImage(t.image);
     return { ok: true };
   }
 

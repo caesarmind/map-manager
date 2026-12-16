@@ -351,6 +351,7 @@ function editTerritoryGeometry(id) {
   updateMapToolbar();
   map.invalidateSize();
   map.closePopup();
+  leaveMapModes(); // სხვა საზღვრის დაუსრულებელი ხატვა ან შენიშვნის რეჟიმი
   if (t.geometry) {
     startEdit();
     toast(_t('გადაათრიეთ წერტილები, ან დააჭირეთ „თავიდან დახაზვა“'));

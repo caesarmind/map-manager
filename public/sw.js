@@ -46,6 +46,8 @@ const SHELL = [
   'app/settings.js',
   'app/share.js',
   'share-core.js',
+  'view.html',
+  'view.js',
   'app/map.js',
   'app/congregation.js',
   'app/notes.js',

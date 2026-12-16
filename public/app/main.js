@@ -30,10 +30,12 @@ function checkNotifications(force = false) {
 const actions = {
   'goto-terr': (tab) => {
     terrTab = tab || 'all';
+    if (view === 'map') leaveMapModes();
     view = 'territories';
     render();
   },
   'goto-members': () => {
+    if (view === 'map') leaveMapModes();
     view = 'members';
     render();
   },

@@ -32,10 +32,16 @@ function render() {
   renderWelcome();
 }
 
+/** რუკიდან წასვლისას: დაწყებული საზღვრის ხატვა და შენიშვნის დასმა/გადატანა უქმდება. */
+function leaveMapModes() {
+  if (typeof editing !== 'undefined' && editing) cancelEditing();
+  if (typeof noteMode !== 'undefined' && noteMode) cancelNoteMode();
+}
+
 function switchView(v) {
   document.body.classList.remove('nav-open'); // მობილურზე უჯრა იხურება
   if (v === view) return;
-  if (view === 'map' && editing) cancelEditing();
+  if (view === 'map') leaveMapModes();
   view = v;
   render();
   if (!SERVER_MODE) renderSync();

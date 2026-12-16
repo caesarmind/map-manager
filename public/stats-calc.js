@@ -189,8 +189,11 @@
     // წევრები: ბოლო M თვის დასრულებები
     const memberRows = new Map();
     for (const a of data.assignments) {
-      if (!inWin(a.returnedAt, cur) && !(inWin(a.assignedAt, cur) && !a.returnedAt)) continue;
-      const r = memberRows.get(a.memberId) || { memberId: a.memberId, name: a.memberName, completed: 0, open: 0, overdue: 0, durations: [] };
+      // დასრულებული — ამ პერიოდში დაბრუნებული; „ახლა აქვს“ — ყველა დაუბრუნებელი, როდისაც არ უნდა გაცემულიყო
+      if (a.returnedAt ? !inWin(a.returnedAt, cur) : false) continue;
+      // ძველ (იმპორტირებულ) ჩანაწერებს წევრის id შეიძლება არ ჰქონდეთ — მაშინ სახელით ვაჯგუფებთ
+      const key = a.memberId || `name:${a.memberName || ''}`;
+      const r = memberRows.get(key) || { memberId: a.memberId, name: a.memberName || '—', completed: 0, open: 0, overdue: 0, durations: [] };
       if (a.returnedAt) {
         r.completed++;
         r.durations.push(days(a.assignedAt, a.returnedAt));
@@ -198,7 +201,7 @@
         r.open++;
         if (a.dueAt && a.dueAt < today) r.overdue++;
       }
-      memberRows.set(a.memberId, r);
+      memberRows.set(key, r);
     }
     const people = [...memberRows.values()]
       .map((r) => ({ ...r, avgDays: avg(r.durations) }))

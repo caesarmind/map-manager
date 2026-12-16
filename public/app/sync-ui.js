@@ -223,14 +223,23 @@ async function runSync(kind, opts) {
     pushed: _t('ცვლილებები გამოქვეყნდა'),
     nothing: _t('გამოსაქვეყნებელი ცვლილება არ არის'),
   };
-  await refresh();
-  if (view === 'settings') renderSettings(); // თარიღები/ვერსია პანელშიც განახლდეს
+  // მონაცემი შეიცვალა? თუ არა (მხოლოდ გამოქვეყნება ან „უკვე უახლესია“), გვერდს არ ვხატავთ თავიდან —
+  // თორემ ავტომატური გამოქვეყნება ღია ფორმას წაშლიდა და კურსორს წაართმევდა
+  const changed = r.discarded || !['pushed', 'nothing', 'current'].includes(r.status);
+  if (changed) {
+    await refresh();
+    if (view === 'settings') renderSettings(); // თარიღები/ვერსია პანელშიც განახლდეს
+  } else renderSync();
   if (r.discarded) {
     toast(_t('თქვენ მხოლოდ ნახვის უფლება გაქვთ — ამ მოწყობილობის გამოუქვეყნებელი ცვლილებები გაუქმდა და ჩანს კრების მონაცემები'), 'info');
   } else if (r.status === 'empty' && hasDrive() && Drive.state.folder && Drive.state.folder.role !== 'owner') {
     toast(_t('კრების ფაილები ჯერ არ არის არჩეული — პარამეტრებში დააჭირეთ „ფაილების არჩევა“'), 'error');
   } else if (messages[r.status] && !(auto && (r.status === 'pushed' || r.status === 'nothing'))) toast(messages[r.status]);
-  if (r.report && r.report.notable) showSyncReport(r.report);
+  if (r.report && r.report.notable) {
+    // ფონურ სინქრონიზაციაზე ღია ფანჯარას (მაგ. შევსებულ ფორმას) არ ვხურავთ — ანგარიში მოგვიანებით, ჟურნალშიც ჩანს
+    if (auto && document.querySelector('#modal-root .overlay')) toast(_t('სხვების ცვლილებები შეერწყა თქვენსას — დეტალები ჟურნალშია'), 'info');
+    else showSyncReport(r.report);
+  }
   if (window.Registry) Registry.ping(); // კრებების აღრიცხვა ადმინისტრატორისთვის — დღეში ერთხელ, ფონურად
   // ჩამოტვირთვის შემდეგ (მაგ. შესვლა ვადის გასვლის მერე) გამოუქვეყნებელი ცვლილებები თავისით მიდის
   if (kind === 'pull') scheduleAutoPush(1000);

@@ -67,7 +67,7 @@ function bindTips(root) {
 /* ---------------- ხედი ---------------- */
 function renderStats() {
   const root = $('#view-stats');
-  const today = state.today || new Date().toISOString().slice(0, 10);
+  const today = state.today || Ubnebi.dates.localDate();
   const s = UbnebiStats.compute(state, { today, months: statsMonths, seriesMonths: Math.max(12, 2 * statsMonths) });
   root.innerHTML = Views.stats.page({ s, months: statsMonths, today, congName: state.settings.congregationName, viewer: isViewer() });
 

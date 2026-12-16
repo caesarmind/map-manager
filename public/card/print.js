@@ -27,7 +27,7 @@
     } catch (e) {
       /* no body */
     }
-    if (!res.ok) throw new Error((json && json.error) || `შეცდომა (${res.status})`);
+    if (!res.ok) throw new Error((json && json.error) || _t('შეცდომა ({status})', { status: res.status }));
     return json;
   }
 
@@ -53,9 +53,9 @@
   // დასაბეჭდად მზადაა: ბარათს ჩარჩო აქვს, ან საზღვარი აქვს — მაშინ ბარათი დახატვისას თავად შეიქმნება
   const printable = (t) => (t.hasCard && t.cardFrame) || !!t.geometry;
   const suffix = (t) => {
-    if (!printable(t)) return ' — საზღვარი არ აქვს';
+    if (!printable(t)) return ` — ${_t('საზღვარი არ აქვს')}`;
     if (t.hasCard && t.cardFrame) return '';
-    return t.hasCard ? ' <small>(ჩარჩო თავად მოერგება)</small>' : ' <small>(ბარათი თავად შეიქმნება)</small>';
+    return t.hasCard ? ` <small>${_t('(ჩარჩო თავად მოერგება)')}</small>` : ` <small>${_t('(ბარათი თავად შეიქმნება)')}</small>`;
   };
 
   /* ---------- სია ---------- */
@@ -67,13 +67,13 @@
     $('#terrList').innerHTML = list
       .map(
         (t) =>
-          `<label class="${printable(t) ? '' : 'nocard'}"><input type="checkbox" value="${t.id}" ${printable(t) ? '' : 'disabled'} ${selected.has(t.id) && printable(t) ? 'checked' : ''} title="${printable(t) ? '' : 'საზღვარი არ აქვს — ჯერ რუკაზე დახაზეთ'}"> ${esc(terrTitle(t))}${suffix(t)}</label>`
+          `<label class="${printable(t) ? '' : 'nocard'}"><input type="checkbox" value="${t.id}" ${printable(t) ? '' : 'disabled'} ${selected.has(t.id) && printable(t) ? 'checked' : ''} title="${printable(t) ? '' : _t('საზღვარი არ აქვს — ჯერ რუკაზე დახაზეთ')}"> ${esc(terrTitle(t))}${suffix(t)}</label>`
       )
       .join('');
     const ready = data.territories.filter((t) => t.hasCard && t.cardFrame).length;
     const auto = data.territories.filter((t) => printable(t) && !(t.hasCard && t.cardFrame)).length;
     const none = data.territories.length - ready - auto;
-    $('#terrInfo').textContent = `ბარათი მზადაა: ${ready} / ${data.territories.length}${auto ? ` · თავად შეიქმნება: ${auto}` : ''}${none ? ` · საზღვრის გარეშე: ${none}` : ''}`;
+    $('#terrInfo').textContent = `${_t('ბარათი მზადაა: {ready} / {total}', { ready, total: data.territories.length })}${auto ? ` · ${_t('თავად შეიქმნება: {n}', { n: auto })}` : ''}${none ? ` · ${_t('საზღვრის გარეშე: {n}', { n: none })}` : ''}`;
   }
 
   const selectedIds = () => data.territories.filter((t) => printable(t) && selected.has(t.id)).sort(numCmp).map((t) => t.id);
@@ -89,7 +89,7 @@
   /* ---------- დახატვა და ფურცლები ---------- */
   async function renderCards() {
     const ids = selectedIds();
-    if (!ids.length) return toast('აირჩიეთ მაინც ერთი უბანი', 'error');
+    if (!ids.length) return toast(_t('აირჩიეთ მაინც ერთი უბანი'), 'error');
     if (busy) return;
     busy = true;
     $('#btnRender').disabled = true;
@@ -104,7 +104,7 @@
     let failed = 0;
     for (let i = 0; i < ids.length; i++) {
       const t = data.territories.find((x) => x.id === ids[i]);
-      setState(`იხატება ${i + 1}/${ids.length}: ${terrTitle(t)}`);
+      setState(_t('იხატება {i}/{n}: {title}', { i: i + 1, n: ids.length, title: terrTitle(t) }));
       try {
         let card = null;
         if (t.hasCard) {
@@ -117,7 +117,7 @@
         // ბარათი ჯერ არ არის, ან ჩარჩო არ დაუფიქსირებიათ (მაგ. მხოლოდ რენტგენი შეცვალეს) — საზღვარზე მოვარგოთ და შევინახოთ
         if (!card || !card.frame) {
           card = await completeCard(t, card);
-          if (!card || !card.frame) throw new Error('საზღვარი არ აქვს — ჯერ რუკაზე დახაზეთ ან რედაქტორში ჩარჩო დააფიქსირეთ');
+          if (!card || !card.frame) throw new Error(_t('საზღვარი არ აქვს — ჯერ რუკაზე დახაზეთ ან რედაქტორში ჩარჩო დააფიქსირეთ'));
         }
         const canvas = await CardRender.render(card, { territory: t, settings: data.settings, scale });
         const blob = await CardRender.toBlob(canvas, 'image/jpeg', 0.92);
@@ -139,7 +139,7 @@
         toast(`${terrTitle(t)}: ${e.message}`, 'error');
       }
     }
-    setState(`დახატულია ${rendered.size} ბარათი${failed ? ` (ვერ დაიხატა ${failed})` : ''}`);
+    setState(`${_t('დახატულია {n} ბარათი', { n: rendered.size })}${failed ? ` ${_t('(ვერ დაიხატა {n})', { n: failed })}` : ''}`);
     $('#btnRender').disabled = false;
     $('#btnPrint').disabled = !rendered.size;
     busy = false;
@@ -169,13 +169,13 @@
 
   async function batchCreate() {
     const todo = data.territories.filter((t) => t.geometry && (!t.hasCard || !t.cardFrame));
-    if (!todo.length) return toast('ყველა საზღვრიან უბანს ბარათი უკვე აქვს');
-    if (!confirm(`შეიქმნას ბარათი ${todo.length} უბნისთვის? (ჩარჩო საზღვარზე მორგებით, QR შუაში)`)) return;
+    if (!todo.length) return toast(_t('ყველა საზღვრიან უბანს ბარათი უკვე აქვს'));
+    if (!confirm(_t('შეიქმნას ბარათი {n} უბნისთვის? (ჩარჩო საზღვარზე მორგებით, QR შუაში)', { n: todo.length }))) return;
     if (busy) return;
     busy = true;
     let done = 0;
     for (const t of todo) {
-      $('#batchInfo').textContent = `იქმნება ${done + 1}/${todo.length}: ${terrTitle(t)}`;
+      $('#batchInfo').textContent = _t('იქმნება {i}/{n}: {title}', { i: done + 1, n: todo.length, title: terrTitle(t) });
       try {
         let existing = null;
         if (t.hasCard) {
@@ -191,7 +191,7 @@
         toast(`${terrTitle(t)}: ${e.message}`, 'error');
       }
     }
-    $('#batchInfo').textContent = `შეიქმნა ${done} ბარათი`;
+    $('#batchInfo').textContent = _t('შეიქმნა {n} ბარათი', { n: done });
     busy = false;
     renderList();
   }
@@ -199,14 +199,14 @@
   /** დახატული ბარათები → უბნების სურათები (ძველი სკანები იცვლება). */
   async function saveAllImages() {
     const ids = selectedIds().filter((id) => rendered.has(id));
-    if (!ids.length) return toast('ჯერ დახატეთ არჩეული ბარათები („დახატვა“)', 'error');
-    if (!confirm(`${ids.length} უბნის სურათი ჩანაცვლდეს დახატული ბარათით? ძველი სურათი წაიშლება.`)) return;
+    if (!ids.length) return toast(_t('ჯერ დახატეთ არჩეული ბარათები („{btn}“)', { btn: _t('დახატვა') }), 'error');
+    if (!confirm(_t('{n} უბნის სურათი ჩანაცვლდეს დახატული ბარათით? ძველი სურათი წაიშლება.', { n: ids.length }))) return;
     if (busy) return;
     busy = true;
     let done = 0;
     for (const id of ids) {
       const t = data.territories.find((x) => x.id === id);
-      $('#batchInfo').textContent = `ინახება ${done + 1}/${ids.length}: ${terrTitle(t)}`;
+      $('#batchInfo').textContent = _t('ინახება {i}/{n}: {title}', { i: done + 1, n: ids.length, title: terrTitle(t) });
       try {
         const { canvas } = rendered.get(id);
         // უბნის სურათი — 1×; დიდი (2×) სურათი ბრაუზერულ რეჟიმში ისედაც პატარავდება
@@ -226,7 +226,7 @@
         toast(`${terrTitle(t)}: ${e.message}`, 'error');
       }
     }
-    $('#batchInfo').textContent = `შენახულია ${done} სურათი`;
+    $('#batchInfo').textContent = _t('შენახულია {n} სურათი', { n: done });
     busy = false;
   }
 
@@ -236,7 +236,7 @@
       if (!SERVER_MODE) await LocalStore.ready;
       data = await api('GET', '/api/data');
     } catch (e) {
-      return toast(`მონაცემები ვერ ჩაიტვირთა: ${e.message}`, 'error');
+      return toast(_t('მონაცემები ვერ ჩაიტვირთა: {error}', { error: e.message }), 'error');
     }
     if (!SERVER_MODE && LocalStore.meta.role === 'viewer') document.body.classList.add('viewer');
     renderList();

@@ -34,6 +34,7 @@ const COLLECTION_LABEL = {
   settings: _t('პარამეტრები'),
 };
 const FIELD_LABEL = {
+  strictRoles: _t('მკაცრი რეჟიმი'),
   name: _t('სახელი'),
   phone: _t('ტელეფონი'),
   email: _t('ელფოსტა'),
@@ -222,7 +223,7 @@ function filteredLog() {
   return (journalLog || []).filter((e) => {
     if (f.by && (e.by || '') !== f.by) return false;
     if (f.col && (e.collection || '') !== f.col) return false;
-    const day = (e.at || '').slice(0, 10);
+    const day = e.at ? Ubnebi.dates.localDate(new Date(e.at)) : ''; // ადგილობრივი თარიღი (ცხრილიც ასე აჩვენებს), არა UTC
     if (f.from && day < f.from) return false;
     if (f.to && day > f.to) return false;
     if (q && !`${e.label} ${changesText(e.changes)} ${e.by || ''} ${ACTION_LABEL[e.action] || ''}`.toLowerCase().includes(q)) return false;
@@ -305,7 +306,7 @@ function journalCsv() {
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${name}-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `${name}-${Ubnebi.dates.localDate()}.csv`;
   document.body.appendChild(a);
   a.click();
   a.remove();

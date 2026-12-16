@@ -1253,6 +1253,34 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     assert.deepEqual(errs, []);
   });
 
+  it('UC35 ფონური გამოქვეყნება ღია ფორმას არ შლის; რუკის რეჟიმი სხვა გვერდზე გადასვლისას უქმდება', async (t) => {
+    if (skip) return t.skip(skip);
+    await syncRun(owner, 'pull');
+    const remoteHas = async (name) => (await env.readJson(env.byName('db.json')[0])).members.some((m) => m.name === name);
+    // 1. პარამეტრებში აკრეფილი ტექსტი (ჯერ შეუნახავი) ავტომატური გამოქვეყნების შემდეგაც რჩება
+    await owner.eval(`(switchView('settings'), true)`);
+    await owner.waitFor(`!!document.querySelector('#settingsForm')`);
+    await owner.eval(`(() => { const i = document.querySelector('#settingsForm [name=congregationName]'); i.value = 'აკრეფილი, შეუნახავი'; i.__mark = 1; i.focus(); return true; })()`);
+    await owner.eval(`(window.__autoPushOff = false, window.__autoPushMs = 300, true)`);
+    await owner.eval(`api('POST', '/api/members', { name: 'ფორმის ტესტი' }).then(() => true)`);
+    for (let i = 0; i < 60 && !(await remoteHas('ფორმის ტესტი')); i++) await sleep(100);
+    assert.ok(await remoteHas('ფორმის ტესტი'), 'გამოქვეყნდა');
+    await owner.waitFor(`!LocalStore.meta.dirty && !Sync.state.busy`);
+    assert.deepEqual(
+      await owner.eval(`(() => { const i = document.querySelector('#settingsForm [name=congregationName]'); return [i.value, i.__mark === 1, document.activeElement === i]; })()`),
+      ['აკრეფილი, შეუნახავი', true, true]
+    );
+    await owner.eval(`(window.__autoPushOff = true, true)`);
+
+    // 2. შენიშვნის დასმის რეჟიმი სხვა გვერდზე გადასვლისას უქმდება (goto-* ქმედებითაც)
+    await owner.eval(`(switchView('map'), startPlaceNote('info'), true)`);
+    assert.equal(await owner.eval(`!!noteMode`), true);
+    await owner.eval(`(switchView('members'), true)`);
+    assert.equal(await owner.eval(`noteMode === null && !document.querySelector('#map').classList.contains('picking')`), true);
+    await owner.eval(`(switchView('map'), startPlaceNote('issue'), actions['goto-terr']('all'), true)`);
+    assert.equal(await owner.eval(`noteMode === null && view === 'territories'`), true);
+  });
+
   it('UC14 არცერთ გვერდზე JS შეცდომა არ არის', async (t) => {
     if (skip) return t.skip(skip);
     for (const p of [owner, editor, viewer]) {

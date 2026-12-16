@@ -643,7 +643,7 @@
         if (other && other.id !== a.id) fail(409, _t('ეს უბანი ამჟამად სხვაზეა გაცემული'));
       }
       const before = { ...snap(a), member: memberNameOf(data, a) };
-      if (body.memberId && body.memberId !== a.memberId) {
+      if (body.memberId && body.memberId !== 'null' && body.memberId !== a.memberId) {
         const m = members.get(data, body.memberId);
         a.memberId = m.id;
         a.memberName = m.name;
@@ -1094,7 +1094,7 @@
     base = normalize(base);
     local = normalize(local);
     remote = normalize(remote);
-    const report = { conflicts: [], autoReturned: [], dropped: [], renamed: [], fromLocal: 0, fromRemote: 0 };
+    const report = { conflicts: [], autoReturned: [], dropped: [], renamed: [], restored: [], fromLocal: 0, fromRemote: 0 };
     const out = empty();
     const tl = new Map(local.tombstones.map((t) => [tombKey(t), t]));
     const tr = new Map(remote.tombstones.map((t) => [tombKey(t), t]));
@@ -1170,6 +1170,17 @@
     out.settings = { ...DEFAULT_SETTINGS, ...s };
 
     // საფლავის ქვები: ორივე მხარის გაერთიანება; აღდგენილი ჩანაწერის ქვა იშლება; ძველი — იწმინდება
+    // ერთ მხარეს წევრი წაიშალა, მეორეზე იმავე დროს მას უბანი გაეცა — წევრი ბრუნდება (ტელეფონი შეხსენებისთვის)
+    const memberIds = new Set(out.members.map((m) => m.id));
+    for (const a of out.assignments) {
+      if (a.returnedAt || !a.memberId || memberIds.has(a.memberId)) continue;
+      const m = [local, remote, base].map((d) => d && (d.members || []).find((x) => x.id === a.memberId)).find(Boolean);
+      if (!m) continue;
+      out.members.push(JSON.parse(JSON.stringify(m)));
+      memberIds.add(m.id);
+      report.restored.push({ collection: 'members', id: m.id, label: describe('members', m) });
+    }
+
     const alive = new Set();
     for (const col of COLLECTIONS) for (const e of out[col]) alive.add(`${col}:${e.id}`);
     const stones = new Map();
@@ -1244,7 +1255,7 @@
     out.updatedAt = newerLocal ? local.updatedAt : remote.updatedAt;
     out.updatedBy = newerLocal ? local.updatedBy : remote.updatedBy;
     report.changed = report.fromLocal + report.fromRemote;
-    report.notable = report.conflicts.length + report.autoReturned.length + report.dropped.length + report.renamed.length;
+    report.notable = report.conflicts.length + report.autoReturned.length + report.dropped.length + report.renamed.length + report.restored.length;
     return { data: out, report };
   }
 

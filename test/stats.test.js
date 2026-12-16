@@ -87,3 +87,20 @@ test('ცარიელი მონაცემები — შეცდო�
   assert.equal(s.cur.avgDays, null);
   assert.equal(s.now.total, 0);
 });
+
+test('„ახლა აქვს“ და „ვადაგადაც.“ ითვლის ძველ, დაუბრუნებელ უბნებსაც; id-ის გარეშე ჩანაწერები სახელით ჯგუფდება', () => {
+  const data = {
+    territories: [T('t1', '1'), T('t2', '2'), T('t3', '3')],
+    members: [{ id: 'a', name: 'A', active: true }],
+    assignments: [
+      A('o1', 't1', 'a', '2026-01-10', null, '2026-05-10'), // 11 თვის წინ გაცემული, ჯერ არ დაბრუნებულა
+      { id: 'h1', territoryId: 't2', memberId: null, memberName: 'ძველი ერთი', assignedAt: '2026-10-01', returnedAt: '2026-11-01', dueAt: '2027-02-01' },
+      { id: 'h2', territoryId: 't3', memberId: null, memberName: 'ძველი ორი', assignedAt: '2026-10-01', returnedAt: '2026-11-02', dueAt: '2027-02-01' },
+    ],
+    notes: [],
+  };
+  const s = S.compute(data, { today: '2026-12-01', months: 3 });
+  const a = s.people.find((p) => p.memberId === 'a');
+  assert.deepEqual([a.open, a.overdue], [1, 1]);
+  assert.deepEqual(s.people.filter((p) => !p.memberId).map((p) => p.name).sort(), ['ძველი ერთი', 'ძველი ორი']);
+});

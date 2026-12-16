@@ -259,3 +259,14 @@ test('როლები: მკაცრ რეჟიმში როლის 
   // ძველი მონაცემები (strictRoles-ის გარეშე) — ჩვეულებრივი რეჟიმი
   assert.equal(domain.normalize({}).settings.strictRoles, false);
 });
+
+test('წევრის გარეშე (ძველი/იმპორტირებული) ჩანაწერის რედაქტირება წევრს არ ეძებს', () => {
+  const { data, t } = seed();
+  data.assignments.push({ id: 'old', territoryId: t.id, memberId: null, memberName: 'ძველი', assignedAt: '2025-01-01', dueAt: '2025-05-01', returnedAt: '2025-03-01', notes: '' });
+  for (const memberId of ['', 'null']) {
+    const a = domain.assignments.update(data, 'old', { memberId, assignedAt: '2025-01-02', dueAt: '2025-05-01', returnedAt: '2025-03-01' }, ctx());
+    assert.equal(a.memberId, null);
+    assert.equal(a.memberName, 'ძველი');
+    assert.equal(a.assignedAt, '2025-01-02');
+  }
+});

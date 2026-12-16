@@ -260,7 +260,8 @@ app.put(
       const before = domain.territories.get(data, req.params.id).image;
       const body = { ...(req.body || {}), image: req.file ? req.file.filename : undefined };
       const territory = domain.territories.update(data, req.params.id, body, ctx());
-      if (before && before !== territory.image) removeUpload(before);
+      // სურათი შეიძლება რამდენიმე უბანს ჰქონდეს — ვშლით მხოლოდ თუ სხვა აღარავის აქვს
+      if (before && before !== territory.image && !data.territories.some((x) => x.image === before)) removeUpload(before);
       persist();
       res.json(territory);
     } catch (err) {
@@ -283,7 +284,7 @@ app.delete(
   '/api/territories/:id',
   h((req, res) => {
     const territory = domain.territories.remove(data, req.params.id, ctx());
-    removeUpload(territory.image);
+    if (territory.image && !data.territories.some((x) => x.image === territory.image)) removeUpload(territory.image);
     persist();
     res.json({ ok: true });
   })

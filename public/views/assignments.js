@@ -63,7 +63,7 @@ Views.assignments = {
     const a = m.a;
     return `<form id="asgForm" class="form">
       <label>${_t('წევრი')}<select name="memberId">${
-        m.hasMember ? '' : `<option value="${a.memberId}" selected>${esc(a.memberName)} (${_t('წაშლილი წევრი')})</option>`
+        m.hasMember ? '' : `<option value="${esc(a.memberId || '')}" selected>${esc(a.memberName)} (${_t('წაშლილი წევრი')})</option>`
       }${m.members
         .map((mb) => `<option value="${mb.id}" ${mb.id === a.memberId ? 'selected' : ''}>${esc(mb.name)}</option>`)
         .join('')}</select></label>

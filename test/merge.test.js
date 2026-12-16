@@ -214,3 +214,19 @@ test('მკაცრ რეჟიმში წაშლილი როლი�
   assert.equal(domain.roleIdOf(data.settings, 'new@x'), 'editor');
   assert.ok(domain.capsOf(data.settings, 'new@x').length > 0);
 });
+
+test('ერთ მხარეს წაშლილ წევრს მეორეზე იმავე დროს უბანი გაეცა — წევრი აღდგება', () => {
+  const { base, t2 } = scenario();
+  const k = domain.members.create(base, { name: 'კახა', phone: '599 11 22 33' }, at(T(1)));
+  const l = clone(base);
+  const r = clone(base);
+  domain.members.remove(l, k.id, at(T(2)));
+  domain.assignments.create(r, { territoryId: t2.id, memberId: k.id, assignedAt: '2026-09-03' }, at(T(3)));
+  const { data, report } = domain.merge(base, l, r, mergeCtx);
+  const m = data.members.find((x) => x.id === k.id);
+  assert.ok(m, 'წევრი აღდგა');
+  assert.equal(m.phone, '599 11 22 33');
+  assert.ok(!data.tombstones.some((x) => x.id === k.id));
+  assert.equal(report.restored.length, 1);
+  assert.ok(report.notable > 0);
+});

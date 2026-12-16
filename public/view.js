@@ -54,8 +54,8 @@
       <header class="view-head">
         <h1>${esc(name)}</h1>
         <p class="view-meta">${_t('მხოლოდ სანახავად · ასლი {date} · ბმული მოქმედებს {until}-მდე', {
-          date: esc(fmtDate(String(payload.createdAt).slice(0, 10))),
-          until: esc(fmtDate(String(payload.expiresAt).slice(0, 10))),
+          date: esc(fmtDate(Ubnebi.dates.localDate(new Date(payload.createdAt)))),
+          until: esc(fmtDate(Ubnebi.dates.localDate(new Date(payload.expiresAt)))),
         })}</p>
       </header>
       <div class="view-counts">

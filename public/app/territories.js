@@ -98,9 +98,12 @@ function territoryForm(t) {
     body: Views.territories.form(t || null),
     onMount(el) {
       const form = $('#terrForm', el);
+      let previewUrl = null; // წინა გადახედვა თავისუფლდება (blob URL მეხსიერებაში რჩებოდა)
       form.image.addEventListener('change', () => {
         const f = form.image.files[0];
-        if (f) $('#imgPreview', el).innerHTML = Views.territories.imgPreview(URL.createObjectURL(f));
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        previewUrl = f ? URL.createObjectURL(f) : null;
+        if (previewUrl) $('#imgPreview', el).innerHTML = Views.territories.imgPreview(previewUrl);
       });
       form.addEventListener('submit', async (e) => {
         e.preventDefault();

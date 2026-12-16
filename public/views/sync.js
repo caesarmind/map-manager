@@ -87,6 +87,7 @@ Views.syncReport = (report) => {
       : _t('ორივემ შეცვალა (თქვენ: {local}, სხვამ: {remote}); დარჩა სხვისი, უფრო ახალი ვერსია', vars);
     rows.push(`<li>${ico('bolt')} <b>${esc(c.label)}</b> — ${what}</li>`);
   }
+  for (const a of report.restored || []) rows.push(`<li>${ico('undo')} <b>${esc(a.label)}</b> — ${_t('წევრი წაშლილი იყო, მაგრამ პარალელურად უბანი გაეცა — წევრი აღდგენილია')}</li>`);
   for (const a of report.autoReturned) rows.push(`<li>${ico('return')} <b>${esc(a.label)}</b> — ${_t('უბანი პარალელურად სხვაზეც გაიცა; ეს გაცემა ავტომატურად დაბრუნებულია')}</li>`);
   for (const d of report.dropped) rows.push(`<li>${ico('trash')} <b>${esc(d.label)}</b> — ${esc(d.reason)}</li>`);
   for (const r of report.renamed) rows.push(`<li>${ico('hash')} <b>${esc(r.label)}</b> — ${_t('ეს ნომერი სხვამაც დაამატა')}</li>`);
