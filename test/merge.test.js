@@ -250,3 +250,54 @@ test('წაშლილი წევრი არ აღდგება, თუ
   const out = domain.merge(base, l2, r, mergeCtx).data;
   assert.equal(out.members.find((x) => x.id === k.id).updatedAt, T(20));
 });
+
+test('ორივემ ერთი ჩანაწერის სხვადასხვა ველი შეცვალა — ორივე ცვლილება რჩება, კონფლიქტის გარეშე', () => {
+  const { base, m, t2 } = scenario();
+  const a = domain.assignments.create(base, { territoryId: t2.id, memberId: m.id, assignedAt: '2026-08-20' }, at(T(1)));
+  const l = clone(base);
+  const r = clone(base);
+  // გაცემა: ერთმა დააბრუნა, მეორემ (უფრო გვიან) შეხსენება მონიშნა
+  domain.assignments.returnTerritory(l, a.id, { returnedAt: '2026-09-02' }, at(T(2)));
+  domain.assignments.markReminded(r, a.id, at(T(3)));
+  // უბანი: ერთმა საზღვარი დახაზა, მეორემ სახელი შეცვალა
+  const geometry = { type: 'Polygon', coordinates: [[[44, 41], [44.1, 41], [44.1, 41.1], [44, 41]]] };
+  domain.territories.setGeometry(l, t2.id, geometry, at(T(4)));
+  domain.territories.update(r, t2.id, { number: '2', name: 'ახალი სახელი' }, at(T(3)));
+  // წევრი: ტელეფონი და შენიშვნა
+  domain.members.update(l, m.id, { name: 'ნინო', phone: '555 00 00 00' }, at(T(2)));
+  domain.members.update(r, m.id, { name: 'ნინო', notes: 'შენიშვნა' }, at(T(3)));
+
+  const { data, report } = domain.merge(base, l, r, mergeCtx);
+  const ma = data.assignments.find((x) => x.id === a.id);
+  assert.equal(ma.returnedAt, '2026-09-02');
+  assert.ok(ma.lastRemindedAt || ma.remindedAt, 'შეხსენებაც დარჩა');
+  const mt = byNumber(data, '2');
+  assert.deepEqual(mt.geometry, geometry);
+  assert.equal(mt.name, 'ახალი სახელი');
+  assert.equal(mt.updatedAt, T(4)); // უფრო ახალი მხარის დრო
+  const mm = data.members.find((x) => x.id === m.id);
+  assert.deepEqual([mm.phone, mm.notes], ['555 00 00 00', 'შენიშვნა']);
+  assert.equal(report.conflicts.length, 0);
+});
+
+test('ორივემ ერთი და იგივე ველი შეცვალა — უფრო ახალი იგებს და ანგარიშში ველი ჩანს; სხვა ველი მაინც რჩება', () => {
+  const { base, m } = scenario();
+  const l = clone(base);
+  const r = clone(base);
+  domain.members.update(l, m.id, { name: 'ნინო ა.', phone: '111' }, at(T(2)));
+  domain.members.update(r, m.id, { name: 'ნინო ბ.' }, at(T(3)));
+  const { data, report } = domain.merge(base, l, r, mergeCtx);
+  const mm = data.members.find((x) => x.id === m.id);
+  assert.deepEqual([mm.name, mm.phone], ['ნინო ბ.', '111']);
+  assert.equal(report.conflicts.length, 1);
+  assert.deepEqual(report.conflicts[0].fields, ['name']);
+  assert.equal(report.conflicts[0].resolution, 'remote');
+});
+
+test('იდენტური ცვლილება ორივე მხარეს (ან საერთო ასლის გარეშე) კონფლიქტად არ ითვლება', () => {
+  const { base } = scenario();
+  const { data, report } = domain.merge(null, clone(base), clone(base), mergeCtx);
+  assert.equal(report.conflicts.length, 0);
+  assert.equal(report.notable, 0);
+  assert.equal(data.territories.length, base.territories.length);
+});

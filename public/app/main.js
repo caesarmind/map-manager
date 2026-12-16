@@ -29,15 +29,17 @@ function checkNotifications(force = false) {
 /* ---------- actions ---------- */
 const actions = {
   'goto-terr': (tab) => {
-    terrTab = tab || 'all';
-    if (view === 'map') leaveMapModes();
-    view = 'territories';
-    render();
+    leaveMapThen(() => {
+      terrTab = tab || 'all';
+      view = 'territories';
+      render();
+    });
   },
   'goto-members': () => {
-    if (view === 'map') leaveMapModes();
-    view = 'members';
-    render();
+    leaveMapThen(() => {
+      view = 'members';
+      render();
+    });
   },
   'goto-view': (v) => switchView(v),
   'a2hs-dismiss': () => {
@@ -122,7 +124,7 @@ document.addEventListener('keydown', (e) => {
     else if (e.key === '0') lightbox.reset();
     return;
   }
-  if (e.key === 'Escape' && $('#modal-root').firstChild) return closeModal(true);
+  if (e.key === 'Escape' && $('#modal-root').firstChild) return softCloseModal();
   if (e.key === 'Escape' && noteMode) return cancelNoteMode();
   if (!editing) {
     if (e.key === 'Escape' && highlightId) setHighlight(null);

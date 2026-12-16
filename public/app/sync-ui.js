@@ -101,6 +101,37 @@ function flushAutoPush() {
   autoTimer = null;
   runAutoPush();
 }
+/* ---------------- ავტომატური განახლება ----------------
+   სხვების ცვლილებები მხოლოდ გახსნისას რომ არ ჩამოვიდეს: პროგრამაზე დაბრუნებისას და რამდენიმე წუთში
+   ერთხელ (სანამ გვერდი ჩანს) Drive-ის ვერსია მოწმდება — ორი პატარა მოთხოვნა, თუ არაფერი შეცვლილა.
+   არ ეშვება, როცა მომხმარებელი რამეს ავსებს ან ხაზავს (გვერდის გადახატვა ხელს შეუშლიდა), და popup-ს
+   არასოდეს ხსნის (ვადაგასული სესიისას — ბანერი). */
+const AUTO_PULL_EVERY = 5 * 60 * 1000;
+const AUTO_PULL_MIN_GAP = 60 * 1000;
+function userIsBusy() {
+  if (document.querySelector('#modal-root .overlay')) return true;
+  if ((typeof editing !== 'undefined' && editing) || (typeof noteMode !== 'undefined' && noteMode)) return true;
+  const a = document.activeElement;
+  return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+}
+function canAutoPull() {
+  if (SERVER_MODE || !window.Sync || !window.Drive || window.__autoPullOff) return false;
+  if (!hasSync() || !Drive.signedIn() || navigator.onLine === false) return false;
+  if ((document.visibilityState !== 'visible' && !window.__autoPullHidden) || Sync.state.busy || autoTimer || userIsBusy()) return false;
+  const last = Sync.state.lastPullAt ? Date.parse(Sync.state.lastPullAt) : 0;
+  return Date.now() - last >= (window.__autoPullGap != null ? window.__autoPullGap : AUTO_PULL_MIN_GAP);
+}
+function autoPull() {
+  if (canAutoPull()) runSync('pull', { auto: true });
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') autoPull();
+  });
+  window.addEventListener('focus', autoPull);
+  setInterval(autoPull, AUTO_PULL_EVERY);
+}
+
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden' && autoDelay()) flushAutoPush();
@@ -238,7 +269,7 @@ async function runSync(kind, opts) {
     toast(_t('თქვენ მხოლოდ ნახვის უფლება გაქვთ — ამ მოწყობილობის გამოუქვეყნებელი ცვლილებები გაუქმდა და ჩანს კრების მონაცემები'), 'info');
   } else if (r.status === 'empty' && hasDrive() && Drive.state.folder && Drive.state.folder.role !== 'owner') {
     toast(_t('კრების ფაილები ჯერ არ არის არჩეული — პარამეტრებში დააჭირეთ „ფაილების არჩევა“'), 'error');
-  } else if (messages[r.status] && !(auto && (r.status === 'pushed' || r.status === 'nothing'))) toast(messages[r.status]);
+  } else if (messages[r.status] && !(auto && ['pushed', 'nothing', 'current', 'empty'].includes(r.status))) toast(messages[r.status]);
   if (r.report && r.report.notable) {
     // ფონურ სინქრონიზაციაზე ღია ფანჯარას (მაგ. შევსებულ ფორმას) არ ვხურავთ — ანგარიში მოგვიანებით, ჟურნალშიც ჩანს
     if (auto && document.querySelector('#modal-root .overlay')) toast(_t('სხვების ცვლილებები შეერწყა თქვენსას — დეტალები ჟურნალშია'), 'info');

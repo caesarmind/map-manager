@@ -1299,6 +1299,47 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     assert.equal(await owner.eval(`pendingCount`), null);
   });
 
+  it('UC37 ავტომატური განახლება; შევსებული ფორმა და დაუსრულებელი ხატვა ჩუმად არ იკარგება', async (t) => {
+    if (skip) return t.skip(skip);
+    // 1. სხვამ გამოაქვეყნა — ამ მოწყობილობაზე თავისით ჩამოდის (პროგრამაზე დაბრუნებისას / პერიოდულად)
+    await syncRun(owner, 'pull');
+    await syncRun(viewer, 'pull');
+    await viewer.eval(`api('POST', '/api/members', { name: 'თავისით ჩამოსული' }).then(() => true)`);
+    assert.equal((await syncRun(viewer, 'push')).status, 'pushed');
+    await owner.eval(`(switchView('members'), true)`);
+    await owner.eval(`(window.__autoPullOff = false, window.__autoPullGap = 0, window.__autoPullHidden = true, true)`);
+    // ძებნის ველში კურსორია → არ ეშვება (გვერდის გადახატვა ხელს შეუშლიდა)
+    await owner.eval(`(document.querySelector('#memberSearch').focus(), true)`);
+    assert.equal(await owner.eval(`canAutoPull()`), false);
+    await owner.eval(`(document.activeElement.blur(), autoPull(), true)`);
+    await owner.waitFor(`state.members.some((m) => m.name === 'თავისით ჩამოსული')`);
+    await owner.eval(`(window.__autoPullOff = true, true)`);
+
+    // 2. შევსებული ფორმა: ფანჯრის გარეთ დაწკაპუნება / Esc პირველ ცდაზე არ ხურავს
+    await owner.waitFor(`!Sync.state.busy`);
+    await owner.eval(`(memberForm(null), true)`);
+    await owner.eval(`(() => { const i = document.querySelector('#modal-root form input[name=name]'); i.value = 'აკრეფილი'; i.dispatchEvent(new Event('input', { bubbles: true })); softCloseModal(); return true; })()`);
+    assert.equal(await owner.eval(`document.querySelector('#modal-root form input[name=name]').value`), 'აკრეფილი');
+    await owner.eval(`(softCloseModal(), true)`);
+    assert.equal(await owner.eval(`!document.querySelector('#modal-root').firstChild`), true);
+    // ცარიელი ფორმა ერთ ცდაზე იხურება
+    await owner.eval(`(memberForm(null), softCloseModal(), true)`);
+    assert.equal(await owner.eval(`!document.querySelector('#modal-root').firstChild`), true);
+
+    // 3. დაუსრულებელი საზღვრის ხატვა: სხვა გვერდზე გადასვლა ჯერ ეკითხება
+    const tid = await owner.eval(`state.territories[0].id`);
+    await owner.eval(`(editTerritoryGeometry(${JSON.stringify(tid)}), true)`);
+    assert.equal(await owner.eval(`!!editing && view === 'map'`), true);
+    await owner.eval(`(switchView('members'), true)`);
+    await owner.waitFor(`!!document.querySelector('#cfNo')`);
+    await owner.eval(`(document.querySelector('#cfNo').click(), true)`);
+    assert.equal(await owner.eval(`!!editing && view === 'map'`), true, 'უარზე ხატვა გრძელდება');
+    await owner.eval(`(actions['goto-members'](), true)`);
+    await owner.waitFor(`!!document.querySelector('#cfYes')`);
+    await owner.eval(`(document.querySelector('#cfYes').click(), true)`);
+    await owner.waitFor(`view === 'members' && !editing`);
+  });
+
   it('UC14 არცერთ გვერდზე JS შეცდომა არ არის', async (t) => {
     if (skip) return t.skip(skip);
     for (const p of [owner, editor, viewer]) {

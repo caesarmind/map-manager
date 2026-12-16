@@ -960,10 +960,10 @@
   }
 
   /* ---------------- შერწყმა (სინქრონიზაცია) ----------------
-     სამმხრივი შერწყმა ჩანაწერის დონეზე: base — ბოლოს სინქრონიზებული ასლი, local — ჩემი
-     ცვლილებებით, remote — რაც ახლა Drive-ზეა. ერთ მხარეს შეცვლილი ჩანაწერი უბრალოდ აიღება;
-     ორივე მხარეს შეცვლილი — უფრო ახალი `updatedAt` იგებს (თანაბრობისას remote), და ეს
-     ანგარიშში ჩაიწერება. წაშლა `tombstones`-ით ვლინდება. */
+     სამმხრივი შერწყმა: base — ბოლოს სინქრონიზებული ასლი, local — ჩემი ცვლილებებით, remote — რაც
+     ახლა Drive-ზეა. ერთ მხარეს შეცვლილი ჩანაწერი უბრალოდ აიღება; ორივე მხარეს შეცვლილი ველებით
+     ერწყმის (mergeFields): სხვადასხვა ველის ცვლილება ორივე რჩება, ერთსა და იმავე ველში უფრო ახალი
+     `updatedAt` იგებს (თანაბრობისას remote) და ეს ანგარიშში ჩაიწერება. წაშლა `tombstones`-ით ვლინდება. */
 
   const TOMBSTONE_TTL_MS = 400 * 86400000;
 
@@ -1089,6 +1089,31 @@
     return out;
   }
 
+  const META_FIELDS = new Set(['id', 'updatedAt', 'updatedBy']);
+
+  /**
+   * ერთი ჩანაწერის ორი ვერსიის შერწყმა ველებით. winner (უფრო ახალი) საფუძველია; მეორე მხარის ის ველები,
+   * რომლებიც მხოლოდ მან შეცვალა base-თან შედარებით, ზედ ედება. fields — ველები, რომლებიც ორივემ
+   * სხვადასხვანაირად შეცვალა (იქ უფრო ახალი იგებს) — ანგარიშისთვის.
+   */
+  function mergeFields(b, l, r, useLocal) {
+    const winner = useLocal ? l : r;
+    const loser = useLocal ? r : l;
+    const entity = { ...winner };
+    const fields = [];
+    const base = b || {};
+    for (const k of new Set([...Object.keys(base), ...Object.keys(l), ...Object.keys(r)])) {
+      if (META_FIELDS.has(k)) continue;
+      const cw = !same(base[k], winner[k]);
+      const cl = !same(base[k], loser[k]);
+      if (cl && !cw) {
+        if (loser[k] === undefined) delete entity[k];
+        else entity[k] = loser[k];
+      } else if (cl && cw && !same(winner[k], loser[k])) fields.push(k);
+    }
+    return { entity, fields };
+  }
+
   function merge(base, local, remote, ctx) {
     ctx = makeCtx(ctx);
     base = normalize(base);
@@ -1119,7 +1144,31 @@
           pick = r;
           report.fromRemote++;
         } else if (!l && !r) pick = null; // ორივემ წაშალა
-        else {
+        else if (same(l, r)) pick = r; // ორივემ ერთი და იგივე შეცვალა (ან საერთო ასლი არ გვაქვს) — კონფლიქტი არ არის
+        else if (l && r) {
+          // ორივემ შეცვალა ერთი ჩანაწერი — ველების დონეზე: სხვადასხვა ველის ცვლილება ორივე რჩება
+          // (მაგ. ერთმა უბანი დააბრუნა, მეორემ შეხსენება მონიშნა); ერთი და იგივე ველი — უფრო ახალი იგებს
+          const lAt = stampOf(l);
+          const rAt = stampOf(r);
+          const useLocal = lAt > rAt;
+          const { entity, fields } = mergeFields(b, l, r, useLocal);
+          pick = entity;
+          report.fromLocal++;
+          report.fromRemote++;
+          if (fields.length) {
+            report.conflicts.push({
+              collection: col,
+              id,
+              label: describe(col, pick),
+              resolution: useLocal ? 'local' : 'remote',
+              local: _t('შეცვლილი'),
+              remote: _t('შეცვლილი'),
+              localAt: lAt,
+              remoteAt: rAt,
+              fields,
+            });
+          }
+        } else {
           const key = `${col}:${id}`;
           const lAt = l ? stampOf(l) : (tl.get(key) || {}).deletedAt || '';
           const rAt = r ? stampOf(r) : (tr.get(key) || {}).deletedAt || '';

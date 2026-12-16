@@ -41,10 +41,24 @@ function leaveMapModes() {
 function switchView(v) {
   document.body.classList.remove('nav-open'); // მობილურზე უჯრა იხურება
   if (v === view) return;
-  if (view === 'map') leaveMapModes();
-  view = v;
-  render();
-  if (!SERVER_MODE) renderSync();
-  window.scrollTo(0, 0);
+  leaveMapThen(() => {
+    view = v;
+    render();
+    if (!SERVER_MODE) renderSync();
+    window.scrollTo(0, 0);
+  });
+}
+
+/** რუკიდან სხვა გვერდზე გადასვლა: დაუსრულებელ საზღვარზე ჯერ ვეკითხებით, რომ დახაზული ჩუმად არ დაიკარგოს. */
+function leaveMapThen(go) {
+  if (view !== 'map' || typeof editing === 'undefined' || !editing) {
+    if (view === 'map') leaveMapModes();
+    return go();
+  }
+  confirmDialog(_t('საზღვრის ხატვა დაუსრულებელია და შენახული არ არის. გავაუქმოთ?'), { okLabel: _t('ხატვის გაუქმება'), danger: true }).then((ok) => {
+    if (!ok) return;
+    leaveMapModes();
+    go();
+  });
 }
 

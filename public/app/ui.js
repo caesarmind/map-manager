@@ -35,7 +35,13 @@ function openModal({ title, body, wide = false, onMount, onClose }) {
   modalOnClose = onClose || null;
   const overlay = $('.overlay', root);
   overlay.addEventListener('mousedown', (e) => {
-    if (e.target === overlay) closeModal(true);
+    if (e.target === overlay) softCloseModal();
+  });
+  modalTyped = false;
+  modalWarnedAt = 0;
+  // ფორმაში რამე აკრიფეს ან აირჩიეს — შემთხვევითი დაწკაპუნება ფანჯრის გარეთ (ან Esc) აღარ ხურავს
+  root.addEventListener('input', (e) => {
+    if (e.target.closest && e.target.closest('form')) modalTyped = true;
   });
   $$('[data-close]', root).forEach((b) => b.addEventListener('click', () => closeModal(true)));
   const modal = $('.modal', root);
@@ -45,7 +51,19 @@ function openModal({ title, body, wide = false, onMount, onClose }) {
   return modal;
 }
 
+let modalTyped = false;
+let modalWarnedAt = 0;
+/** დახურვა ფანჯრის გარეთ დაწკაპუნებით ან Esc-ით: შევსებულ ფორმაზე ჯერ ვაფრთხილებთ, მეორე ცდაზე იხურება. */
+function softCloseModal() {
+  if (modalTyped && Date.now() - modalWarnedAt > 4000) {
+    modalWarnedAt = Date.now();
+    return toast(_t('ფორმაში შეუნახავი ტექსტია. დასახურად კიდევ ერთხელ დააჭირეთ.'), 'info');
+  }
+  closeModal(true);
+}
+
 function closeModal(byUser = true) {
+  modalTyped = false;
   if (byUser) detailCtx = null;
   const cb = modalOnClose;
   modalOnClose = null;
