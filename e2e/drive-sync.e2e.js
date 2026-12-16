@@ -1217,6 +1217,23 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     assert.equal(await open(siteUrl.replace(/&k=[\w-]+/, '')), 'ბმული არასრულია');
     const url4 = await create('w', 1);
     assert.equal(await open(url4.replace(/&k=[\w-]+/, '&k=' + 'A'.repeat(43))), 'ბმული დაზიანებულია');
+    // 8. ბმულს მხოლოდ მფლობელი ქმნის: კრებასთან დაკავშირებულ არამფლობელს (მნახველს) განყოფილება არ უჩანს, shareCreate უარს ამბობს
+    // (Drive-თან კავშირის გარეშე მოწყობილობა თავის ლოკალურ ასლს ფლობს და შეუძლია — ისევე, როგორც JSON-ის ექსპორტი)
+    assert.ok(await viewer.eval(`!!(LocalStore.meta.drive || LocalStore.meta.dataOf)`), 'მნახველი კრებასთანაა დაკავშირებული');
+    await viewer.eval(`(switchView('settings'), true)`);
+    await viewer.waitFor(`!!document.querySelector('#sharePanel')`);
+    assert.equal(await viewer.eval(`document.querySelector('#sharePanel').hidden`), true);
+    assert.match(await viewer.eval(`shareCreate(7, 'w').then(() => 'ok', (e) => e.message)`), /მფლობელი/);
+    // 9. მკაცრი რეჟიმის გამორთვა მხოლოდ მფლობელს შეუძლია (პირდაპირი მოთხოვნითაც)
+    assert.equal(await owner.eval(`LocalStore.capFor('PUT', '/api/settings', { strictRoles: false })`), 'owner');
+    assert.equal(await owner.eval(`LocalStore.capFor('PUT', '/api/settings', { warnDays: 10 })`), 'settings');
+    // 10. ხელით სინქრონიზაცია მიმდინარეს ელოდება და არ ვარდება
+    assert.equal(await owner.eval(`(() => { Sync.state.busy = true; setTimeout(() => (Sync.state.busy = false), 700); return runSync('push').then((r) => !!r); })()`), true);
+    // 11. „ამ მოწყობილობიდან წაშლისას“ ბმულები უქმდება და სია გასაღებებით იშლება
+    const url5 = await create('w', 1);
+    await owner.eval(`shareForgetAll().then(() => true)`);
+    assert.equal(await owner.eval(`localStorage.getItem('ubnebi.shares')`), null);
+    assert.equal(await open(url5), 'ბმული აღარ მოქმედებს');
     const errs = anon.consoleErrors.filter((e) => !/Failed to load resource|ERR_|net::|status of (4|5)\d\d/.test(e));
     assert.deepEqual(errs, []);
   });

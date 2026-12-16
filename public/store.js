@@ -657,7 +657,7 @@
     if (/^\/api\/(notes|congregation)/.test(path)) return 'map';
     if (/^\/api\/settings$/.test(path)) {
       const keys = Object.keys(body || {});
-      if (keys.some((k) => k === 'roles' || k === 'roleOf')) return 'owner';
+      if (keys.some((k) => k === 'roles' || k === 'roleOf' || k === 'strictRoles')) return 'owner';
       if (keys.length && keys.every((k) => k === 'paperMarkAt')) return 'assign';
       return 'settings';
     }
@@ -748,6 +748,7 @@
     wipe,
     capabilities,
     can,
+    capFor, // რომელი უფლება სჭირდება მოთხოვნას (ტესტებისთვისაც)
     downloadKml,
     sync,
     demo: DEMO,

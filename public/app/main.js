@@ -97,6 +97,15 @@ document.addEventListener('click', (e) => {
   for (const d of document.querySelectorAll('details.send-menu[open]')) {
     if (!d.contains(e.target) || e.target.closest('.send-menu__list a')) d.open = false;
   }
+  // ბარათის რედაქტორი/ბეჭდვა Drive-თან დაკავშირებისას ახალ ჩანართში იხსნება: მთავარი გვერდი ღია რჩება და
+  // იქ შენახულ ცვლილებას თვითონ აქვეყნებს (ბარათის გვერდებს Drive-თან კავშირი არ აქვთ). მთავარ ეკრანზე
+  // დამატებულ აპში (standalone) ჩანართები არ არის — იქ იმავე ფანჯარაში, დაბრუნებისას ქვეყნდება.
+  const cardLink = e.target.closest('a[href^="card.html"], a[href^="print.html"]');
+  if (cardLink && hasSync() && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0 && !matchMedia('(display-mode: standalone)').matches && !navigator.standalone) {
+    e.preventDefault();
+    window.open(cardLink.href, '_blank');
+    return;
+  }
   const el = e.target.closest('[data-action]');
   if (!el || el.closest('.leaflet-popup')) return;
   e.preventDefault();

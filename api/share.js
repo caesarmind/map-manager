@@ -109,7 +109,7 @@ function createHandler(getKv, opts) {
         return send(res, 200, { data: rec.data, expiresAt: rec.expiresAt });
       }
       if (req.method === 'POST') {
-        const ip = String(req.headers['x-forwarded-for'] || (req.socket && req.socket.remoteAddress) || '').split(',')[0].trim();
+        const ip = String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || (req.socket && req.socket.remoteAddress) || '').split(',')[0].trim();
         if ((await kv.incr(`rl:${sha(ip)}`, 3600)) > RATE_PER_HOUR) return send(res, 429, { error: 'ძალიან ბევრი მოთხოვნა — სცადეთ მოგვიანებით' });
         const b = await readBody(req);
         const data = typeof b.data === 'string' ? b.data : '';

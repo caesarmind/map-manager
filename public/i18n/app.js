@@ -980,4 +980,5 @@ I18N.add({
   'შეამოწმეთ ინტერნეტი და სცადეთ თავიდან.': { ru: 'Проверьте интернет и попробуйте снова.', en: 'Check your internet connection and try again.' },
   'ჩემს Google Drive-ზე': { ru: 'На моём Google Диске', en: 'On my Google Drive' },
   'ჯერ არ დაბრუნებულა': { ru: 'ещё не возвращён', en: 'not returned yet' },
+  'დროებით ბმულს კრების მფლობელი ქმნის': { ru: 'Временную ссылку создаёт владелец собрания', en: 'Only the congregation owner can create temporary links' },
 });

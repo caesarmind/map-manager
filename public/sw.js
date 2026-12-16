@@ -44,6 +44,8 @@ const SHELL = [
   'app/assignments.js',
   'app/members.js',
   'app/settings.js',
+  'app/share.js',
+  'share-core.js',
   'app/map.js',
   'app/congregation.js',
   'app/notes.js',

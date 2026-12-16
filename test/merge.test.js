@@ -200,3 +200,17 @@ test('ძველი ჩანაწერები updatedAt-ის გარ�
   const { data } = domain.merge(base, local, remote, mergeCtx);
   assert.equal(data.territories.length, 1);
 });
+
+test('მკაცრ რეჟიმში წაშლილი როლის მქონე შერწყმის შემდეგ „რედაქტორი“ რჩება, უფლებებს არ კარგავს', () => {
+  const { base } = scenario();
+  domain.settings.update(base, { roles: [{ id: 'r1', name: 'რუკა', caps: ['map'] }], strictRoles: true }, at(T(1)));
+  const l = clone(base);
+  const r = clone(base);
+  // ერთ მოწყობილობაზე როლი იშლება, მეორეზე იმავე დროს ვიღაცას სწორედ ეს როლი ენიჭება
+  domain.settings.update(l, { roles: [] }, at(T(2)));
+  domain.settings.update(r, { roleOf: { 'new@x': 'r1' } }, at(T(3)));
+  const { data } = domain.merge(base, l, r, mergeCtx);
+  assert.equal(data.settings.roles.length, 0);
+  assert.equal(domain.roleIdOf(data.settings, 'new@x'), 'editor');
+  assert.ok(domain.capsOf(data.settings, 'new@x').length > 0);
+});

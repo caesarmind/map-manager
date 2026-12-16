@@ -179,11 +179,19 @@ function askReplaceLocal(counts, name) {
 }
 
 /** pull/push + შედეგის ჩვენება. opts.replace — სხვა კრების მონაცემების ჩანაცვლება (თანხმობის შემდეგ). */
+/** მიმდინარე სინქრონიზაციის (მაგ. ავტომატური გამოქვეყნების) დასრულებამდე ლოდინი — რომ ხელით დაწყებული არ ჩავარდეს. */
+async function waitSyncIdle(ms = 60000) {
+  const until = Date.now() + ms;
+  while (window.Sync && Sync.state.busy && Date.now() < until) await new Promise((r) => setTimeout(r, 150));
+}
+
 async function runSync(kind, opts) {
   const auto = !!(opts && opts.auto);
   let r;
   try {
+    // ტოკენის მოთხოვნა იმავე დაწკაპუნებაში (სინქრონულად) უნდა დაიწყოს — popup-ის ბლოკირების გამო; ლოდინი — მის შემდეგ
     if (hasDrive() && Drive.state.folder && !Drive.signedIn()) await Drive.ensureToken();
+    if (window.Sync && Sync.state.busy) await waitSyncIdle();
     r = await (kind === 'pull' ? Sync.pull(opts) : Sync.push());
   } catch (e) {
     // ავტომატურ გამოქვეყნებაზე ხმაურს არ ვქმნით: შეცდომა ზოლში ჩანს და თავიდან ვცდით

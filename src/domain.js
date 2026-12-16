@@ -1034,7 +1034,7 @@
   }
 
   /** roleOf-ის შერწყმა თითოეული ელფოსტის (canonEmail) დონეზე, რომ შეზღუდული როლი არ დაიკარგოს. */
-  function mergeRoleOf(baseMap, localMap, remoteMap, validRoleIds, report) {
+  function mergeRoleOf(baseMap, localMap, remoteMap, validRoleIds, report, strict) {
     const byCanon = (obj) => {
       const m = new Map();
       for (const [email, roleId] of Object.entries(obj || {})) {
@@ -1080,7 +1080,11 @@
           remote: r ? _t('შეცვლილი') : _t('წაშლილი'),
         });
       }
-      if (pick && pick.roleId && validRoleIds.has(pick.roleId)) out[pick.email] = pick.roleId;
+      // წაშლილი როლი: მკაცრ რეჟიმში „რედაქტორი“ რჩება (როგორც settings.update-ში), თორემ ადამიანი უფლებებს დაკარგავდა
+      if (pick && pick.roleId) {
+        if (validRoleIds.has(pick.roleId)) out[pick.email] = pick.roleId;
+        else if (strict) out[pick.email] = 'editor';
+      }
     }
     return out;
   }
@@ -1162,7 +1166,7 @@
     }
     s.roles = mergeRoles(base.settings.roles, local.settings.roles, remote.settings.roles, report);
     const validRoleIds = new Set(allRoles(s).map((r) => r.id));
-    s.roleOf = mergeRoleOf(base.settings.roleOf, local.settings.roleOf, remote.settings.roleOf, validRoleIds, report);
+    s.roleOf = mergeRoleOf(base.settings.roleOf, local.settings.roleOf, remote.settings.roleOf, validRoleIds, report, !!s.strictRoles);
     out.settings = { ...DEFAULT_SETTINGS, ...s };
 
     // საფლავის ქვები: ორივე მხარის გაერთიანება; აღდგენილი ჩანაწერის ქვა იშლება; ძველი — იწმინდება

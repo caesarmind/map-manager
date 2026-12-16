@@ -47,8 +47,10 @@
           dueAt: a.dueAt,
           returnedAt: a.returnedAt,
         })),
-        notes: (data.notes || []).filter((n) => !n.resolvedAt),
-        congregation: data.congregation || null,
+        notes: (data.notes || [])
+          .filter((n) => !n.resolvedAt)
+          .map((n) => ({ id: n.id, type: n.type, text: n.text, lat: n.lat, lng: n.lng, territoryId: n.territoryId, createdAt: n.createdAt })),
+        congregation: (Array.isArray(data.congregation) ? data.congregation : []).map((c) => ({ id: c.id, name: c.name, geometry: c.geometry })),
         cards: [],
         images: [],
       },

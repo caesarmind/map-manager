@@ -18,6 +18,8 @@ function sharesLoad() {
 }
 const sharesSave = (list) => localStorage.setItem(SHARES_KEY, JSON.stringify(list));
 const shareUrl = (l) => new URL(`view.html#${UbnebiShare.makeHash(l)}`, location.href).href;
+/** ბმულის შექმნა: კრებასთან დაკავშირებულ მოწყობილობაზე — მხოლოდ მფლობელს (მისი ბმულები მას უჩანს და შეუძლია გააუქმოს). */
+const shareAllowed = () => !!(window.LocalStore && LocalStore.can('owner'));
 const shareDriveOk = () => !isDemo() && !!(window.Drive && Drive.available() && Drive.signedIn());
 
 /** ვადაგასული ფაილები მფლობელის Drive-იდან — ერთხელ სესიაში (Drive „ყველას“ წვდომაზე ვადას თვითონ არ უშვებს). */
@@ -30,6 +32,7 @@ function shareCleanupOnce() {
 }
 
 async function shareCreate(days, store) {
+  if (!shareAllowed()) throw new Error(_t('დროებით ბმულს კრების მფლობელი ქმნის'));
   const expiresAt = UbnebiShare.expiryFor(days);
   const payload = UbnebiShare.buildPayload(await LocalStore.copyData(), { expiresAt });
   const { bytes, key } = await UbnebiShare.encrypt(payload);
@@ -63,6 +66,8 @@ async function shareRevoke(link) {
 function renderSharePanel() {
   const box = $('#sharePanel');
   if (!box) return;
+  box.hidden = !shareAllowed();
+  if (box.hidden) return;
   const list = sharesLoad().filter((l) => !UbnebiShare.expired(l.expiresAt));
   sharesSave(list);
   const driveOk = shareDriveOk();
@@ -120,6 +125,16 @@ function renderSharePanel() {
     }
   });
   shareCleanupOnce();
+}
+
+/** „ამ მოწყობილობიდან წაშლა“: მოქმედი ბმულები უქმდება (რამდენიც მოესწრება) და სია გასაღებებით იშლება. */
+async function shareForgetAll() {
+  const list = sharesLoad().filter((l) => !UbnebiShare.expired(l.expiresAt));
+  const all = Promise.all(list.map((l) => shareRevoke(l).catch(() => {})));
+  await Promise.race([all, new Promise((r) => setTimeout(r, 5000))]);
+  localStorage.removeItem(SHARES_KEY);
+  localStorage.removeItem(SHARE_STORE_KEY);
+  shareCreated = '';
 }
 
 if (window.Drive) Drive.onChange(() => shareCleanupOnce());

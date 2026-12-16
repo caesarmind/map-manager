@@ -419,7 +419,7 @@ function renderSettings() {
     });
   }
   if (!SERVER_MODE) renderDrivePanel();
-  if (!SERVER_MODE) renderSharePanel();
+  if (!SERVER_MODE && typeof renderSharePanel === 'function') renderSharePanel();
 
   $('#settingsForm').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -485,6 +485,7 @@ async function wipeFromDevice() {
     { okLabel: _t('წაშლა'), danger: true }
   );
   if (!ok) return;
+  if (typeof shareForgetAll === 'function') await shareForgetAll();
   if (window.Sync) Sync.configure(null);
   if (window.Drive) Drive.reset();
   await LocalStore.wipe();

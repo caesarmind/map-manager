@@ -14,8 +14,8 @@ const DATA = {
   members: [{ id: 'm1', name: 'ნიკა', phone: '555 12 34 56', email: 'nika@gmail.com', notes: 'პირადი', active: true }],
   territories: [{ id: 't1', number: '1', name: 'ცენტრი', image: 'img1', geometry: { type: 'Polygon', coordinates: [] } }],
   assignments: [{ id: 'a1', territoryId: 't1', memberId: 'm1', memberName: 'ნიკა', assignedAt: '2026-11-01', dueAt: '2027-03-01', notes: 'შენიშვნა', updatedBy: 'x@gmail.com' }],
-  notes: [{ id: 'n1', text: 'ძაღლი', resolvedAt: null }, { id: 'n2', text: 'ძველი', resolvedAt: '2026-01-01' }],
-  congregation: [],
+  notes: [{ id: 'n1', text: 'ძაღლი', resolvedAt: null, updatedBy: 'elder@gmail.com' }, { id: 'n2', text: 'ძველი', resolvedAt: '2026-01-01' }],
+  congregation: [{ id: 'c1', name: 'ზუგდიდი', notes: 'შიდა შენიშვნა', geometry: { type: 'Polygon', coordinates: [] }, updatedBy: 'elder2@gmail.com' }],
   cards: [{ id: 't1', frame: {} }],
   images: [{ id: 'img1' }],
   tombstones: {},
@@ -24,7 +24,7 @@ const DATA = {
 test('ასლში არ მიდის ტელეფონი, ელფოსტა, როლები, სურათები, „ვინ შეცვალა“', () => {
   const p = S.buildPayload(DATA, { expiresAt: '2027-01-01T00:00:00Z', now: '2026-12-15T00:00:00Z' });
   const text = JSON.stringify(p);
-  for (const bad of ['555 12 34', '@gmail.com', 'roleOf', 'strictRoles', 'img1', 'პირადი', 'შენიშვნა', 'ძველი', 'frame']) assert.ok(!text.includes(bad), bad);
+  for (const bad of ['555 12 34', '@gmail.com', 'roleOf', 'strictRoles', 'img1', 'პირადი', 'შენიშვნა', 'ძველი', 'frame', 'elder', 'შიდა შენიშვნა', 'updatedBy']) assert.ok(!text.includes(bad), bad);
   assert.equal(p.data.members[0].name, 'ნიკა');
   assert.equal(p.data.territories[0].number, '1');
   assert.equal(p.data.assignments[0].dueAt, '2027-03-01');
