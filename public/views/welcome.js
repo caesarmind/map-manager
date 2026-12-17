@@ -109,6 +109,7 @@ Views.welcomeInfo = (eldersHref) => {
         ${fact('users', _t('მხოლოდ მოწვეულები'), _t('კრების მონაცემებს ხედავენ ის ძმები, ვინც მფლობელმა მოიწვია — რედაქტორად ან მხოლოდ სანახავად.'))}
       </ul>
       <nav class="welcome__links" aria-label="${_t('პროექტის შესახებ')}">
+        <a class="btn primary" href="features.html">${ico('sparkles')}${_t('შესაძლებლობები')}</a>
         <a class="btn" href="about.html">${ico('info')}${_t('პროგრამის შესახებ')}</a>
         <a class="btn" href="about.html#data">${ico('doc')}${_t('რა ინფორმაცია ინახება')}</a>
         <a class="btn" href="about.html#privacy">${ico('lock')}${_t('კონფიდენციალურობა')}</a>

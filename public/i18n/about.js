@@ -341,4 +341,5 @@ I18N.add({
     ru: '<b>Временная ссылка.</b> Если ответственный собрания создаёт ссылку для просмотра (например, для районного надзирателя), из копии удаляются телефоны, эл. адреса и изображения, а сама копия шифруется на его устройстве. Ключ есть только в ссылке и на сервер не отправляется. Зашифрованная копия хранится на его Google Диске или на этом сайте, по его выбору. На сайте она хранится не дольше 30 дней и удаляется сама по истечении срока. Автор не может её прочитать.',
     en: '<b>Temporary link.</b> If a congregation coordinator creates a view link (for example, for the circuit overseer), phone numbers, emails and images are removed from the copy, and the copy is encrypted on their device. The key is only in the link and is never sent to a server. The encrypted copy is stored on their Google Drive or on this website, whichever they choose. On the website it is kept for at most 30 days and deletes itself when it expires. The author cannot read it.',
   },
+  'შესაძლებლობები': { ru: 'Возможности', en: 'Features' },
 });

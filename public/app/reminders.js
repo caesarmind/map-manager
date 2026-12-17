@@ -42,6 +42,7 @@ function sendModel(t) {
     text: reminderText(t),
     intl: phoneIntl(c.memberPhone),
     ios: /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent),
+    canCopyImage: !!t.imageUrl && !canShareFiles() && canCopyImage(), // ტელეფონზე გაზიარება ისედაც სურათს აგზავნის
   };
 }
 
@@ -72,4 +73,175 @@ async function copyReminder(territoryId) {
   } catch (e) {
     window.prompt(_t('დააკოპირეთ ტექსტი:'), text);
   }
+}
+
+/* ---------- უბნის რუკის გაზიარება: სურათი + ტექსტი (WhatsApp, Viber, Telegram…) ----------
+   ტელეფონზე სისტემის „გაზიარების“ ფანჯარა იხსნება და სურათი ფაილად მიდის; პროგრამასა და მიმღებს
+   იქვე ირჩევენ (ბმულით WhatsApp/Viber-ს სურათს ვერ გადავცემთ). სადაც ფაილის გაზიარება არ შეიძლება
+   (ზოგი კომპიუტერი), სურათი ჩამოიტვირთება და ტექსტი კოპირდება — მესენჯერში ხელით ერთვის. */
+const mapFileCache = new Map(); // imageUrl → { promise, file }
+
+/** უბნის სურათი File-ად. წინასწარ ვიძახებთ (დეტალების გახსნისას), რომ დაჭერისას გაზიარება მაშინვე გაიხსნას —
+    ზოგი ბრაუზერი (Safari) გაზიარებას დაჭერიდან დიდი ხნის შემდეგ აღარ უშვებს. */
+function mapFile(t) {
+  if (!t || !t.imageUrl) return Promise.resolve(null);
+  let e = mapFileCache.get(t.imageUrl);
+  if (!e) {
+    e = { file: null };
+    e.promise = fetch(t.imageUrl)
+      .then((r) => (r.ok ? r.blob() : null))
+      .then((b) => {
+        if (!b) return null;
+        const type = b.type && b.type.startsWith('image/') ? b.type : 'image/jpeg';
+        const ext = type === 'image/png' ? 'png' : type === 'image/webp' ? 'webp' : 'jpg';
+        e.file = new File([b], `ubani-${String(t.number).replace(/[^\w-]+/g, '_')}.${ext}`, { type });
+        return e.file;
+      })
+      .catch(() => null);
+    mapFileCache.set(t.imageUrl, e);
+  }
+  return e.promise;
+}
+
+/** უბნის შუა წერტილი (საზღვრის წერტილების საშუალო) — Google Maps-ის ბმულისთვის. */
+function territoryPoint(t) {
+  const g = t && t.geometry;
+  if (!g || !g.coordinates) return null;
+  const pts = [];
+  const walk = (c) => {
+    if (!Array.isArray(c)) return;
+    if (typeof c[0] === 'number') pts.push(c);
+    else c.forEach(walk);
+  };
+  walk(g.type === 'Polygon' ? g.coordinates[0] : g.type === 'MultiPolygon' ? g.coordinates.map((p) => p[0]) : g.coordinates);
+  if (!pts.length) return null;
+  return { lng: pts.reduce((s, p) => s + p[0], 0) / pts.length, lat: pts.reduce((s, p) => s + p[1], 0) / pts.length };
+}
+
+/** გასაზიარებელი ტექსტი: უბანი, ვისზეა და ვადა, რუკის ბმული. */
+function mapShareText(t) {
+  const c = t.current;
+  const out = [_t('უბანი {title}', { title: terrTitle(t) })];
+  if (c) out.push(_t('{name} · დაბრუნების ვადა: {date}', { name: c.memberName, date: fmtDate(c.dueAt) }));
+  const p = territoryPoint(t);
+  if (p) out.push(_t('რუკაზე: {url}', { url: `https://www.google.com/maps/search/?api=1&query=${p.lat.toFixed(6)},${p.lng.toFixed(6)}` }));
+  return out.join('\n');
+}
+
+/** შეუძლია თუ არა ამ ბრაუზერს სურათის (ფაილის) გაზიარება. */
+function canShareFiles() {
+  try {
+    return !!(navigator.share && navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.jpg', { type: 'image/jpeg' })] }));
+  } catch (e) {
+    return false;
+  }
+}
+
+async function shareMap(territoryId) {
+  const t = byId(state.territories, territoryId);
+  if (!t) return;
+  const text = mapShareText(t);
+  const cached = t.imageUrl && mapFileCache.get(t.imageUrl);
+  const file = cached && cached.file ? cached.file : await mapFile(t);
+  const files = file ? [file] : [];
+  const fileOk = files.length && navigator.canShare && navigator.canShare({ files });
+  // სურათიანი გაზიარება; სურათი რომ არ აქვს — მხოლოდ ტექსტი
+  if (navigator.share && (fileOk || !files.length)) {
+    try {
+      await navigator.share(fileOk ? { files, title: terrTitle(t), text } : { title: terrTitle(t), text });
+      // ზოგი პროგრამა (მაგ. WhatsApp iPhone-ზე, Viber) სურათთან ერთად ტექსტს აგდებს — ბუფერშიც ვწერთ,
+      // რომ საჭიროებისას შეტყობინებაში ჩასვან. ყველგან არ გამოდის (Safari დაჭერის გარეშე ბუფერს არ აძლევს).
+      if (fileOk) {
+        try {
+          await navigator.clipboard.writeText(text);
+          toast(_t('ტექსტიც დაკოპირდა — თუ სურათს არ მიჰყვა, ჩასვით შეტყობინებაში'));
+        } catch (e) {
+          /* არ გამოვიდა — არაუშავს */
+        }
+      }
+      return;
+    } catch (e) {
+      if (e && e.name === 'AbortError') return; // ადამიანმა თვითონ დახურა
+    }
+  }
+  // გაზიარება ვერ ხერხდება — ჯერ სურათს ვაკოპირებთ (WhatsApp/Viber-ში Ctrl+V-ით ჩაისმება)
+  if (file && (await copyImageFile(file))) {
+    toast(_t('სურათი დაკოპირდა — ჩასვით WhatsApp-ში ან Viber-ში (Ctrl+V ან „ჩასმა“)'));
+    return;
+  }
+  // კოპირებაც ვერ მოხერხდა — სურათი ჩამოიტვირთება, ტექსტი კოპირდება
+  if (file) {
+    const url = URL.createObjectURL(file);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = file.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+  let copied = false;
+  try {
+    await navigator.clipboard.writeText(text);
+    copied = true;
+  } catch (e) {
+    /* კოპირება ვერ მოხერხდა */
+  }
+  if (file) toast(copied ? _t('სურათი ჩამოიტვირთა, ტექსტი დაკოპირდა — მიამაგრეთ WhatsApp-ში ან Viber-ში') : _t('სურათი ჩამოიტვირთა — მიამაგრეთ WhatsApp-ში ან Viber-ში'));
+  else if (copied) toast(_t('ტექსტი დაკოპირდა — ამ უბანს სურათი არ აქვს'));
+  else window.prompt(_t('დააკოპირეთ ტექსტი:'), text);
+}
+
+/* ---------- სურათის კოპირება ბუფერში ----------
+   ბუფერი თითქმის ყველგან მხოლოდ PNG-ს იღებს, ამიტომ JPEG გადაიყვანება PNG-ად. ClipboardItem-ს Promise
+   გადაეცემა, რომ write() დაჭერისთანავე გამოიძახოს — Safari დაჭერის შემდეგ დაგვიანებულ ჩაწერას ბლოკავს. */
+function canCopyImage() {
+  return !!(window.ClipboardItem && navigator.clipboard && navigator.clipboard.write);
+}
+
+async function toPng(blob) {
+  if (blob.type === 'image/png') return blob;
+  const bmp = await createImageBitmap(blob);
+  const c = document.createElement('canvas');
+  c.width = bmp.width;
+  c.height = bmp.height;
+  c.getContext('2d').drawImage(bmp, 0, 0);
+  if (bmp.close) bmp.close();
+  return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('png'))), 'image/png'));
+}
+
+/** file — File, ან Promise<File>. აბრუნებს true-ს, თუ ბუფერში ჩაიწერა. */
+async function copyImageFile(file) {
+  if (!canCopyImage()) return false;
+  try {
+    const png = Promise.resolve(file).then((f) => {
+      if (!f) throw new Error('no image');
+      return toPng(f);
+    });
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+async function copyMapImage(territoryId) {
+  const t = byId(state.territories, territoryId);
+  if (!t || !t.imageUrl) return toast(_t('ამ უბანს სურათი არ აქვს'), 'error');
+  const cached = mapFileCache.get(t.imageUrl);
+  const ok = await copyImageFile(cached && cached.file ? cached.file : mapFile(t));
+  if (ok) toast(_t('სურათი დაკოპირდა — ჩასვით WhatsApp-ში ან Viber-ში (Ctrl+V ან „ჩასმა“)'));
+  else toast(_t('სურათის კოპირება ამ ბრაუზერში ვერ მოხერხდა — გამოიყენეთ „რუკის გაზიარება“'), 'error');
+}
+
+/** გაცემის შემდეგ: რუკის გაზიარების ფანჯარა. დახურვისას წინა ფანჯარა (უბნის დეტალები) ბრუნდება. */
+function shareAfterAssign(territoryId, ctx) {
+  const t = byId(state.territories, territoryId);
+  if (!t || !t.current || (!t.imageUrl && !t.geometry)) return reopenDetail(ctx);
+  mapFile(t);
+  openModal({
+    title: _t('უბანი გაიცა — {title}', { title: terrTitle(t) }),
+    body: Views.assignments.shareAfter({ t, canShareFiles: canShareFiles(), canCopyImage: !!t.imageUrl && !canShareFiles() && canCopyImage() }),
+    onClose: () => reopenDetail(ctx),
+  });
 }

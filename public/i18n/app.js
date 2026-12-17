@@ -109,6 +109,39 @@ I18N.add({
   'შეხსენების გაგზავნა — {name}, {phone}': { ru: 'Отправить напоминание — {name}, {phone}', en: 'Send reminder — {name}, {phone}' },
   'გაგზავნა': { ru: 'Отправить', en: 'Send' },
   'ტექსტის კოპირება': { ru: 'Копировать текст', en: 'Copy text' },
+  // უბნის რუკის გაზიარება
+  'რუკის გაზიარება': { ru: 'Поделиться картой', en: 'Share map' },
+  'სურათის კოპირება': { ru: 'Копировать изображение', en: 'Copy image' },
+  'ტექსტიც დაკოპირდა — თუ სურათს არ მიჰყვა, ჩასვით შეტყობინებაში': { ru: 'Текст тоже скопирован — если он не прикрепился к изображению, вставьте его в сообщение', en: 'The text is copied too. If it did not go with the image, paste it into the message' },
+  'ამ უბანს სურათი არ აქვს': { ru: 'У этого участка нет изображения', en: 'This territory has no image' },
+  'სურათი დაკოპირდა — ჩასვით WhatsApp-ში ან Viber-ში (Ctrl+V ან „ჩასმა“)': {
+    ru: 'Изображение скопировано — вставьте его в WhatsApp или Viber (Ctrl+V или «Вставить»)',
+    en: 'Image copied. Paste it into WhatsApp or Viber (Ctrl+V or "Paste")',
+  },
+  'სურათის კოპირება ამ ბრაუზერში ვერ მოხერხდა — გამოიყენეთ „რუკის გაზიარება“': {
+    ru: 'В этом браузере скопировать изображение не удалось — используйте «Поделиться картой»',
+    en: 'This browser could not copy the image. Use "Share map" instead',
+  },
+  'ამ მოწყობილობაზე სურათი ბუფერში დაკოპირდება — მესენჯერში ჩასვით (Ctrl+V).': {
+    ru: 'На этом устройстве изображение скопируется в буфер — вставьте его в мессенджер (Ctrl+V).',
+    en: 'On this device the image is copied to the clipboard. Paste it into your messenger (Ctrl+V).',
+  },
+  'უბნის რუკის გაზიარება — WhatsApp, Viber…': { ru: 'Отправить карту участка — WhatsApp, Viber…', en: 'Send the territory map — WhatsApp, Viber…' },
+  'უბანი {title}': { ru: 'Участок {title}', en: 'Territory {title}' },
+  '{name} · დაბრუნების ვადა: {date}': { ru: '{name} · вернуть до {date}', en: '{name} · return by {date}' },
+  'რუკაზე: {url}': { ru: 'На карте: {url}', en: 'On the map: {url}' },
+  'სურათი ჩამოიტვირთა, ტექსტი დაკოპირდა — მიამაგრეთ WhatsApp-ში ან Viber-ში': { ru: 'Изображение скачано, текст скопирован — прикрепите их в WhatsApp или Viber', en: 'Image downloaded and text copied. Attach them in WhatsApp or Viber' },
+  'სურათი ჩამოიტვირთა — მიამაგრეთ WhatsApp-ში ან Viber-ში': { ru: 'Изображение скачано — прикрепите его в WhatsApp или Viber', en: 'Image downloaded. Attach it in WhatsApp or Viber' },
+  'ტექსტი დაკოპირდა — ამ უბანს სურათი არ აქვს': { ru: 'Текст скопирован — у этого участка нет изображения', en: 'Text copied. This territory has no image' },
+  'უბანი გაიცა — {title}': { ru: 'Участок выдан — {title}', en: 'Territory assigned — {title}' },
+  'უბნის რუკა გაუგზავნეთ მაუწყებელს: {name}. ღილაკი გახსნის „გაზიარების“ ფანჯარას — აირჩიეთ WhatsApp, Viber ან სხვა პროგრამა და მიმღები.': {
+    ru: 'Отправьте карту участка возвещателю: {name}. Кнопка откроет окно «Поделиться» — выберите WhatsApp, Viber или другое приложение и получателя.',
+    en: 'Send the territory map to the publisher: {name}. The button opens the share window. Pick WhatsApp, Viber or another app, then the recipient.',
+  },
+  'ამ მოწყობილობაზე სურათი ჩამოიტვირთება და ტექსტი დაკოპირდება — შემდეგ მიამაგრეთ მესენჯერში.': {
+    ru: 'На этом устройстве изображение скачается, а текст скопируется — затем прикрепите их в мессенджере.',
+    en: 'On this device the image is downloaded and the text copied, so you can attach them in your messenger.',
+  },
   'ტექსტი დაკოპირდა — თუ Viber-ში თვითონ არ ჩაჯდა, ჩასვით': {
     ru: 'Текст скопирован — если Viber не вставил его сам, вставьте вручную',
     en: 'Text copied — if Viber doesn’t paste it automatically, paste it yourself',

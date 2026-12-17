@@ -880,3 +880,6 @@ body.welcome-mode .layout__content, body.welcome-mode #syncBar, body.welcome-mod
 .ctx-link { display: inline-flex; align-items: center; gap: .375rem; margin: 0 0 .75rem; padding: .25rem 0; border: 0; background: none; color: var(--link-nav); font: inherit; cursor: pointer; }
 .ctx-link:hover { text-decoration: underline; }
 .ctx-link svg { width: 18px; height: 18px; }
+
+/* გაცემის შემდეგ — რუკის გაზიარება */
+.share-after__img { display: block; width: 100%; max-height: 52vh; object-fit: contain; background: var(--bg-control); border: 1px solid var(--border-card); border-radius: var(--radius-sm); margin-bottom: var(--space-4); }

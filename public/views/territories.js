@@ -141,6 +141,11 @@ Views.territories = {
               : `<button class="btn primary" data-action="assign" data-id="${t.id}">${ico('hand-out')}${_t('გაცემა')}</button>`
           }
           ${
+            t.imageUrl || t.geometry
+              ? `<button class="btn" data-action="terr-share" data-id="${t.id}" title="${_t('უბნის რუკის გაზიარება — WhatsApp, Viber…')}">${ico('send')}${_t('რუკის გაზიარება')}</button>`
+              : ''
+          }
+          ${
             t.geometry
               ? `<button class="btn" data-action="terr-map" data-id="${t.id}">${ico('map')}${_t('რუკაზე')}</button>
                  <button class="btn" data-action="terr-geom" data-id="${t.id}">${ico('pen-tool')}${_t('საზღვრის რედაქტირება')}</button>`

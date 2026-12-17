@@ -3,7 +3,7 @@
 
 /**
  * „გაგზავნა“ ღილაკი ვარიანტებით.
- * s = { territoryId, memberName, memberPhone, text (შეხსენების ტექსტი), intl (ნომერი +-ის გარეშე), ios }
+ * s = { territoryId, memberName, memberPhone, text (შეხსენების ტექსტი), intl (ნომერი +-ის გარეშე), ios, canCopyImage }
  */
 Views.sendMenu = (s, cls = 'sm') => {
   if (!s || !s.memberPhone) return '';
@@ -12,6 +12,8 @@ Views.sendMenu = (s, cls = 'sm') => {
   return `<details class="send-menu">
       <summary class="btn ${cls}" title="${_t('შეხსენების გაგზავნა — {name}, {phone}', { name: esc(s.memberName), phone: esc(s.memberPhone) })}">${ico('message')}${_t('გაგზავნა')}</summary>
       <div class="send-menu__list" role="menu">
+        <a role="menuitem" href="#" data-action="terr-share" data-id="${s.territoryId}">${ico('image')}${_t('რუკის გაზიარება')}</a>
+        ${s.canCopyImage ? `<a role="menuitem" href="#" data-action="terr-copy-img" data-id="${s.territoryId}">${ico('copy')}${_t('სურათის კოპირება')}</a>` : ''}
         <a role="menuitem" href="https://wa.me/${s.intl}?text=${text}" target="_blank" rel="noopener">${ico('message')}WhatsApp</a>
         <a role="menuitem" href="#" data-action="send-viber" data-id="${s.territoryId}">${ico('message')}Viber</a>
         <a role="menuitem" href="sms:${esc(s.memberPhone)}${smsSep}body=${text}">${ico('message')}SMS</a>

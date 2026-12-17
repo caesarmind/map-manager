@@ -31,7 +31,7 @@ function assignForm(territoryId) {
           await api('POST', '/api/assignments', body);
           closeModal(false);
         }, _t('უბანი {title} გაიცა', { title: terrTitle(t) }));
-        if (ok) reopenDetail(ctx);
+        if (ok) shareAfterAssign(territoryId, ctx);
       });
     },
   });

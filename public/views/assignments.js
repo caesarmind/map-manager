@@ -2,6 +2,24 @@
 /* უბნების მენეჯერი — იერსახე: გაცემის, დაბრუნების და ჩანაწერის ფორმები, უბნის სწრაფი არჩევა. წესები: views/common.js; model-ს app/assignments.js ადგენს. */
 
 Views.assignments = {
+  /** გაცემის შემდეგ — რუკის გაზიარება. m = { t (უბანი current-ით), canShareFiles, canCopyImage } */
+  shareAfter: (m) => `<div class="share-after">
+      ${m.t.imageUrl ? `<img class="share-after__img" src="${m.t.imageUrl}" alt="${_t('უბნის სურათი')}">` : ''}
+      <p>${_t('უბნის რუკა გაუგზავნეთ მაუწყებელს: {name}. ღილაკი გახსნის „გაზიარების“ ფანჯარას — აირჩიეთ WhatsApp, Viber ან სხვა პროგრამა და მიმღები.', { name: `<b>${esc(m.t.current.memberName)}</b>` })}</p>
+      ${
+        m.canShareFiles
+          ? ''
+          : `<p class="muted small">${
+              m.canCopyImage
+                ? _t('ამ მოწყობილობაზე სურათი ბუფერში დაკოპირდება — მესენჯერში ჩასვით (Ctrl+V).')
+                : _t('ამ მოწყობილობაზე სურათი ჩამოიტვირთება და ტექსტი დაკოპირდება — შემდეგ მიამაგრეთ მესენჯერში.')
+            }</p>`
+      }
+      <div class="form-actions"><button type="button" class="btn" data-close>${_t('დახურვა')}</button>${
+        m.canCopyImage ? `<button type="button" class="btn" data-action="terr-copy-img" data-id="${m.t.id}">${ico('copy')}${_t('სურათის კოპირება')}</button>` : ''
+      }<button type="button" class="btn primary" data-action="terr-share" data-id="${m.t.id}">${ico('send')}${_t('რუკის გაზიარება')}</button></div>
+    </div>`,
+
   /** გაცემის ფორმა. m = { members: [აქტიური წევრი { id, name, activeCount }], today, dueAt (ნაგულისხმევი ვადა) } */
   assignForm: (m) => `<form id="assignForm" class="form">
       <label>${_t('წევრი')} *<select name="memberId" required><option value="">${_t('— აირჩიეთ წევრი —')}</option>${m.members

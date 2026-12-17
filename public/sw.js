@@ -14,6 +14,8 @@ const SHELL = [
   'i18n/card.js',
   'i18n/about.js',
   'about.html',
+  'i18n/features.js',
+  'features.html',
   'tokens.css',
   'style.css',
   'icons.js',

@@ -73,6 +73,8 @@ const actions = {
   reminded: (id) => act(() => api('POST', `/api/assignments/${id}/reminded`), _t('შეხსენება აღინიშნა')),
   'copy-text': (id) => copyReminder(id),
   'send-viber': (id) => sendViber(id),
+  'terr-share': (id) => shareMap(id),
+  'terr-copy-img': (id) => copyMapImage(id),
   'asg-edit': (id) => assignmentForm(id),
   'asg-delete': (id) => deleteAssignment(id),
   'cong-add': () => congForm(null),
@@ -88,6 +90,20 @@ const actions = {
   'member-edit': (id) => memberForm(byId(state.members, id)),
   'member-delete': (id) => deleteMember(id),
 };
+
+// „გაგზავნა“ მენიუს გახსნისას უბნის სურათი წინასწარ მზადდება: iPhone-ზე გაზიარება დაჭერიდან
+// მალევე უნდა გაიხსნას, სურათის ჩატვირთვის ლოდინი მას ბლოკავს
+document.addEventListener(
+  'toggle',
+  (e) => {
+    const d = e.target;
+    if (!d.open || !d.matches || !d.matches('details.send-menu')) return;
+    const a = d.querySelector('[data-action="terr-share"]');
+    const t = a && byId(state.territories, a.dataset.id);
+    if (t) mapFile(t);
+  },
+  true
+);
 
 function dispatchAction(el) {
   const need = ACTION_CAP[el.dataset.action];
