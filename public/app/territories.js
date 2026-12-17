@@ -67,7 +67,7 @@ function showTerritory(id) {
   const t = byId(state.territories, id);
   if (!t) return;
   detailCtx = { type: 'territory', id };
-  mapFile(t); // გაზიარებისთვის წინასწარ
+  if (t.imageUrl) mapFile(t); // გაზიარებისთვის წინასწარ (ბარათს აქ არ ვხატავთ — ზედმეტი ფილები ტელეფონზე)
   const history = state.assignments
     .filter((a) => a.territoryId === id)
     .sort((a, b) => b.assignedAt.localeCompare(a.assignedAt));

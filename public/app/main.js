@@ -267,7 +267,12 @@ function registerServiceWorker() {
   navigator.serviceWorker.register('sw.js').catch(() => {});
   let hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (hadController) toast(_t('პროგრამის ახალი ვერსია ჩაიტვირთა — გადატვირთეთ გვერდი'));
+    if (hadController) {
+      // ახალი ვერსია ჩვეულებრივ გახსნიდან რამდენიმე წამში მოდის. თუ ჯერ არაფერი დაგვიწყია (ფანჯარა არ არის ღია),
+      // გვერდი თვითონ გადაიტვირთება — თორემ ტელეფონზე ძველი კოდი რჩება და ახალი ღილაკები არ ჩანს
+      if (performance.now() < 30000 && !$('#modal-root').children.length) return location.reload();
+      toast(_t('პროგრამის ახალი ვერსია ჩაიტვირთა — გადატვირთეთ გვერდი'));
+    }
     hadController = true;
   });
 }

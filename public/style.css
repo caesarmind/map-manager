@@ -883,3 +883,8 @@ body.welcome-mode .layout__content, body.welcome-mode #syncBar, body.welcome-mod
 
 /* გაცემის შემდეგ — რუკის გაზიარება */
 .share-after__img { display: block; width: 100%; max-height: 52vh; object-fit: contain; background: var(--bg-control); border: 1px solid var(--border-card); border-radius: var(--radius-sm); margin-bottom: var(--space-4); }
+@media (max-width: 520px) {
+  .share-after .form-actions { flex-direction: column-reverse; }
+  .share-after .form-actions .btn { width: 100%; justify-content: center; }
+}
+.share-after__wait { display: flex; align-items: center; justify-content: center; aspect-ratio: 1748 / 1122; color: var(--text-subdued); }

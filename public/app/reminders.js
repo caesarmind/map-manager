@@ -42,7 +42,7 @@ function sendModel(t) {
     text: reminderText(t),
     intl: phoneIntl(c.memberPhone),
     ios: /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent),
-    canCopyImage: !!t.imageUrl && !canShareFiles() && canCopyImage(), // ტელეფონზე გაზიარება ისედაც სურათს აგზავნის
+    canCopyImage: !!(t.imageUrl || t.geometry) && !canShareFiles() && canCopyImage(), // ტელეფონზე გაზიარება ისედაც სურათს აგზავნის
   };
 }
 
@@ -79,28 +79,91 @@ async function copyReminder(territoryId) {
    ტელეფონზე სისტემის „გაზიარების“ ფანჯარა იხსნება და სურათი ფაილად მიდის; პროგრამასა და მიმღებს
    იქვე ირჩევენ (ბმულით WhatsApp/Viber-ს სურათს ვერ გადავცემთ). სადაც ფაილის გაზიარება არ შეიძლება
    (ზოგი კომპიუტერი), სურათი ჩამოიტვირთება და ტექსტი კოპირდება — მესენჯერში ხელით ერთვის. */
-const mapFileCache = new Map(); // imageUrl → { promise, file }
+const mapFileCache = new Map(); // გასაღები → { promise, file, done }
 
-/** უბნის სურათი File-ად. წინასწარ ვიძახებთ (დეტალების გახსნისას), რომ დაჭერისას გაზიარება მაშინვე გაიხსნას —
-    ზოგი ბრაუზერი (Safari) გაზიარებას დაჭერიდან დიდი ხნის შემდეგ აღარ უშვებს. */
-function mapFile(t) {
-  if (!t || !t.imageUrl) return Promise.resolve(null);
-  let e = mapFileCache.get(t.imageUrl);
-  if (!e) {
-    e = { file: null };
-    e.promise = fetch(t.imageUrl)
-      .then((r) => (r.ok ? r.blob() : null))
-      .then((b) => {
-        if (!b) return null;
-        const type = b.type && b.type.startsWith('image/') ? b.type : 'image/jpeg';
-        const ext = type === 'image/png' ? 'png' : type === 'image/webp' ? 'webp' : 'jpg';
-        e.file = new File([b], `ubani-${String(t.number).replace(/[^\w-]+/g, '_')}.${ext}`, { type });
-        return e.file;
-      })
-      .catch(() => null);
-    mapFileCache.set(t.imageUrl, e);
+/** ატვირთული სურათი File-ად. */
+async function fetchImageFile(t) {
+  const r = await fetch(t.imageUrl);
+  if (!r.ok) return null;
+  const b = await r.blob();
+  const type = b.type && b.type.startsWith('image/') ? b.type : 'image/jpeg';
+  const ext = type === 'image/png' ? 'png' : type === 'image/webp' ? 'webp' : 'jpg';
+  return new File([b], `ubani-${String(t.number).replace(/[^\w-]+/g, '_')}.${ext}`, { type });
+}
+
+/* სურათი რომ არ აქვს — ბარათი იხატება საზღვრიდან (იგივე დამხატველით, რაც ბეჭდვის გვერდზეა).
+   დამხატველი მთავარ გვერდზე მხოლოდ საჭიროებისას იტვირთება. */
+let cardLibs = null;
+function loadCardLibs() {
+  if (window.CardRender && window.CardModel) return Promise.resolve();
+  if (!cardLibs) {
+    cardLibs = ['vendor/qrcode/qrcode.js', 'card/model.js', 'card/render.js'].reduce(
+      (p, src) =>
+        p.then(
+          () =>
+            new Promise((res, rej) => {
+              const s = document.createElement('script');
+              s.src = src;
+              s.onload = res;
+              s.onerror = () => rej(new Error(src));
+              document.head.appendChild(s);
+            })
+        ),
+      Promise.resolve()
+    );
+    cardLibs.catch(() => {
+      cardLibs = null;
+    });
   }
-  return e.promise;
+  return cardLibs;
+}
+
+async function renderCardFile(t) {
+  await loadCardLibs();
+  let saved = null;
+  if (t.hasCard) {
+    try {
+      saved = await api('GET', `/api/cards/${t.id}`);
+    } catch (e) {
+      saved = null;
+    }
+  }
+  const card = { ...CardModel.defaults(state.settings), ...(saved || {}) };
+  if (!card.building) card.building = CardModel.buildingFromName(t.name);
+  if (!card.frame) card.frame = CardModel.fit(t.geometry, { mapW: CardModel.layout(card).mapW });
+  if (!card.qr) {
+    const p = CardModel.innerPoint(t.geometry);
+    if (p) card.qr = { lat: p.lat, lng: p.lng, mode: 'gmaps' };
+  }
+  const canvas = await CardRender.render(card, { territory: t, settings: state.settings, scale: 1 });
+  const blob = await CardRender.toBlob(canvas, 'image/jpeg', 0.88);
+  return new File([blob], `ubani-${String(t.number).replace(/[^\w-]+/g, '_')}.jpg`, { type: 'image/jpeg' });
+}
+
+/** უბნის სურათის ჩანაწერი: ატვირთული სურათი, ან დახატული ბარათი. null — არც სურათი აქვს, არც საზღვარი. */
+function mapEntry(t) {
+  if (!t) return null;
+  const key = t.imageUrl || (t.geometry ? `card:${t.id}:${t.updatedAt || ''}:${JSON.stringify(t.geometry).length}` : null);
+  if (!key) return null;
+  let e = mapFileCache.get(key);
+  if (!e) {
+    e = { file: null, done: false };
+    e.promise = (t.imageUrl ? fetchImageFile(t) : renderCardFile(t))
+      .catch(() => null)
+      .then((f) => {
+        e.file = f;
+        e.done = true;
+        return f;
+      });
+    mapFileCache.set(key, e);
+  }
+  return e;
+}
+
+/** სურათის მომზადება წინასწარ: iPhone-ზე გაზიარება დაჭერიდან მალევე უნდა გაიხსნას. */
+function mapFile(t) {
+  const e = mapEntry(t);
+  return e ? e.promise : Promise.resolve(null);
 }
 
 /** უბნის შუა წერტილი (საზღვრის წერტილების საშუალო) — Google Maps-ის ბმულისთვის. */
@@ -141,8 +204,17 @@ async function shareMap(territoryId) {
   const t = byId(state.territories, territoryId);
   if (!t) return;
   const text = mapShareText(t);
-  const cached = t.imageUrl && mapFileCache.get(t.imageUrl);
-  const file = cached && cached.file ? cached.file : await mapFile(t);
+  const entry = mapEntry(t);
+  if (entry && !entry.done) {
+    // სურათი ჯერ მზადდება (ბარათის დახატვას რამდენიმე წამი სჭირდება). ტელეფონი გაზიარებას დაჭერიდან
+    // დიდი ხნის შემდეგ აღარ ხსნის, ამიტომ ველოდებით და ვთხოვთ, ისევ დააჭიროს
+    toast(_t('უბნის სურათი მზადდება — რამდენიმე წამში ისევ დააჭირეთ „რუკის გაზიარებას“'), 'info');
+    const f = await entry.promise;
+    if (f) toast(_t('სურათი მზადაა — დააჭირეთ „რუკის გაზიარებას“'));
+    else toast(_t('სურათი ვერ შეიქმნა — გაიგზავნება მხოლოდ ტექსტი'), 'error');
+    return;
+  }
+  const file = entry ? entry.file : null;
   const files = file ? [file] : [];
   const fileOk = files.length && navigator.canShare && navigator.canShare({ files });
   // სურათიანი გაზიარება; სურათი რომ არ აქვს — მხოლოდ ტექსტი
@@ -227,9 +299,9 @@ async function copyImageFile(file) {
 
 async function copyMapImage(territoryId) {
   const t = byId(state.territories, territoryId);
-  if (!t || !t.imageUrl) return toast(_t('ამ უბანს სურათი არ აქვს'), 'error');
-  const cached = mapFileCache.get(t.imageUrl);
-  const ok = await copyImageFile(cached && cached.file ? cached.file : mapFile(t));
+  const entry = mapEntry(t);
+  if (!entry) return toast(_t('ამ უბანს სურათი არ აქვს'), 'error');
+  const ok = await copyImageFile(entry.done ? entry.file : entry.promise);
   if (ok) toast(_t('სურათი დაკოპირდა — ჩასვით WhatsApp-ში ან Viber-ში (Ctrl+V ან „ჩასმა“)'));
   else toast(_t('სურათის კოპირება ამ ბრაუზერში ვერ მოხერხდა — გამოიყენეთ „რუკის გაზიარება“'), 'error');
 }
@@ -238,10 +310,26 @@ async function copyMapImage(territoryId) {
 function shareAfterAssign(territoryId, ctx) {
   const t = byId(state.territories, territoryId);
   if (!t || !t.current || (!t.imageUrl && !t.geometry)) return reopenDetail(ctx);
-  mapFile(t);
+  const entry = mapEntry(t);
   openModal({
     title: _t('უბანი გაიცა — {title}', { title: terrTitle(t) }),
-    body: Views.assignments.shareAfter({ t, canShareFiles: canShareFiles(), canCopyImage: !!t.imageUrl && !canShareFiles() && canCopyImage() }),
+    body: Views.assignments.shareAfter({ t, ready: !entry || entry.done, canShareFiles: canShareFiles(), canCopyImage: !!entry && !canShareFiles() && canCopyImage() }),
     onClose: () => reopenDetail(ctx),
+    onMount(el) {
+      if (!entry || entry.done) return;
+      // ბარათი იხატება — მზად რომ იქნება, ვაჩვენებთ და ღილაკს ვრთავთ
+      entry.promise.then((f) => {
+        if (!el.isConnected) return;
+        const wait = $('.share-after__wait', el);
+        if (wait && f) {
+          const img = document.createElement('img');
+          img.className = 'share-after__img';
+          img.alt = '';
+          img.src = URL.createObjectURL(f);
+          wait.replaceWith(img);
+        } else if (wait) wait.textContent = _t('სურათი ვერ შეიქმნა — გაიგზავნება მხოლოდ ტექსტი');
+        $$('[data-action="terr-share"], [data-action="terr-copy-img"]', el).forEach((b) => (b.disabled = false));
+      });
+    },
   });
 }
