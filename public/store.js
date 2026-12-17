@@ -168,9 +168,25 @@
       meta = { ...META0, user: 'demo' };
       await commit({ data, meta });
     }
+    if (DEMO) await demoImage();
     if (!DEMO && (!isEmpty() || meta.drive || meta.dataOf)) ensurePersisted();
     await refreshUrls();
   })();
+
+  /** დემოში უბან №3-ს ნამდვილი ბარათის სურათი აქვს (features/card-zugdidi.jpg) — რუკის გაზიარების საცდელად.
+      უკვე შექმნილ დემოსაც ემატება; ქსელი თუ არ არის, უბანი სურათის გარეშე რჩება. */
+  async function demoImage() {
+    const t = data.territories.find((x) => String(x.number) === '3' && !x.image);
+    if (!t) return;
+    try {
+      const res = await fetch('features/card-zugdidi.jpg');
+      if (!res.ok) return;
+      t.image = await storeImage(await res.blob());
+      await commit({ data, meta });
+    } catch (e) {
+      /* სურათის გარეშე */
+    }
+  }
 
   function isEmpty() {
     return domain.COLLECTIONS.every((c) => !(data[c] || []).length);
