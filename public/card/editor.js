@@ -219,7 +219,7 @@
     html += `<div class="vf-credits" style="left:${12 * s}px;bottom:${8 * s}px;font-size:${Math.max(7, 15 * s)}px">${esc(credits)}</div>`;
     html += `<span class="vf-label">${esc(_t('ბარათის ჩარჩო — რუკა ქვეშ ამოძრავეთ, მოაბრუნეთ, მოაახლოვეთ'))}</span>`;
     el.innerHTML = html;
-    el.querySelector('.vf-label').style.top = `${-headerH - 30}px`;
+    el.querySelector('.vf-label').style.top = `${-headerH - 6}px`; // ქვედა კიდით სათაურის ზოლს ზემოთ (CSS: translate -100%)
     updateViewfinderCompass();
   }
   const mtavruli = (s) => String(s || '').toUpperCase();

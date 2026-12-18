@@ -8,7 +8,7 @@ Views.members = {
    */
   page: (m) => `
     ${pageHead(
-      _t('წევრები'),
+      _t('მაუწყებლები'),
       `${_t('{n} აქტიური', { n: m.activeCount })} · ${_t('{n} სულ', { n: m.total })}`,
       `<button class="btn" data-action="member-import" title="${_t('სიის ჩასმა Excel-იდან ან CSV ფაილიდან')}">${ico('list')}${_t('სიის ჩასმა')}</button>
        <button class="btn primary" data-action="member-add">${ico('plus')}${_t('წევრის დამატება')}</button>`

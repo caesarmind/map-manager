@@ -15,6 +15,12 @@ function render() {
   badge.textContent = overdue;
 
   $$('.tab').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
+  // მენიუს ჯგუფი, რომელშიც მიმდინარე გვერდია — მონიშნული და გახსნილი
+  $$('.side-nav__group').forEach((g) => {
+    const has = !!$(`.tab[data-view="${view}"]`, g);
+    g.classList.toggle('has-active', has);
+    if (has) g.open = true;
+  });
   $$('.view').forEach((s) => (s.hidden = s.id !== `view-${view}`));
   $('main').classList.toggle('map-mode', view === 'map');
 

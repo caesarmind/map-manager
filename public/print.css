@@ -7,9 +7,11 @@
 .save-state { font-size: .8125rem; color: var(--gray-300); white-space: nowrap; }
 :root[data-theme="dark"] .print-actions .btn.sm:not(.primary) { color: var(--text-default); border-color: var(--gray-300); }
 :root[data-theme="dark"] .inline-light select { background-color: var(--gray-200); color: var(--text-default); border-color: var(--gray-400); }
+:root[data-theme="dark"] .inline-light, :root[data-theme="dark"] .save-state { color: var(--text-subdued); }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .print-actions .btn.sm:not(.primary) { color: var(--text-default); border-color: var(--gray-300); }
   :root:not([data-theme="light"]) .inline-light select { background-color: var(--gray-200); color: var(--text-default); border-color: var(--gray-400); }
+  :root:not([data-theme="light"]) .inline-light, :root:not([data-theme="light"]) .save-state { color: var(--text-subdued); }
 }
 
 .print-main { max-width: none; padding: 0; margin: 0; display: grid; grid-template-columns: 320px 1fr; min-height: calc(100vh - var(--top-nav-h)); }
@@ -28,7 +30,7 @@
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .panel-sec { border-color: var(--gray-300); } }
 
 .print-stage { background: var(--gray-400); padding: 1.25rem; display: flex; flex-direction: column; align-items: center; gap: 1.25rem; }
-.print-stage .hint { color: var(--gray-0); }
+.print-stage .hint { color: var(--text-default); }
 :root[data-theme="dark"] .print-stage { background: var(--gray-200); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .print-stage { background: var(--gray-200); } }
 

@@ -318,18 +318,23 @@ function themeLines(theme, onlyDiff) {
 }
 const nonColor = [...SPACING, ...RADIUS, ...SHADOW].map(t => `  --${t.name}: ${t.value};`);
 const fontLines = Object.entries(TYPE.families).map(([k, v]) => `  --font-${k}: ${v};`);
+// color-scheme: „only light“ — ჩაშენებული ბრაუზერის (Viber, Messenger… Android WebView) ავტომატური
+// მუქი რეჟიმი ნათელ გვერდს თვითონ აღარ „აბნელებს“; მუქ თემაზე ჩვენი მუქი ტოკენები ირთვება
 const css = `/* JW Hub — ტოკენები. გენერირებულია tools/gen_tokens.js-ით; ხელით არ შეცვალო. */
 :root {
+  color-scheme: only light;
 ${themeLines('light', false).join('\n')}
 ${nonColor.join('\n')}
 ${fontLines.join('\n')}
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
+    color-scheme: dark;
 ${themeLines('dark', true).map(l => '  ' + l).join('\n')}
   }
 }
 :root[data-theme="dark"] {
+  color-scheme: dark;
 ${themeLines('dark', true).join('\n')}
 }
 `;

@@ -11,6 +11,7 @@
     "build": "node tools/build-dist.js",
     "preview": "node tools/static.js dist 3002",
     "test:e2e": "node --test --test-concurrency=1 e2e/*.e2e.js",
+    "check:screens": "node tools/screen-check/run.js",
     "demo": "node tools/demo.js",
     "release": "node tools/release.js"
   },

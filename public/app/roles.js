@@ -21,6 +21,7 @@ const ACTION_CAP = {
   'cong-geom': 'map',
   'cong-delete': 'map',
   'cong-import': 'map',
+  'cong-manage': 'map',
   assign: 'assign',
   return: 'assign',
   'quick-assign': 'assign',

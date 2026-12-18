@@ -1112,3 +1112,9 @@ I18N.add({
   "ძველი ყოველდღიური ასლები (საქაღალდე „ასლები“) თქვენს Google Drive-ზე დარჩება; ახალ მფლობელთან ასლები თავიდან დაიწყება.": { ru: "Старые ежедневные копии (папка «ასლები») останутся на вашем Google Drive; у нового владельца копии начнутся заново.", en: "Old daily backups (the “ასლები” folder) stay on your Google Drive; the new owner starts fresh backups." },
   "კრების საქაღალდეში არის ფაილი, რომელიც ამ პროგრამას არ უჩანს (მაგ. Drive-ში ხელით დამატებული). სთხოვეთ {from}-ს, ის საქაღალდიდან გაიტანოს, შემდეგ კვლავ დააჭირეთ „მიღებას“.": { ru: "В папке собрания есть файл, который эта программа не видит (например, добавленный в Drive вручную). Попросите {from} убрать его из папки, затем снова нажмите «Принять».", en: "The congregation folder contains a file this app can’t see (for example, one added to Drive by hand). Ask {from} to move it out of the folder, then press “Accept” again." },
 });
+/* მენიუ */
+I18N.add({
+  "მაუწყებლები": { ru: "Возвещатели", en: "Publishers" },
+  "ანგარიშები": { ru: "Отчёты", en: "Reports" },
+  "უბნების რუკა": { ru: "Карта участков", en: "Territory map" },
+});

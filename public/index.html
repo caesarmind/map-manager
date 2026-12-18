@@ -69,29 +69,41 @@
   <div class="layout__content">
     <div class="nav-scrim" id="navScrim"></div>
     <nav class="side-nav" id="sideNav" aria-label="ძირითადი ნავიგაცია">
-      <p class="side-nav__header">კრება</p>
-      <ul class="side-nav__items">
+      <ul class="side-nav__items side-nav__main">
         <li><button type="button" class="side-nav__link tab active" data-view="dashboard"><svg class="ico"><use href="#i-grid"/></svg>დაფა <span class="badge" id="badgeOverdue" hidden></span></button></li>
         <li><button type="button" class="side-nav__link tab" data-view="territories"><svg class="ico"><use href="#i-shape"/></svg>უბნები</button></li>
-        <li><button type="button" class="side-nav__link tab" data-view="members"><svg class="ico"><use href="#i-users"/></svg>წევრები</button></li>
-        <li><button type="button" class="side-nav__link tab" data-view="map"><svg class="ico"><use href="#i-map"/></svg>რუკა</button></li>
-        <li><button type="button" class="side-nav__link tab" data-view="stats"><svg class="ico"><use href="#i-target"/></svg>სტატისტიკა</button></li>
+        <li><button type="button" class="side-nav__link tab" data-view="members"><svg class="ico"><use href="#i-users"/></svg>მაუწყებლები</button></li>
         <li><button type="button" class="side-nav__link tab" data-view="journal"><svg class="ico"><use href="#i-calendar"/></svg>ჟურნალი</button></li>
       </ul>
-      <p class="side-nav__header">ინსტრუმენტები</p>
-      <ul class="side-nav__items">
-        <li><a class="side-nav__link" href="print.html"><svg class="ico"><use href="#i-print"/></svg>ბარათების ბეჭდვა</a></li>
-        <li><a class="side-nav__link" href="card.html?new=1"><svg class="ico"><use href="#i-card"/></svg>ახალი ბარათი</a></li>
+      <div class="side-nav__end">
+      <div class="side-nav__more">
+        <ul class="side-nav__items">
+          <li><button type="button" class="side-nav__link tab" data-view="stats"><svg class="ico"><use href="#i-target"/></svg>სტატისტიკა</button></li>
+          <li><button type="button" class="side-nav__link tab" data-view="map"><svg class="ico"><use href="#i-map"/></svg>უბნების რუკა</button></li>
+          <li><button type="button" class="side-nav__link" data-action="cong-manage"><svg class="ico"><use href="#i-hexagon"/></svg>კრების ტერიტორია</button></li>
+        </ul>
+      </div>
+      <details class="side-nav__group" data-group="tools">
+        <summary class="side-nav__link side-nav__sum"><svg class="ico"><use href="#i-layers"/></svg>ინსტრუმენტები<svg class="ico side-nav__chev"><use href="#i-chevron-down"/></svg></summary>
+        <ul class="side-nav__items side-nav__sub">
+          <li><a class="side-nav__link" href="print.html"><svg class="ico"><use href="#i-print"/></svg>ბარათების ბეჭდვა</a></li>
+          <li><a class="side-nav__link" href="card.html?new=1"><svg class="ico"><use href="#i-card"/></svg>ახალი ბარათი</a></li>
+        </ul>
+      </details>
+      <details class="side-nav__group" data-group="project">
+        <summary class="side-nav__link side-nav__sum"><svg class="ico"><use href="#i-info"/></svg>პროექტი<svg class="ico side-nav__chev"><use href="#i-chevron-down"/></svg></summary>
+        <ul class="side-nav__items side-nav__sub">
+          <li><a class="side-nav__link" href="about.html"><svg class="ico"><use href="#i-info"/></svg>პროგრამის შესახებ</a></li>
+          <li><a class="side-nav__link" href="about.html#data"><svg class="ico"><use href="#i-doc"/></svg>რა ინფორმაცია ინახება</a></li>
+          <li><a class="side-nav__link" href="about.html#privacy"><svg class="ico"><use href="#i-lock"/></svg>კონფიდენციალურობა</a></li>
+          <li><a class="side-nav__link" href="about.html#faq"><svg class="ico"><use href="#i-list"/></svg>ხშირი კითხვები</a></li>
+          <li><a class="side-nav__link" href="elders/" data-elders><svg class="ico"><use href="#i-users"/></svg>პრეზენტაცია</a></li>
+        </ul>
+      </details>
+      <ul class="side-nav__items side-nav__bottom">
         <li><button type="button" class="side-nav__link tab" data-view="settings"><svg class="ico"><use href="#i-settings"/></svg>პარამეტრები</button></li>
       </ul>
-      <p class="side-nav__header">პროექტი</p>
-      <ul class="side-nav__items">
-        <li><a class="side-nav__link" href="about.html"><svg class="ico"><use href="#i-info"/></svg>პროგრამის შესახებ</a></li>
-        <li><a class="side-nav__link" href="about.html#data"><svg class="ico"><use href="#i-doc"/></svg>რა ინფორმაცია ინახება</a></li>
-        <li><a class="side-nav__link" href="about.html#privacy"><svg class="ico"><use href="#i-lock"/></svg>კონფიდენციალურობა</a></li>
-        <li><a class="side-nav__link" href="about.html#faq"><svg class="ico"><use href="#i-list"/></svg>ხშირი კითხვები</a></li>
-        <li><a class="side-nav__link" href="elders/" data-elders><svg class="ico"><use href="#i-users"/></svg>პრეზენტაცია</a></li>
-      </ul>
+      </div>
     </nav>
 
     <div class="layout__main">

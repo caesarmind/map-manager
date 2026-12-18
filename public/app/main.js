@@ -87,6 +87,12 @@ const actions = {
   'member-show': (id) => showMember(id),
   'member-add': () => memberForm(null),
   'member-import': () => memberImportForm(),
+  'cong-manage': () => {
+    document.body.classList.remove('nav-open');
+    if (view === 'map') return congregationManager();
+    switchView('map');
+    setTimeout(congregationManager, 50);
+  },
   'member-edit': (id) => memberForm(byId(state.members, id)),
   'member-delete': (id) => deleteMember(id),
 };
@@ -178,6 +184,22 @@ async function init() {
     })
   );
   bindNav();
+  // მენიუს ჯგუფები: გახსნილი/დახურული — ამ მოწყობილობაზე ახსოვს
+  $$('.side-nav__group').forEach((g) => {
+    const k = `nav.${g.dataset.group}`;
+    try {
+      if (localStorage.getItem(k) === '1') g.open = true;
+    } catch (e) {
+      /* */
+    }
+    g.addEventListener('toggle', () => {
+      try {
+        localStorage.setItem(k, g.open ? '1' : '0');
+      } catch (e) {
+        /* */
+      }
+    });
+  });
   // თემის ცვლილებისას რუკის ფერები (CSS ცვლადებიდან) თავიდან იხატება
   document.addEventListener('themechange', () => {
     if (!map) return;

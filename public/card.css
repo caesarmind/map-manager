@@ -46,7 +46,8 @@
 .viewfinder::before { width: 18px; height: 1px; margin-left: -9px; }
 .viewfinder::after { width: 1px; height: 18px; margin-top: -9px; }
 .vf-label {
-  position: absolute; left: 50%; top: -30px; transform: translateX(-50%); white-space: nowrap;
+  position: absolute; left: 50%; top: -30px; transform: translate(-50%, -100%);
+  width: max-content; max-width: min(92vw, 40rem); text-align: center; /* ვიწრო ეკრანზე ორ ხაზად, ზემოთ იზრდება */
   background: var(--status-error); color: #fff; font-size: .75rem; font-weight: 500; padding: 3px 10px; border-radius: var(--radius-lg);
 }
 
@@ -84,6 +85,32 @@
   .card-panel { border-left: 0; border-top: 1px solid var(--border-subtle); max-height: 40vh; }
   .card-title input { width: 130px; }
 }
+
+/* პლანშეტი და ტელეფონი: ზოლი ორ რიგად — ზემოთ ლოგო და ღილაკები, ქვემოთ უბანი და ველები. ზოლის სიმაღლე
+   აღარ არის ფიქსირებული, ამიტომ გვერდი სვეტად ლაგდება და რუკა დარჩენილ ადგილს იკავებს. */
+@media (max-width: 900px) {
+  .card-page { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+  .card-main { flex: 1 1 auto; min-height: 0; height: auto; }
+  .card-stage { min-height: 180px; }
+  .card-topbar { flex-wrap: wrap; height: auto; }
+  .card-topbar .top-nav__start { display: contents; }
+  .card-topbar .top-nav__brand { height: var(--top-nav-h); margin-right: 0; }
+  .card-topbar .card-actions { flex: 1 1 0; min-width: 0; justify-content: flex-end; height: var(--top-nav-h); align-items: center; gap: .375rem; padding: 0 0 0 .5rem; }
+  .card-actions .save-state { flex: 0 1 auto; min-width: 0; }
+  .card-title { order: 3; flex: 1 1 100%; flex-wrap: wrap; gap: .375rem; padding: 0 .5rem .5rem; }
+  .card-title input, .card-title #locality, .draft-fields #draftName { width: auto; flex: 1 1 6rem; min-width: 0; max-width: none; }
+  .draft-fields { display: flex; flex: 2 1 12rem; min-width: 0; gap: .375rem; }
+  .draft-fields #draftNumber { flex: 0 0 4.5rem; width: 4.5rem; }
+}
+/* ტელეფონი: ღილაკები მხოლოდ ხატულებით, უბნის სია მთელ სიგანეზე; ვიზირის მინიშნება პანელშიც წერია — რუკაზე აღარ */
+@media (max-width: 560px) {
+  .card-actions .btn { min-width: 0; padding: .5rem .625rem; }
+  .card-actions .btn-txt, .card-title-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+  .card-title select, .card-title #locality { flex: 1 1 100%; max-width: none; }
+  .card-panel { max-height: 35vh; }
+  .vf-label { display: none; }
+}
+
 
 /* QR წერტილის მარკერი */
 .qr-marker { background: none; border: 0; }

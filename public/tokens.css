@@ -1,5 +1,6 @@
 /* JW Hub — ტოკენები. გენერირებულია tools/gen_tokens.js-ით; ხელით არ შეცვალო. */
 :root {
+  color-scheme: only light;
   --gray-0: #ffffff;
   --gray-50: #f8f8f7;
   --gray-100: #f0f0ef;
@@ -173,6 +174,7 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
+    color-scheme: dark;
     --gray-0: #000000;
     --gray-50: #000000;
     --gray-100: #222020;
@@ -278,6 +280,7 @@
   }
 }
 :root[data-theme="dark"] {
+  color-scheme: dark;
   --gray-0: #000000;
   --gray-50: #000000;
   --gray-100: #222020;

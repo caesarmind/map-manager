@@ -1,0 +1,49 @@
+'use strict';
+
+/**
+ * შესამოწმებელი ეკრანები.
+ *   app: true — მთავარი აპი სადემონსტრაციო კრებით (index.html, „სცადეთ ანგარიშის გარეშე“). `run` გვერდზე
+ *     სრულდება (JS გამოსახულება), აპის გლობალური ფუნქციებით: switchView, showTerritory, openSettingsAt…
+ *   page: '…' — ცალკე გვერდი; `lang`-ის მიხედვით მისამართი შეიძლება იცვლებოდეს.
+ *   wait — რამდენ ხანს ველოდებით გახსნის შემდეგ (ms); ready — JS პირობა, რომელიც უნდა შესრულდეს.
+ * ახალი ეკრანის დამატება: ჩაამატეთ ობიექტი ამ სიაში.
+ */
+
+// დემო-კრებიდან: თავისუფალი უბანი, გაცემული უბანი და მისი გაცემა, პირველი მაუწყებელი
+const FREE = `state.territories.find((t) => !t.current)`;
+const TAKEN = `state.territories.find((t) => t.current)`;
+const OPEN_ASSIGNMENT = `state.assignments.find((a) => !a.returnedAt)`;
+const MEMBER = `state.members[0]`;
+
+module.exports = [
+  { id: 'welcome', label: 'მისასალმებელი (შესვლამდე)', welcome: true },
+
+  { id: 'dashboard', label: 'დაფა', app: true, run: `switchView('dashboard')` },
+  { id: 'menu', label: 'მენიუ (გახსნილი)', app: true, run: `document.body.classList.add('nav-open')`, wait: 400 },
+  { id: 'territories', label: 'უბნები', app: true, run: `switchView('territories')` },
+  { id: 'territory', label: 'უბნის ბარათი (დეტალები)', app: true, run: `showTerritory((${TAKEN}).id)` },
+  { id: 'territory-edit', label: 'უბნის რედაქტირება', app: true, run: `territoryForm(${TAKEN})` },
+  { id: 'assign', label: 'უბნის გაცემა', app: true, run: `assignForm((${FREE}).id)` },
+  { id: 'return', label: 'უბნის დაბრუნება', app: true, run: `returnForm((${OPEN_ASSIGNMENT}).id)` },
+  { id: 'quick-assign', label: 'სწრაფი გაცემა (ძებნა)', app: true, run: `quickAssignPicker()` },
+  { id: 'members', label: 'მაუწყებლები', app: true, run: `switchView('members')` },
+  { id: 'member', label: 'მაუწყებლის ბარათი', app: true, run: `showMember((${MEMBER}).id)` },
+  { id: 'member-edit', label: 'მაუწყებლის რედაქტირება', app: true, run: `memberForm(${MEMBER})` },
+  { id: 'journal', label: 'ჟურნალი', app: true, run: `switchView('journal')` },
+  { id: 'stats', label: 'სტატისტიკა', app: true, run: `switchView('stats')`, wait: 700 },
+  { id: 'map', label: 'უბნების რუკა', app: true, run: `switchView('map')`, wait: 1200 },
+  { id: 'cong-manage', label: 'კრების ტერიტორია', app: true, run: `congregationManager()` },
+  { id: 'settings', label: 'პარამეტრები', app: true, run: `openSettingsAt('')` },
+  { id: 'settings-cong', label: 'პარამეტრები → კრება', app: true, run: `openSettingsAt('cong')` },
+  { id: 'settings-access', label: 'პარამეტრები → წევრები და წვდომა', app: true, run: `openSettingsAt('access')` },
+  { id: 'settings-drive', label: 'პარამეტრები → Drive და ასლები', app: true, run: `openSettingsAt('drive')` },
+  { id: 'settings-me', label: 'პარამეტრები → ამ მოწყობილობაზე', app: true, run: `openSettingsAt('me')` },
+  { id: 'settings-help', label: 'პარამეტრები → დახმარება', app: true, run: `openSettingsAt('help')` },
+
+  { id: 'about', label: 'პროგრამის შესახებ', page: () => 'about.html' },
+  { id: 'features', label: 'შესაძლებლობები', page: () => 'features.html' },
+  { id: 'card', label: 'ბარათის დამხაზველი', page: () => 'card.html?new=1', wait: 1200 },
+  { id: 'print', label: 'ბარათების ბეჭდვა', page: () => 'print.html', wait: 800 },
+  { id: 'view', label: 'გაზიარებული რუკა (view.html)', page: () => 'view.html', share: true, wait: 1500, ready: `document.querySelector('.leaflet-container') || document.querySelector('.view-error, .error')` },
+  { id: 'elders', label: 'პრეზენტაცია უხუცესებისთვის', page: (lang) => (lang === 'ka' ? 'elders/' : `elders/${lang}.html`) },
+];

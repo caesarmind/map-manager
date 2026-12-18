@@ -57,11 +57,11 @@
   .demo-tabs button{border:0;background:none;padding:.6rem 0;font:inherit;color:#5f6368;cursor:pointer;border-bottom:3px solid transparent}
   .demo-tabs button.on{color:#1a73e8;border-color:#1a73e8}
   .demo-empty{color:#5f6368;padding:1.5rem .25rem;text-align:center}
-  .demo-bar{position:fixed;left:.75rem;bottom:.75rem;z-index:9000;background:#202124;color:#fff;border-radius:6px;padding:.4rem .5rem;display:flex;gap:.35rem;align-items:center;font:13px/1.3 'Noto Sans Georgian',Arial,sans-serif;box-shadow:0 2px 10px #0005;flex-wrap:wrap;max-width:calc(100vw - 1.5rem)}
-  .demo-bar b{background:#f9ab00;color:#202124;border-radius:3px;padding:.1rem .35rem}
-  .demo-bar button,.demo-bar a{background:#3c4043;color:#fff;border:0;border-radius:4px;padding:.3rem .55rem;font:inherit;cursor:pointer;text-decoration:none}
-  .demo-bar button:hover,.demo-bar a:hover{background:#5f6368}
-  .demo-bar .cnt{background:#ea4335;border-radius:9px;padding:0 .4rem;margin-left:.25rem}
+  .dh-bar{position:fixed;left:.75rem;bottom:.75rem;z-index:9000;background:#202124;color:#fff;border-radius:6px;padding:.4rem .5rem;display:flex;gap:.35rem;align-items:center;font:13px/1.3 'Noto Sans Georgian',Arial,sans-serif;box-shadow:0 2px 10px #0005;flex-wrap:wrap;max-width:calc(100vw - 1.5rem)}
+  .dh-bar b{background:#f9ab00;color:#202124;border-radius:3px;padding:.1rem .35rem}
+  .dh-bar button,.dh-bar a{background:#3c4043;color:#fff;border:0;border-radius:4px;padding:.3rem .55rem;font:inherit;cursor:pointer;text-decoration:none}
+  .dh-bar button:hover,.dh-bar a:hover{background:#5f6368}
+  .dh-bar .cnt{background:#ea4335;border-radius:9px;padding:0 .4rem;margin-left:.25rem}
   .demo-mail{border:1px solid #e0e0e0;border-radius:6px;padding:.75rem;margin:.5rem 0;font-size:.92rem}
   .demo-mail .from{color:#5f6368;font-size:.8rem}
   .demo-dev{display:block;padding:.55rem .25rem;border-bottom:1px solid #e0e0e0;color:#1a73e8;text-decoration:none}
@@ -320,9 +320,9 @@
     s.querySelector('[data-close]').addEventListener('click', () => s.remove());
   }
   async function drawBar() {
-    let bar = document.querySelector('.demo-bar');
+    let bar = document.querySelector('.dh-bar');
     if (!bar) {
-      bar = el('<div class="demo-bar"></div>');
+      bar = el('<div class="dh-bar"></div>');
       document.body.appendChild(bar);
     }
     const email = currentEmail();

@@ -4,13 +4,7 @@
 Views.assignments = {
   /** გაცემის შემდეგ — რუკის გაზიარება. m = { t (უბანი current-ით), ready (სურათი მზადაა), canShareFiles, canCopyImage } */
   shareAfter: (m) => `<div class="share-after">
-      ${
-        m.t.imageUrl
-          ? `<img class="share-after__img" src="${m.t.imageUrl}" alt="${_t('უბნის სურათი')}">`
-          : m.ready
-            ? ''
-            : `<div class="share-after__img share-after__wait">${_t('უბნის ბარათი იხატება…')}</div>`
-      }
+      ${m.t.imageUrl ? `<img class="share-after__img" src="${m.t.imageUrl}" alt="${_t('უბნის სურათი')}">` : ''}
       <p>${_t('უბნის რუკა გაუგზავნეთ მაუწყებელს: {name}. ღილაკი გახსნის „გაზიარების“ ფანჯარას — აირჩიეთ WhatsApp, Viber ან სხვა პროგრამა და მიმღები.', { name: `<b>${esc(m.t.current.memberName)}</b>` })}</p>
       ${
         m.canShareFiles

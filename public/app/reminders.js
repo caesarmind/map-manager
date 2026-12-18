@@ -42,7 +42,7 @@ function sendModel(t) {
     text: reminderText(t),
     intl: phoneIntl(c.memberPhone),
     ios: /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent),
-    canCopyImage: !!(t.imageUrl || t.geometry) && !canShareFiles() && canCopyImage(), // ტელეფონზე გაზიარება ისედაც სურათს აგზავნის
+    canCopyImage: !!t.imageUrl && !canShareFiles() && canCopyImage(), // ტელეფონზე გაზიარება ისედაც სურათს აგზავნის
   };
 }
 
@@ -91,64 +91,14 @@ async function fetchImageFile(t) {
   return new File([b], `ubani-${String(t.number).replace(/[^\w-]+/g, '_')}.${ext}`, { type });
 }
 
-/* სურათი რომ არ აქვს — ბარათი იხატება საზღვრიდან (იგივე დამხატველით, რაც ბეჭდვის გვერდზეა).
-   დამხატველი მთავარ გვერდზე მხოლოდ საჭიროებისას იტვირთება. */
-let cardLibs = null;
-function loadCardLibs() {
-  if (window.CardRender && window.CardModel) return Promise.resolve();
-  if (!cardLibs) {
-    cardLibs = ['vendor/qrcode/qrcode.js', 'card/model.js', 'card/render.js'].reduce(
-      (p, src) =>
-        p.then(
-          () =>
-            new Promise((res, rej) => {
-              const s = document.createElement('script');
-              s.src = src;
-              s.onload = res;
-              s.onerror = () => rej(new Error(src));
-              document.head.appendChild(s);
-            })
-        ),
-      Promise.resolve()
-    );
-    cardLibs.catch(() => {
-      cardLibs = null;
-    });
-  }
-  return cardLibs;
-}
-
-async function renderCardFile(t) {
-  await loadCardLibs();
-  let saved = null;
-  if (t.hasCard) {
-    try {
-      saved = await api('GET', `/api/cards/${t.id}`);
-    } catch (e) {
-      saved = null;
-    }
-  }
-  const card = { ...CardModel.defaults(state.settings), ...(saved || {}) };
-  if (!card.building) card.building = CardModel.buildingFromName(t.name);
-  if (!card.frame) card.frame = CardModel.fit(t.geometry, { mapW: CardModel.layout(card).mapW });
-  if (!card.qr) {
-    const p = CardModel.innerPoint(t.geometry);
-    if (p) card.qr = { lat: p.lat, lng: p.lng, mode: 'gmaps' };
-  }
-  const canvas = await CardRender.render(card, { territory: t, settings: state.settings, scale: 1 });
-  const blob = await CardRender.toBlob(canvas, 'image/jpeg', 0.88);
-  return new File([blob], `ubani-${String(t.number).replace(/[^\w-]+/g, '_')}.jpg`, { type: 'image/jpeg' });
-}
-
-/** უბნის სურათის ჩანაწერი: ატვირთული სურათი, ან დახატული ბარათი. null — არც სურათი აქვს, არც საზღვარი. */
+/** უბნის ატვირთული სურათის ჩანაწერი. null — სურათი არ აქვს: მაშინ მხოლოდ ტექსტი იგზავნება (ბარათს არ ვხატავთ). */
 function mapEntry(t) {
-  if (!t) return null;
-  const key = t.imageUrl || (t.geometry ? `card:${t.id}:${t.updatedAt || ''}:${JSON.stringify(t.geometry).length}` : null);
-  if (!key) return null;
+  if (!t || !t.imageUrl) return null;
+  const key = t.imageUrl;
   let e = mapFileCache.get(key);
   if (!e) {
     e = { file: null, done: false };
-    e.promise = (t.imageUrl ? fetchImageFile(t) : renderCardFile(t))
+    e.promise = fetchImageFile(t)
       .catch(() => null)
       .then((f) => {
         e.file = f;
@@ -206,7 +156,7 @@ async function shareMap(territoryId) {
   const text = mapShareText(t);
   const entry = mapEntry(t);
   if (entry && !entry.done) {
-    // სურათი ჯერ მზადდება (ბარათის დახატვას რამდენიმე წამი სჭირდება). ტელეფონი გაზიარებას დაჭერიდან
+    // სურათი ჯერ იტვირთება. ტელეფონი გაზიარებას დაჭერიდან
     // დიდი ხნის შემდეგ აღარ ხსნის, ამიტომ ველოდებით და ვთხოვთ, ისევ დააჭიროს
     toast(_t('უბნის სურათი მზადდება — რამდენიმე წამში ისევ დააჭირეთ „რუკის გაზიარებას“'), 'info');
     const f = await entry.promise;
@@ -317,17 +267,9 @@ function shareAfterAssign(territoryId, ctx) {
     onClose: () => reopenDetail(ctx),
     onMount(el) {
       if (!entry || entry.done) return;
-      // ბარათი იხატება — მზად რომ იქნება, ვაჩვენებთ და ღილაკს ვრთავთ
-      entry.promise.then((f) => {
+      // სურათი ჯერ იტვირთება — მზად რომ იქნება, ღილაკებს ვრთავთ
+      entry.promise.then(() => {
         if (!el.isConnected) return;
-        const wait = $('.share-after__wait', el);
-        if (wait && f) {
-          const img = document.createElement('img');
-          img.className = 'share-after__img';
-          img.alt = '';
-          img.src = URL.createObjectURL(f);
-          wait.replaceWith(img);
-        } else if (wait) wait.textContent = _t('სურათი ვერ შეიქმნა — გაიგზავნება მხოლოდ ტექსტი');
         $$('[data-action="terr-share"], [data-action="terr-copy-img"]', el).forEach((b) => (b.disabled = false));
       });
     },
