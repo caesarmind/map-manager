@@ -31,6 +31,7 @@ const actions = {
   ...standActions,
   ...reportsActions,
   ...cleaningActions,
+  ...meetingActions,
   ...memberGroupActions,
   'goto-terr': (tab) => {
     leaveMapThen(() => {

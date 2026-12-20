@@ -172,9 +172,10 @@
 
   const ready = (async () => {
     await load();
-    if (DEMO && isEmpty() && window.UbnebiDemo) {
+    // დემო: ცარიელი, ან ძველი ვერსიის (მაგ. 9 უბნიანი) — თავიდან იქმნება
+    if (DEMO && window.UbnebiDemo && (isEmpty() || meta.demoSeed !== window.UbnebiDemo.VERSION)) {
       data = domain.normalize(window.UbnebiDemo.seed(domain, window.Ubnebi.dates));
-      meta = { ...META0, user: 'demo' };
+      meta = { ...META0, user: 'demo', demoSeed: window.UbnebiDemo.VERSION };
       await commit({ data, meta });
     }
     if (DEMO) await demoImage();
@@ -694,7 +695,7 @@
       if (keys.length && keys.every((k) => k === 'paperMarkAt')) return 'assign';
       if (keys.length && keys.every((k) => k === 'groups')) return 'members';
       // დალაგების გრაფიკი — ვინც ჯგუფებს (მაუწყებლებს) ან პარამეტრებს მართავს
-      if (keys.length && keys.every((k) => k === 'cleaning')) return can('members') ? 'members' : 'settings';
+      if (keys.length && keys.every((k) => k === 'cleaning' || k === 'meetings')) return can('members') ? 'members' : 'settings';
       return 'settings';
     }
     if (/^\/api\/import$/.test(path)) return importCap();

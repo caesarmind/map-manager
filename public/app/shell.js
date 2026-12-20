@@ -64,6 +64,7 @@ function render() {
     stand: renderStand,
     reports: renderReports,
     cleaning: renderCleaning,
+    meetings: renderMeetings,
   };
   renderers[view]();
   if (view !== 'map' && map) refreshMapLayers();

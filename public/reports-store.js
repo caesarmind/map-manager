@@ -33,6 +33,7 @@
     if (!saved || typeof saved !== 'object') return r;
     r.index = { ...FILE0, ...(saved.index || {}), doc: R.normalizeIndex(saved.index && saved.index.doc) };
     for (const [gid, g] of Object.entries(saved.groups || {})) r.groups[gid] = { ...FILE0, ...g, doc: R.normalizeGroup(g && g.doc) };
+    if (saved.demoSeed) r.demoSeed = saved.demoSeed;
     r.syncedAt = saved.syncedAt || null;
     r.of = saved.of || null;
     return r;
@@ -44,7 +45,10 @@
     // სხვა კრების (ან სხვა ფაილის) ასლი — აქ არ გამოგვადგება
     const of = owner();
     if (rec.of && of && rec.of !== of) rec = fresh();
-    if (LocalStore.demo && !saved && window.UbnebiDemo && UbnebiDemo.reports) {
+    // დემო: პირველად, ან დემოს ახალი ვერსია (სხვა მაუწყებლები) — ანგარიშები თავიდან
+    if (LocalStore.demo && window.UbnebiDemo && UbnebiDemo.reports && (!saved || saved.demoSeed !== UbnebiDemo.VERSION)) {
+      rec = fresh();
+      rec.demoSeed = UbnebiDemo.VERSION;
       mirror();
       UbnebiDemo.reports(R, rec.groups);
       await save();

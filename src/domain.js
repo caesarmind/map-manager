@@ -229,6 +229,22 @@
     return out.slice(0, 40);
   }
 
+  /** საჯარო შეხვედრის განრიგი (იხ. src/meetings.js — იქაც იგივე წესებია; domain ცალკეც იტვირთება, ამიტომ აქ მეორდება). */
+  const MEETING_FIELDS = ['chairman', 'song', 'speaker', 'talk', 'conductor', 'reader', 'mic1', 'mic2', 'prayer'];
+  function cleanMeetings(raw) {
+    if (!isObj(raw)) return undefined;
+    const byStart = new Map();
+    for (const p of Array.isArray(raw.periods) ? raw.periods : []) {
+      const start = isObj(p) ? dateOrNull(p.start) : null;
+      if (!start) continue;
+      const weeks = (Array.isArray(p.weeks) ? p.weeks : []).slice(0, 8).map((w) =>
+        Object.fromEntries(MEETING_FIELDS.map((f) => [f, (isObj(w) && w[f] != null ? String(w[f]) : '').replace(/\s+/g, ' ').trim().slice(0, f === 'song' ? 10 : f === 'talk' ? 160 : 80)]))
+      );
+      if (weeks.length) byStart.set(start, { start, weeks });
+    }
+    return { periods: [...byStart.values()].sort((a, b) => a.start.localeCompare(b.start)).slice(-40) };
+  }
+
   /** დარბაზის დალაგების გრაფიკის წესები (იხ. src/cleaning.js). არასწორი ველი ნაგულისხმევით იცვლება. */
   function cleanCleaning(raw) {
     if (!isObj(raw)) return undefined;
@@ -279,6 +295,10 @@
     if (s.cleaning !== undefined) {
       s.cleaning = cleanCleaning(s.cleaning);
       if (!s.cleaning) delete s.cleaning;
+    }
+    if (s.meetings !== undefined) {
+      s.meetings = cleanMeetings(s.meetings);
+      if (!s.meetings) delete s.meetings;
     }
     return s;
   }
@@ -1086,6 +1106,11 @@
         if (!c) fail(400, _t('არასწორი დალაგების გრაფიკი'));
         s.cleaning = c;
       }
+      if (b.meetings !== undefined) {
+        const c = cleanMeetings(b.meetings);
+        if (!c) fail(400, _t('არასწორი შეხვედრების განრიგი'));
+        s.meetings = c;
+      }
       if (b.standFileId !== undefined) {
         if (b.standFileId && STAND_ID.test(String(b.standFileId))) s.standFileId = String(b.standFileId);
         else delete s.standFileId;
@@ -1200,6 +1225,7 @@
     paperMarkAt: _t('ქაღალდზე გადატანა'),
     groups: _t('სამქადაგებლო ჯგუფები'),
     cleaning: _t('დალაგების გრაფიკი'),
+    meetings: _t('შეხვედრების განრიგი'),
     roles: _t('როლები'),
     roleOf: _t('როლების მინიჭება'),
     strictRoles: _t('მკაცრი რეჟიმი'),
@@ -1614,7 +1640,7 @@
     for (const k of keys) {
       if (same(prev.settings[k], cur.settings[k])) continue;
       const touched = !base || !same(base.settings[k], cur.settings[k]);
-      const ok = touched && (owner || (!ROLE_KEYS.includes(k) && (caps.has('settings') || (k === 'paperMarkAt' && caps.has('assign')) || ((k === 'groups' || k === 'cleaning') && caps.has('members')))));
+      const ok = touched && (owner || (!ROLE_KEYS.includes(k) && (caps.has('settings') || (k === 'paperMarkAt' && caps.has('assign')) || ((k === 'groups' || k === 'cleaning' || k === 'meetings') && caps.has('members')))));
       if (ok) continue;
       if (prev.settings[k] === undefined) delete out.settings[k];
       else out.settings[k] = prev.settings[k];

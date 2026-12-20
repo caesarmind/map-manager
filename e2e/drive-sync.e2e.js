@@ -626,10 +626,15 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     // „სადემონსტრაციო ვერსია“: გამოგონილი მონაცემები ცალკე ბაზაში; გასვლის შემდეგ ნამდვილი ბაზა ცარიელია
     const local = await env.person('local@e2e.test');
     await local.clickEl('#wcLocal');
-    await local.waitFor(`window.LocalStore && LocalStore.demo && document.querySelector('#demoBar') && document.querySelector('#welcome').hidden && LocalStore.data.members.length === 8`, { message: 'დემო გაიხსნა' });
-    const names = (await dataOf(local)).members.map((m) => m.name).sort();
-    assert.deepEqual(names, ['ბებო ბებიაშვილი', 'ბიძია ბიძიაშვილი', 'ბიჭი გვარაძე', 'გოგო გოგოძე', 'დეიდა დეიდაძე', 'კაცი კაცაძე', 'პაპა პაპაშვილი', 'ქალი ქალაძე']);
-    assert.ok((await dataOf(local)).territories.length >= 6);
+    await local.waitFor(`window.LocalStore && LocalStore.demo && document.querySelector('#demoBar') && document.querySelector('#welcome').hidden && LocalStore.data.members.length === 80`, { message: 'დემო გაიხსნა' });
+    // ნამდვილი კრების ზომა: 100 უბანი, 80 მაუწყებელი (6 არააქტიური), ორი წლის ისტორია
+    const demo = await dataOf(local);
+    const names = demo.members.map((m) => m.name);
+    for (const n of ['ქალი ქალაძე', 'ბიჭი გვარაძე', 'კაცი კაცაძე']) assert.ok(names.includes(n), n);
+    assert.equal(new Set(names).size, 80, 'სახელები არ მეორდება');
+    assert.equal(demo.members.filter((m) => !m.active).length, 6);
+    assert.equal(demo.territories.length, 100);
+    assert.ok(demo.assignments.length > 300);
     assert.equal(await local.eval(`hasDrive()`), false, 'დემოში Drive გამორთულია');
     await apiCall(local, 'POST', '/api/members', { name: 'დემოში დამატებული' });
     await local.clickEl('#demoExit');

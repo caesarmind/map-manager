@@ -31,7 +31,9 @@
     // სხვა კრების (ან სხვა ფაილის) ასლი — აქ არ გამოგვადგება
     const of = owner();
     if (rec.of && of && rec.of !== of) rec = { ...REC0, doc: S.empty() };
-    if (LocalStore.demo && !saved && window.UbnebiDemo && UbnebiDemo.stand) {
+    // დემო: პირველად, ან დემოს ახალი ვერსია (სხვა მაუწყებლები) — ცხრილი თავიდან
+    if (LocalStore.demo && window.UbnebiDemo && UbnebiDemo.stand && (!saved || saved.demoSeed !== UbnebiDemo.VERSION)) {
+      rec = { ...REC0, demoSeed: UbnebiDemo.VERSION };
       rec.doc = S.normalize(UbnebiDemo.stand(S, LocalStore.standSource()));
       await save();
     }
