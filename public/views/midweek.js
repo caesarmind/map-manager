@@ -34,7 +34,7 @@ Views.midweek = {
     const v = typeof opts.value !== 'undefined' ? opts.value : (w.v[key] || '');
     const warn = w.clash.has(key);
     if (!canEdit) return `<span class="mt-val${warn ? ' mt-val--clash' : ''}">${v ? esc(String(v)) : '<span class="muted">—</span>'}</span>`;
-    return `<input class="mt-in${warn ? ' mt-in--clash' : ''}${opts.cls ? ` ${opts.cls}` : ''}" type="text" data-mw="${opts.mw || `${w.i}|${key}`}" value="${esc(String(v))}" maxlength="${opts.max || 80}" autocomplete="off"${opts.list ? ` list="${opts.list}"` : ' list="mwBrothers"'}${opts.numeric ? ' inputmode="numeric"' : ''}${warn ? ` title="${_t('ეს ადამიანი ამ კვირაში სხვა დავალებაზეც არის')}"` : ''} aria-label="${esc(opts.label || '')}" style="${opts.width ? `width:${opts.width}` : ''}">`;
+    return `<input class="mt-in${warn ? ' mt-in--clash' : ''}${opts.cls ? ` ${opts.cls}` : ''}" type="text" data-mw="${opts.mw || `${w.i}|${key}`}" value="${esc(String(v))}" maxlength="${opts.max || 80}" autocomplete="off"${'list' in opts ? (opts.list ? ` list="${opts.list}"` : '') : ' list="mwBrothers"'}${opts.numeric ? ' inputmode="numeric"' : ''}${warn ? ` title="${_t('ეს ადამიანი ამ კვირაში სხვა დავალებაზეც არის')}"` : ''} aria-label="${esc(opts.label || '')}" style="${opts.width ? `width:${opts.width}` : ''}">`;
   },
 
   week: (w, canEdit) => {
@@ -54,7 +54,7 @@ Views.midweek = {
 
         <div class="mw-section mw-section--ministry"><span class="mw-section__title">${S.ministry}</span></div>
         ${w.v.ministry.map((m, mi) => `<div class="mt-line mw-ministry-line">
-          <label class="mt-f" style="flex:0 0 3.5rem"><span>${_t('წთ')}</span>${Views.midweek.field(w, `ministry.${mi}.min`, canEdit, { mw: `${w.i}|ministry|${mi}|min`, value: m.min, numeric: true, max: 3, width: '3rem', list: '', label: _t('წთ') })}</label>
+          <label class="mt-f" style="flex:0 0 4rem"><span>${_t('წთ')}</span>${Views.midweek.field(w, `ministry.${mi}.min`, canEdit, { mw: `${w.i}|ministry|${mi}|min`, value: m.min, numeric: true, max: 3, width: '3.6rem', list: '', label: _t('წთ') })}</label>
           <label class="mt-f mt-f--grow"><span>${_t('პირველი')}</span>${Views.midweek.field(w, `ministry.${mi}.a`, canEdit, { mw: `${w.i}|ministry|${mi}|a`, value: m.a, list: 'mwAll', label: _t('პირველი') })}</label>
           <label class="mt-f mt-f--grow"><span>${_t('მეორე')}</span>${Views.midweek.field(w, `ministry.${mi}.b`, canEdit, { mw: `${w.i}|ministry|${mi}|b`, value: m.b, list: 'mwAll', label: _t('მეორე') })}</label>
           ${canEdit ? `<button type="button" class="mw-rm" data-mwa="rmMin|${w.i}|${mi}" title="${_t('სტრიქონის წაშლა')}">${ico('trash')}</button>` : ''}
@@ -63,7 +63,7 @@ Views.midweek = {
 
         <div class="mw-section mw-section--living"><span class="mw-section__title">${S.living}</span></div>
         ${w.v.living.map((l, li) => `<div class="mt-line mw-living-line">
-          <label class="mt-f" style="flex:0 0 3.5rem"><span>${_t('წთ')}</span>${Views.midweek.field(w, `living.${li}.min`, canEdit, { mw: `${w.i}|living|${li}|min`, value: l.min, numeric: true, max: 3, width: '3rem', list: '', label: _t('წთ') })}</label>
+          <label class="mt-f" style="flex:0 0 4rem"><span>${_t('წთ')}</span>${Views.midweek.field(w, `living.${li}.min`, canEdit, { mw: `${w.i}|living|${li}|min`, value: l.min, numeric: true, max: 3, width: '3.6rem', list: '', label: _t('წთ') })}</label>
           <label class="mt-f mt-f--grow"><span>${_t('მომხსენებელი')}</span>${Views.midweek.field(w, `living.${li}`, canEdit, { mw: `${w.i}|living|${li}|assignee`, value: l.assignee, label: _t('მომხსენებელი') })}</label>
           ${canEdit ? `<button type="button" class="mw-rm" data-mwa="rmLiv|${w.i}|${li}" title="${_t('სტრიქონის წაშლა')}">${ico('trash')}</button>` : ''}
         </div>`).join('')}
@@ -75,37 +75,37 @@ Views.midweek = {
     </section>`;
   },
 
+  /** ბეჭდვა Word-ის ნიმუშებით: 5 კვირამდე — თითო კვირა ერთ ზოლად, ფერადი სექციებით; მეტი — ორ სვეტად, ნაცრისფერი სექციებით. */
   paper: (p) => {
-    const L = Ubnebi.midweek.LABEL();
     const S = Ubnebi.midweek.SECTION();
-    const kv = (k, v, cls = '') => `<span class="mt-kv${cls ? ` ${cls}` : ''}"><span class="mt-k">${k}:</span> <b>${esc(v || '')}</b></span>`;
-    return `<div class="stand-paper mt-paper mw-paper">
+    const min = _t('წთ');
+    const val = (v, it) => (v ? `<span class="mwp-v${it ? ' mwp-v--it' : ''}">${esc(v)}</span>` : '<span class="mwp-v">—</span>');
+    const row = (k, v, o = {}) => `<div class="stand-row mwp-row${o.cls ? ` ${o.cls}` : ''}"><b class="mwp-k${o.kit ? ' mwp-v--it' : ''}">${k}:</b>${val(v, o.it)}</div>`;
+    const bar = (key, text) => `<div class="stand-row mwp-bar mwp-bar--${key}">${text}</div>`;
+    const w30 = (v) => (p.layout === 'grid' ? row(`30 ${min} ${_t('წამყვანი')}`, v.conductor) : row(`30 ${min}`, v.conductor ? `${_t('წამყვანი')}: ${v.conductor}` : ''));
+    const parts = (v) => ({
+      top: [row(_t('ლოცვა'), v.openPrayer), row(L().chairman, v.chairman), row(_t('მიკროფონი'), Ubnebi.midweek.micsOf(v))].join(''),
+      treasures: [bar('treasures', S.treasures), row(`● 10 ${min}`, v.talk, { it: true }), row(`● 10 ${min}`, v.digging), row(L().reading, v.reading)].join(''),
+      ministry: [bar('ministry', S.ministry), ...v.ministry.map((m) => row(`${m.min} ${min}`, Ubnebi.midweek.ministryOf(m)))].join(''),
+      living: [
+        bar('living', S.living),
+        ...v.living.map((l) => row(`${l.min} ${min}`, l.assignee)),
+        w30(v),
+        row(L().reader, v.reader, { cls: 'mwp-row--in', it: true, kit: true }),
+        row(_t('ბოლო ლოცვა'), v.closePrayer),
+      ].join(''),
+    });
+    const L = () => Ubnebi.midweek.LABEL();
+    const week = (w) => {
+      const x = parts(w.v);
+      if (p.layout === 'grid') return `<div class="mwp-card"><div class="mwp-head">${esc(w.span.label)}</div>${x.top}${x.treasures}${x.ministry}${x.living}</div>`;
+      const [a, b] = w.span.label.split('–');
+      return `<div class="mwp-wk"><div class="mwp-date"><b>${esc(a)}</b><span>–</span><b>${esc(b)}</b></div><div class="mwp-col">${x.top}${x.treasures}</div><div class="mwp-col">${x.ministry}${x.living}</div></div>`;
+    };
+    return `<div class="stand-paper mw-paper mw-paper--${p.layout}">
       <h1 class="stand-paper__title">${esc(p.title)}</h1>
-      <p class="stand-paper__sub">${p.congregationName ? `${_t('კრება')}: <b>${esc(p.congregationName)}</b> · ` : ''}${esc(p.range)}</p>
-      ${p.weeks
-        .map(
-          (w) => `<div class="mt-pweek mw-pweek">
-        <div class="mt-pdate">${w.date}</div>
-        <div class="mt-pbody">
-          <div class="stand-row mt-pline">${kv(L.chairman, w.v.chairman)}${kv(L.openPrayer, w.v.openPrayer, 'mt-kv--right')}</div>
-          <div class="stand-row mt-pline">${kv(L.mics, Ubnebi.midweek.micsOf(w.v))}</div>
-
-          <div class="mw-psection mw-psection--treasures">${S.treasures}</div>
-          <div class="stand-row mt-pline">${kv(`${L.talk} · 10 ${_t('წთ')}`, w.v.talk)}</div>
-          <div class="stand-row mt-pline">${kv(`${L.digging} · 10 ${_t('წთ')}`, w.v.digging)}</div>
-          <div class="stand-row mt-pline">${kv(L.reading, w.v.reading)}</div>
-
-          <div class="mw-psection mw-psection--ministry">${S.ministry}</div>
-          ${w.v.ministry.map((m) => `<div class="stand-row mt-pline">${kv(`${m.min} ${_t('წთ')}`, Ubnebi.midweek.ministryOf(m))}</div>`).join('')}
-
-          <div class="mw-psection mw-psection--living">${S.living}</div>
-          ${w.v.living.map((l) => `<div class="stand-row mt-pline">${kv(`${l.min} ${_t('წთ')}`, l.assignee)}</div>`).join('')}
-          <div class="stand-row mt-pline">${kv(L.conductor, w.v.conductor)}${kv(L.reader, w.v.reader, 'mt-kv--right')}</div>
-          <div class="stand-row mt-pline">${kv(L.closePrayer, w.v.closePrayer)}</div>
-        </div>
-      </div>`
-        )
-        .join('')}
+      <div class="mwp-sub"><span>${p.congregationName ? `<b>${esc(p.congregationName)}</b>` : ''}</span><span>${esc(p.range)}</span></div>
+      <div class="mwp-weeks">${p.weeks.map(week).join('')}</div>
     </div>`;
   },
 

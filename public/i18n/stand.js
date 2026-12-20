@@ -199,6 +199,7 @@ I18N.add({
   '{d} {month} ({weekday})': { ru: '{d}.{mm} ({weekday})', en: '{month} {d} ({weekday})' },
   '{n} სთ': { ru: '{n} ч', en: '{n} h' },
   '{n} წთ': { ru: '{n} мин', en: '{n} min' },
+  'პ': { ru: 'П', en: 'P' },
   'მხოლოდ პიონერები': { ru: 'Только пионеры', en: 'Pioneers only' },
   'ყველა მაუწყებელი': { ru: 'Все возвещатели', en: 'All publishers' },
   'პიონერები': { ru: 'Пионеры', en: 'Pioneers' },

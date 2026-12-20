@@ -163,11 +163,13 @@ function mwPeriodForm(isNew) {
 
 function mwPaperModel(p) {
   const M = Ubnebi.midweek;
+  const weeks = p.weeks.map((w, i) => ({ span: M.weekSpan(M.dateOf(p, i)), v: w }));
   return {
-    title: M.DEFAULT_TITLE(),
+    title: _t('შუა კვირის შეხვედრა'),
     congregationName: state.settings.congregationName || '',
-    range: M.rangeLabel(p, true),
-    weeks: p.weeks.map((w, i) => ({ date: M.slashDate(M.dateOf(p, i)), long: M.longDate(M.dateOf(p, i)), v: w })),
+    range: weeks.length ? `${M.longDate(weeks[0].span.from)} – ${M.longDate(weeks[weeks.length - 1].span.to)}` : '',
+    layout: weeks.length > 5 ? 'grid' : 'rows',
+    weeks,
   };
 }
 

@@ -348,8 +348,8 @@ test('Excel-ის ფურცელი: სვეტებად კვირ�
   assert.equal(sheet.rows[2][0].v, '3 დეკემბერი (ხუთშაბათი)');
   assert.equal(sheet.rows[2][4].v, '6 დეკემბერი (კვირა)');
   assert.ok(sheet.merges.includes('A3:C3') && sheet.merges.includes('E3:G3'));
-  assert.deepEqual(sheet.rows[3].slice(0, 3).map((c) => [c.v, c.s]), [['11:00 - 12:00', 'm'], ['გელა კაპანაძე', 'm'], ['დათო ცხაკაია', 'm']]);
-  assert.deepEqual(sheet.rows[4].slice(0, 3).map((c) => [c.v, c.s]), [['12:00 - 13:00', 'f'], ['ლანა ჭოლარია', 'f'], ['', 'f']]);
+  assert.deepEqual(sheet.rows[3].slice(0, 3).map((c) => [c.v, c.s]), [['11:00 - 12:00', 'time'], ['გელა კაპანაძე', 'm'], ['დათო ცხაკაია', 'm']]);
+  assert.deepEqual(sheet.rows[4].slice(0, 3).map((c) => [c.v, c.s]), [['12:00 - 13:00', 'time'], ['ლანა ჭოლარია', 'f'], ['', 'plain']]);
   assert.equal(sheet.cols.length, 8);
   assert.equal(sheet.landscape, false);
   assert.equal(stand.monthSheet(doc, 2026, 12, ['7|all']).rows[2][0].v, '6 დეკემბერი (კვირა)');

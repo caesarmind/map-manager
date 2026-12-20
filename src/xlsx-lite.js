@@ -3,7 +3,7 @@
  *
  * build(sheets) → Uint8Array. sheets = [{ name, cols: [სიგანე სიმბოლოებში], rows: [[უჯრა | null]], merges: ['A1:C1'], landscape,
  *                                       heights: { სტრიქონის ინდექსი: სიმაღლე pt }, onePage (ერთ გვერდზე მორგება) }]
- * უჯრა = ტექსტი ან { v: ტექსტი, s: სტილი }. სტილები: plain, head (ნაცრისფერი სათაური), m (ლურჯი), f (ვარდისფერი),
+ * უჯრა = ტექსტი ან { v: ტექსტი, s: სტილი }. სტილები: plain, head (ნაცრისფერი სათაური), m (ლურჯი სახელი), f (წითელი სახელი), na (ნაცრისფერი უჯრა),
  * green (მწვანე სათაური), title (მსხვილი, ჩარჩოს გარეშე), time (ცენტრში), vhead (ვერტიკალური სათაური), dark (მუქი ნაცრისფერი),
  * note (ტექსტი ჩარჩოს გარეშე, ზემოთ), intro (დახრილი, ცენტრში), ctitle (მსხვილი, ცენტრში), center (ცენტრში, ჩარჩოს გარეშე), num (მსხვილი ციფრი).
  * ფაილი ZIP-ია შეკუმშვის გარეშე; უჯრები inlineStr-ია, ამიტომ sharedStrings არ სჭირდება.
@@ -14,7 +14,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const STYLE = { none: 0, plain: 1, head: 2, m: 3, f: 4, green: 5, title: 6, time: 7, vhead: 8, dark: 9, note: 10, intro: 11, ctitle: 12, center: 13, num: 14 };
+  const STYLE = { none: 0, plain: 1, head: 2, m: 3, f: 4, na: 15, green: 5, title: 6, time: 7, vhead: 8, dark: 9, note: 10, intro: 11, ctitle: 12, center: 13, num: 14 };
   const enc = new TextEncoder();
   const esc = (s) =>
     String(s == null ? '' : s)
@@ -56,11 +56,11 @@
     `<xf numFmtId="0" fontId="${font}" fillId="${fillId}" borderId="${borderId}" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="${extra === 'top' ? 'top' : 'center'}"${align ? ` horizontal="${align}"` : ''}${extra === 'up' ? ' textRotation="90"' : ' wrapText="1"'}/></xf>`;
   const stylesXml = () =>
     `${XML}<styleSheet xmlns="${NS}">` +
-    '<fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font><font><i/><sz val="11"/><name val="Calibri"/></font></fonts>' +
-    `<fills count="8"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fill('E7E7E7')}${fill('D9E6F5')}${fill('F9DDE6')}${fill('92D050')}${fill('BFBFBF')}${fill('A6A6A6')}</fills>` +
+    '<fonts count="6"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font><font><i/><sz val="11"/><name val="Calibri"/></font><font><sz val="11"/><color rgb="FF2A4970"/><name val="Calibri"/></font><font><sz val="11"/><color rgb="FF9D1421"/><name val="Calibri"/></font></fonts>' +
+    `<fills count="8"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fill('E7E7E7')}${fill('DBE5F1')}${fill('FCE7E9')}${fill('92D050')}${fill('BFBFBF')}${fill('A6A6A6')}</fills>` +
     `<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>${border}</borders>` +
     '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-    `<cellXfs count="15"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>${xf(0, 0, 1)}${xf(1, 2, 1, 'center')}${xf(0, 3, 1)}${xf(0, 4, 1)}${xf(1, 5, 1, 'center')}${xf(2, 0, 0)}${xf(0, 0, 1, 'center')}${xf(0, 6, 1, 'center', 'up')}${xf(1, 7, 1, 'center')}${xf(0, 0, 0, 'left', 'top')}${xf(3, 0, 0, 'center')}${xf(2, 0, 0, 'center')}${xf(0, 0, 0, 'center')}${xf(1, 0, 1, 'center')}</cellXfs>` +
+    `<cellXfs count="16"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>${xf(0, 0, 1)}${xf(1, 2, 1, 'center')}${xf(4, 3, 1)}${xf(5, 4, 1)}${xf(1, 5, 1, 'center')}${xf(2, 0, 0)}${xf(0, 0, 1, 'center')}${xf(0, 6, 1, 'center', 'up')}${xf(1, 7, 1, 'center')}${xf(0, 0, 0, 'left', 'top')}${xf(3, 0, 0, 'center')}${xf(2, 0, 0, 'center')}${xf(0, 0, 0, 'center')}${xf(1, 0, 1, 'center')}${xf(0, 2, 1)}</cellXfs>` +
     '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
 
   function sheetXml(sheet) {

@@ -80,7 +80,7 @@ describe('სტენდის ცხრილი Google Drive-ზე', { concu
     assert.deepEqual(await owner.eval(`(({ weekday, from, to, len, who, count }) => [weekday, from, to, len, who, count])(StandStore.doc.pattern[0])`), [6, '10:00', '12:00', 60, 'all', 2]);
     await owner.clickEl('[data-action="stand-fill"]');
     await owner.waitFor(`StandStore.doc.slots.length >= 8`, { message: 'თვე შეივსო: შაბათში ორი საათიანი ცვლა' });
-    assert.ok((await owner.eval(`document.querySelectorAll('#view-stand .stand-row').length`)) >= 8);
+    assert.ok((await owner.eval(`document.querySelectorAll('#view-stand .stand-grid .stand-tr').length`)) >= 8);
 
     // ავტომატური განაწილება: ნინოს ჯგუფი შაბათს 10:00-ზე იკრიბება, გელა მარტოა და ძმა-და ერთად არ ჯდება — ცვლები ნაკლული რჩება
     await owner.clickEl('[data-action="stand-auto"]');

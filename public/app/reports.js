@@ -353,8 +353,15 @@ const repNorm = (s) =>
     .replace(/[.,;:()"'«»„“]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-/** სახელის გასაღები: სიტყვები ანბანის რიგით — „ბერიძე ნინო“ = „ნინო ბერიძე“ */
-const repNameKey = (s) => repNorm(s).split(' ').filter(Boolean).sort().join(' ');
+/** სახელის გასაღები: სიტყვები ანბანის რიგით — „ბერიძე ნინო“ = „ნინო ბერიძე“; ბოლო „ი“ თანხმოვნის შემდეგ არ ითვლება — „დავითი“ = „დავით“ */
+const repNameKey = (s) =>
+  repNorm(s)
+    .split(' ')
+    .filter(Boolean)
+    .map((w) => (w.length > 3 && /[^აეიოუ]ი$/.test(w) ? w.slice(0, -1) : w))
+    .sort()
+    .join(' ');
+const REP_NUM = /^\d+([.,]\d+)?$/;
 const REP_YES = ['დიახ', 'კი', 'ki', 'diax', 'yes', 'y', 'да', 'д', '1', '+', '✓', '✔', 'x', 'х', 'v'];
 const REP_NO = ['არა', 'ara', 'no', 'n', 'нет', 'н', '0', '-', '—', '–'];
 function repParseShared(t) {
@@ -455,7 +462,7 @@ function reportsSheetForm() {
           const keys = ['shared', 'kind', 'studies', 'hours', 'note'];
           const changed = o && keys.some((k) => String(v[k]).trim() !== String(o[k]).trim());
           let status = '';
-          const bad = ['studies', 'hours'].filter((k) => String(v[k]).trim() && !/^\d+([.,]\d+)?$/.test(String(v[k]).trim()));
+          const bad = ['studies', 'hours'].filter((k) => String(v[k]).trim() && !REP_NUM.test(String(v[k]).trim()));
           if (bad.length) status = `<span class="status-pill dueSoon">${_t('რიცხვი არ არის')}</span>`;
           else if (v.kind === 'p' && String(v.hours).trim()) status = `<span class="status-pill">${_t('მაუწყებელს საათები არ ეწერება')}</span>`;
           else if (changed) status = `<span class="status-pill available">${_t('შეიცვლება')}</span>`;
@@ -472,9 +479,11 @@ function reportsSheetForm() {
       const pasteMap = (rows) => {
         const sheetRows = sheet.rows();
         const byKey = new Map();
+        const twice = new Set(); // ერთნაირი სახელი სიაში ორჯერ — თავისით არ ვწერთ
         sheetRows.forEach((r, i) => {
           const k = repNameKey(r.values.name);
-          if (!byKey.has(k)) byKey.set(k, i);
+          if (byKey.has(k)) twice.add(k);
+          else byKey.set(k, i);
         });
         const header = rows[0].map(repHeaderField);
         const hasHeader = header.filter(Boolean).length >= 2;
@@ -495,27 +504,42 @@ function reportsSheetForm() {
         const fields = hasHeader ? header : rows[0].map((_, j) => (j === nameCol ? 'name' : order[j > nameCol ? j - nameCol - 1 : -1] || null));
         const placed = [];
         const missing = [];
-        for (const r of data) {
+        const ambiguous = [];
+        for (const [n, r] of data.entries()) {
           const name = String(r[nameCol] || '').trim();
           if (!name) continue;
+          if (twice.has(repNameKey(name))) {
+            ambiguous.push(name);
+            continue;
+          }
           const i = byKey.get(repNameKey(name));
           if (i === undefined) {
-            missing.push(name);
+            if (n > 0 || hasHeader) missing.push(name); // პირველი უცნობი სტრიქონი ალბათ სათაურია („N-5 ჯგუფი“)
             continue;
           }
           const values = {};
           fields.forEach((f, j) => {
             if (!f || f === 'name') return;
             const cell = r[j] == null ? '' : String(r[j]);
+            if (!cell.trim()) return; // ცარიელი უჯრა უკვე შეყვანილს არ შლის
             if (f === 'aux') {
               if (repParseShared(cell) === 'yes') values.kind = 'ap';
+            } else if (f === 'shared' && REP_NUM.test(cell.trim())) {
+              // „იმსახურა“-ს ადგილას რიცხვი საათებია; მაუწყებელს საათები არ ეწერება, ესე იგი ამ თვეში დამხმარე პიონერია
+              values.shared = 'yes';
+              values.hours = cell.trim();
+              if (sheetRows[i].values.kind === 'p') values.kind = 'ap';
             } else values[f] = cell;
           });
           placed.push({ r: i, values });
         }
-        missingNote = missing.length
+        missingNote =
+          (ambiguous.length
+            ? `<span class="status-pill dueSoon" title="${esc(ambiguous.join(', '))}">${esc(_t('სიაში ორჯერაა, ხელით შეავსეთ: {names}', { names: ambiguous.join(', ') }))}</span>`
+            : '') +
+          (missing.length
           ? `<span class="status-pill dueSoon" title="${esc(missing.join(', '))}">${esc(_t('სიაში ვერ მოიძებნა ({n}): {names}', { n: missing.length, names: missing.slice(0, 5).join(', ') + (missing.length > 5 ? '…' : '') }))}</span>`
-          : '';
+          : '');
         if (placed.length) toast(_t('სახელებით გადანაწილდა: {n}', { n: placed.length }));
         return placed;
       };

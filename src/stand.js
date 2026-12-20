@@ -446,7 +446,7 @@
 
   const dayTitle = (iso) => _t('{d} {month} ({weekday})', { d: Number(iso.slice(8, 10)), mm: iso.slice(5, 7), month: monthName(Number(iso.slice(5, 7))), weekday: dayName(weekdayOf(iso)) });
 
-  /** Excel-ის ფურცელი (Ubnebi.xlsx.build-ისთვის): სვეტებად კვირის დღეები, ძმები ლურჯად, დები ვარდისფრად. */
+  /** Excel-ის ფურცელი (Ubnebi.xlsx.build-ისთვის): სვეტებად კვირის დღეები; ძმის უჯრა ლურჯია, დის — წითელი (ორგანიზაციის ფერები). */
   function monthSheet(doc, year, month, keys) {
     const cols = columns(doc, year, month, keys);
     const by = new Map(doc.members.map((m) => [m.id, m]));
@@ -477,12 +477,12 @@
         r++;
         for (const s of d.slots) {
           const who = s.memberIds.map((id) => by.get(id));
-          const genders = new Set(who.map((m) => (m ? m.gender : '')));
-          const tone = who.length && genders.size === 1 && [...genders][0] ? [...genders][0] : '';
-          put(r, c0, { v: `${s.from} - ${s.to}`, s: tone || 'time' });
+          put(r, c0, { v: `${s.from} - ${s.to}`, s: 'time' });
+          // ფერი მხოლოდ სახელზე: ძმა ლურჯი, და წითელი; ცვლაზე მეტი ადგილი — ნაცრისფერი
           for (let i = 0; i < people; i++) {
             const m = who[i];
-            put(r, c0 + 1 + i, { v: i < s.memberIds.length ? (m ? m.name : _t('(სიაში აღარ არის)')) : '', s: tone || (m && m.gender) || 'plain' });
+            const name = i < s.memberIds.length ? (m ? m.name : _t('(სიაში აღარ არის)')) : '';
+            put(r, c0 + 1 + i, { v: name, s: name ? (m && m.gender) || 'plain' : i < s.count ? 'plain' : 'na' });
           }
           r++;
         }

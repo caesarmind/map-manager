@@ -68,7 +68,8 @@ test('უჯრები: ტექსტი ეკრანირდება, 
   assert.match(sheet, /orientation="landscape"/);
   // სტილების რაოდენობა ემთხვევა გამოცხადებულს
   const styles = files['xl/styles.xml'];
-  assert.equal((styles.match(/<xf /g) || []).length, 1 + 15);
+  assert.equal((styles.match(/<xf /g) || []).length, 1 + 16);
+  assert.match(styles, /<fonts count="6">.*FF2A4970.*FF9D1421/);
   assert.equal((styles.match(/<fill>/g) || []).length, 8);
 });
 

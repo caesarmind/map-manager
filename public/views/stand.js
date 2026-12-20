@@ -64,21 +64,39 @@ Views.stand = {
     return `<span class="stand-name${n.gender ? ` stand-name--${n.gender}` : ''}${n.clash ? ' stand-name--clash' : n.warn ? ' stand-name--warn' : ''}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(n.name)}</span>`;
   },
 
-  /** ერთი დღის ბარათი: სათაური და ცვლები (დრო | მაუწყებლები). edit — ღილაკებით (ეკრანი) თუ მათ გარეშე (ქაღალდი). */
-  dayCard: (d, edit) => `<section class="stand-daycard"><h3 class="stand-daycard__head">${esc(d.title)}</h3>${d.slots
-    .map(
-      (s) => `<div class="stand-row${s.tone ? ` stand-row--${s.tone}` : ''}${s.names.length ? '' : ' stand-row--empty'}">
-            <span class="stand-time">${esc(s.time)}</span>
-            <span class="stand-who">${s.names.length ? s.names.map(Views.stand.name).join('') : `<span class="muted">${edit ? _t('თავისუფალია') : ''}</span>`}${
-              edit && s.missing && s.names.length ? `<span class="stand-miss" title="${_t('ცვლაში ადგილი კიდევ არის')}">+${s.missing}</span>` : ''
-            }${edit && s.pioneers ? `<span class="pill">${_t('პიონერები')}</span>` : ''}${s.notes ? `<span class="stand-note small muted">${esc(s.notes)}</span>` : ''}</span>
-            ${
-              edit
-                ? `<span class="stand-acts"><button class="icon-btn" data-action="stand-assign" data-id="${s.id}" title="${_t('მაუწყებლების დანიშვნა')}">${ico('users', '', _t('დანიშვნა'))}</button><button class="icon-btn" data-action="stand-slot-edit" data-id="${s.id}" title="${_t('თარიღის ან დროის შეცვლა')}">${ico('edit', '', _t('რედაქტირება'))}</button><button class="icon-btn" data-action="stand-slot-del" data-id="${s.id}" title="${_t('ცვლის წაშლა')}">${ico('trash', '', _t('წაშლა'))}</button></span>`
-                : ''
-            }</div>`
-    )
-    .join('')}</section>`,
+  /**
+   * ერთი დღის ბარათი Excel-ის ცხრილივით: დრო | მაუწყებელი | მაუწყებელი (… | ღილაკები).
+   * ფერი მხოლოდ სახელზეა (ძმა ლურჯი, და წითელი), ამიტომ შერეული წყვილიც სწორად ჩანს.
+   * d = { title, seats (ადგილების რაოდენობა — სვეტში ერთნაირი, რომ ცხრილები ერთმანეთს გაუსწორდეს), pioneers, slots }
+   * edit — ღილაკებით (ეკრანი) თუ მათ გარეშე (ქაღალდი).
+   */
+  dayCard: (d, edit) => {
+    const seats = d.seats;
+    const acts = (s) =>
+      `<td class="stand-acts"><button class="icon-btn" data-action="stand-slot-edit" data-id="${s.id}" title="${_t('თარიღის ან დროის შეცვლა')}">${ico('edit', '', _t('რედაქტირება'))}</button><button class="icon-btn" data-action="stand-slot-del" data-id="${s.id}" title="${_t('ცვლის წაშლა')}">${ico('trash', '', _t('წაშლა'))}</button></td>`;
+    const cell = (s, i) => {
+      const n = s.names[i];
+      // ეკრანზე უჯრაზე დაჭერა დანიშვნის ფანჯარას ხსნის
+      const pick = edit ? ` data-action="stand-assign" data-id="${s.id}" title="${_t('მაუწყებლების დანიშვნა')}"` : '';
+      if (n) return `<td class="stand-cell${n.gender ? ` stand-cell--${n.gender}` : ''}${edit ? ' stand-cell--pick' : ''}"${pick}>${Views.stand.name(n)}</td>`;
+      if (i < s.count) return `<td class="stand-cell stand-cell--free${edit ? ' stand-cell--pick' : ''}"${pick}>${edit ? '<span class="stand-free">+</span>' : ''}</td>`;
+      return '<td class="stand-cell stand-cell--na"></td>';
+    };
+    const row = (s) => {
+      const pio = s.pioneers && !d.pioneers;
+      // ვიწრო ეკრანზე დრო ორ ხაზად იყოფა (CSS), რომ სახელებს მეტი ადგილი დარჩეს
+      return `<tr class="stand-tr${pio ? ' stand-tr--pio' : ''}"><td class="stand-time">${esc(s.time).replace(' - ', '<span class="stand-time__sep"> - </span>')}${
+        pio ? ` <span class="stand-pio" title="${_t('მხოლოდ პიონერები')}">${_t('პ')}</span>` : ''
+      }</td>${Array.from({ length: seats }, (_, i) => cell(s, i)).join('')}${edit ? acts(s) : ''}</tr>${
+        s.notes ? `<tr class="stand-noterow"><td></td><td colspan="${seats + (edit ? 1 : 0)}">${esc(s.notes)}</td></tr>` : ''
+      }`;
+    };
+    return `<section class="stand-daycard"><table class="stand-grid">
+      <colgroup><col class="stand-grid__time">${'<col>'.repeat(seats)}${edit ? '<col class="stand-grid__acts">' : ''}</colgroup>
+      <thead><tr><th class="stand-daycard__head" colspan="${1 + seats + (edit ? 1 : 0)}">${esc(d.title)}${d.pioneers ? ` · ${_t('პიონერები')}` : ''}</th></tr></thead>
+      <tbody>${d.slots.map(row).join('')}</tbody>
+    </table></section>`;
+  },
 
   /** სვეტები: ერთი კვირის დღე — ერთი სვეტი, შიგნით ამ დღის თარიღები ზემოდან ქვემოთ. */
   columns: (cols, edit) =>

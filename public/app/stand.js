@@ -65,30 +65,31 @@ const standWhy = (code) =>
 function standCols(doc, columns, clash) {
   const S = Ubnebi.stand;
   const memberOf = new Map(doc.members.map((m) => [m.id, m]));
-  return columns.map((col) => ({
-    weekday: col.weekday,
-    days: col.days.map((d) => ({
-      date: d.date,
-      title: S.dayTitle(d.date),
-      slots: d.slots.map((s) => {
-        const who = s.memberIds.map((id) => memberOf.get(id));
-        const genders = new Set(who.map((m) => (m ? m.gender : '')));
-        return {
+  return columns.map((col) => {
+    // ადგილები სვეტში ერთნაირია — ყველა დღის ცხრილი ერთმანეთს უსწორდება, როგორც Excel-ში
+    const seats = Math.max(1, ...col.days.flatMap((d) => d.slots.map((s) => Math.max(s.count, s.memberIds.length))));
+    return {
+      weekday: col.weekday,
+      days: col.days.map((d) => ({
+        date: d.date,
+        title: S.dayTitle(d.date),
+        seats,
+        pioneers: d.slots.every((s) => s.who === 'pioneers'),
+        slots: d.slots.map((s) => ({
           id: s.id,
           time: `${s.from} - ${s.to}`,
           pioneers: s.who === 'pioneers',
-          missing: Math.max(0, s.count - s.memberIds.length),
-          // ყველა ძმაა ან ყველა და — მთელი სტრიქონი იმ ფერისაა
-          tone: who.length && genders.size === 1 ? [...genders][0] : '',
-          names: who.map((m, i) => {
+          count: s.count,
+          names: s.memberIds.map((id) => {
+            const m = memberOf.get(id);
             const why = m && clash ? S.whyNot(doc, s, m) : '';
-            return { name: m ? m.name : _t('(სიაში აღარ არის)'), gender: m ? m.gender : '', clash: !!clash && clash.has(`${s.id}|${s.memberIds[i]}`), warn: why && why !== 'busy' ? standWhy(why) : '' };
+            return { name: m ? m.name : _t('(სიაში აღარ არის)'), gender: m ? m.gender : '', clash: !!clash && clash.has(`${s.id}|${id}`), warn: why && why !== 'busy' ? standWhy(why) : '' };
           }),
           notes: s.notes,
-        };
-      }),
-    })),
-  }));
+        })),
+      })),
+    };
+  });
 }
 
 function standModel() {
@@ -363,7 +364,8 @@ function fitPaper(html) {
     box.style.setProperty('--paper-pt', `${pt}pt`);
     return box.offsetHeight;
   };
-  const rows = [...box.querySelectorAll('.stand-row')];
+  // ტექსტი ერთ ხაზზე უნდა დაეტიოს: სტრიქონები (შეხვედრების ქაღალდი) და სტენდის ცხრილის უჯრები
+  const rows = [...box.querySelectorAll('div.stand-row, .stand-grid td')];
   const spills = () => rows.some((r) => r.scrollWidth > r.clientWidth + 1);
   const tryFit = (landscape, wrap) => {
     box.classList.toggle('paper-wrap', wrap);

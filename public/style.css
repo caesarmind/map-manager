@@ -794,14 +794,48 @@ body.viewer #settingsForm input, body.viewer #settingsForm textarea { pointer-ev
 .stand-period select, .stand-period input { width: auto; }
 #standFitWarn[hidden] { display: none; }
 /* თვის ცხრილი: დღეები ბარათებად, ფართო ეკრანზე და ქაღალდზე ორ სვეტად; ძმები ლურჯად, დები წითლად */
-.stand-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: 0 1rem; align-items: start; margin-bottom: .5rem; }
+.stand-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 0 .75rem; align-items: start; margin-bottom: .5rem; }
 .stand-col { min-width: 0; }
 .stand-daycard { break-inside: avoid; margin: 0 0 1rem; border: 1px solid var(--border-card); border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-card); }
 .stand-daycard__head { margin: 0; padding: .375rem .75rem; font-size: .9375rem; font-weight: 600; text-align: center; background: color-mix(in srgb, CanvasText 7%, transparent); border-bottom: 1px solid var(--border-card); }
 .stand-row { display: flex; align-items: center; gap: .5rem; padding: .25rem .25rem .25rem .75rem; border-top: 1px solid var(--border-subtle); min-height: 2.5rem; }
 .stand-daycard__head + .stand-row { border-top: 0; }
-.stand-row--m { background: color-mix(in srgb, var(--blue-500) 14%, transparent); }
-.stand-row--f { background: color-mix(in srgb, var(--red-500) 12%, transparent); }
+/* დღის ცხრილი (Excel-ის მსგავსად): დრო | მაუწყებლები | ღილაკები; ფერი მხოლოდ სახელზე */
+.stand-grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.stand-grid__time { width: 5.75rem; }
+.stand-grid__acts { width: 3.875rem; }
+.stand-grid th, .stand-grid td { border: 1px solid var(--border-subtle); padding: .3125rem .5rem; vertical-align: middle; text-align: left; }
+.stand-grid tr > :first-child { border-left: 0; }
+.stand-grid tr > :last-child { border-right: 0; }
+.stand-grid thead th { border-top: 0; }
+.stand-grid tbody tr:last-child > * { border-bottom: 0; }
+.stand-grid .stand-daycard__head { padding: .375rem .75rem; text-align: center; }
+.stand-grid .stand-time { width: auto; white-space: nowrap; overflow-wrap: normal; }
+.stand-grid td { font-size: .875rem; }
+.stand-cell { line-height: 1.3; overflow-wrap: break-word; }
+.stand-cell--pick { cursor: pointer; }
+@media (hover: hover) { .stand-cell--pick:hover { background: var(--bg-selected); } }
+.stand-cell--na { background: color-mix(in srgb, CanvasText 5%, transparent); }
+/* ძმა / და: უჯრა და სახელი ორგანიზაციის ლურჯით და წითლით; მუქ თემაში ტოკენები თავისით ბრუნდება */
+.stand-cell--m { background: var(--blue-100); }
+.stand-cell--f { background: var(--red-50); }
+.stand-cell--m .stand-name--m { color: var(--blue-800); }
+.stand-cell--f .stand-name--f { color: var(--red-700); }
+@media (hover: hover) { .stand-cell--pick.stand-cell--m:hover { background: var(--blue-200); } .stand-cell--pick.stand-cell--f:hover { background: var(--red-100); } }
+.stand-free { display: block; text-align: center; color: var(--text-subdued); }
+.stand-cell--pick:hover .stand-free { color: var(--blue-500); }
+.stand-grid .stand-acts { padding: 0 .125rem; white-space: nowrap; text-align: center; }
+.stand-grid .stand-acts .icon-btn { width: 1.75rem; height: 1.75rem; }
+.stand-pio { display: inline-block; min-width: 1.25em; padding: 0 .25em; border-radius: var(--radius-sm); background: var(--badge-success-bg); color: var(--badge-success-text); font-size: .75rem; font-weight: 700; text-align: center; vertical-align: 1px; }
+@media (max-width: 640px) {
+  .stand-grid__time { width: 3.5rem; }
+  .stand-grid__acts { width: 3.25rem; }
+  .stand-grid td { padding: .25rem .375rem; }
+  .stand-grid .stand-time { font-weight: 400; }
+  .stand-time__sep { display: block; height: 0; overflow: hidden; }
+  .stand-grid .stand-acts .icon-btn { width: 1.5rem; height: 1.5rem; }
+}
+.stand-noterow td { padding-top: .125rem; padding-bottom: .25rem; font-size: .8125rem; color: var(--text-subdued); }
 .stand-time { flex: none; width: 6.75rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .stand-who { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .125rem .75rem; }
 .stand-acts { flex: none; display: inline-flex; }
@@ -861,15 +895,24 @@ body.stand-mode .side-nav__bottom, body.stand-mode #bellBtn, body.stand-mode .la
 .stand-paper .stand-col .stand-daycard:last-child { margin-bottom: 0; }
 .stand-paper .stand-daycard__head { background: #e7e7e7; color: #111; border-bottom: 1px solid #555; font-size: 1em; padding: .1em .5em; }
 .stand-paper .stand-row { min-height: calc(1.55em * var(--paper-stretch, 1)); padding: .1em .5em; border-top: 1px solid #555; gap: .5em; flex-wrap: nowrap; }
-.stand-paper .stand-row--m { background: #d9e6f5; }
-.stand-paper .stand-row--f { background: #f9dde6; }
+.stand-paper .stand-daycard:has(.stand-grid) { border: 0; }
+.stand-paper .stand-grid th, .stand-paper .stand-grid td { border: 1px solid #555; padding: .1em .45em; height: calc(1.55em * var(--paper-stretch, 1)); color: #111; line-height: 1.2; }
+.stand-paper .stand-grid .stand-daycard__head { padding: .1em .5em; }
+.stand-paper .stand-grid td { white-space: nowrap; overflow: hidden; }
+.paper-wrap .stand-paper .stand-grid td.stand-cell { white-space: normal; }
+.stand-paper .stand-grid__time { width: 6.3em; }
+.stand-paper .stand-cell--na { background: #ededed; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.stand-paper .stand-cell--m { background: #dbe5f1; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.stand-paper .stand-cell--f { background: #fce7e9; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.stand-paper .stand-pio { background: none; color: #111; border: 1px solid #777; font-size: .8em; }
+.stand-paper .stand-noterow td { height: auto; font-size: .85em; color: #444; }
 .stand-paper .stand-time { width: 6.4em; font-weight: 400; }
 .stand-paper .stand-who { gap: 0 1.2em; flex-basis: auto; order: 0; padding: 0; flex-wrap: nowrap; white-space: nowrap; }
 .paper-wrap .stand-paper .stand-who { flex-wrap: wrap; white-space: normal; }
 .stand-paper .stand-note { flex-basis: auto; font-size: .85em; }
 .stand-paper .stand-name { color: #111; }
-.stand-paper .stand-name--m { color: #123f7a; }
-.stand-paper .stand-name--f { color: #a01248; }
+.stand-paper .stand-name--m { color: #2a4970; }
+.stand-paper .stand-name--f { color: #9d1421; }
 .stand-paper .stand-name--clash, .stand-paper .stand-name--warn { text-decoration: none; }
 .stand-paper .stand-note { color: #444; }
 .stand-paper .stand-row, .stand-paper .stand-daycard__head, .stand-paper .group-col__head { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -1303,7 +1346,27 @@ body.welcome-mode .layout__content, body.welcome-mode #syncBar, body.welcome-mod
 .mw-rm:hover { background: var(--red-100, #fde8e8); color: var(--red-700, #c53030); }
 .mw-rm .ico { width: .875rem; height: .875rem; }
 .mw-add { margin: .25rem 0 .125rem; }
-.mw-psection { padding: .15em .6em; font-size: .85em; font-weight: 700; color: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-.mw-psection--treasures { background: #2A6B77; }
-.mw-psection--ministry { background: #B8791B; }
-.mw-psection--living { background: #7E2A3A; }
+/* შუა კვირის ბეჭდვა (Word-ის ნიმუშები): rows — კვირა ერთ ზოლად, grid — ორ სვეტად */
+.mw-paper .stand-paper__title { font-size: 1.5em; }
+.mwp-sub { display: flex; justify-content: space-between; gap: 1em; border-bottom: 2px solid #111; margin: .2em 0 .6em; font-size: .9em; }
+.mwp-weeks { display: flex; flex-direction: column; gap: .7em; }
+.mw-paper .stand-row.mwp-row { display: flex; align-items: center; gap: .35em; min-height: calc(1.45em * var(--paper-stretch, 1)); padding: .05em .45em; border: 0; white-space: nowrap; overflow: hidden; }
+.mwp-k { flex: none; font-weight: 700; }
+.mwp-v { flex: none; }
+.mwp-v--it { font-style: italic; }
+.mw-paper .stand-row.mwp-row--in { padding-left: 1.6em; }
+.mw-paper .stand-row.mwp-bar { display: flex; justify-content: center; min-height: calc(1.35em * var(--paper-stretch, 1)); padding: .05em .45em; border: 0; font-weight: 700; white-space: nowrap; overflow: hidden; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.mwp-wk { display: grid; grid-template-columns: 4.4em minmax(0, 1fr) minmax(0, 1fr); border: 2px solid #111; break-inside: avoid; }
+.mwp-date { display: flex; flex-direction: column; align-items: center; justify-content: center; background: #4A4A4A; color: #fff; font-size: 1.05em; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.mwp-col + .mwp-col { border-left: 1px solid #111; }
+.mw-paper--rows .mwp-bar { color: #fff; }
+.mw-paper--rows .mwp-bar--treasures { background: #2A6B77; }
+.mw-paper--rows .mwp-bar--ministry { background: #B8791B; }
+.mw-paper--rows .mwp-bar--living { background: #7E2A3A; }
+.mw-paper--grid .mwp-weeks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6em 1.2em; }
+.mwp-card { border-left: 3px solid #111; break-inside: avoid; }
+.mwp-head { padding: .1em .45em; background: #4A4A4A; color: #fff; font-weight: 700; font-size: 1.05em; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.mw-paper--grid .stand-row.mwp-row { border-bottom: 1px solid #c8c8c8; }
+.mw-paper--grid .mwp-k { min-width: 8.9em; }
+.mw-paper--grid .mwp-row--in .mwp-k { min-width: 7.3em; }
+.mw-paper--grid .mwp-bar { background: #e6e6e6; color: #111; }

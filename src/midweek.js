@@ -180,6 +180,14 @@
     return `${longDate(a)}${y && a.slice(0, 4) !== b.slice(0, 4) ? ` ${a.slice(0, 4)}` : ''} – ${longDate(b)}${y ? ` ${b.slice(0, 4)}` : ''}`;
   }
 
+  /** შეხვედრის კვირა ორშაბათიდან კვირამდე: { from, to, label } — label: „14–20.12“ ან „28.12–03.01“. */
+  function weekSpan(iso) {
+    const from = addDays(iso, -((new Date(toMs(iso)).getUTCDay() + 6) % 7));
+    const to = addDays(from, 6);
+    const dm = (d) => `${d.slice(8, 10)}.${d.slice(5, 7)}`;
+    return { from, to, label: from.slice(5, 7) === to.slice(5, 7) ? `${from.slice(8, 10)}–${dm(to)}` : `${dm(from)}–${dm(to)}` };
+  }
+
   const DEFAULT_TITLE = () => _t('შუა კვირის შეხვედრის განრიგი');
 
   const SECTION = () => ({
@@ -265,7 +273,7 @@
     put, remove, resize,
     addMinistry, removeMinistry, addLiving, removeLiving,
     clashes, filled, allPeople,
-    longDate, slashDate, rangeLabel, micsOf, ministryOf,
+    longDate, slashDate, rangeLabel, weekSpan, micsOf, ministryOf,
     sheet,
     addDays, validDate,
     DEFAULT_TITLE, SECTION, LABEL,

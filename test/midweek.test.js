@@ -182,3 +182,9 @@ test('ministryOf joins pair', () => {
   assert.equal(M.ministryOf({ min: 3, a: 'ა', b: 'ბ' }), 'ა / ბ');
   assert.equal(M.ministryOf({ min: 5, a: 'ა', b: '' }), 'ა');
 });
+
+test('weekSpan: ორშაბათიდან კვირამდე, თვის გადასვლით', () => {
+  assert.deepEqual(M.weekSpan('2026-12-16'), { from: '2026-12-14', to: '2026-12-20', label: '14–20.12' });
+  assert.deepEqual(M.weekSpan('2026-12-28'), { from: '2026-12-28', to: '2027-01-03', label: '28.12–03.01' });
+  assert.equal(M.weekSpan('2027-01-17').label, '11–17.01');
+});

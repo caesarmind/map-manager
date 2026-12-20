@@ -88,6 +88,7 @@ I18N.add({
   'რიცხვი არ არის': { ru: 'Не число', en: 'Not a number' },
   'სახელებით გადანაწილდა: {n}': { ru: 'Распределено по именам: {n}', en: 'Matched by name: {n}' },
   'სიაში ვერ მოიძებნა ({n}): {names}': { ru: 'Не найдены в списке ({n}): {names}', en: 'Not found in the list ({n}): {names}' },
+  'სიაში ორჯერაა, ხელით შეავსეთ: {names}': { ru: 'В списке дважды, заполните вручную: {names}', en: 'Listed twice, fill in by hand: {names}' },
   'ყველა ჯგუფი': { ru: 'Все группы', en: 'All groups' },
   'შეინახა: {n}': { ru: 'Сохранено: {n}', en: 'Saved: {n}' },
   'ჯერ შეინახეთ ან გააუქმეთ ცვლილებები': { ru: 'Сначала сохраните или отмените изменения', en: 'Save or discard the changes first' },
