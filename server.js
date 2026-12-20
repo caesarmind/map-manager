@@ -66,6 +66,7 @@ app.use(
   '/vendor/geoman',
   express.static(path.join(__dirname, 'node_modules', '@geoman-io', 'leaflet-geoman-free', 'dist'))
 );
+app.use('/vendor/jsqr', express.static(path.join(__dirname, 'node_modules', 'jsqr', 'dist')));
 app.use('/vendor/qrcode', express.static(path.join(__dirname, 'node_modules', 'qrcode-generator', 'dist')));
 app.use('/vendor/fonts', express.static(path.join(__dirname, 'node_modules', '@fontsource', 'noto-sans-georgian', 'files')));
 app.use('/uploads', express.static(db.UPLOADS_DIR));
@@ -308,6 +309,15 @@ app.post(
     const assignment = domain.assignments.create(data, req.body, ctx());
     persist();
     res.status(201).json(assignment);
+  })
+);
+
+app.post(
+  '/api/assignments/import',
+  h((req, res) => {
+    const r = domain.assignments.importHistory(data, req.body, ctx());
+    persist();
+    res.json(r);
   })
 );
 

@@ -32,8 +32,8 @@ function render() {
   const badge = $('#badgeOverdue');
   badge.hidden = !overdue;
   badge.textContent = overdue;
-  // ზარი: აქტიური შეხსენებები = ვადაგადაცილებული + ვადამოახლოებული
-  const due = overdue + state.territories.filter((t) => t.status === 'dueSoon').length;
+  // ზარი: აქტიური შეხსენებები = ვადაგადაცილებული + ვადამოახლოებული + ქაღალდზე გადასატანი უბნები
+  const due = overdue + state.territories.filter((t) => t.status === 'dueSoon').length + paperCount();
   const bell = $('#bellBtn');
   $('#bellCount').hidden = !due;
   $('#bellCount').textContent = due > 99 ? '99+' : due;

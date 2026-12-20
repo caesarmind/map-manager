@@ -484,4 +484,36 @@ I18N.add({
     en: 'Error list cleared',
   },
   'შესაძლებლობები': { ru: 'Возможности', en: 'Features' },
+  // უბნის რუკის ბმული, „QR-ების წაკითხვა“
+  'რუკის ბმული': { ru: 'Ссылка на карту', en: 'Map link' },
+  'ძველი ბარათის QR-ის ბმული. ცარიელი თუა, „QR-ების წაკითხვა“ შეავსებს': {
+    ru: 'Ссылка из QR старой карточки. Если пусто, её заполнит «Чтение QR-кодов»',
+    en: 'The link from the old card’s QR code. If empty, “Read QR codes” fills it in',
+  },
+  'ყველა უბნის სურათს გადავხედავთ: თუ ზედ ბარათის QR-ია, მისი ბმული უბანზე შეინახება და რუკის გაზიარებას მიჰყვება. სურათზე QR თუ ვერ მოიძებნა, ბმული აქ შედგენილი ბარათის QR-ის წერტილიდან შედგება.': {
+    ru: 'Просмотрим изображения всех участков: если на нём есть QR карточки, его ссылка сохранится в участке и будет добавляться при отправке карты. Если QR на изображении не найден, ссылка составится из точки QR карточки, созданной здесь.',
+    en: 'We’ll look through every territory image: if it has a card QR code, its link is saved on the territory and sent along when you share the map. If no QR code is found on the image, the link is made from the QR point of the card built here.',
+  },
+  'ბმული ჯერ არ აქვს: {n} უბანს {total}-დან. უკვე შევსებულ ბმულებს არ შევცვლით.': {
+    ru: 'Ещё без ссылки: {n} из {total}. Уже заполненные ссылки не меняем.',
+    en: 'Still without a link: {n} of {total}. Links already filled in stay as they are.',
+  },
+  'ყველა უბანს ბმული უკვე აქვს.': { ru: 'У всех участков ссылка уже есть.', en: 'Every territory already has a link.' },
+  'დაწყება': { ru: 'Начать', en: 'Start' },
+  'ბმული შეინახა: {n} (ბარათიდან {card}, QR-იდან {qr})': { ru: 'Ссылка сохранена: {n} (из карточки {card}, из QR {qr})', en: 'Links saved: {n} ({card} from cards, {qr} from QR codes)' },
+  'QR ვერ წაიკითხა — ჩაწერეთ ხელით (რედაქტირება → „რუკის ბმული“)': {
+    ru: 'QR не прочитан — впишите вручную (Редактировать → «Ссылка на карту»)',
+    en: 'QR code not read — enter it by hand (Edit → “Map link”)',
+  },
+  'QR-ის წერტილი უბნის საზღვრის გარეთაა — არ შეინახა, შეამოწმეთ სურათი': {
+    ru: 'Точка QR вне границы участка — не сохранено, проверьте изображение',
+    en: 'The QR point is outside the territory boundary — not saved, check the image',
+  },
+  'QR-ში ბმული არ არის': { ru: 'В QR нет ссылки', en: 'The QR code has no link' },
+  'სურათი ამ მოწყობილობაზე ჯერ არ არის — განაახლეთ და ისევ სცადეთ': {
+    ru: 'Изображения ещё нет на этом устройстве — обновите и попробуйте снова',
+    en: 'The image isn’t on this device yet — update and try again',
+  },
+  'სურათის გარეშე: {n}': { ru: 'Без изображения: {n}', en: 'Without an image: {n}' },
+  'ცვლილებები გამოაქვეყნეთ, რომ სხვებმაც ნახონ.': { ru: 'Опубликуйте изменения, чтобы их увидели и другие.', en: 'Publish the changes so others see them too.' },
 });

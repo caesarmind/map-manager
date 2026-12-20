@@ -130,4 +130,5 @@ I18N.add({
   'ნათელი თემა': { ru: 'Светлая тема', en: 'Light theme' },
   'მუქი თემა': { ru: 'Тёмная тема', en: 'Dark theme' },
   "პრეზენტაცია": { ru: "Презентация", en: "Presentation" },
+  'რუკის ბმული უნდა იწყებოდეს http:// ან https://-ით': { ru: 'Ссылка на карту должна начинаться с http:// или https://', en: 'The map link must start with http:// or https://' },
 });

@@ -42,10 +42,20 @@ test('views იტვირთება Node-ში და აწყობს HT
     congName: 'ტესტი <b>', total: 2, activeMembers: 1,
     counts: { available: 1, assigned: 1, dueSoon: 0, overdue: 1 },
     start: null,
-    idle: [{ id: 't2', number: 7, name: 'ცენტრი' }],
+    recent: [{ kind: 'return', date: '2026-05-18', territory: { id: 't9', number: 9, name: 'პარკი' }, memberName: 'ლია <b>' }],
+    coverage: { done: 6, total: 9, pct: 67, stale: 2, avgDays: 81 },
   });
   assert.match(html, /ტესტი &lt;b&gt;/);
-  assert.match(html, /№7 · ცენტრი/);
+  assert.doesNotMatch(html, /data-action="assign"/, 'გასაცემი სია დაფაზე აღარ არის — „უბნები → გასაცემი“ ჩანართშია');
+  assert.match(html, /№9 · პარკი/);
+  assert.match(html, /ლია &lt;b&gt;/);
+  assert.match(html, /6 <span>\/ 9<\/span>/);
+  assert.match(html, /width:67%/);
+  assert.match(html, /2 უბანი 6 თვეზე მეტხანს/);
+  // „გასაცემი“: ბოლოს ვინ დააბრუნა
+  const row = ctx.Views.territories.row({ id: 't2', number: 7, name: 'ცენტრი', status: 'available', geometry: {}, lastReturnedAt: '2026-05-18', lastMemberName: 'ნინო <i>' }, { available: 'გასაცემი' });
+  assert.match(row, /№7 · ცენტრი/);
+  assert.match(row, /18\.05\.2026 · ნინო &lt;i&gt;/);
   assert.doesNotMatch(html, /data-action="reminded"/, 'შეხსენებები დაფაზე აღარ არის — ზედა ზოლის ზარშია');
   // შეხსენებების ფანჯარა (ზარი)
   const rem = ctx.Views.remindersPanel({

@@ -185,6 +185,7 @@ Views.stand = {
             : ''
           : `<p class="hint">${_t('სამქადაგებლო ჯგუფები ჯერ არ არის შეყვანილი, ამიტომ მათი შეხვედრის დრო არ გაითვალისწინება.')}</p>`
       }
+      ${(r.twice || []).length ? `<div class="notification notification--warning stand-gap"><span>${_t('სიაში ორჯერ წერია, ამიტომ ცხრილში შეიძლება ორჯერ მოხვდეს:')} ${(r.twice || []).map((x) => `<b>${esc(x.name)}</b>${x.groups.length > 1 ? ` (${esc(x.groups.join(', '))})` : ''}`).join('; ')}</span></div>` : ''}
       ${r.sameGender && r.noGender.length ? `<div class="notification notification--warning stand-gap"><span>${_t('{n} მაუწყებელს ძმა / და მითითებული არ აქვს, ამიტომ ნებისმიერთან შეიძლება მოხვდეს:', { n: r.noGender.length })} ${some(r.noGender)}</span></div>` : ''}
       <p class="hint">${r.solo ? _t('ჯგუფები, პიონერები და ძმა / და კრების მთავარ პროგრამაში ივსება („მაუწყებლები“); აქ თავისით ახლდება.') : _t('ჯგუფები, პიონერები და ძმა / და გვერდზე „მაუწყებლები“ ივსება.')}</p>
     </div>`;

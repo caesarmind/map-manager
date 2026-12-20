@@ -28,7 +28,9 @@ function dashboardStart(start) {
 /**
  * m = { congName, total, activeMembers, counts: { available, assigned, dueSoon, overdue },
  *       start: null | { territories, members, settings },
- *       idle: [უბანი] }  (შეხსენებები ზედა ზოლის ზარშია: Views.remindersPanel)
+ *       hello, a2hs, noRole,
+ *       recent: [{ kind: 'assign'|'return', date, territory, memberName }], coverage: { done, total, pct, stale, avgDays } }
+ * შეხსენებები ზედა ზოლის ზარშია (Views.remindersPanel), დიდხანს გაუცემელი უბნები — „უბნები → გასაცემი“.
  */
 Views.dashboard = (m) => `
     ${pageHead(
@@ -56,23 +58,45 @@ Views.dashboard = (m) => `
       ${stat(_t('ვადაგადაცილებული'), m.counts.overdue, 'overdue', 'overdue')}
       <div class="stat" data-action="goto-members"><div class="stat-value">${m.activeMembers}</div><div class="stat-label">${_t('მაუწყებელი')}</div></div>
     </div>
-    ${m.start ? dashboardStart(m.start) : `<section class="home-section">
-      ${homeHead(_t('ყველაზე დიდხანს გაუცემელი უბნები'), 'clock')}
+    ${m.start ? dashboardStart(m.start) : dashboardCols(m)}`;
+
+/** ორი სვეტი: ბოლო მოქმედებები და დაფარვა. */
+function dashboardCols(m) {
+  const c = m.coverage;
+  return `<div class="dash-cols">
+    <section class="home-section">
+      ${homeHead(_t('ბოლო მოქმედებები'), 'clock')}
       ${
-        m.idle.length
-          ? `<ul class="link-block">${m.idle
+        m.recent.length
+          ? `<ul class="link-block">${m.recent
               .map(
-                (t) => `<li class="link-block__item">
-                <div class="link-block__main">
-                  <a class="link-block__title" href="#" data-action="terr-show" data-id="${t.id}">${esc(terrTitle(t))}</a>
-                  <div class="link-block__meta">${
-                    t.lastReturnedAt ? `${_t('ბოლოს დაბრუნდა {date}', { date: fmtDate(t.lastReturnedAt) })}${t.lastMemberName ? ' · ' + esc(t.lastMemberName) : ''}` : _t('ჯერ არასდროს გაცემულა')
-                  }</div>
+                (e) => `<li class="link-block__item">
+              <div class="link-block__main">
+                <a class="link-block__title" href="#" data-action="terr-show" data-id="${e.territory.id}">${esc(terrTitle(e.territory))}</a>
+                <div class="link-block__meta">
+                  <span class="line">${ico(e.kind === 'return' ? 'return' : 'hand-out')}${e.kind === 'return' ? _t('დაბრუნდა') : _t('გაიცა')} ${fmtDate(e.date)}</span>
+                  ${e.memberName ? `<span class="line">${ico('user')}${esc(e.memberName)}</span>` : ''}
                 </div>
-                <div class="link-block__side"><button class="btn sm primary" data-action="assign" data-id="${t.id}">${ico('hand-out')}${_t('გაცემა')}</button></div>
-              </li>`
+              </div>
+            </li>`
               )
               .join('')}</ul>`
-          : `<p class="empty">${_t('გასაცემი უბანი არ არის')}</p>`
+          : `<p class="empty">${_t('ჯერ არაფერი გაცემულა')}</p>`
       }
-    </section>`}`;
+      <p class="dash-more"><a href="#" data-action="goto-view" data-id="journal">${_t('მთელი ჟურნალი')} →</a></p>
+    </section>
+    <section class="home-section">
+      ${homeHead(_t('დაფარვა'), 'target')}
+      <div class="cover">
+        <div class="cover__big">${c.done} <span>/ ${c.total}</span></div>
+        <div class="cover__label">${_t('უბანი დამუშავდა ბოლო 12 თვეში')}</div>
+        <div class="cover__bar" role="img" aria-label="${c.pct}%"><span style="width:${Math.min(100, Math.max(0, c.pct))}%"></span></div>
+        <ul class="cover__facts">
+          <li>${ico('alert')}<a href="#" data-action="goto-view" data-id="stats">${_t('{n} უბანი 6 თვეზე მეტხანს დაუმუშავებელია', { n: c.stale })}</a></li>
+          ${c.avgDays !== null ? `<li>${ico('clock')}<span>${_t('უბანი საშუალოდ {n} დღე რჩება გაცემული', { n: c.avgDays })}</span></li>` : ''}
+        </ul>
+      </div>
+      <p class="dash-more"><a href="#" data-action="goto-view" data-id="stats">${_t('სტატისტიკა')} →</a></p>
+    </section>
+  </div>`;
+}

@@ -294,6 +294,31 @@ test('normalize: HTML-ში ჩასასმელი ველები მ�
   assert.equal(evil.notes[0].type, '"><img>', 'შემავალი ობიექტი არ იცვლება');
 });
 
+test('რუკის ბმული: მხოლოდ http/https, geo: → Google Maps, ძველ უბანზე ცარიელი ველი არ ჩნდება', () => {
+  const { data, t } = seed();
+  domain.territories.update(data, t.id, { name: 'x' }, ctx());
+  assert.equal('mapLink' in t, false);
+  assert.throws(() => domain.territories.update(data, t.id, { mapLink: 'javascript:alert(1)' }, ctx()), /http/);
+  domain.territories.update(data, t.id, { mapLink: ' https://maps.app.goo.gl/abc ' }, ctx());
+  assert.equal(t.mapLink, 'https://maps.app.goo.gl/abc');
+  domain.territories.update(data, t.id, { name: 'y' }, ctx());
+  assert.equal(t.mapLink, 'https://maps.app.goo.gl/abc');
+  domain.territories.update(data, t.id, { mapLink: '' }, ctx());
+  assert.equal(t.mapLink, '');
+  assert.equal(domain.normalizeMapLink('geo:42.5,41.8'), 'https://maps.google.com/?q=42.5,41.8');
+  assert.equal(domain.normalizeMapLink('just text'), null);
+  assert.deepEqual(domain.mapLinkPoint('https://maps.google.com/?q=42.508,41.861'), { lat: 42.508, lng: 41.861 });
+  assert.deepEqual(domain.mapLinkPoint('https://www.google.com/maps/place/X/@42.51,41.87,17z'), { lat: 42.51, lng: 41.87 });
+  assert.equal(domain.mapLinkPoint('https://maps.app.goo.gl/abc'), null);
+});
+
+test('snapshot: უბანს ბარათის QR-ის წერტილი მიჰყვება (cardQr)', () => {
+  const { data, t } = seed();
+  domain.cards.put(data, t.id, { qr: { lat: 42.5, lng: 41.8 } }, ctx());
+  const snap = domain.snapshot(data, { imageUrl: () => null });
+  assert.deepEqual(snap.territories.find((x) => x.id === t.id).cardQr, { lat: 42.5, lng: 41.8 });
+});
+
 test('ბარათი დაკარგულია: ნიშანი თარიღით, მოხსნა, ფორმიდან, ჟურნალი', () => {
   const d = domain.empty();
   const c = ctx();

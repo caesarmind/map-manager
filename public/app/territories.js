@@ -46,6 +46,8 @@ function renderTerrList() {
     if (terrTab === 'lost') return !!t.cardLostAt;
     return t.status === 'overdue';
   });
+  // „გასაცემი“: ზემოთ ყველაზე დიდხანს გაუცემელი — ჯერ არასდროს გაცემული, მერე უძველესი დაბრუნებით (თანაბარზე ნომრის რიგი რჩება)
+  if (terrTab === 'available') list = [...list].sort((a, b) => (a.lastReturnedAt || '').localeCompare(b.lastReturnedAt || ''));
   if (q) {
     list = list.filter((t) =>
       [t.number, t.name, t.description, t.current && t.current.memberName].some((v) =>

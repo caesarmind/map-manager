@@ -64,6 +64,7 @@ const FIELD_LABEL = {
   baseOpacity: _t('ფონის სიმკვეთრე'),
   xray: _t('რენტგენი'),
   qr: 'QR',
+  mapLink: _t('რუკის ბმული'),
   compass: _t('კომპასი'),
   building: _t('შენობა'),
   congregationName: _t('კრების სახელი'),

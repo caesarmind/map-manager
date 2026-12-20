@@ -63,6 +63,7 @@
       <div id="syncBar" class="sync-bar" hidden></div>
       <button type="button" class="top-nav__icon-btn top-nav__bell" id="bellBtn" data-action="reminders" title="შეხსენებები" aria-label="შეხსენებები"><svg class="ico"><use href="#i-bell"/></svg><span class="top-nav__count" id="bellCount" hidden></span></button>
       <a class="top-nav__icon-btn" href="about.html" title="პროგრამის შესახებ — რა ინფორმაცია ინახება და სად" aria-label="პროგრამის შესახებ"><svg class="ico"><use href="#i-info"/></svg></a>
+      <button type="button" class="top-nav__icon-btn top-nav__lang" id="langBtn" aria-haspopup="dialog" title="აირჩიე ენა" aria-label="აირჩიე ენა"><svg class="ico"><use href="#i-language"/></svg></button>
       <button type="button" class="top-nav__icon-btn" data-theme-toggle title="მუქი/ნათელი თემა"></button>
     </div>
   </header>
@@ -103,6 +104,8 @@
         <ul class="side-nav__items side-nav__sub">
           <li><a class="side-nav__link" href="print.html"><svg class="ico"><use href="#i-print"/></svg>ბარათების ბეჭდვა</a></li>
           <li><a class="side-nav__link" href="card.html?new=1"><svg class="ico"><use href="#i-card"/></svg>ახალი ბარათი</a></li>
+          <li><button type="button" class="side-nav__link" data-action="paper-import"><svg class="ico"><use href="#i-upload"/></svg>ისტორია ქაღალდიდან</button></li>
+          <li><button type="button" class="side-nav__link" data-action="qr-scan"><svg class="ico"><use href="#i-pin"/></svg>QR-ების წაკითხვა</button></li>
         </ul>
       </details>
       <details class="side-nav__group" data-group="project">
@@ -189,6 +192,7 @@
   <script src="src/domain.js"></script>
   <script src="src/imagepack.js"></script>
   <script src="src/table-parse.js"></script>
+  <script src="src/paper-import.js"></script>
   <script src="src/stand.js"></script>
   <script src="src/reports.js"></script>
   <script src="src/cleaning.js"></script>
@@ -213,6 +217,7 @@
   <script src="views/territories.js"></script>
   <script src="views/assignments.js"></script>
   <script src="views/members.js"></script>
+  <script src="views/paper.js"></script>
   <script src="views/settings.js"></script>
   <script src="views/map.js"></script>
   <script src="views/congregation.js"></script>
@@ -240,6 +245,8 @@
   <script src="app/territories.js"></script>
   <script src="app/assignments.js"></script>
   <script src="app/members.js"></script>
+  <script src="app/paper.js"></script>
+  <script src="app/qrscan.js"></script>
   <script src="app/settings.js"></script>
   <script src="app/handover.js"></script>
   <script src="app/share.js"></script>

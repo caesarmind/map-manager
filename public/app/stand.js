@@ -161,6 +161,7 @@ function standModel() {
       groups: doc.groups.length,
       noGroup: missing.noGroup.map((x) => x.name),
       noGender: missing.noGender.map((x) => x.name),
+      twice: missing.twice.map((x) => ({ name: x.name, count: x.members.length, groups: x.groups })),
       solo,
     },
     people,

@@ -47,7 +47,7 @@ function renderMemberGroups() {
   if (!el || memberTab !== 'groups') return;
   const board = groupBoardModel();
   const loose = board.find((g) => !g.id);
-  el.innerHTML = Views.members.groups({ board, groupCount: memberGroups().length, looseCount: loose ? loose.names.length : 0 });
+  el.innerHTML = Views.members.groups({ board, groupCount: memberGroups().length, looseCount: loose ? loose.names.length : 0, twice: twiceModel() });
 }
 
 function groupForm(id) {
@@ -93,6 +93,162 @@ function groupForm(id) {
   });
 }
 
+/**
+ * ჯგუფების ცხრილის რეჟიმი: თითო ჯგუფი — სვეტი, უჯრაში — სახელი. ჩასმული სახელები მაუწყებლების სიას ედრება
+ * (სიტყვების რიგის გარეშე); ვინც ვერ მოიძებნა — „დამატება“ ან ჩასწორება; გაურკვეველი ან ორჯერ ჩაწერილი სახელით არ ინახება.
+ */
+function groupSheetForm() {
+  const S = Ubnebi.stand;
+  const groups = memberGroups();
+  if (!groups.length || !window.Sheet) return;
+  const cols = groups.map((g, i) => ({ key: `g${i}`, label: g.name, type: 'text' }));
+  const board = S.groupBoard(groups, state.members).filter((g) => g.id);
+  const max = Math.max(0, ...board.map((g) => g.members.length));
+  const byKey = new Map();
+  for (const m of state.members) if (!byKey.has(S.nameKey(m.name))) byKey.set(S.nameKey(m.name), m);
+  const groupIds = new Set(groups.map((g) => g.id));
+  const lower = (s) => String(s || '').trim().toLowerCase();
+  const asNew = new Set(); // სახელის გასაღებები, რომლებიც ახალ მაუწყებლად დაემატება
+  let sheet = null;
+  let plan = null; // { moves: [{ id, groupId }], fresh: [{ name, groupId }] } ან null, თუ გასარკვევია
+
+  openModal({
+    title: _t('სამქადაგებლო ჯგუფები — ცხრილის რეჟიმი'),
+    wide: true,
+    onClose: () => sheet && sheet.destroy(),
+    body: Views.members.groupSheet(),
+    onMount(el) {
+      const form = $('#groupSheetForm', el);
+      const submit = $('#groupSheetSubmit', el);
+      const summary = $('#groupSheetSummary', el);
+      const issues = $('#groupSheetIssues', el);
+      const inputOf = (tr, c) => $(`td[data-c="${c}"] input`, tr);
+
+      /** შევსებული უჯრები: [{ tr, c, name, key }] */
+      const cells = () => {
+        const out = [];
+        for (const row of sheet.rows())
+          cols.forEach((col, c) => {
+            const name = String(row.values[col.key] || '').replace(/\s+/g, ' ').trim();
+            const key = S.nameKey(name);
+            const td = $(`td[data-c="${c}"]`, row.tr);
+            td.className = '';
+            td.title = '';
+            if (key) out.push({ tr: row.tr, td, c, name, key });
+          });
+        return out;
+      };
+
+      const recompute = () => {
+        const all = cells();
+        const where = new Map();
+        for (const x of all) where.set(x.key, [...(where.get(x.key) || []), x]);
+        const unknown = [];
+        const twice = [];
+        const fresh = [];
+        const moves = [];
+        const placed = new Map(); // მაუწყებლის id → ჯგუფის id
+        const used = new Set(where.keys());
+        for (const [key, list] of where) {
+          const m = byKey.get(key);
+          const gname = groups[list[0].c].name;
+          if (list.length > 1) {
+            twice.push({ name: list[0].name, groups: list.map((x) => groups[x.c].name) });
+            list.forEach((x) => (x.td.className = 'sheet__cell--bad', x.td.title = _t('ორჯერ წერია')));
+          } else if (m) placed.set(m.id, groups[list[0].c].id);
+          else if (asNew.has(key)) {
+            fresh.push({ key, name: list[0].name, group: gname, groupId: groups[list[0].c].id });
+            list[0].td.className = 'sheet__cell--new';
+            list[0].td.title = _t('დაემატება ახალ მაუწყებლად');
+          } else {
+            unknown.push({ key, name: list[0].name, group: gname, similar: S.similar(list[0].name, state.members, 3, used).map((s) => ({ id: s.id, name: s.name })) });
+            list[0].td.className = 'sheet__cell--warn';
+            list[0].td.title = _t('სიაში ვერ მოიძებნა — დაამატეთ ან ჩაასწორეთ');
+          }
+        }
+        const loose = [];
+        for (const m of state.members) {
+          const to = placed.get(m.id) || (groupIds.has(m.groupId) ? '' : m.groupId || '');
+          if (to !== (m.groupId || '')) moves.push({ id: m.id, groupId: to });
+          if (!placed.has(m.id)) loose.push(m.name);
+        }
+        const blocked = unknown.length + twice.length;
+        plan = blocked ? null : { moves, fresh };
+        issues.innerHTML = Views.members.groupSheetIssues({ unknown, twice, fresh, loose: loose.sort((a, b) => a.localeCompare(b)) });
+        summary.textContent = blocked
+          ? _t('გასარკვევია: {n}', { n: blocked })
+          : moves.length + fresh.length
+            ? [moves.length ? _t('ჯგუფი შეეცვლება: {n}', { n: moves.length }) : '', fresh.length ? _t('დაემატება: {n}', { n: fresh.length }) : ''].filter(Boolean).join(' · ')
+            : _t('ცვლილება არ არის');
+        submit.disabled = !!blocked || !(moves.length + fresh.length);
+      };
+
+      /** Excel-იდან ჩასმა: ნომრების სვეტი გამოიტოვება; თუ პირველი სტრიქონი ჯგუფების სახელებია — სვეტები სახელით ლაგდება. */
+      const pasteMap = (rows, start) => {
+        const width = Math.max(...rows.map((r) => r.length));
+        const keep = [];
+        for (let j = 0; j < width; j++) if (rows.some((r) => String(r[j] || '').trim() && !/^\d+[.)]?$/.test(String(r[j]).trim()))) keep.push(j);
+        if (!keep.length) return [];
+        const head = keep.map((j) => {
+          const t = lower(rows[0][j]);
+          return groups.findIndex((g) => t && (t === lower(g.name) || t.startsWith(`${lower(g.name)} `)));
+        });
+        const hasHead = head.some((i) => i >= 0);
+        const data = hasHead ? rows.slice(1) : rows;
+        const colOf = keep.map((_, n) => (hasHead ? head[n] : start.c + n));
+        return data.map((r, i) => ({
+          r: start.r + i,
+          values: Object.fromEntries(keep.map((j, n) => [colOf[n] >= 0 && colOf[n] < cols.length ? cols[colOf[n]].key : '', /^\d+[.)]?$/.test(String(r[j] || '').trim()) ? '' : r[j] || '']).filter(([k]) => k)),
+        }));
+      };
+
+      sheet = Sheet.mount($('#groupSheetHost', el), {
+        cols,
+        rows: Array.from({ length: Math.max(8, max + 3) }, (_, i) => ({ values: Object.fromEntries(board.map((g, c) => [cols[c].key, g.members[i] ? g.members[i].name : ''])) })),
+        selInfo: $('#groupSheetSel', el),
+        pasteMap,
+        onChange: recompute,
+      });
+      recompute();
+
+      $('#groupSheetAddRow', el).addEventListener('click', () => {
+        const tr = sheet.addRow();
+        $('input', tr.querySelector('td[data-c]')).focus();
+      });
+      issues.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-gs]');
+        if (!b) return;
+        const key = b.dataset.key;
+        if (b.dataset.gs === 'new') asNew.add(key);
+        else if (b.dataset.gs === 'undo') asNew.delete(key);
+        else if (b.dataset.gs === 'new-all') $$('[data-gs="new"]', issues).forEach((x) => asNew.add(x.dataset.key));
+        else if (b.dataset.gs === 'use') {
+          const m = byId(state.members, b.dataset.id);
+          if (m) for (const x of cells()) if (x.key === key) inputOf(x.tr, x.c).value = m.name;
+        }
+        recompute();
+      });
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        recompute();
+        if (!plan) return toast(_t('ჯერ გაარკვიეთ მონიშნული სახელები'), 'warning');
+        const todo = plan;
+        submit.disabled = true;
+        const ok = await act(async () => {
+          for (const f of todo.fresh) {
+            const m = await api('POST', '/api/members', { name: f.name });
+            await api('PUT', `/api/members/${m.id}`, { groupId: f.groupId });
+          }
+          for (const mv of todo.moves) await api('PUT', `/api/members/${mv.id}`, { groupId: mv.groupId });
+          closeModal(false);
+        }, _t('ჯგუფები შენახულია'));
+        if (!ok) submit.disabled = false;
+      });
+      sheet.focusCell(0, 0);
+    },
+  });
+}
+
 async function deleteGroup(id) {
   const group = memberGroups().find((g) => g.id === id);
   if (!group) return;
@@ -111,6 +267,7 @@ const memberGroupActions = {
   },
   'group-xlsx': () => saveXlsx([Ubnebi.stand.groupsSheet(memberGroups(), state.members)], _t('სამქადაგებლო ჯგუფები')),
   'group-add': () => groupForm(null),
+  'group-sheet': () => groupSheetForm(),
   'group-edit': (id) => groupForm(id),
   'group-delete': (id) => deleteGroup(id),
   'member-gender': (id) => {
@@ -123,13 +280,16 @@ const memberGroupActions = {
   },
 };
 
+/** სიაში ორჯერ ჩაწერილი აქტიური მაუწყებლები (ერთნაირი სახელით) და რომელ ჯგუფებში არიან. */
+const twiceModel = () => Ubnebi.stand.twice(state.members, memberGroups()).map((x) => ({ name: x.name, count: x.members.length, groups: x.groups }));
+
 function renderMemberList() {
   const q = memberSearch.trim().toLowerCase();
   const list = state.members.filter(
     (m) => !q || m.name.toLowerCase().includes(q) || String(m.phone || '').includes(q)
   );
   const groupName = new Map(memberGroups().map((g) => [g.id, g.name]));
-  $('#memberList').innerHTML = Views.members.list({ members: list.map((m) => ({ ...m, groupName: groupName.get(m.groupId) || '' })), hasAny: state.members.length > 0 });
+  $('#memberList').innerHTML = (q ? '' : Views.members.twice(twiceModel())) + Views.members.list({ members: list.map((m) => ({ ...m, groupName: groupName.get(m.groupId) || '' })), hasAny: state.members.length > 0 });
 }
 
 function showMember(id) {

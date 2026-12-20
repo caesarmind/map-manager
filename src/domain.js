@@ -258,6 +258,34 @@
     return { periods: [...byStart.values()].sort((a, b) => a.start.localeCompare(b.start)).slice(-40) };
   }
 
+  const MIDWEEK_FIXED = ['chairman', 'openPrayer', 'closePrayer', 'mic1', 'mic2', 'talk', 'digging', 'reading', 'conductor', 'reader'];
+  function cleanMidweekWeek(w) {
+    if (!isObj(w)) return null;
+    const fixed = Object.fromEntries(MIDWEEK_FIXED.map((f) => [f, str(w[f]).slice(0, 80)]));
+    const ministry = (Array.isArray(w.ministry) ? w.ministry : []).slice(0, 6).map((m) => {
+      if (!isObj(m)) return { min: 3, a: '', b: '' };
+      const mn = Number(m.min);
+      return { min: Number.isInteger(mn) && mn >= 1 && mn <= 30 ? mn : 3, a: str(m.a).slice(0, 80), b: str(m.b).slice(0, 80) };
+    });
+    const living = (Array.isArray(w.living) ? w.living : []).slice(0, 4).map((l) => {
+      if (!isObj(l)) return { min: 15, assignee: '' };
+      const mn = Number(l.min);
+      return { min: Number.isInteger(mn) && mn >= 1 && mn <= 60 ? mn : 15, assignee: str(l.assignee).slice(0, 80) };
+    });
+    return { ...fixed, ministry: ministry.length ? ministry : [{ min: 3, a: '', b: '' }], living: living.length ? living : [{ min: 15, assignee: '' }] };
+  }
+  function cleanMidweek(raw) {
+    if (!isObj(raw)) return undefined;
+    const byStart = new Map();
+    for (const p of Array.isArray(raw.periods) ? raw.periods : []) {
+      const start = isObj(p) ? dateOrNull(p.start) : null;
+      if (!start) continue;
+      const weeks = (Array.isArray(p.weeks) ? p.weeks : []).slice(0, 8).map(cleanMidweekWeek).filter(Boolean);
+      if (weeks.length) byStart.set(start, { start, weeks });
+    }
+    return { periods: [...byStart.values()].sort((a, b) => a.start.localeCompare(b.start)).slice(-40) };
+  }
+
   /** დარბაზის დალაგების გრაფიკის წესები (იხ. src/cleaning.js). არასწორი ველი ნაგულისხმევით იცვლება. */
   function cleanCleaning(raw) {
     if (!isObj(raw)) return undefined;
@@ -289,34 +317,6 @@
       title: str(raw.title).slice(0, 120),
       notes: raw.notes == null ? null : String(raw.notes).slice(0, 4000),
     };
-  }
-
-  const MIDWEEK_FIXED = ['chairman', 'openPrayer', 'closePrayer', 'mic1', 'mic2', 'talk', 'digging', 'reading', 'conductor', 'reader'];
-  function cleanMidweekWeek(w) {
-    if (!isObj(w)) return null;
-    const fixed = Object.fromEntries(MIDWEEK_FIXED.map((f) => [f, str(w[f]).slice(0, 80)]));
-    const ministry = (Array.isArray(w.ministry) ? w.ministry : []).slice(0, 6).map((m) => {
-      if (!isObj(m)) return { min: 3, a: '', b: '' };
-      const mn = Number(m.min);
-      return { min: Number.isInteger(mn) && mn >= 1 && mn <= 30 ? mn : 3, a: str(m.a).slice(0, 80), b: str(m.b).slice(0, 80) };
-    });
-    const living = (Array.isArray(w.living) ? w.living : []).slice(0, 4).map((l) => {
-      if (!isObj(l)) return { min: 15, assignee: '' };
-      const mn = Number(l.min);
-      return { min: Number.isInteger(mn) && mn >= 1 && mn <= 60 ? mn : 15, assignee: str(l.assignee).slice(0, 80) };
-    });
-    return { ...fixed, ministry: ministry.length ? ministry : [{ min: 3, a: '', b: '' }], living: living.length ? living : [{ min: 15, assignee: '' }] };
-  }
-  function cleanMidweek(raw) {
-    if (!isObj(raw)) return undefined;
-    const byStart = new Map();
-    for (const p of Array.isArray(raw.periods) ? raw.periods : []) {
-      const start = isObj(p) ? dateOrNull(p.start) : null;
-      if (!start) continue;
-      const weeks = (Array.isArray(p.weeks) ? p.weeks : []).slice(0, 8).map(cleanMidweekWeek).filter(Boolean);
-      if (weeks.length) byStart.set(start, { start, weeks });
-    }
-    return { periods: [...byStart.values()].sort((a, b) => a.start.localeCompare(b.start)).slice(-40) };
   }
 
   function cleanSettings(raw) {
@@ -527,6 +527,7 @@
       imageUrl: t.image ? imageUrl(t.image) : null,
       hasCard: !!card,
       cardFrame: !!(card && card.frame), // ბარათს ჩარჩო აქვს დაფიქსირებული — დასახატად მზადაა
+      cardQr: card && card.qr ? { lat: card.qr.lat, lng: card.qr.lng } : null, // ბარათის QR-ის წერტილი (გაზიარების ბმულისთვის)
       lastReturnedAt: last ? last.returnedAt : null,
       lastMemberName: last ? memberNameOf(data, last) : null,
       status: 'available',
@@ -647,7 +648,56 @@
       name: str(body.name, e.name || ''),
       description: str(body.description, e.description || ''),
       notes: str(body.notes, e.notes || ''),
+      // ძველ უბნებს ველი არ აქვთ — ცარიელს არ ვწერთ, რომ ჟურნალში ცვლილებად არ ჩანდეს
+      ...(e.mapLink !== undefined || str(body.mapLink) ? { mapLink: mapLinkOf(body.mapLink, e.mapLink || '') } : {}),
     };
+  }
+
+  /* ---------------- რუკის ბმული (უბნის ბარათის QR-იდან ან ხელით) ---------------- */
+  const coordOk = (lat, lng) => Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+
+  /** QR-ის ან ხელით ჩაწერილი ტექსტი → ბმული. მხოლოდ http/https; geo:lat,lng → Google Maps. სხვა რამ → null. */
+  function normalizeMapLink(text) {
+    const s = String(text == null ? '' : text).trim();
+    const geo = /^geo:\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/i.exec(s);
+    if (geo) return coordOk(+geo[1], +geo[2]) ? `https://maps.google.com/?q=${geo[1]},${geo[2]}` : null;
+    if (!s || s.length > 1000 || !/^https?:\/\/\S+$/i.test(s)) return null;
+    try {
+      const u = new URL(s);
+      return /^https?:$/.test(u.protocol) && u.hostname ? s : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /** ბმულიდან წერტილი, თუ ჩანს (Google Maps-ის ?q= / query= / ll= / @lat,lng / !3d…!4d…). მოკლე ბმულს (maps.app.goo.gl) არ აქვს. */
+  function mapLinkPoint(link) {
+    const s = String(link || '');
+    let dec = s;
+    try {
+      dec = decodeURIComponent(s);
+    } catch (e) {
+      /* რაც არის */
+    }
+    const num = '(-?\\d{1,3}(?:\\.\\d+)?)';
+    const pats = [
+      new RegExp(`!3d${num}!4d${num}`),
+      new RegExp(`[?&](?:q|query|ll|daddr|destination|center)=(?:loc:)?\\s*${num}\\s*,\\s*${num}`),
+      new RegExp(`/@${num},${num}`),
+    ];
+    for (const re of pats) {
+      const m = re.exec(dec);
+      if (m && coordOk(+m[1], +m[2])) return { lat: +m[1], lng: +m[2] };
+    }
+    return null;
+  }
+
+  function mapLinkOf(v, fallback) {
+    const s = str(v, fallback);
+    if (!s) return '';
+    const link = normalizeMapLink(s);
+    if (!link) fail(400, _t('რუკის ბმული უნდა იწყებოდეს http:// ან https://-ით'));
+    return link;
   }
 
   function numberTaken(data, number, exceptId) {
@@ -904,6 +954,90 @@
       delete after.returnRecordedAt;
       log(data, ctx, { action: 'update', collection: 'assignments', ref: a.id, label: describe('assignments', { ...a, memberName: memberNameOf(data, a) }), changes: diffFields(before, after), coalesce: true });
       return touch(data, a, ctx);
+    },
+
+    /**
+     * ძველი ისტორიის შემოტანა (ქაღალდის ფურცლიდან) ერთი ნაბიჯით.
+     * body = { rows: [{ territoryId, memberId | newName, assignedAt, returnedAt|null, notes }], source }
+     * newName — კრების სიაში არ არის: იქმნება ახალი მაუწყებელი („სტენდზე დგას“ მოუნიშნავი) (ერთი სახელი — ერთი წევრი).
+     * იგივე უბანი + იგივე გაცემის თარიღი + იგივე ადამიანი უკვე არსებობს — გამოტოვდება.
+     */
+    importHistory(data, body, ctx) {
+      ctx = makeCtx(ctx);
+      const rows = Array.isArray(body && body.rows) ? body.rows : [];
+      if (!rows.length) fail(400, _t('შემოსატანი ჩანაწერი არ არის'));
+      if (rows.length > 2000) fail(400, _t('ერთ ჯერზე მაქსიმუმ 2000 ჩანაწერი'));
+      // ჯერ ყველაფრის შემოწმება — შეცდომისას არაფერი იცვლება
+      const plan = rows.map((r, i) => {
+        const where = _t('სტრიქონი {n}', { n: i + 1 });
+        const territory = data.territories.find((t) => t.id === r.territoryId);
+        if (!territory) fail(400, `${where}: ${_t('უბანი ვერ მოიძებნა')}`);
+        const member = r.memberId ? data.members.find((m) => m.id === r.memberId) : null;
+        const newName = member ? '' : str(r.newName);
+        if (!member && !newName) fail(400, `${where}: ${_t('მაუწყებელი არ არის მითითებული')}`);
+        const assignedAt = validDate(r.assignedAt);
+        if (!assignedAt) fail(400, `${where}: ${_t('არასწორი გაცემის თარიღი')}`);
+        const returnedAt = r.returnedAt ? validDate(r.returnedAt) : null;
+        if (r.returnedAt && !returnedAt) fail(400, `${where}: ${_t('არასწორი დაბრუნების თარიღი')}`);
+        if (returnedAt && returnedAt < assignedAt) fail(400, `${where}: ${_t('დაბრუნება გაცემის თარიღზე ადრე ვერ იქნება')}`);
+        if (assignedAt > ctx.today() || (returnedAt && returnedAt > ctx.today())) fail(400, `${where}: ${_t('თარიღი მომავალშია')}`);
+        return { territory, member, newName, assignedAt, returnedAt, notes: str(r.notes) };
+      });
+      const open = plan.filter((p) => !p.returnedAt);
+      for (const p of open) {
+        const later = plan.some((q) => q.territory === p.territory && q.assignedAt > p.assignedAt) || data.assignments.some((a) => a.territoryId === p.territory.id && a.assignedAt > p.assignedAt);
+        if (later) fail(400, _t('უბანი №{n}: {date}-ის ჩანაწერს დაბრუნება აკლია — შემდეგ სხვა გაცემაა', { n: p.territory.number, date: p.assignedAt }));
+        if (activeAssignment(data, p.territory.id) || open.filter((q) => q.territory === p.territory).length > 1)
+          fail(409, _t('უბანი №{n} უკვე გაცემულია — დაუბრუნებელი ჩანაწერი მასზე ვერ შემოვა', { n: p.territory.number }));
+      }
+      const created = new Map(); // ნორმალიზებული სახელი → წევრი
+      const key = (s) => String(s).trim().toLowerCase().replace(/\s+/g, ' ');
+      let added = 0;
+      let skipped = 0;
+      let newMembers = 0;
+      for (const p of plan) {
+        let member = p.member;
+        if (!member) {
+          const k = key(p.newName);
+          member = created.get(k) || data.members.find((m) => key(m.name) === k);
+          if (!member) {
+            member = { id: ctx.uuid(), name: p.newName, phone: '', email: '', notes: _t('ქაღალდის ჩანაწერებიდან'), active: false, createdAt: ctx.now() };
+            data.members.push(member);
+            touch(data, member, ctx);
+            newMembers++;
+          }
+          created.set(k, member);
+        }
+        if (data.assignments.some((a) => a.territoryId === p.territory.id && a.memberId === member.id && a.assignedAt === p.assignedAt)) {
+          skipped++;
+          continue;
+        }
+        const dueAt = addMonths(p.assignedAt, data.settings.defaultMonths);
+        const a = {
+          id: ctx.uuid(),
+          territoryId: p.territory.id,
+          memberId: member.id,
+          memberName: member.name,
+          territoryNumber: p.territory.number,
+          assignedAt: p.assignedAt,
+          dueAt: p.returnedAt && dueAt < p.assignedAt ? p.assignedAt : dueAt,
+          returnedAt: p.returnedAt,
+          remindedAt: null,
+          notes: p.notes,
+          source: 'paper',
+          createdAt: ctx.now(),
+        };
+        if (p.returnedAt) a.returnRecordedAt = ctx.now();
+        data.assignments.push(a);
+        touch(data, a, ctx);
+        added++;
+      }
+      log(data, ctx, {
+        action: 'import',
+        collection: 'assignments',
+        label: _t('ქაღალდიდან: {added} ჩანაწერი, {members} ახალი მაუწყებელი', { added, members: newMembers }),
+      });
+      return { added, skipped, newMembers };
     },
 
     remove(data, id, ctx) {
@@ -1275,7 +1409,6 @@
     paperMarkAt: _t('ქაღალდზე გადატანა'),
     groups: _t('სამქადაგებლო ჯგუფები'),
     cleaning: _t('დალაგების გრაფიკი'),
-    midweek: _t('შუა კვირის შეხვედრა'),
     meetings: _t('შეხვედრების განრიგი'),
     midweek: _t('შუა კვირის შეხვედრის განრიგი'),
     roles: _t('როლები'),
@@ -1783,5 +1916,7 @@
     SETTINGS_KEY_CAP,
     cleanSettings,
     verifyStep,
+    normalizeMapLink,
+    mapLinkPoint,
   };
 });

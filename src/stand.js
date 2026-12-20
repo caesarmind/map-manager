@@ -610,11 +610,91 @@
     return { filled, short };
   }
 
-  /** რა აკლია მაუწყებლების სიას განაწილებისთვის: { noGroup: [member], noGender: [member] } (მხოლოდ აქტიურები). */
+  /** სახელი შესადარებლად: პატარა ასოებით, სასვენი ნიშნების გარეშე, სიტყვები დალაგებული („ბერიძე გიორგი“ = „გიორგი ბერიძე“). */
+  const nameKey = (n) =>
+    String(n || '')
+      .toLowerCase()
+      .replace(/[.,;:'"()«»„“”-]+/g, ' ')
+      .split(/\s+/)
+      .filter(Boolean)
+      .sort()
+      .join(' ');
+
+  /** ორი სტრიქონის განსხვავება ასოებში (Levenshtein), lim-ზე მეტს აღარ ითვლის. */
+  function editDist(a, b, lim) {
+    if (Math.abs(a.length - b.length) > lim) return lim + 1;
+    let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      const cur = [i];
+      let best = i;
+      for (let j = 1; j <= b.length; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        if (cur[j] < best) best = cur[j];
+      }
+      if (best > lim) return lim + 1;
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+
+  /**
+   * სიაში ვერ ნაპოვნი სახელის მსგავსი მაუწყებლები (ჩასასწორებლად): ერთი-ორი ასოს სხვაობა, ან ერთის სიტყვები
+   * მეორეში მთლიანად შედის („ნინო ბერიძე“ — „ნინო ბერიძე-კაპანაძე“). ყველაზე ახლო — პირველი; skip — გამოსატოვებელი გასაღებები.
+   */
+  function similar(name, members, limit, skip) {
+    const key = nameKey(name);
+    if (!key) return [];
+    const words = key.split(' ');
+    const lim = Math.max(1, Math.min(3, Math.floor(key.replace(/ /g, '').length / 5)));
+    const out = [];
+    for (const m of members || []) {
+      const k = nameKey(m.name);
+      if (!k || k === key || (skip && skip.has(k))) continue;
+      const w = k.split(' ');
+      const [small, big] = words.length <= w.length ? [words, w] : [w, words];
+      let score = -1;
+      if (small.length > 1 && small.every((x) => big.includes(x))) score = 0.5;
+      else {
+        const d = editDist(key, k, lim);
+        if (d <= lim) score = d;
+        else if (words.length === 1 && w.includes(words[0])) score = lim + 1; // მხოლოდ სახელი ან მხოლოდ გვარი
+      }
+      if (score >= 0) out.push({ m, score });
+    }
+    return out
+      .sort((x, y) => x.score - y.score || x.m.name.localeCompare(y.m.name))
+      .slice(0, limit || 3)
+      .map((x) => x.m);
+  }
+
+  /**
+   * ერთი ადამიანი სიაში ორჯერ (მხოლოდ აქტიურები, ერთნაირი სახელით):
+   * [{ name, members: [member], groups: [ჯგუფის სახელი] }] — groups-ში ორი და მეტია, თუ ჩანაწერები სხვადასხვა ჯგუფშია.
+   */
+  function twice(members, groups) {
+    const gname = new Map((groups || []).map((g) => [g.id, g.name]));
+    const by = new Map();
+    for (const m of members || []) {
+      const k = nameKey(m.name);
+      if (!k) continue;
+      if (!by.has(k)) by.set(k, []);
+      by.get(k).push(m);
+    }
+    return [...by.values()]
+      .filter((list) => list.length > 1)
+      .map((list) => ({
+        name: list[0].name,
+        members: list,
+        groups: [...new Set(list.map((m) => gname.get(m.groupId)).filter(Boolean))],
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  /** რა აკლია მაუწყებლების სიას განაწილებისთვის: { noGroup: [member], noGender: [member], twice: [ორჯერ ჩაწერილი] } (მხოლოდ აქტიურები). */
   function gaps(doc) {
     const groupIds = new Set((doc.groups || []).map((g) => g.id));
     const act = doc.members.filter((m) => m.active);
-    return { noGroup: act.filter((m) => !groupIds.has(m.groupId)), noGender: act.filter((m) => !m.gender) };
+    return { noGroup: act.filter((m) => !groupIds.has(m.groupId)), noGender: act.filter((m) => !m.gender), twice: twice(doc.members, doc.groups) };
   }
 
   /* ---------------- მაუწყებლების სარკე ---------------- */
@@ -757,6 +837,9 @@
     whyNot,
     autoAssign,
     gaps,
+    twice,
+    nameKey,
+    similar,
     memberCounts,
     clashes,
     mirrorMembers,

@@ -31,3 +31,13 @@ Views.footerText = (m) => `${_t('უბნების მენეჯერი'
 
 /** მონაცემები ვერ ჩაიტვირთა (პირველი ჩატვირთვა). m = { title, error } */
 Views.loadError = (m) => `<p class="empty">${m.title}: ${esc(m.error)}</p>`;
+
+/** ენის არჩევის ფანჯრის შიგთავსი (Hub-ის ბარათები: ზემოთ ენის სახელი ინგლისურად, ქვემოთ — თავისივე ენაზე). m = { langs: {ka:'ქართული',…}, current } */
+Views.langPicker = (m) => {
+  const EN = { ka: 'Georgian', ru: 'Russian', en: 'English' };
+  return `<ul class="lang-grid">${Object.entries(m.langs)
+    .map(
+      ([k, name]) => `<li><button type="button" class="lang-card" data-lang="${k}" aria-current="${k === m.current}">${k === m.current ? ico('check') : ''}<span><span class="lang-card__label">${esc(EN[k] || k)}</span><span class="lang-card__value" lang="${k}">${esc(name)}</span></span></button></li>`
+    )
+    .join('')}</ul>`;
+};

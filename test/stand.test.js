@@ -175,6 +175,44 @@ test('gaps: ვინ არ არის ჯგუფში და ვის �
   assert.deepEqual(g.noGender.map((m) => m.id), ['m8']);
 });
 
+test('twice: ერთი ადამიანი სიაში ორჯერ — სიტყვების რიგი და ასოები არ ითვლება, ჩანს ორივე ჯგუფი', () => {
+  const groups = [{ id: 'g1', name: 'ჯგუფი 1' }, { id: 'g2', name: 'ჯგუფი 2' }];
+  const members = [
+    { id: 'a', name: 'ნინო ბერიძე', active: true, groupId: 'g1' },
+    { id: 'b', name: 'ბერიძე  ნინო', active: true, groupId: 'g2' },
+    { id: 'c', name: 'გიორგი კაპანაძე', active: true, groupId: 'g1' },
+    { id: 'd', name: 'Giorgi Kapanadze', active: true, groupId: 'g1' },
+    { id: 'e', name: 'გიორგი კაპანაძე', active: false, groupId: 'g2' },
+    { id: 'f', name: 'ლევანი', active: true, groupId: 'g1' },
+    { id: 'g', name: 'ლევანი', active: true, groupId: 'g1' },
+  ];
+  const t = stand.twice(members, groups);
+  assert.deepEqual(t.map((x) => [x.members.map((m) => m.id).sort(), x.groups]), [
+    [['c', 'e'], ['ჯგუფი 1', 'ჯგუფი 2']],
+    [['f', 'g'], ['ჯგუფი 1']],
+    [['a', 'b'], ['ჯგუფი 1', 'ჯგუფი 2']],
+  ]);
+  const doc = seed([...PEOPLE, { id: 'x1', name: PEOPLE[0].name.toUpperCase(), active: true }]);
+  assert.equal(stand.gaps(doc).twice.length, 1);
+});
+
+test('similar: ვერ ნაპოვნი სახელის მსგავსი მაუწყებლები — ასოს შეცდომა, ორმაგი გვარი, მხოლოდ სახელი', () => {
+  const members = [
+    { id: 'a', name: 'ნინო ბერიძე' },
+    { id: 'b', name: 'ნინო ბერიძე-კაპანაძე' },
+    { id: 'c', name: 'გიორგი კაპანაძე' },
+    { id: 'd', name: 'ლევან ჩიქოვანი' },
+  ];
+  const ids = (name, skip) => stand.similar(name, members, 3, skip).map((m) => m.id);
+  assert.deepEqual(ids('ნინა ბერიძე'), ['a']);
+  assert.deepEqual(ids('კაპანაძე ნინო ბერიძე'), ['a']);
+  assert.deepEqual(ids('გიორგი კაპანაძ'), ['c']);
+  assert.deepEqual(ids('ლევან'), ['d']);
+  assert.deepEqual(ids('ნინა ბერიძე', new Set([stand.nameKey('ნინო ბერიძე')])), []);
+  assert.deepEqual(ids('სულ სხვა ადამიანი'), []);
+  assert.equal(stand.nameKey(' ბერიძე,  ნინო '), stand.nameKey('ნინო ბერიძე'));
+});
+
 test('შერწყმა: ორივე მხარის ცვლილება რჩება, გვიანი იმარჯვებს, წაშლილი არ ცოცხლდება', () => {
   const base = seed();
   const s1 = stand.slots.create(base, { date: '2026-12-05', from: '10:00', to: '12:00' }, ctx('2026-12-01T10:00:00.000Z'));

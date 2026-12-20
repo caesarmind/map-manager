@@ -27,7 +27,59 @@ function remindersModel() {
   return {
     overdue: T.filter((t) => t.status === 'overdue').sort(byDays).map(reminderItem),
     soon: T.filter((t) => t.status === 'dueSoon').sort(byDays).map(reminderItem),
+    paper: paperModel(),
   };
+}
+
+/** ქაღალდზე გადასატანი: გაცემა/დაბრუნება, რომელიც ბოლო „ქაღალდზე გადატანილია“ ნიშნის შემდეგ ჩაიწერა — უბნების მიხედვით. */
+function paperModel() {
+  const mark = state.settings.paperMarkAt || null;
+  const fresh = moveEvents().filter((e) => !mark || e.rec > mark);
+  const by = new Map();
+  for (const e of fresh) {
+    const cur = by.get(e.a.territoryId);
+    if (!cur) by.set(e.a.territoryId, { e, n: 1 });
+    else {
+      cur.n++;
+      if (e.date + e.rec > cur.e.date + cur.e.rec) cur.e = e;
+    }
+  }
+  const terr = new Map(state.territories.map((t) => [t.id, t]));
+  const items = [...by.values()]
+    .map(({ e, n }) => ({
+      territory: terr.get(e.a.territoryId) || { id: e.a.territoryId, number: e.a.territoryNumber, name: '' },
+      kind: e.kind,
+      date: e.date,
+      memberName: e.a.memberName || '',
+      more: n - 1,
+    }))
+    .sort((x, y) => numSort(x.territory.number, y.territory.number));
+  return { mark, moves: fresh.length, items, canMark: !isViewer() && can('assign') };
+}
+
+/** ზარის მთვლელისთვის: ქაღალდზე გადასატანი უბნები (მხოლოდ თუ გადატანა ერთხელ მაინც მოინიშნა — თორემ მთელი ისტორია „ახალია“). */
+function paperCount() {
+  const mark = state.settings.paperMarkAt;
+  if (!mark) return 0;
+  return new Set(moveEvents().filter((e) => e.rec > mark).map((e) => e.a.territoryId)).size;
+}
+
+/** „ქაღალდზე გადატანილია“ შეხსენებების ფანჯრიდან — იგივე, რაც ჟურნალში. */
+async function paperMarkFromReminders() {
+  const n = paperModel().moves;
+  const ok = await confirmDialog(_t('{n} ჩანაწერი ქაღალდზე გადატანილად მოინიშნება. შემდეგ ჯერზე „ბოლო გადატანის შემდეგ“ მხოლოდ ამის მერე ჩაწერილს აჩვენებს.', { n }), { okLabel: _t('მონიშვნა') });
+  if (ok) await act(() => api('PUT', '/api/settings', { paperMarkAt: new Date().toISOString() }), _t('მოინიშნა: ქაღალდზე გადატანილია'));
+  openReminders();
+}
+
+/** ჟურნალი → უბნების მოძრაობა, ბოლო გადატანის შემდეგ (დასაბეჭდად / გადასაწერად). */
+function paperOpenJournal() {
+  closeModal(true);
+  journalTab = 'moves';
+  movesPeriod = state.settings.paperMarkAt ? 'since' : 'sy';
+  movesLayout = 'terr';
+  if (view === 'journal') render();
+  else switchView('journal');
 }
 
 function openReminders() {
@@ -65,9 +117,40 @@ function dashboardModel() {
     counts: { available: count('available'), assigned: T.filter(isAssigned).length, dueSoon: count('dueSoon'), overdue: count('overdue') },
     // ცარიელი კრება — „საიდან დავიწყოთ“ მხოლოდ იმას აჩვენებს, რისი უფლებაც აქვს
     start: !T.length && !isViewer() && (canT || canM) ? { territories: canT, members: canM, settings: can('settings') } : null,
-    idle: T.filter((t) => !isAssigned(t))
-      .sort((a, b) => (a.lastReturnedAt || '0').localeCompare(b.lastReturnedAt || '0'))
-      .slice(0, 10),
+    recent: recentActivity(6),
+    coverage: coverageModel(),
+  };
+}
+
+/** ბოლო მოქმედებები: გაცემა და დაბრუნება თავისი თარიღით (უახლესი ზემოთ; ერთ დღეს დაბრუნება გაცემაზე წინ). */
+function recentActivity(n) {
+  const terr = new Map(state.territories.map((t) => [t.id, t]));
+  const name = (a) => a.memberName || (byId(state.members, a.memberId) || {}).name || '';
+  const events = [];
+  for (const a of state.assignments) {
+    events.push({ kind: 'assign', date: a.assignedAt, a });
+    if (a.returnedAt) events.push({ kind: 'return', date: a.returnedAt, a });
+  }
+  events.sort((x, y) => (y.date || '').localeCompare(x.date || '') || (y.kind === 'return') - (x.kind === 'return'));
+  return events.slice(0, n).map(({ kind, date, a }) => ({
+    kind,
+    date,
+    territory: terr.get(a.territoryId) || { id: a.territoryId, number: a.territoryNumber, name: '' },
+    memberName: name(a),
+  }));
+}
+
+/** დაფარვა ბოლო 12 თვეში — იგივე გამოთვლა, რაც სტატისტიკის გვერდზე. */
+function coverageModel() {
+  const s = UbnebiStats.compute(state, { today: state.today || Ubnebi.dates.localDate(), months: 12 });
+  // 6 თვეზე მეტხანს დაუმუშავებელი და ახლა გაუცემელი — სწორედ ესენი უნდა გაიცეს
+  const stale = s.territories.filter((t) => !t.assigned && (t.bucket === 'b12' || t.bucket === 'old' || t.bucket === 'never')).length;
+  return {
+    done: s.cur.completedTerritories,
+    total: s.cur.territories,
+    pct: s.cur.coverage || 0,
+    stale,
+    avgDays: s.cur.avgDays ? Math.round(s.cur.avgDays) : null,
   };
 }
 

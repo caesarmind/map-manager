@@ -49,6 +49,8 @@ const actions = {
   },
   'goto-view': (v) => switchView(v),
   reminders: () => openReminders(),
+  'paper-open': () => paperOpenJournal(),
+  'paper-mark': () => paperMarkFromReminders(),
   'a2hs-dismiss': () => {
     try {
       localStorage.setItem(A2HS_KEY, '1');
@@ -96,6 +98,8 @@ const actions = {
   'member-add': () => memberForm(null),
   'member-import': () => memberImportForm(),
   'member-sheet': () => memberSheetForm(),
+  'paper-import': () => paperImportForm(),
+  'qr-scan': () => qrScanTool(),
   'cong-manage': () => {
     document.body.classList.remove('nav-open');
     if (view === 'map') return congregationManager();
@@ -182,6 +186,22 @@ async function init() {
     if (!LocalStore.demo) return LocalStore.enterDemo();
   }
   $$('a[data-elders]').forEach((a) => (a.href = eldersHref()));
+  // ენის სწრაფი გადამრთველი ზედა ზოლში
+  // ენის არჩევა — Hub-ის მსგავსად: იკონა ზედა ზოლში → ფანჯარა ენების ბარათებით
+  $('#langBtn')?.addEventListener('click', () => {
+    const body = Views.langPicker({ langs: I18N.LANGS, current: I18N.lang });
+    openModal({
+      title: `${_t('აირჩიე ენა')} (${Object.keys(I18N.LANGS).length})`,
+      body,
+      onMount: (el) =>
+        el.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-lang]');
+          if (!b) return;
+          if (b.dataset.lang === I18N.lang) closeModal();
+          else I18N.setLang(b.dataset.lang);
+        }),
+    });
+  });
   renderDemoBar();
   // მენიუდან „პარამეტრები“ ყოველთვის მიმოხილვას ხსნის (ქვეგვერდიდანაც)
   $$('.tab').forEach((b) => b.addEventListener('click', () => (b.dataset.view === 'settings' ? openSettingsAt('') : switchView(b.dataset.view))));

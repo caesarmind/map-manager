@@ -16,6 +16,8 @@ const VENDOR = {
   'leaflet-rotate/dist': ['leaflet-rotate.js'],
   '@geoman-io/leaflet-geoman-free/dist': ['leaflet-geoman.css', 'leaflet-geoman.min.js'],
   'qrcode-generator/dist': ['qrcode.js'],
+  // QR-ის წამკითხველი („QR-ების წაკითხვა“) — იტვირთება მხოლოდ ხელსაწყოს გაშვებისას
+  'jsqr/dist': ['jsQR.js'],
   // ინტერფეისისა და ბარათის შრიფტი — მხოლოდ ქართული და ლათინური ქვესიმრავლეები, 400/500/700 (public/fonts.css)
   '@fontsource/noto-sans-georgian/files': [
     'noto-sans-georgian-georgian-400-normal.woff2',
@@ -31,6 +33,7 @@ const VENDOR_OUT = {
   'leaflet-rotate/dist': 'leaflet-rotate',
   '@geoman-io/leaflet-geoman-free/dist': 'geoman',
   'qrcode-generator/dist': 'qrcode',
+  'jsqr/dist': 'jsqr',
   '@fontsource/noto-sans-georgian/files': 'fonts',
 };
 
@@ -43,7 +46,7 @@ fs.rmSync(DIST, { recursive: true, force: true });
 fs.mkdirSync(DIST, { recursive: true });
 
 copy(path.join(ROOT, 'public'), DIST);
-for (const f of ['dates.js', 'kml-parse.js', 'domain.js', 'imagepack.js', 'table-parse.js', 'stand.js', 'cleaning.js', 'meetings.js', 'midweek.js', 'xlsx-lite.js', 'reports.js']) copy(path.join(ROOT, 'src', f), path.join(DIST, 'src', f));
+for (const f of ['dates.js', 'kml-parse.js', 'domain.js', 'imagepack.js', 'table-parse.js', 'stand.js', 'cleaning.js', 'meetings.js', 'midweek.js', 'xlsx-lite.js', 'reports.js', 'paper-import.js']) copy(path.join(ROOT, 'src', f), path.join(DIST, 'src', f));
 for (const [pkg, files] of Object.entries(VENDOR)) {
   for (const f of files) copy(path.join(NM, pkg, f), path.join(DIST, 'vendor', VENDOR_OUT[pkg], f));
 }

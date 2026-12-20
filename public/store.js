@@ -665,6 +665,7 @@
     ['DELETE', /^\/api\/territories\/([^/]+)$/, (m) => deleteTerritory(m[1])],
 
     ['POST', /^\/api\/assignments$/, (m, b) => mutate(() => domain.assignments.create(data, b, ctx()))],
+    ['POST', /^\/api\/assignments\/import$/, (m, b) => mutate(() => domain.assignments.importHistory(data, b, ctx()))],
     ['POST', /^\/api\/assignments\/([^/]+)\/return$/, (m, b) => mutate(() => domain.assignments.returnTerritory(data, m[1], b, ctx()))],
     ['POST', /^\/api\/assignments\/([^/]+)\/reminded$/, (m) => mutate(() => domain.assignments.markReminded(data, m[1], ctx()))],
     ['PUT', /^\/api\/assignments\/([^/]+)$/, (m, b) => mutate(() => domain.assignments.update(data, m[1], b, ctx()))],

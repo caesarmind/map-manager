@@ -41,12 +41,29 @@ Views.members = {
       .join('')}</div>`,
 
   /**
+   * ორჯერ ჩაწერილი მაუწყებლების გაფრთხილება. list = [{ name, count, groups: [ჯგუფის სახელი] }]
+   * ორ ჯგუფში ერთი ადამიანი მხოლოდ ასე შეიძლება მოხვდეს: ორი ჩანაწერი, თითო — სხვა ჯგუფში.
+   */
+  twice: (list) =>
+    list.length
+      ? `<div class="notification notification--warning"><span>${_t('სიაში ორჯერ წერია (ერთი ჩანაწერი წაშალეთ ან სახელი გაასწორეთ):')} ${list
+          .map(
+            (x) =>
+              `<b>${esc(x.name)}</b>${x.count > 2 ? ` × ${x.count}` : ''}${
+                x.groups.length > 1 ? ` (${_t('ორ ჯგუფშია: {groups}', { groups: esc(x.groups.join(', ')) })})` : ''
+              }`
+          )
+          .join('; ')}</span></div>`
+      : '',
+
+  /**
    * სამქადაგებლო ჯგუფების ჩანართი: თითო ჯგუფი — სვეტი (სტენდის ცხრილი მათი შეხვედრის დროს ითვალისწინებს).
-   * m = { board: [{ id, head, names }], groupCount, looseCount }
+   * m = { board: [{ id, head, names }], groupCount, looseCount, twice }
    */
   groups: (m) => `<div class="panel">
       <div class="btn-row no-print">
         <button class="btn primary" data-action="group-add">${ico('plus')}${_t('ჯგუფის დამატება')}</button>
+        ${m.groupCount ? `<button class="btn" data-action="group-sheet" title="${_t('ჯგუფების შევსება Excel-ივით: სახელების აკრეფა ან ჩასმა სვეტებად')}">${ico('list')}${_t('ცხრილის რეჟიმი')}</button>` : ''}
         ${m.groupCount ? `<button class="btn" data-action="group-print">${ico('print')}${_t('ბეჭდვა')}</button><button class="btn" data-action="group-xlsx">${ico('download')}${_t('Excel ფაილი')}</button>` : ''}
       </div>
       ${
@@ -54,12 +71,63 @@ Views.members = {
           ? `<div class="notification notification--warning"><span>${_t('{n} მაუწყებელი ჯგუფში არ არის განაწილებული — ბოლო სვეტშია.', { n: m.looseCount })}</span></div>`
           : ''
       }
+      ${Views.members.twice(m.twice || [])}
       ${
         m.groupCount
           ? Views.members.board(m.board, true)
           : `<p class="hint">${_t('ჯგუფში უთითებთ, ვინ არის მასში და რომელ დღეს, რომელ საათზე იკრიბება სამქადაგებლოდ. სტენდის ცხრილი ამ დროს ითვალისწინებს.')}</p>`
       }
     </div>`,
+
+  /** ჯგუფების ცხრილის რეჟიმი (Excel-ივით): თითო ჯგუფი — სვეტი, უჯრაში — მაუწყებლის სახელი. */
+  groupSheet: () => `<form id="groupSheetForm" class="form">
+      <p class="hint">${_t('თითო სვეტი ერთი ჯგუფია. აკრიფეთ სახელები ან ჩასვით (Ctrl+V) Excel-ში დაკოპირებული სვეტები; სტრიქონები საჭიროებისამებრ ემატება. სახელი მაუწყებლების სიას თვითონ შეუდარდება.')}</p>
+      <div id="groupSheetHost" class="sheet-board"></div>
+      <div class="btn-row sheet-tools" style="margin:0;padding:0">
+        <button type="button" class="btn sm" id="groupSheetAddRow">${ico('plus')}${_t('სტრიქონი')}</button>
+        <span class="hint" id="groupSheetSel"></span>
+        <span class="import-summary" id="groupSheetSummary"></span>
+      </div>
+      <div id="groupSheetIssues"></div>
+      <div class="form-actions">
+        <button type="button" class="btn" data-close>${_t('გაუქმება')}</button>
+        <button type="submit" class="btn primary" id="groupSheetSubmit" disabled>${ico('check')}${_t('შენახვა')}</button>
+      </div>
+    </form>`,
+
+  /**
+   * რა არის გასარკვევი ცხრილში. m = {
+   *   unknown: [{ key, name, group, similar: [{ id, name }] }]  სიაში ვერ მოიძებნა,
+   *   twice: [{ name, groups: [სვეტის სახელი] }]                  ერთი ადამიანი ორ უჯრაში,
+   *   fresh: [{ key, name, group }]                               დაემატება ახალ მაუწყებლად,
+   *   loose: [სახელი]                                             ჯგუფის გარეშე დარჩება }
+   */
+  groupSheetIssues: (m) => `${
+    m.twice.length
+      ? `<div class="notification notification--error"><span><b>${_t('ორჯერ წერია — ერთი უჯრა გაასუფთავეთ:')}</b> ${m.twice.map((x) => `${esc(x.name)} (${esc(x.groups.join(', '))})`).join('; ')}</span></div>`
+      : ''
+  }${
+    m.unknown.length
+      ? `<div class="notification notification--warning"><div class="gs-issues"><b>${_t('მაუწყებლების სიაში ვერ მოიძებნა — დაამატეთ ან ჩაასწორეთ:')}</b>
+          <ul class="gs-issues__list">${m.unknown
+            .map(
+              (x) => `<li><span class="gs-issues__name">${esc(x.name)}</span> <span class="small muted">${esc(x.group)}</span>
+              <span class="gs-issues__acts"><button type="button" class="btn sm" data-gs="new" data-key="${esc(x.key)}">${ico('plus')}${_t('დამატება')}</button>${
+                x.similar.length
+                  ? `<span class="small muted">${_t('ან ჩასწორება:')}</span>${x.similar.map((s) => `<button type="button" class="btn sm" data-gs="use" data-key="${esc(x.key)}" data-id="${esc(s.id)}">${esc(s.name)}</button>`).join('')}`
+                  : `<span class="small muted">${_t('ან ჩაასწორეთ უჯრაში')}</span>`
+              }</span></li>`
+            )
+            .join('')}</ul>
+          ${m.unknown.length > 1 ? `<button type="button" class="btn sm" data-gs="new-all">${ico('plus')}${_t('ყველას დამატება ({n})', { n: m.unknown.length })}</button>` : ''}</div></div>`
+      : ''
+  }${
+    m.fresh.length
+      ? `<div class="notification notification--success"><span><b>${_t('დაემატება ახალ მაუწყებლად:')}</b> ${m.fresh
+          .map((x) => `${esc(x.name)} <button type="button" class="btn sm" data-gs="undo" data-key="${esc(x.key)}">${_t('გაუქმება')}</button>`)
+          .join(' ')}</span></div>`
+      : ''
+  }${m.loose.length ? `<p class="hint">${_t('ჯგუფის გარეშე დარჩება ({n}):', { n: m.loose.length })} ${esc(m.loose.slice(0, 12).join(', '))}${m.loose.length > 12 ? ` ${_t('და კიდევ {n}', { n: m.loose.length - 12 })}` : ''}</p>` : ''}`,
 
   /** ჯგუფების ქაღალდი დასაბეჭდად. p = { title, board } */
   groupsPaper: (p) => `<div class="stand-paper"><h1 class="stand-paper__title">${esc(p.title)}</h1>${Views.members.board(p.board, false)}</div>`,

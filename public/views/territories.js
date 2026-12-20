@@ -2,8 +2,14 @@
 /* უბნების მენეჯერი — იერსახე: უბნების სია, ბარათები, დეტალები, შენიშვნები, ისტორია, ფორმა. წესები: views/common.js; model-ს app/territories.js ადგენს. */
 
 /* labels = { available, assigned, dueSoon, overdue } — სტატუსის სახელები (ლოგიკა STATUS-იდან ადგენს). */
+/** გაუცემელი უბნის ხაზი: „ბოლოს დაბრუნდა: 18.05.2026 · სახელი“ ან „ჯერ არ გაცემულა“. */
 /** ნიშანი „ბარათი დაკარგულია“ — ქაღალდის ბარათი აღარ გვაქვს. */
 const cardLostText = (t) => _t('ბარათი დაკარგულია ({date}-დან)', { date: fmtDate(t.cardLostAt) });
+
+const lastReturnText = (t) =>
+  t.lastReturnedAt
+    ? `${_t('ბოლოს დაბრუნდა: {date}', { date: fmtDate(t.lastReturnedAt) })}${t.lastMemberName ? ' · ' + esc(t.lastMemberName) : ''}`
+    : _t('ჯერ არ გაცემულა');
 
 Views.territories = {
   /** გვერდის თავი და ხელსაწყოები. m = { count, search, view: 'grid' | 'list' } */
@@ -71,7 +77,7 @@ Views.territories = {
         ${
           c
             ? `<span class="line">${ico('user')}${esc(c.memberName)}</span><span>${_t('ვადა: {date}', { date: fmtDate(c.dueAt) })} · ${daysLeftText(c.daysLeft)}</span>`
-            : `<span>${t.lastReturnedAt ? _t('ბოლოს დაბრუნდა: {date}', { date: fmtDate(t.lastReturnedAt) }) : _t('ჯერ არ გაცემულა')}</span>`
+            : `<span>${lastReturnText(t)}</span>`
         }
         ${t.geometry ? '' : `<span class="line">${ico('alert')}${_t('რუკაზე საზღვარი არ არის')}</span>`}
         ${t.cardLostAt ? `<span class="line card-lost">${ico('alert')}${cardLostText(t)}</span>` : ''}
@@ -101,7 +107,7 @@ Views.territories = {
       ${
         c
           ? `<div class="small line">${ico('user')}${esc(c.memberName)}</div><div class="small c-${t.status}">${_t('ვადა: {date}', { date: fmtDate(c.dueAt) })} · ${daysLeftText(c.daysLeft)}</div>`
-          : `<div class="small muted">${t.lastReturnedAt ? _t('ბოლოს დაბრუნდა: {date}', { date: fmtDate(t.lastReturnedAt) }) : _t('ჯერ არ გაცემულა')}</div>`
+          : `<div class="small muted">${lastReturnText(t)}</div>`
       }
       ${t.geometry ? '' : `<div class="small muted line">${ico('alert')}${_t('რუკაზე საზღვარი არ არის')}</div>`}
       ${t.cardLostAt ? `<div class="small line card-lost">${ico('alert')}${cardLostText(t)}</div>` : ''}
@@ -132,6 +138,7 @@ Views.territories = {
         ${t.description ? `<p>${esc(t.description)}</p>` : ''}
         ${t.notes ? `<p class="muted small line">${ico('note')}${esc(t.notes)}</p>` : ''}
         ${t.cardLostAt ? `<p class="small line card-lost">${ico('alert')}${cardLostText(t)}</p>` : ''}
+        ${t.mapLink ? `<p class="small line">${ico('map')}<a href="${esc(t.mapLink)}" target="_blank" rel="noopener noreferrer">${_t('რუკის ბმული')}</a></p>` : ''}
         ${
           c
             ? `<div class="current-box ${t.status}">
@@ -153,7 +160,7 @@ Views.territories = {
               : `<button class="btn primary" data-action="assign" data-id="${t.id}">${ico('hand-out')}${_t('გაცემა')}</button>`
           }
           ${
-            t.imageUrl || t.geometry
+            t.imageUrl || t.geometry || t.mapLink
               ? `<button class="btn" data-action="terr-share" data-id="${t.id}" title="${_t('უბნის რუკის გაზიარება — WhatsApp, Viber…')}">${ico('send')}${_t('რუკის გაზიარება')}</button>`
               : ''
           }
@@ -220,6 +227,7 @@ Views.territories = {
       </div>
       <label>${_t('აღწერა')}<textarea name="description" rows="3" placeholder="${_t('ქუჩები, საზღვრები, კორპუსები…')}">${esc(t ? t.description : '')}</textarea></label>
       <label>${_t('შენიშვნა')}<textarea name="notes" rows="2">${esc(t ? t.notes : '')}</textarea></label>
+      <label>${_t('რუკის ბმული')}<input type="url" name="mapLink" inputmode="url" value="${esc(t && t.mapLink ? t.mapLink : '')}" placeholder="https://maps.google.com/?q=…"><span class="small muted">${_t('ძველი ბარათის QR-ის ბმული. ცარიელი თუა, „QR-ების წაკითხვა“ შეავსებს')}</span></label>
       <label>${_t('უბნის სურათი (რუკის ფოტო / სკანი)')}<input type="file" name="image" accept="image/*"></label>
       <label class="check"><input type="checkbox" name="cardLost" value="1"${t && t.cardLostAt ? ' checked' : ''}> ${_t('ბარათი დაკარგულია')}<span class="small muted"> — ${_t('ქაღალდის ბარათი არ გვაქვს — დასაბეჭდია')}</span></label>
       <div class="img-preview" id="imgPreview">${
@@ -229,6 +237,33 @@ Views.territories = {
       }</div>
       <div class="form-actions"><button type="button" class="btn" data-close>${_t('გაუქმება')}</button><button type="submit" class="btn primary">${_t('შენახვა')}</button></div>
     </form>`,
+
+  /** „QR-ების წაკითხვა“. m = { todo: ბმულის გარეშე უბნების რაოდენობა, total } */
+  qrScan: (m) => `<div class="form qr-scan">
+      <p>${_t('ყველა უბნის სურათს გადავხედავთ: თუ ზედ ბარათის QR-ია, მისი ბმული უბანზე შეინახება და რუკის გაზიარებას მიჰყვება. სურათზე QR თუ ვერ მოიძებნა, ბმული აქ შედგენილი ბარათის QR-ის წერტილიდან შედგება.')}</p>
+      <p class="muted small" id="qrTodo">${m.todo ? _t('ბმული ჯერ არ აქვს: {n} უბანს {total}-დან. უკვე შევსებულ ბმულებს არ შევცვლით.', { n: m.todo, total: m.total }) : _t('ყველა უბანს ბმული უკვე აქვს.')}</p>
+      <p class="muted small" id="qrProgress" aria-live="polite"></p>
+      <div id="qrResult"></div>
+      <div class="form-actions"><button type="button" class="btn" data-close>${_t('დახურვა')}</button>${
+        m.todo ? `<button type="button" class="btn primary" id="qrStart">${ico('search')}${_t('დაწყება')}</button>` : ''
+      }</div>
+    </div>`,
+
+  /** წაკითხვის შედეგი. m = { fromCard, fromQr: რაოდენობები; notFound, notLink, outside, notLocal, failed: უბნების სახელები; noImage; dirty } */
+  qrScanResult: (m) => {
+    const row = (names, text, cls = '') =>
+      names.length ? `<li class="${cls}">${text}: <b>${names.map(esc).join(', ')}</b></li>` : '';
+    const saved = m.fromCard + m.fromQr;
+    return `<ul class="qr-result">
+      <li class="c-available">${ico('check-circle')}${_t('ბმული შეინახა: {n} (ბარათიდან {card}, QR-იდან {qr})', { n: saved, card: m.fromCard, qr: m.fromQr })}</li>
+      ${row(m.notFound, _t('QR ვერ წაიკითხა — ჩაწერეთ ხელით (რედაქტირება → „რუკის ბმული“)'), 'c-dueSoon')}
+      ${row(m.outside, _t('QR-ის წერტილი უბნის საზღვრის გარეთაა — არ შეინახა, შეამოწმეთ სურათი'), 'c-overdue')}
+      ${row(m.notLink, _t('QR-ში ბმული არ არის'))}
+      ${row(m.notLocal, _t('სურათი ამ მოწყობილობაზე ჯერ არ არის — განაახლეთ და ისევ სცადეთ'))}
+      ${row(m.failed, _t('შეცდომა'), 'c-overdue')}
+      ${m.noImage ? `<li class="muted">${_t('სურათის გარეშე: {n}', { n: m.noImage })}</li>` : ''}
+    </ul>${saved && m.dirty ? `<p class="small">${_t('ცვლილებები გამოაქვეყნეთ, რომ სხვებმაც ნახონ.')}</p>` : ''}`;
+  },
 
   /** ახლად არჩეული სურათის გადახედვა ფორმაში. url = blob: ბმული */
   imgPreview: (url) => `<img src="${url}" alt="">`,

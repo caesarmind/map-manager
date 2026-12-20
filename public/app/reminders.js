@@ -134,13 +134,20 @@ function territoryPoint(t) {
   return { lng: pts.reduce((s, p) => s + p[0], 0) / pts.length, lat: pts.reduce((s, p) => s + p[1], 0) / pts.length };
 }
 
+/** უბნის რუკის ბმული: შენახული (QR-იდან ან ხელით) → ბარათის QR-ის წერტილი → საზღვრის შუა. */
+function territoryMapUrl(t) {
+  if (t.mapLink) return t.mapLink;
+  const p = t.cardQr || territoryPoint(t);
+  return p ? `https://www.google.com/maps/search/?api=1&query=${(+p.lat).toFixed(6)},${(+p.lng).toFixed(6)}` : null;
+}
+
 /** გასაზიარებელი ტექსტი: უბანი, ვისზეა და ვადა, რუკის ბმული. */
 function mapShareText(t) {
   const c = t.current;
   const out = [_t('უბანი {title}', { title: terrTitle(t) })];
   if (c) out.push(_t('{name} · დაბრუნების ვადა: {date}', { name: c.memberName, date: fmtDate(c.dueAt) }));
-  const p = territoryPoint(t);
-  if (p) out.push(_t('რუკაზე: {url}', { url: `https://www.google.com/maps/search/?api=1&query=${p.lat.toFixed(6)},${p.lng.toFixed(6)}` }));
+  const url = territoryMapUrl(t);
+  if (url) out.push(_t('რუკაზე: {url}', { url }));
   return out.join('\n');
 }
 
