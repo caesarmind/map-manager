@@ -89,6 +89,8 @@ async function packIndex() {
 
 /** ყოველდღიური ასლების ქვესაქაღალდე („ასლები“) — კრების საქაღალდე არ არის. */
 const isBackupDir = (f) => !!(f.appProperties && f.appProperties.ubnebi === 'backups');
+// ანგარიშების ცალკე საქაღალდე (კრების საქაღალდის გარეთ) კრებად არ ითვლება
+const isReportsDir = (f) => !!(f.appProperties && f.appProperties.ubnebi === 'reports-dir');
 
 const welcomeShown = (p) => p.eval(`!document.querySelector('#welcome').hidden`);
 
@@ -716,7 +718,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     await p.fill('#wcCreate input[name=name]', 'ახალი კრება');
     await p.clickEl('#wcCreate button[type=submit]');
     await p.waitFor(`Drive.state.folder && LocalStore.meta.lastPushAt && !Sync.state.busy && document.querySelector('#welcome').hidden`, { message: 'კრება შეიქმნა' });
-    assert.equal(env.files().filter((f) => f.mimeType === 'application/vnd.google-apps.folder' && f.ownerEmail === NEW && !isBackupDir(f)).length, 1);
+    assert.equal(env.files().filter((f) => f.mimeType === 'application/vnd.google-apps.folder' && f.ownerEmail === NEW && !isBackupDir(f) && !isReportsDir(f)).length, 1);
     assert.equal((await dataOf(p)).settings.congregationName, 'ახალი კრება');
     await p.waitFor(`document.querySelector('.start-hint [data-action=terr-add]')`, { message: '„დაიწყეთ“ მინიშნება ცარიელ კრებაზე' });
     await shot(p, 'welcome-created');
@@ -853,7 +855,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     const before = await dataOf(owner);
     await owner.eval(`(async () => { await Drive.disconnect(); Sync.configure(null); return true; })()`);
     await owner.eval(`createOnDrive('ახალი ანგარიშით', false).then((r) => r && r.status)`);
-    const folders = env.files().filter((f) => f.mimeType === 'application/vnd.google-apps.folder' && f.ownerEmail === OWNER && !isBackupDir(f));
+    const folders = env.files().filter((f) => f.mimeType === 'application/vnd.google-apps.folder' && f.ownerEmail === OWNER && !isBackupDir(f) && !isReportsDir(f));
     assert.equal(folders.length, 2, 'ახალი საქაღალდე შეიქმნა');
     const fresh = env.byName('db.json').find((f) => f.parents.includes(folders[1].id));
     const remote = await env.readJson(fresh);
@@ -1072,7 +1074,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     await creator.fill('#wcCreate input[name=name]', 'შეწყვეტილი კრება');
     await creator.eval(`(document.querySelector('#wcCreate button[type=submit]').click(), true)`);
     await creator.waitFor(`Drive.state.folder && LocalStore.meta.lastPushAt && !Sync.state.busy && document.querySelector('#welcome').hidden`);
-    const creatorFolders = env.files().filter((f) => f.ownerEmail === CREATOR && f.mimeType === 'application/vnd.google-apps.folder' && !isBackupDir(f));
+    const creatorFolders = env.files().filter((f) => f.ownerEmail === CREATOR && f.mimeType === 'application/vnd.google-apps.folder' && !isBackupDir(f) && !isReportsDir(f));
     assert.equal(creatorFolders.length, 1, 'მხოლოდ ერთი კრების საქაღალდე შეიქმნა, დუბლიკატის გარეშე');
   });
 

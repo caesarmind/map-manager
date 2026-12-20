@@ -36,6 +36,8 @@
     if (saved.demoSeed) r.demoSeed = saved.demoSeed;
     r.syncedAt = saved.syncedAt || null;
     r.of = saved.of || null;
+    r.dirOf = saved.dirOf || null;
+    r.capSig = saved.capSig || null;
     return r;
   }
 
@@ -130,6 +132,12 @@
   async function ensureFiles(manual) {
     if (!isOwner()) return;
     if (!indexId() && !manual && !anyEntries()) return;
+    // სარჩევი Drive-ზე უკვე არის, მაგრამ აქ ჯერ არ წაკითხულა (ახალი მოწყობილობა ან ახლახან მიღებული მფლობელობა):
+    // ჯგუფების ფაილების id-ები იქ წერია — ჯერ ის იკითხება, თორემ ფაილები მეორედ შეიქმნებოდა
+    if (!rec.index.sig && LocalStore.reportsHint()) {
+      rec.index.fileId = rec.index.fileId || LocalStore.reportsHint();
+      return;
+    }
     let created = false;
     for (const [gid, g] of Object.entries(rec.groups)) {
       if (g.fileId) continue;
@@ -161,8 +169,43 @@
         /* შემდეგ სინქრონიზაციაზე */
       }
     }
+    await isolate();
     indexBuild();
     await save();
+  }
+
+  /** ვის აქვს როლით ანგარიშების უფლება (მაგ. მდივანი) — კრების პარამეტრებიდან. */
+  function capHolders() {
+    const s = (LocalStore.data && LocalStore.data.settings) || {};
+    const D = window.Ubnebi.domain;
+    return Object.keys(s.roleOf || {})
+      .filter((e) => D.capsOf(s, e).includes('reports'))
+      .sort();
+  }
+
+  /** მფლობელი: ფაილები კრების საქაღალდის გარეთ, ცალკე საქაღალდეშია — კრების ყველა მოწვეულს რომ არ უჩანდეს.
+      ძველი ვერსიით შექმნილი ფაილები ერთხელ გადადის; ვისაც როლით ანგარიშები ეკუთვნის, ცალკე ეზიარება. */
+  async function isolate() {
+    if (!rec.index.fileId) return;
+    const ids = [rec.index.fileId, ...Object.values(rec.groups).map((g) => g.fileId)].filter(Boolean);
+    const me = Drive.state.email || '';
+    try {
+      // ხელმოწერაში ფაილებიც შედის: სარჩევიდან მოგვიანებით გაგებული ჯგუფის ფაილიც გადადის
+      const where = `${me}|${ids.join(',')}`;
+      if (rec.dirOf !== where) {
+        await Drive.reports.relocate(ids);
+        rec.dirOf = where;
+        rec.capSig = null;
+      }
+      const emails = capHolders();
+      const sig = `${emails.join(',')}|${ids.join(',')}`;
+      if (sig !== rec.capSig) {
+        await Drive.reports.grant(ids, emails);
+        rec.capSig = sig;
+      }
+    } catch (e) {
+      /* შემდეგ სინქრონიზაციაზე */
+    }
   }
 
   /** ერთი ჯგუფის ფაილი: ჩამოტვირთვა → შერწყმა → (თუ რამე შეიცვალა) ატვირთვა. 'hidden' — ფაილი ამ აპს არ უჩანს. */

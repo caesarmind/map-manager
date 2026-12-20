@@ -378,6 +378,10 @@ I18N.add({
   'Google-ის კონფიგურაცია არ არის (Client ID)': { ru: 'Нет настроек Google (Client ID)', en: 'Google is not configured (Client ID)' },
   'შესვლა ვერ მოხერხდა': { ru: 'Не удалось войти', en: 'Sign-in failed' },
   'შესვლის ფანჯარა დაიხურა': { ru: 'Окно входа закрыто', en: 'The sign-in window was closed' },
+  'ბრაუზერმა Google-ის შესვლის ფანჯარა დაბლოკა. მისამართის ზოლში დააჭირეთ დაბლოკილი ფანჯრის ნიშანს, აირჩიეთ „ყოველთვის დაშვება“ ამ საიტისთვის და შესვლას თავიდან დააჭირეთ.': {
+    ru: 'Браузер заблокировал окно входа Google. Нажмите значок заблокированного окна в адресной строке, выберите «Всегда разрешать» для этого сайта и снова нажмите «Войти».',
+    en: 'The browser blocked the Google sign-in window. Click the blocked pop-up icon in the address bar, choose “Always allow” for this site and click sign in again.',
+  },
   'Google-ის ფანჯარაში Drive-ის უფლება არ იყო მონიშნული. შედით თავიდან და მონიშნეთ „See, edit, create, and delete only the specific Google Drive files you use with this app“': {
     ru: 'В окне Google не было отмечено разрешение для Drive. Войдите снова и отметьте «See, edit, create, and delete only the specific Google Drive files you use with this app»',
     en: 'The Drive permission was not ticked in the Google window. Sign in again and tick “See, edit, create, and delete only the specific Google Drive files you use with this app”',

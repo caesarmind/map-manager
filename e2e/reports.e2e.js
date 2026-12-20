@@ -33,6 +33,7 @@ after(async () => {
 });
 
 const apiCall = (p, method, url, body) => p.eval(`(async () => { const r = await api(${JSON.stringify(method)}, ${JSON.stringify(url)}, ${JSON.stringify(body)}); await refresh(); return r; })()`);
+const repDir = () => env.files().find((f) => f.appProperties && f.appProperties.ubnebi === 'reports-dir' && !f.trashed);
 const repSync = (p) => p.eval(`reportsSync(true).then((r) => r && JSON.parse(JSON.stringify(r)))`);
 const groupDocs = (p) => p.eval(`JSON.parse(JSON.stringify(ReportsStore.groups().map((g) => g.doc)))`);
 const indexFile = () => env.byName('reports.json')[0];
@@ -99,7 +100,7 @@ describe('მსახურების ანგარიშები Google D
     for (const g of idx.groups) {
       const f = groupFile(g.id);
       assert.equal(g.fileId, f.id);
-      assert.deepEqual([...f.parents], [env.folder().id]);
+      assert.deepEqual([...f.parents], [repDir().id], 'ფაილი ანგარიშების ცალკე საქაღალდეშია, არა კრებისაში');
       assert.equal(f.appProperties.ubnebi, 'reports');
     }
     const g1 = await env.readJson(groupFile('g1'));
@@ -113,6 +114,34 @@ describe('მსახურების ანგარიშები Google D
     await owner.eval(`runSync('push').then(() => true)`);
     const db = await env.readJson(env.byName('db.json')[0]);
     assert.equal(db.settings.reportsFileId, indexFile().id);
+  });
+
+  it('R1b ანგარიშები კრების საქაღალდის გარეთაა: კრების მოწვეულს არ უჩანს; ძველი ადგილიდან გადმოდის; მდივანს ცალკე ეზიარება', async (t) => {
+    if (skip) return t.skip(skip);
+    const dir = repDir();
+    assert.ok(!dir.parents.includes(env.folder().id), 'საქაღალდე კრების საქაღალდეში არ არის');
+    assert.equal(dir.permissions.length, 0, 'საქაღალდე არავის ეზიარება');
+    assert.equal(dir.appProperties.ubnebiReportsOf, env.folder().id);
+    assert.deepEqual([...indexFile().parents], [dir.id]);
+    // ძველი ვერსიით კრების საქაღალდეში შექმნილი ფაილი — გადმოდის
+    const f = groupFile('g1');
+    f.parents = [env.folder().id];
+    assert.equal(await owner.eval(`Drive.reports.relocate([${JSON.stringify(f.id)}])`), 1);
+    assert.deepEqual([...groupFile('g1').parents], [dir.id]);
+    assert.equal(await owner.eval(`Drive.reports.relocate([${JSON.stringify(f.id)}])`), 0, 'მეორედ აღარაფერი გადადის');
+    // ვისაც როლით ანგარიშები ეკუთვნის (მდივანი), ფაილები ცალკე ეზიარება
+    const SEC = 'sec@e2e.test';
+    const before = await owner.eval(`({ roles: LocalStore.data.settings.roles || [], roleOf: LocalStore.data.settings.roleOf || {} })`);
+    await owner.eval(`api('PUT', '/api/settings', { roles: [...(LocalStore.data.settings.roles || []), { id: 'p-secretary', name: 'მდივანი', caps: ['members', 'reports'] }] })
+      .then(() => api('PUT', '/api/settings', { roleOf: { ...(LocalStore.data.settings.roleOf || {}), ${JSON.stringify(SEC)}: 'p-secretary' } })).then(() => refresh()).then(() => true)`);
+    await repSync(owner);
+    for (const x of [indexFile(), groupFile('g1'), groupFile('g2'), groupFile('_none')]) {
+      assert.ok([...x.permissions].some((p) => p.emailAddress === SEC && p.role === 'writer'), `მდივანს ეზიარება: ${x.name}`);
+    }
+    assert.equal(env.folder().permissions.length, 0);
+    // უკან: როლი და უფლებები იხსნება, რომ მომდევნო ტესტებს არ შეეშალოს
+    for (const x of [indexFile(), groupFile('g1'), groupFile('g2'), groupFile('_none')]) x.permissions = [...x.permissions].filter((p) => p.emailAddress !== SEC);
+    await owner.eval(`api('PUT', '/api/settings', ${JSON.stringify(before)}).then(() => refresh()).then(() => true)`);
   });
 
   it('R2 მოწვევა: სარჩევზე წაკითხვა, ჯგუფებზე ჩაწერა; საქაღალდეზე უფლება არ ემატება', async (t) => {
@@ -325,5 +354,57 @@ describe('მსახურების ანგარიშები Google D
     await owner.eval(`runSync('push').then(() => reportsSync(false)).then(() => true)`);
     await until(() => groupFile('g4') && groupFile('g4').permissions.length >= 1, 'g4 შეიქმნა და გაზიარდა');
     assert.deepEqual(Array.from(groupFile('g4').permissions, (p) => `${p.emailAddress}:${p.role}`), [`${REP}:writer`]);
+  });
+  it('R11 მფლობელობის გადაცემა: ანგარიშების ფაილებიც გადადის და ახალი მფლობელის ცალკე საქაღალდეში ხვდება', async (t) => {
+    if (skip) return t.skip(skip);
+    const NEW = 'next@e2e.test';
+    const repFiles = () => env.files().filter((f) => f.appProperties && f.appProperties.ubnebi === 'reports' && !f.trashed);
+    await owner.eval(`Drive.invite(${JSON.stringify(NEW)}, 'writer', '').then(() => true)`);
+    const next = await env.person(NEW);
+    const doc = (f) => env.doc(f);
+    await next.eval(`(window.__picks = ${JSON.stringify([[doc(env.byName('db.json')[0]), doc(env.byName('images.pack')[0])]])}, true)`);
+    await next.clickEl('#wcLogin');
+    await next.waitFor(`document.querySelector('#wcJoin') || Drive.state.folder`, { message: 'საწყისი ეკრანი' });
+    if (await next.eval(`!!document.querySelector('#wcJoin')`)) {
+      await next.eval(`(window.__picks = ${JSON.stringify([doc(env.folder()), [doc(env.byName('db.json')[0]), doc(env.byName('images.pack')[0])]])}, true)`);
+      await next.clickEl('#wcJoin');
+    }
+    await next.waitFor(`Drive.state.folder && Drive.state.folder.dbId && Drive.state.folder.packId && LocalStore.meta.lastPullAt && !Sync.state.busy && document.querySelector('#welcome').hidden`, { message: 'რედაქტორი შეუერთდა' });
+    // კრების რედაქტორს ანგარიშების ფაილები Drive-ზე არ უჩანს (საქაღალდიდან აღარ მოდის)
+    const status = (id) => next.eval(`Drive.ensureToken().then(() => fetch('https://www.googleapis.com/drive/v3/files/${id}?alt=media', { headers: { Authorization: 'Bearer ' + Drive.state.token } })).then((r) => r.status)`);
+    assert.equal(await status(indexFile().id), 404, 'კრების რედაქტორს სარჩევი არ უჩანს');
+    assert.equal(await status(groupFile('g1').id), 404, 'არც ჯგუფის ფაილი');
+
+    await owner.eval(`runSync('pull').then(() => true)`);
+    await owner.eval(`(openSettingsAt('access'), true)`);
+    await owner.waitFor(`document.querySelector('button[data-handover="${NEW}"]')`, { message: 'გადაცემის ღილაკი' });
+    await owner.clickEl(`button[data-handover="${NEW}"]`);
+    await owner.waitFor(`document.querySelector('#handoverForm')`);
+    await owner.clickEl('#handoverForm button[type=submit]');
+    await owner.waitFor(`LocalStore.data.settings.handover && !LocalStore.meta.dirty && !Sync.state.busy`, { message: 'შეთავაზება გამოქვეყნდა' });
+    assert.ok(repFiles().length >= 4 && repFiles().every((f) => [...f.permissions].some((p) => p.emailAddress === NEW && p.pendingOwner)), 'pendingOwner ანგარიშების ყველა ფაილზე');
+
+    await next.eval(`runSync('pull').then(() => true)`);
+    await next.waitFor(`document.querySelector('#handoverBar:not([hidden]) #handoverAccept')`, { message: 'შეთავაზების ზოლი' });
+    await next.clickEl('#handoverAccept');
+    await next.waitFor(`document.querySelector('#cfYes')`);
+    await next.clickEl('#cfYes');
+    await next.waitFor(`Drive.state.folder.role === 'owner' && !LocalStore.data.settings.handover && !LocalStore.meta.dirty && !Sync.state.busy`, { message: 'მფლობელობა მიღებულია' });
+    assert.ok(repFiles().every((f) => f.ownerEmail === NEW), 'ანგარიშების ფაილების მფლობელი ახალია');
+    // ახალი მფლობელის პირველ სინქრონიზაციაზე ფაილები მის საკუთარ საქაღალდეში გადადის
+    await next.eval(`(switchView('reports'), true)`);
+    await next.waitFor(`reportsView.loaded`, { message: 'ანგარიშები ახალ მფლობელთან' });
+    const myDir = () => env.files().find((f) => f.appProperties && f.appProperties.ubnebi === 'reports-dir' && !f.trashed && f.ownerEmail === NEW);
+    let last = null;
+    for (let i = 0; i < 20; i++) {
+      last = await repSync(next); // ფონური სინქრონიზაცია შეიძლება ჯერ მიმდინარეობდეს
+      if (myDir() && repFiles().every((f) => f.parents.length === 1 && f.parents[0] === myDir().id)) break;
+      await sleep(200);
+    }
+    const mine = myDir();
+    assert.ok(mine, `ახალ მფლობელს თავისი საქაღალდე აქვს (${JSON.stringify(last)}; ${await next.eval(`JSON.stringify([Drive.state.folder.role, ReportsStore.state.error, ReportsStore.state.needPick])`)})`);
+    assert.equal(mine.permissions.length, 0);
+    assert.equal(repFiles().length, 6, 'ფაილები მეორედ არ შექმნილა (სარჩევი და ხუთი ჯგუფი)');
+    assert.ok(repFiles().every((f) => f.parents.length === 1 && f.parents[0] === mine.id), 'ყველა ფაილი ახალ საქაღალდეშია');
   });
 });

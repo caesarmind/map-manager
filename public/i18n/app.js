@@ -187,6 +187,10 @@ I18N.add({
   'უბნების მენეჯერი': { ru: 'Менеджер участков', en: 'Territory Manager' },
   'შესული ხართ როგორც {email}': { ru: 'Вы вошли как {email}', en: 'Signed in as {email}' },
   'სხვა ანგარიში': { ru: 'Другой аккаунт', en: 'Switch account' },
+  'სტენდის პასუხისმგებელს მხოლოდ სტენდის ცხრილი ეზიარება, უბნები და მაუწყებლების მონაცემები არა. დააჭირეთ „მოწვევა“.': {
+    ru: 'Ответственному за стенд открывается только график стенда, без участков и данных возвещателей. Нажмите «Пригласить».',
+    en: 'The stand coordinator gets only the stand schedule, not territories or publisher data. Click “Invite”.',
+  },
   'თქვენ მოგიწვიეს კრებაში {name}. შედით Google-ით იმ ანგარიშით, რომელზეც მოწვევა მოვიდა.': {
     ru: 'Вас пригласили в собрание {name}. Войдите через Google с тем аккаунтом, на который пришло приглашение.',
     en: 'You’ve been invited to the {name} congregation. Sign in with Google using the account the invitation was sent to.',

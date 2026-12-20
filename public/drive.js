@@ -122,7 +122,16 @@
         client_id: c.clientId,
         scope: SCOPE,
         callback: (r) => (r && r.access_token ? resolve(r) : reject(new Error((r && r.error_description) || (r && r.error) || _t('შესვლა ვერ მოხერხდა')))),
-        error_callback: (e) => reject(new Error(e && e.type === 'popup_closed' ? _t('შესვლის ფანჯარა დაიხურა') : (e && e.message) || _t('შესვლა ვერ მოხერხდა'))),
+        error_callback: (e) =>
+          reject(
+            new Error(
+              e && e.type === 'popup_closed'
+                ? _t('შესვლის ფანჯარა დაიხურა')
+                : e && e.type === 'popup_failed_to_open'
+                  ? _t('ბრაუზერმა Google-ის შესვლის ფანჯარა დაბლოკა. მისამართის ზოლში დააჭირეთ დაბლოკილი ფანჯრის ნიშანს, აირჩიეთ „ყოველთვის დაშვება“ ამ საიტისთვის და შესვლას თავიდან დააჭირეთ.')
+                  : (e && e.message) || _t('შესვლა ვერ მოხერხდა')
+            )
+          ),
       };
       if (hint) cfg.hint = hint;
       const client = window.google.accounts.oauth2.initTokenClient(cfg);
@@ -628,14 +637,8 @@
      Gmail-ზე მუშაობს (შემოწმებულია ნამდვილ Google-ზე, spike/transfer.html). ძველი მფლობელი რედაქტორი ხდება. */
   const canonOf = (e) => window.Ubnebi.domain.canonEmail(e);
 
-  async function kitIds() {
-    if (!state.folder) throw new Error(_t('კრება არ არის არჩეული'));
-    const db = await locate('dbId', DB_NAME);
-    const pack = await locate('packId', PACK_NAME);
-    // სტენდის ცხრილიც კრების ფაილია — მფლობელობასთან ერთად გადადის (თუ ამ აპს უჩანს)
-    const sid = standHint();
-    const st = sid ? await fileMeta(sid) : null;
-    // ანგარიშების ფაილებიც (სარჩევი და ჯგუფები) — თუ ამ აპს უჩანს
+  /** ანგარიშების ფაილები (სარჩევი და ჯგუფები), რომლებიც ამ აპს უჩანს. */
+  async function reportIds() {
     const rep = [];
     const rid = LocalStore.reportsHint ? LocalStore.reportsHint() : null;
     if (rid && (await fileMeta(rid))) {
@@ -647,6 +650,18 @@
         /* სარჩევი ვერ წაიკითხა — მხოლოდ ის გადადის */
       }
     }
+    return rep;
+  }
+
+  async function kitIds() {
+    if (!state.folder) throw new Error(_t('კრება არ არის არჩეული'));
+    const db = await locate('dbId', DB_NAME);
+    const pack = await locate('packId', PACK_NAME);
+    // სტენდის ცხრილიც კრების ფაილია — მფლობელობასთან ერთად გადადის (თუ ამ აპს უჩანს)
+    const sid = standHint();
+    const st = sid ? await fileMeta(sid) : null;
+    // ანგარიშების ფაილებიც (სარჩევი და ჯგუფები) — თუ ამ აპს უჩანს
+    const rep = await reportIds();
     return [state.folder.id, db && db.id, pack && pack.id, st && st.id, ...rep].filter(Boolean);
   }
 
@@ -692,6 +707,8 @@
     if (on) {
       // ჯერ შემოწმება, რომ ადამიანს წვდომა აქვს — ასლები მანამდე არ გადავიტანოთ
       if (!(await permOf(state.folder.id, email))) throw new Error(_t('{email} კრებაზე წვდომა არ აქვს', { email }));
+      // ანგარიშების ფაილები კრების საქაღალდის გარეთაა: ახალ მფლობელს ცალკე ეზიარება, თორემ ვერ გადაეცემა
+      await reports.grant(await reportIds(), [email]);
       await parkBackups(true);
       try {
         await setPending(email, true);
@@ -1134,23 +1151,78 @@
      მხოლოდ ამ ფაილებზე ეძლევა (სარჩევზე — წაკითხვის), ამიტომ db.json-ს ვერ ხსნის. სარჩევის id კრების
      პარამეტრებშია (settings.reportsFileId), ჯგუფების ფაილების id-ები — სარჩევში. */
   class ReportsConflict extends Error {}
+  const REPORTS_DIR_PROP = 'ubnebiReportsOf';
   const reports = {
     Conflict: ReportsConflict,
     INDEX: 'reports.json',
     groupName: (groupId) => `reports-${groupId}.json`,
 
-    /** მფლობელი ქმნის ფაილს კრების საქაღალდეში (ან პოულობს უკვე შექმნილს იმავე სახელით). აბრუნებს id-ს. */
+    /** ანგარიშების ცალკე საქაღალდე მფლობელის Drive-ზე, კრების საქაღალდის გარეთ: კრების გაზიარება მასზე
+        არ ვრცელდება, ამიტომ ანგარიშებს მხოლოდ ის ხედავს, ვისაც ფაილი ცალკე გაუზიარდა. აბრუნებს id-ს. */
+    async dir() {
+      const f = state.folder;
+      if (!f) throw new Error(_t('ჯერ კრება აირჩიეთ'));
+      const r = await drive('GET', '/files', {
+        query: { q: `mimeType='${FOLDER}' and appProperties has { key='${REPORTS_DIR_PROP}' and value='${f.id}' } and trashed=false`, fields: 'files(id,owners(emailAddress))' },
+      });
+      const me = canonOf(state.email);
+      const mine = (r.files || []).find((d) => (d.owners || []).some((o) => canonOf(o.emailAddress) === me));
+      if (mine) return mine.id;
+      const made = await drive('POST', '/files', {
+        query: { fields: 'id' },
+        body: { name: `${f.name} · ${_t('ანგარიშები')}`, mimeType: FOLDER, writersCanShare: false, appProperties: { [APP_KEY]: 'reports-dir', [REPORTS_DIR_PROP]: f.id } },
+      });
+      return made.id;
+    },
+
+    /** ფაილების გადატანა ანგარიშების საქაღალდეში (ძველი ვერსიით კრების საქაღალდეში შექმნილი, ან მფლობელობის
+        გადაცემის შემდეგ — ახალი მფლობელის საქაღალდეში). მხოლოდ ჩემი ფაილები; აბრუნებს გადატანილთა რაოდენობას. */
+    async relocate(ids) {
+      const dirId = await reports.dir();
+      const me = canonOf(state.email);
+      let moved = 0;
+      for (const id of ids.filter(Boolean)) {
+        const m = await gone404(drive('GET', `/files/${id}`, { query: { fields: 'id,parents,owners(emailAddress)' } }));
+        if (!m || !(m.owners || []).some((o) => canonOf(o.emailAddress) === me)) continue;
+        const parents = m.parents || [];
+        if (parents.length === 1 && parents[0] === dirId) continue;
+        const query = { addParents: dirId, fields: 'id' };
+        if (parents.length) query.removeParents = parents.join(',');
+        await drive('PATCH', `/files/${id}`, { query, body: {} });
+        moved++;
+      }
+      return moved;
+    },
+
+    /** ვისაც როლით ანგარიშების უფლება აქვს (მაგ. მდივანი), ფაილები ცალკე ეზიარება — საქაღალდიდან აღარ მოდის. */
+    async grant(ids, emails) {
+      for (const id of ids.filter(Boolean)) {
+        const r = await drive('GET', `/files/${id}/permissions`, { query: { fields: 'permissions(id,type,role,emailAddress)' } });
+        const have = new Set((r.permissions || []).filter((p) => p.type === 'user' && p.emailAddress).map((p) => canonOf(p.emailAddress)));
+        for (const e of emails) if (!have.has(canonOf(e))) await reports.share(id, e, 'writer', false);
+      }
+    },
+
+    /** მფლობელი ქმნის ფაილს ანგარიშების საქაღალდეში (ან პოულობს უკვე შექმნილს იმავე სახელით). აბრუნებს id-ს. */
     async create(name, doc) {
       const f = state.folder;
       if (!f) throw new Error(_t('ჯერ კრება აირჩიეთ'));
       if (f.role !== 'owner') throw new Error(_t('ანგარიშების ფაილებს კრების მფლობელი ქმნის'));
-      const kids = await children(f.id, `name='${name.replace(/'/g, "\\'")}'`);
+      const dirId = await reports.dir();
+      const byName = `name='${name.replace(/'/g, "\\'")}'`;
+      const kids = await children(dirId, byName);
       if (kids[0]) return kids[0].id;
+      // ძველი ვერსიით კრების საქაღალდეში შექმნილი — გადმოდის
+      const old = await children(f.id, byName);
+      if (old[0]) {
+        await reports.relocate([old[0].id]);
+        return old[0].id;
+      }
       const blob = new Blob([JSON.stringify(doc)], { type: 'application/json' });
       const made = await upload(
         'POST',
         `${UPLOAD}/files`,
-        { name, parents: [f.id], mimeType: 'application/json', writersCanShare: false, appProperties: { rev: String(doc.rev || 0), [APP_KEY]: 'reports' } },
+        { name, parents: [dirId], mimeType: 'application/json', writersCanShare: false, appProperties: { rev: String(doc.rev || 0), [APP_KEY]: 'reports' } },
         blob,
         { fields: 'id,headRevisionId,md5Checksum' }
       );
@@ -1192,11 +1264,10 @@
       return out;
     },
 
-    /** ვის აქვს უფლება ამ ფაილზე (კრების საქაღალდის წევრების გარეშე). */
+    /** ვის აქვს უფლება ამ ფაილზე. ფაილი კრების საქაღალდის გარეთაა, ამიტომ ყველა აქ ჩამოთვლილი ცალკეა მოწვეული. */
     async people(id) {
       const r = await drive('GET', `/files/${id}/permissions`, { query: { fields: 'permissions(id,type,role,emailAddress,displayName)' } });
-      const inFolder = new Set((state.folder ? await members() : []).map((p) => p.id));
-      return (r.permissions || []).filter((p) => p.type === 'user' && p.role !== 'owner' && !inFolder.has(p.id));
+      return (r.permissions || []).filter((p) => p.type === 'user' && p.role !== 'owner');
     },
 
     /** ფაილზე უფლების მიცემა. notify — Google-ის წერილი (ერთი მოწვევისას მხოლოდ ერთ ფაილზე ვაგზავნით). */

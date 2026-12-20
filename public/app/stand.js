@@ -13,6 +13,8 @@ const standView = {
   fitKey: '',
   fit: null,
   loaded: false,
+  inviteEmail: '', // პარამეტრების მოწვევიდან გადმოსული ელფოსტა
+  inviteScrolledTo: '',
   people: null,
   peopleBusy: false,
   peopleError: '',
@@ -191,6 +193,17 @@ function renderStand() {
   I18N.bindLangSelect($('#standLang', el));
   const form = $('#standInviteForm', el);
   if (form) form.addEventListener('submit', (e) => (e.preventDefault(), standInvite(form)));
+  // პარამეტრებიდან გადმოსული მოწვევა („სტენდის პასუხისმგებელი“): ელფოსტა უკვე ჩაწერილია
+  if (standView.inviteEmail) {
+    const box = form || $('[data-action="stand-create"]', el);
+    // ფონური გადახატვისას (სინქრონიზაცია) არ იკარგება — იწმინდება მოწვევის გაგზავნისას
+    if (form) form.email.value = standView.inviteEmail;
+    const key = form ? 'form' : 'create';
+    if (box && standView.inviteScrolledTo !== key) {
+      standView.inviteScrolledTo = key; // ერთხელ ფორმამდე (და ერთხელ „შენახვის“ ღილაკამდე), არა ყოველ გადახატვაზე
+      setTimeout(() => box.scrollIntoView({ block: 'center' }), 0);
+    }
+  }
   const gap = $('#standGap', el);
   if (gap) gap.addEventListener('change', () => standDo((doc) => Ubnebi.stand.setRules(doc, { gap: Number(gap.value) })));
   const per = $('#standPeriod', el);
@@ -595,6 +608,7 @@ async function standInvite(form) {
     const link = standLink(id, state.settings.congregationName);
     await Drive.stand.invite(id, email, _t('მოგიწვიეთ სტენდის ცხრილის შესავსებად. გახსენით ეს ბმული: {link}', { link }));
     toast(_t('{email} მოწვეულია. გაუგზავნეთ ბმულიც.', { email }));
+    standView.inviteEmail = '';
     standView.people = null;
     renderStand();
   } catch (e) {

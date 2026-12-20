@@ -182,9 +182,20 @@ describe('სტენდის ცხრილი Google Drive-ზე', { concu
 
   it('S2 მოწვევა მხოლოდ ფაილზე: საქაღალდეზე უფლება არ ემატება, ბმული ფაილის id-ით', async (t) => {
     if (skip) return t.skip(skip);
-    await owner.eval(`(switchView('stand'), renderStand(), true)`);
-    await owner.waitFor(`document.querySelector('#standInviteForm')`, { message: 'მოწვევის ფორმა (მფლობელს)' });
-    await owner.fill('#standInviteForm input[name=email]', STAND);
+    // პარამეტრებიდან როლით „სტენდის პასუხისმგებელი“: საქაღალდე არ ეზიარება, სტენდის გვერდზე გადადის, ელფოსტა ჩაწერილია
+    await owner.eval(`(openSettingsAt('access'), true)`);
+    await owner.waitFor(`document.querySelector('#drvInvite')`, { message: 'კრების მოწვევის ფორმა' });
+    await owner.eval(`(() => {
+      const f = document.querySelector('#drvInvite');
+      f.name.value = 'სტენდის ძმა';
+      f.email.value = ${JSON.stringify(STAND)};
+      f.role.value = 'writer:p-stand';
+      f.querySelector('button[type=submit]').click();
+      return true;
+    })()`);
+    await owner.waitFor(`view === 'stand' && document.querySelector('#standInviteForm') && document.querySelector('#standInviteForm input[name=email]').value === ${JSON.stringify(STAND)}`, { message: 'სტენდის მოწვევა, ელფოსტა ჩაწერილია' });
+    assert.equal(env.folder().permissions.length, 0, 'პარამეტრების მოწვევამ საქაღალდე არ გააზიარა');
+    assert.equal(await owner.eval(`LocalStore.data.settings.names[${JSON.stringify(STAND)}]`), 'სტენდის ძმა');
     await owner.clickEl('#standInviteForm button[type=submit]');
     await until(() => standFile().permissions.length === 1, 'უფლება ფაილზე');
     assert.deepEqual(

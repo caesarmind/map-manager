@@ -148,6 +148,17 @@ function bindDrivePanel(box) {
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(typed)) throw new Error(_t('არასწორი ელფოსტა'));
       const fullName = String(f.name.value || '').trim();
       if (!fullName) throw new Error(_t('მიუთითეთ სახელი და გვარი'));
+      // მხოლოდ სტენდის როლი: კრების საქაღალდე არ ეზიარება — მოწვევა სტენდის გვერდიდან, მხოლოდ stand.json-ზე
+      if (driveRole === 'writer' && standOnlyRole(appRole)) {
+        await setPersonName(typed, fullName, true);
+        sent = true;
+        standView.inviteEmail = typed;
+        standView.inviteScrolledTo = '';
+        if (typeof closeModal === 'function') closeModal(false);
+        switchView('stand');
+        toast(_t('სტენდის პასუხისმგებელს მხოლოდ სტენდის ცხრილი ეზიარება, უბნები და მაუწყებლების მონაცემები არა. დააჭირეთ „მოწვევა“.'), 'info');
+        return;
+      }
       // სახელი ჯერ ლოკალურად იწერება — როლთან ერთად ქვეყნდება (მნახველისთვის — ქვემოთ)
       const hadName = Ubnebi.domain.nameOf(state.settings, typed);
       await setPersonName(typed, fullName, false);
@@ -192,6 +203,11 @@ const rolesToPick = () => {
   const have = allRoles();
   return [...have, ...Ubnebi.domain.PRESET_ROLES.filter((p) => !have.some((r) => r.id === p.id))];
 };
+/** როლი მხოლოდ სტენდის უფლებით (მაგ. „სტენდის პასუხისმგებელი“) — მას მთელი კრება არ სჭირდება. */
+function standOnlyRole(roleId) {
+  const r = rolesToPick().find((x) => x.id === roleId);
+  return !!(r && Array.isArray(r.caps) && r.caps.length === 1 && r.caps[0] === 'stand');
+}
 /** მზა როლი პირველი გამოყენებისას კრების როლებში ინახება (შემდეგ მფლობელს მისი შეცვლა შეუძლია). */
 async function ensurePresetRole(roleId) {
   const preset = Ubnebi.domain.PRESET_ROLES.find((p) => p.id === roleId);
