@@ -240,6 +240,11 @@ input, select, textarea {
   background: var(--bg-input); color: var(--text-default); font: inherit; vertical-align: middle; outline: none;
 }
 input:focus, select:focus, textarea:focus { outline: 1px solid var(--focus-ring); }
+/* iPhone/iPad: 16px-ზე პატარა შრიფტიან ველზე დაჭერისას Safari გვერდს ადიდებს და უკან აღარ აბრუნებს —
+   მენიუ და ზედა ზოლი ეკრანს სცდება. 16px-ზე გადიდება აღარ ხდება. */
+@supports (-webkit-touch-callout: none) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: 16px !important; }
+}
 input::placeholder, textarea::placeholder { color: var(--text-subdued); opacity: 1; }
 input:disabled, select:disabled, textarea:disabled { color: var(--text-label); }
 input[type="checkbox"], input[type="radio"] { width: 1rem; height: 1rem; margin: 0 .5rem 0 .25rem; padding: 0; accent-color: var(--link); vertical-align: -.1em; }

@@ -79,6 +79,16 @@
     { id: 'dispatcher', name: _t('უბნების გამცემი — მხოლოდ გაცემა/დაბრუნება'), caps: ['assign'], builtin: true },
   ];
   const allRoles = (s) => [...BUILTIN_ROLES, ...((s && s.roles) || [])];
+  /** მზა როლები პასუხისმგებლობით. მოწვევისას ირჩევა და მაშინვე ჩვეულებრივ როლად (settings.roles) ინახება,
+   *  ამიტომ ძველი ვერსიის მოწყობილობაც სწორად კითხულობს. id-ები უცვლელია. */
+  const PRESET_ROLES = [
+    { id: 'p-territory', name: _t('უბნების მომსახურე'), caps: ['assign', 'history', 'territories', 'cards', 'map'] },
+    { id: 'p-stand', name: _t('სტენდის პასუხისმგებელი'), caps: ['stand'] },
+    { id: 'p-secretary', name: _t('მდივანი — მაუწყებლები და ანგარიშები'), caps: ['members', 'reports'] },
+    { id: 'p-groups', name: _t('სამქადაგებლო ჯგუფების პასუხისმგებელი'), caps: ['groups'] },
+    { id: 'p-meetings', name: _t('შეხვედრების განრიგის პასუხისმგებელი'), caps: ['meetings', 'midweek'] },
+    { id: 'p-cleaning', name: _t('დარბაზის დალაგების პასუხისმგებელი'), caps: ['cleaning'] },
+  ];
   /** Gmail-ში წერტილები, +ნიშანი და googlemail.com ერთი და იგივე საფოსტო ყუთია. */
   function canonEmail(email) {
     const e = String(email || '').trim().toLowerCase();
@@ -1904,6 +1914,7 @@
     ALL_CAPS,
     EDITOR_CAPS,
     BUILTIN_ROLES,
+    PRESET_ROLES,
     allRoles,
     canonEmail,
     roleIdOf,

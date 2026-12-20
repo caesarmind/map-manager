@@ -244,6 +244,9 @@
   }
 
   function describeError(status, msg) {
+    // გაზიარება მისამართზე, რომელზეც Google-ის ანგარიში არ არის (Google-ის ინგლისური პასუხის ნაცვლად)
+    if (/no Google account|not a valid Google account|Google account associated/i.test(msg))
+      return _t('ამ მისამართზე Google-ის ანგარიში ვერ მოიძებნა. შეამოწმეთ მართლწერა. თუ მისამართი სწორია, მოწვეულმა ჯერ ამ ელფოსტით Google-ის ანგარიში უნდა შექმნას (accounts.google.com) ან Gmail-ის მისამართი მოგცეთ.');
     if (status === 403) return _t('Drive: უფლება არ არის ({msg})', { msg });
     if (status === 404) {
       return state.email

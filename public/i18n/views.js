@@ -387,6 +387,7 @@ I18N.add({
     ru: 'Drive: файл не найден — возможно, он удалён или доступ отозван',
     en: 'Drive: file not found — it may have been deleted or access was removed',
   },
+  'ამ მისამართზე Google-ის ანგარიში ვერ მოიძებნა. შეამოწმეთ მართლწერა. თუ მისამართი სწორია, მოწვეულმა ჯერ ამ ელფოსტით Google-ის ანგარიში უნდა შექმნას (accounts.google.com) ან Gmail-ის მისამართი მოგცეთ.': { ru: 'Для этого адреса аккаунт Google не найден. Проверьте написание. Если адрес верный, приглашённому нужно сначала создать аккаунт Google на эту почту (accounts.google.com) или дать адрес Gmail.', en: 'No Google account was found for this address. Check the spelling. If the address is right, the person first needs to create a Google account with this email (accounts.google.com) or give you a Gmail address.' },
   'Drive: ძალიან ბევრი მოთხოვნა — სცადეთ ცოტა ხანში': { ru: 'Drive: слишком много запросов — попробуйте чуть позже', en: 'Drive: too many requests — try again shortly' },
   'Drive: ატვირთვის სესია ვერ გაიხსნა': { ru: 'Drive: не удалось начать загрузку', en: 'Drive: could not start the upload' },
   'Drive: ატვირთვა ვერ დასრულდა (HTTP {status})': { ru: 'Drive: загрузка не завершилась (HTTP {status})', en: 'Drive: upload failed (HTTP {status})' },

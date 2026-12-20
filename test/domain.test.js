@@ -343,3 +343,14 @@ test('ბარათი დაკარგულია: ნიშანი თ�
   assert.equal(t.cardLostAt, null);
   assert.ok(domain.territories.create(d, { number: '2', cardLost: '1' }, c).cardLostAt);
 });
+
+test('მზა როლები პასუხისმგებლობით: ნამდვილი უფლებები, id-ები არ ემთხვევა ჩაშენებულს და ჩვეულებრივ როლად ინახება', () => {
+  const data = domain.emptyData ? domain.emptyData() : { settings: {}, members: [], territories: [], assignments: [], journal: [] };
+  const ids = new Set(domain.BUILTIN_ROLES.map((r) => r.id));
+  for (const p of domain.PRESET_ROLES) {
+    assert.ok(!ids.has(p.id), p.id);
+    ids.add(p.id);
+    assert.ok(p.name && p.caps.length && p.caps.every((c) => domain.CAPS[c]), p.id);
+  }
+  assert.deepEqual(domain.PRESET_ROLES.find((p) => p.id === 'p-stand').caps, ['stand']);
+});

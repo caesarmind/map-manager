@@ -43,7 +43,7 @@ function drivePanelModel() {
     dirty: !!LocalStore.meta.dirty,
     pending: pendingCount,
     filesMissing: Drive.filesMissing(),
-    roles: owner ? allRoles() : [],
+    roles: owner ? rolesToPick() : [],
     inviteLink: owner ? inviteLink(f, location.origin + location.pathname) : '',
     // მოწვევისას სახელის შესავსებად — პროგრამის წევრების სია
     memberNames: owner ? [...new Set(state.members.map((x) => x.name).filter(Boolean))].sort((a, b) => a.localeCompare(b)) : [],
@@ -187,6 +187,19 @@ function bindDrivePanel(box) {
 
 /* ---------------- როლების რედაქტორი (მხოლოდ მფლობელი) ---------------- */
 const allRoles = () => Ubnebi.domain.allRoles(state.settings);
+/** არჩევისთვის: არსებული როლები + მზა როლები პასუხისმგებლობით, რომლებიც ჯერ არ შენახულა. */
+const rolesToPick = () => {
+  const have = allRoles();
+  return [...have, ...Ubnebi.domain.PRESET_ROLES.filter((p) => !have.some((r) => r.id === p.id))];
+};
+/** მზა როლი პირველი გამოყენებისას კრების როლებში ინახება (შემდეგ მფლობელს მისი შეცვლა შეუძლია). */
+async function ensurePresetRole(roleId) {
+  const preset = Ubnebi.domain.PRESET_ROLES.find((p) => p.id === roleId);
+  if (!preset || allRoles().some((r) => r.id === roleId)) return;
+  const roles = [...(state.settings.roles || []), { id: preset.id, name: preset.name, caps: preset.caps }];
+  await api('PUT', '/api/settings', { roles });
+  await refresh();
+}
 
 /**
  * რედაქტორის აპის როლი (settings.roleOf) — გამოქვეყნდება, რომ მის მოწყობილობაზეც მოქმედებდეს.
@@ -228,6 +241,7 @@ function renameDialog(email, name) {
 }
 
 async function setAppRole(email, roleId, prevEmail) {
+  await ensurePresetRole(roleId);
   const prev = state.settings.roleOf || {};
   const roleOf = { ...prev };
   const targets = new Set([email, prevEmail].filter(Boolean).map((x) => Ubnebi.domain.canonEmail(x)));
@@ -386,7 +400,7 @@ async function loadDriveMembers(box) {
   if (!el.isConnected) return;
   const owner = Drive.state.folder.role === 'owner';
   const me = Drive.state.email;
-  const roles = allRoles();
+  const roles = owner ? rolesToPick() : allRoles();
   const strict = !!state.settings.strictRoles;
   const handover = state.settings.handover || null;
   el.innerHTML = Views.settings.driveMembers({

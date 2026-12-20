@@ -599,6 +599,22 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     assert.deepEqual([...(await viewer.eval(`LocalStore.capabilities()`))].sort(), ['assign', 'cleaning', 'groups', 'meetings', 'members', 'midweek']);
   });
 
+  it('UC16c მზა როლები პასუხისმგებლობით: „სტენდის პასუხისმგებელი“ არჩევისას კრების როლებში ინახება და მოქმედებს', async (t) => {
+    if (skip) return t.skip(skip);
+    const before = await owner.eval(`({ roles: LocalStore.data.settings.roles || [], roleOf: LocalStore.data.settings.roleOf || {} })`);
+    const email = await viewer.eval(`Drive.state.email`);
+    assert.ok(await owner.eval(`rolesToPick().some((r) => r.id === 'p-stand') && !allRoles().some((r) => r.id === 'p-stand')`), 'მზა როლი არჩევანშია, შენახული ჯერ არ არის');
+    assert.equal(await owner.eval(`setAppRole(${JSON.stringify(email)}, 'p-stand')`), true);
+    assert.deepEqual(await owner.eval(`LocalStore.data.settings.roles.find((r) => r.id === 'p-stand').caps`), ['stand']);
+    assert.equal(await owner.eval(`rolesToPick().filter((r) => r.id === 'p-stand').length`), 1, 'სიაში ორჯერ არ ჩანს');
+    await syncRun(viewer, 'pull');
+    assert.deepEqual(await viewer.eval(`LocalStore.capabilities()`), ['stand']);
+    await owner.eval(`api('PUT', '/api/settings', ${JSON.stringify(before)}).then(() => refresh()).then(() => true)`);
+    await syncRun(owner, 'push');
+    await syncRun(viewer, 'pull');
+    assert.deepEqual([...(await viewer.eval(`LocalStore.capabilities()`))].sort(), ['assign', 'cleaning', 'groups', 'meetings', 'members', 'midweek']);
+  });
+
   it('UC17 ჟურნალი: უბნების მოძრაობა (ქაღალდზე გადატანის ნიშნით) და ყველა ქმედება — ვინ რა გააკეთა', async (t) => {
     if (skip) return t.skip(skip);
     await owner.eval(`(switchView('journal'), true)`);
