@@ -555,7 +555,11 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     const free = d.territories.find((x) => !d.assignments.some((a) => a.territoryId === x.id && !a.returnedAt));
     await apiCall(owner, 'POST', '/api/assignments', { territoryId: free.id, memberId: m.id, assignedAt: '2026-01-05', dueAt: '2026-03-05' });
     await owner.eval(`(switchView('dashboard'), true)`);
-    await owner.waitFor(`document.querySelector('details.send-menu')`, { message: 'გაგზავნის მენიუ' });
+    // შეხსენებები დაფაზე აღარ არის — ზედა ზოლის ზარშია, მთვლელით
+    assert.equal(await owner.eval(`!!document.querySelector('#view-dashboard details.send-menu')`), false);
+    await owner.waitFor(`!document.querySelector('#bellCount').hidden && +document.querySelector('#bellCount').textContent >= 1`, { message: 'ზარის მთვლელი' });
+    await owner.clickEl('#bellBtn');
+    await owner.waitFor(`document.querySelector('#remindersPanel details.send-menu')`, { message: 'გაგზავნის მენიუ' });
     await owner.clickEl('details.send-menu summary');
     await owner.waitFor(`document.querySelector('details.send-menu').open`);
     await shot(owner, 'send-menu');
@@ -569,7 +573,8 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     assert.equal(await owner.eval(`phoneIntl('00995555123456')`), '995555123456');
     // გარეთ დაწკაპუნება მენიუს ხურავს
     await owner.click(5, 400);
-    assert.equal(await owner.eval(`document.querySelector('details.send-menu').open`), false);
+    assert.equal(await owner.eval(`!!document.querySelector('details.send-menu[open]')`), false);
+    await owner.eval(`(closeModal(false), true)`);
   });
 
   it('UC19 საწყისი ეკრანი: ახალ მოწყობილობაზე ნულებიანი დაფის ნაცვლად „შესვლა Google-ით“; მფლობელის ერთი კრება ავტომატურად იხსნება', async (t) => {
@@ -621,9 +626,9 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     // „სადემონსტრაციო ვერსია“: გამოგონილი მონაცემები ცალკე ბაზაში; გასვლის შემდეგ ნამდვილი ბაზა ცარიელია
     const local = await env.person('local@e2e.test');
     await local.clickEl('#wcLocal');
-    await local.waitFor(`window.LocalStore && LocalStore.demo && document.querySelector('#demoBar') && document.querySelector('#welcome').hidden && LocalStore.data.members.length === 3`, { message: 'დემო გაიხსნა' });
+    await local.waitFor(`window.LocalStore && LocalStore.demo && document.querySelector('#demoBar') && document.querySelector('#welcome').hidden && LocalStore.data.members.length === 8`, { message: 'დემო გაიხსნა' });
     const names = (await dataOf(local)).members.map((m) => m.name).sort();
-    assert.deepEqual(names, ['ბიჭი გვარაძე', 'კაცი კაცაძე', 'ქალი ქალაძე']);
+    assert.deepEqual(names, ['ბებო ბებიაშვილი', 'ბიძია ბიძიაშვილი', 'ბიჭი გვარაძე', 'გოგო გოგოძე', 'დეიდა დეიდაძე', 'კაცი კაცაძე', 'პაპა პაპაშვილი', 'ქალი ქალაძე']);
     assert.ok((await dataOf(local)).territories.length >= 6);
     assert.equal(await local.eval(`hasDrive()`), false, 'დემოში Drive გამორთულია');
     await apiCall(local, 'POST', '/api/members', { name: 'დემოში დამატებული' });
@@ -1532,7 +1537,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     assert.equal((await syncRun(owner, 'push')).status, 'pushed');
     const got = await syncRun(viewer, 'pull');
     assert.ok(!(got.report && got.report.rejected));
-    assert.equal((await viewer.eval(`LocalStore.capabilities()`)).length, 7, 'მფლობელის ვერსია — როლი შეიცვალა');
+    assert.equal((await viewer.eval(`LocalStore.capabilities()`)).length, 8, 'მფლობელის ვერსია — როლი შეიცვალა');
   });
 
   it('UC41 გრძელი ისტორია: ერთი ავტორის ზედიზედ ვერსიები ერთად მოწმდება, სხვისი შუაში — ცალკე', async (t) => {

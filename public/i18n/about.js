@@ -342,4 +342,12 @@ I18N.add({
     en: '<b>Temporary link.</b> If a congregation coordinator creates a view link (for example, for the circuit overseer), phone numbers, emails and images are removed from the copy, and the copy is encrypted on their device. The key is only in the link and is never sent to a server. The encrypted copy is stored on their Google Drive or on this website, whichever they choose. On the website it is kept for at most 30 days and deletes itself when it expires. The author cannot read it.',
   },
   'შესაძლებლობები': { ru: 'Возможности', en: 'Features' },
+  'მსახურების ანგარიშები ცალკე ფაილებშია: <code>reports.json</code> და თითო ჯგუფის <code>reports-‹ჯგუფი›.json</code> (მაუწყებლების სახელები და თვიური ანგარიშები, ტელეფონების გარეშე). ანგარიშების პასუხისმგებელს მხოლოდ ეს ფაილები უჩანს.': {
+    ru: 'Отчёты о служении лежат в отдельных файлах: <code>reports.json</code> и по одному на группу <code>reports-‹группа›.json</code> (имена возвещателей и месячные отчёты, без телефонов). Ответственный за отчёты видит только эти файлы.',
+    en: 'Field service reports are kept in separate files: <code>reports.json</code> and one <code>reports-‹group›.json</code> per group (publisher names and monthly reports, no phone numbers). The reports coordinator sees only these files.',
+  },
+  'თუ კრება სტენდის ცხრილს იყენებს, იქვეა მესამე ფაილი <code>stand.json</code>: ცვლები, სამქადაგებლო ჯგუფები და მაუწყებლების სახელები ტელეფონებით და ნიშნებით „ძმა / და“ და „პიონერი“. სტენდის პასუხისმგებელს მხოლოდ ეს ფაილი უჩანს.': {
+    ru: 'Если собрание пользуется графиком стенда, там же лежит третий файл <code>stand.json</code>: смены, группы для служения и имена возвещателей с телефонами и отметками «брат / сестра» и «пионер». Ответственный за стенд видит только этот файл.',
+    en: 'If the congregation uses the cart schedule, a third file <code>stand.json</code> sits there too: shifts, field service groups and publishers’ names with phone numbers and the “brother / sister” and “pioneer” marks. The person in charge of the cart sees only this file.',
+  },
 });

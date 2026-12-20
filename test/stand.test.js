@@ -1,0 +1,383 @@
+'use strict';
+
+// სტენდის ცხრილი (src/stand.js): კვირის განრიგი, თვის შევსება, ავტომატური განაწილება, შერწყმა, სარკე, ტექსტები.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const stand = require('../src/stand');
+
+let n = 0;
+const ctx = (now = '2026-12-01T10:00:00.000Z') => ({ now: () => now, uuid: () => `id-${++n}` });
+/** განმეორებადი „შემთხვევითი“ რიცხვები */
+const rngOf = (seed = 1) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+
+const GROUPS = [
+  { id: 'g1', name: 'ჯგუფი 1', meetings: [{ weekday: 4, time: '10:00' }] },
+  { id: 'g2', name: 'ჯგუფი 2', meetings: [{ weekday: 7, time: '18:00' }] },
+];
+const PEOPLE = [
+  { id: 'm1', name: 'ნინო ბერიძე', phone: '+995 555 00 00 01', active: true, gender: 'f', pioneer: true, groupId: 'g1', email: 'x@example.com', notes: 'საიდუმლო' },
+  { id: 'm2', name: 'გელა კაპანაძე', phone: '', active: true, gender: 'm', groupId: 'g2' },
+  { id: 'm3', name: 'მაია ლომიძე', phone: '555000003', active: false, gender: 'f', groupId: 'g1' },
+  { id: 'm4', name: 'ლანა ჭოლარია', phone: '', active: true, gender: 'f', pioneer: true, groupId: 'g2' },
+  { id: 'm5', name: 'დათო ცხაკაია', phone: '', active: true, gender: 'm', groupId: 'g2' },
+  { id: 'm6', name: 'თამარ ლომაია', phone: '', active: true, gender: 'f', groupId: 'g2' },
+  { id: 'm7', name: 'შოთა გოგია', phone: '', active: true, gender: 'm', pioneer: true, groupId: 'g1' },
+];
+
+function seed(people = PEOPLE, groups = GROUPS) {
+  const doc = stand.empty();
+  stand.mirrorMembers(doc, people, 'ცენტრი', groups);
+  return doc;
+}
+
+test('სარკეში გადადის მხოლოდ ის, რაც ცხრილს სჭირდება; ელფოსტა და შენიშვნა — არა', () => {
+  const doc = seed();
+  assert.deepEqual(Object.keys(doc.members[0]).sort(), ['active', 'gender', 'groupId', 'id', 'name', 'phone', 'pioneer']);
+  assert.equal(doc.congregationName, 'ცენტრი');
+  assert.equal(doc.groups.length, 2);
+  assert.equal(JSON.stringify(doc).includes('საიდუმლო'), false);
+  assert.equal(JSON.stringify(doc).includes('x@example.com'), false);
+});
+
+test('სარკე: უცვლელ სიაზე false; ტელეფონის, ჯგუფის დროის ან კრების სახელის შეცვლაზე true', () => {
+  const doc = seed();
+  const list = doc.members.map((m) => ({ ...m }));
+  assert.equal(stand.mirrorMembers(doc, [...list].reverse(), 'ცენტრი', GROUPS), false, 'რიგი არ ითვლება');
+  list[1].phone = '+995 555 11 22 33';
+  assert.equal(stand.mirrorMembers(doc, list, 'ცენტრი', GROUPS), true);
+  assert.equal(doc.members.find((m) => m.id === 'm2').phone, '+995 555 11 22 33');
+  assert.equal(stand.mirrorMembers(doc, list, 'სხვა სახელი', GROUPS), true);
+  const moved = [{ ...GROUPS[0], meetings: [{ weekday: 4, time: '11:00' }] }, GROUPS[1]];
+  assert.equal(stand.mirrorMembers(doc, list, 'სხვა სახელი', moved), true);
+  assert.equal(doc.groups.find((g) => g.id === 'g1').meetings[0].time, '11:00');
+});
+
+test('კვირის განრიგი: დროის შემოწმება, ცვლის ხანგრძლივობა და გადაფარვის აკრძალვა', () => {
+  const doc = seed();
+  assert.throws(() => stand.pattern.create(doc, { weekday: 1, from: '12:00', to: '10:00' }, ctx()), /გვიან/);
+  assert.throws(() => stand.pattern.create(doc, { weekday: 1, from: '25:00', to: '26:00' }, ctx()), /10:00/);
+  assert.throws(() => stand.pattern.create(doc, { weekday: 8, from: '10:00', to: '12:00' }, ctx()), /კვირის დღე/);
+  assert.throws(() => stand.pattern.create(doc, { weekday: 1, from: '10:00', to: '11:00', len: 90 }, ctx()), /გრძელი/);
+  const p = stand.pattern.create(doc, { weekday: 4, from: '11:00', to: '17:00', len: 60, who: 'pioneers', count: 3 }, ctx());
+  assert.deepEqual([p.len, p.who, p.count], [60, 'pioneers', 3]);
+  assert.deepEqual(stand.pattern.parts(p).map((x) => x.from), ['11:00', '12:00', '13:00', '14:00', '15:00', '16:00']);
+  assert.throws(() => stand.pattern.create(doc, { weekday: 4, from: '16:30', to: '18:00' }, ctx()), /უკვე არის/);
+  const whole = stand.pattern.create(doc, { weekday: 1, from: '9:30', to: '11:30' }, ctx());
+  assert.deepEqual([whole.from, whole.len, whole.who, whole.count], ['09:30', 120, 'all', 2], 'ხანგრძლივობის გარეშე — ერთი ცვლა');
+  const odd = stand.pattern.create(doc, { weekday: 2, from: '10:00', to: '12:30', len: 60 }, ctx());
+  assert.equal(stand.pattern.parts(odd).length, 2, 'ნარჩენი ნახევარი საათი ცვლად არ იქცევა');
+});
+
+test('თვის შევსება: 2026 წლის დეკემბერში 5 ხუთშაბათია, თითოზე 6 საათიანი ცვლა; ხელახლა შევსება არაფერს აორმაგებს', () => {
+  const doc = seed();
+  stand.pattern.create(doc, { weekday: 4, from: '11:00', to: '17:00', len: 60, who: 'pioneers' }, ctx());
+  assert.equal(stand.fillMonth(doc, 2026, 12, ctx()), 30);
+  assert.equal(stand.fillMonth(doc, 2026, 12, ctx()), 0);
+  const list = stand.monthSlots(doc, 2026, 12);
+  assert.deepEqual([list[0].date, list[0].from, list[0].to, list[0].who, list[0].count], ['2026-12-03', '11:00', '12:00', 'pioneers', 2]);
+  assert.equal(list[29].date, '2026-12-31');
+  assert.throws(() => stand.fillMonth(stand.empty(), 2026, 12, ctx()), /განრიგი/);
+});
+
+test('ავტომატური განაწილება: მხოლოდ პიონერები, ჯგუფის დრო, ძმები და დები ცალ-ცალკე, ერთ დროს ერთგან', () => {
+  const doc = seed();
+  stand.pattern.create(doc, { weekday: 4, from: '11:00', to: '13:00', len: 60 }, ctx()); // ხუთშაბათი: g1-ის შეხვედრა 10:00
+  stand.pattern.create(doc, { weekday: 6, from: '10:00', to: '11:00', len: 60, who: 'pioneers' }, ctx());
+  stand.fillMonth(doc, 2026, 12, ctx());
+  const r = stand.autoAssign(doc, 2026, 12, { rng: rngOf(7), ctx: ctx() });
+  assert.equal(r.short, 0);
+  const by = new Map(doc.members.map((m) => [m.id, m]));
+  for (const s of stand.monthSlots(doc, 2026, 12)) {
+    const who = s.memberIds.map((id) => by.get(id));
+    assert.equal(who.length, 2);
+    assert.ok(who.every((m) => m.active), 'არააქტიური არ ინიშნება');
+    assert.equal(new Set(who.map((m) => m.gender)).size, 1, `${s.date} ${s.from}: ძმა და და ერთად`);
+    if (s.who === 'pioneers') assert.ok(who.every((m) => m.pioneer), 'პიონერების ცვლაში მხოლოდ პიონერებია');
+    // 11:00–12:00 ცვლა g1-ის შეხვედრიდან (10:00) ერთ საათშია; 12:00–13:00 უკვე არა
+    if (stand.weekdayOf(s.date) === 4 && s.from === '11:00') assert.ok(who.every((m) => m.groupId !== 'g1'), 'ჯგუფის შეხვედრას ემთხვევა');
+  }
+  assert.equal(stand.clashes(doc, 2026, 12).length, 0);
+});
+
+test('ავტომატური განაწილება: ხელით ჩაწერილი რჩება, დატვირთვა თანაბარია, წყვილები იცვლება', () => {
+  const women = ['a', 'b', 'c', 'd'].map((id) => ({ id, name: `და ${id}`, active: true, gender: 'f' }));
+  const doc = seed(women, []);
+  stand.pattern.create(doc, { weekday: 6, from: '10:00', to: '12:00', len: 60 }, ctx());
+  stand.fillMonth(doc, 2026, 11, ctx());
+  stand.fillMonth(doc, 2026, 12, ctx());
+  const first = stand.monthSlots(doc, 2026, 12)[0];
+  stand.slots.update(doc, first.id, { memberIds: ['a'] }, ctx());
+  stand.autoAssign(doc, 2026, 11, { rng: rngOf(3), ctx: ctx() });
+  stand.autoAssign(doc, 2026, 12, { rng: rngOf(5), ctx: ctx() });
+  assert.equal(stand.monthSlots(doc, 2026, 12)[0].memberIds[0], 'a', 'ხელით ჩაწერილი ადგილზეა');
+  const counts = [...stand.memberCounts(doc, 2026, 12).values()];
+  assert.ok(Math.max(...counts) - Math.min(...counts) <= 1, `თანაბრად: ${counts}`);
+  const pairs = new Map();
+  for (const s of stand.live(doc.slots)) {
+    const k = [...s.memberIds].sort().join('+');
+    pairs.set(k, (pairs.get(k) || 0) + 1);
+  }
+  // 4 ადამიანი → 6 შესაძლო წყვილი, 16–18 ცვლა: არცერთი წყვილი არ უნდა ჭარბობდეს
+  assert.equal(pairs.size, 6, 'ყველა წყვილი გამოყენებულია');
+  assert.ok(Math.max(...pairs.values()) - Math.min(...pairs.values()) <= 2, `წყვილები: ${[...pairs.values()]}`);
+  assert.equal(stand.autoAssign(doc, 2026, 12, { ctx: ctx() }).filled, 0, 'სავსე თვეს არ ეხება');
+});
+
+test('ავტომატური განაწილება: ვინც არ ერგება, ცვლა ცარიელი რჩება და ეს ითვლება', () => {
+  const doc = seed([{ id: 'a', name: 'ძმა', active: true, gender: 'm' }, { id: 'b', name: 'და', active: true, gender: 'f' }], []);
+  stand.pattern.create(doc, { weekday: 6, from: '10:00', to: '11:00' }, ctx());
+  stand.fillMonth(doc, 2026, 12, ctx());
+  const r = stand.autoAssign(doc, 2026, 12, { rng: rngOf(), ctx: ctx() });
+  assert.equal(r.short, 4, 'ძმა და და ერთად არ ჯდება — ყველა ცვლა ნაკლულია');
+  stand.setRules(doc, { sameGender: false }, ctx());
+  assert.equal(stand.autoAssign(doc, 2026, 12, { rng: rngOf(), ctx: ctx() }).short, 0, 'წესის გამორთვის შემდეგ ივსება');
+  assert.throws(() => stand.autoAssign(doc, 2027, 1), /შექმენით/);
+});
+
+test('whyNot: მიზეზი, რატომ არ ერგება მაუწყებელი ცვლას; წესი 1,5 საათზე უფრო მეტს გამორიცხავს', () => {
+  const doc = seed();
+  const s = stand.slots.create(doc, { date: '2026-12-03', from: '11:30', to: '12:30', who: 'pioneers' }, ctx());
+  const m = (id) => doc.members.find((x) => x.id === id);
+  assert.equal(stand.whyNot(doc, s, m('m3')), 'inactive');
+  assert.equal(stand.whyNot(doc, s, m('m2')), 'pioneer');
+  assert.equal(stand.whyNot(doc, s, m('m4')), '');
+  assert.equal(stand.whyNot(doc, s, m('m1')), '', '10:00-ის შეხვედრა 11:30-ის ცვლამდე საათნახევრით ადრეა');
+  stand.setRules(doc, { gap: 90 }, ctx());
+  assert.equal(stand.whyNot(doc, s, m('m1')), 'group');
+  stand.setRules(doc, { gap: 0 }, ctx());
+  assert.equal(stand.whyNot(doc, s, m('m1')), '', 'გამორთული წესი');
+  const other = stand.slots.create(doc, { date: '2026-12-03', from: '12:00', to: '13:00', memberIds: ['m4'] }, ctx());
+  assert.equal(stand.whyNot(doc, s, m('m4')), 'busy');
+  assert.equal(stand.clashes(doc, 2026, 12).length, 0);
+  stand.slots.update(doc, s.id, { memberIds: ['m4'] }, ctx());
+  assert.deepEqual(stand.clashes(doc, 2026, 12).map((c) => [c.memberId, c.b]), [['m4', other.id]]);
+});
+
+test('დათვლა, ცარიელების წაშლა და თვის გასუფთავება', () => {
+  const doc = seed();
+  const a = stand.slots.create(doc, { date: '2026-12-05', from: '10:00', to: '12:00', memberIds: ['m1', 'm2', 'zzz'] }, ctx());
+  stand.slots.create(doc, { date: '2026-12-05', from: '12:00', to: '14:00', memberIds: ['m1'] }, ctx());
+  stand.slots.create(doc, { date: '2026-12-06', from: '10:00', to: '12:00' }, ctx());
+  assert.deepEqual(a.memberIds, ['m1', 'm2'], 'უცნობი id იფილტრება');
+  assert.throws(() => stand.slots.create(doc, { date: '2026-12-05', from: '10:00', to: '11:00' }, ctx()), /უკვე არის/);
+  assert.equal(stand.memberCounts(doc, 2026, 12).get('m1'), 2);
+  assert.equal(stand.clearEmpty(doc, 2026, 12, ctx()), 1);
+  assert.equal(stand.monthSlots(doc, 2026, 12).length, 2);
+  assert.equal(stand.clearAssigned(doc, 2026, 12, ctx()), 2);
+  assert.equal(stand.memberCounts(doc, 2026, 12).size, 0);
+});
+
+test('gaps: ვინ არ არის ჯგუფში და ვის არ აქვს მითითებული ძმა / და', () => {
+  const doc = seed([...PEOPLE, { id: 'm8', name: 'ახალი', active: true }, { id: 'm9', name: 'წაშლილ ჯგუფში', active: true, gender: 'm', groupId: 'gone' }]);
+  const g = stand.gaps(doc);
+  assert.deepEqual(g.noGroup.map((m) => m.id).sort(), ['m8', 'm9']);
+  assert.deepEqual(g.noGender.map((m) => m.id), ['m8']);
+});
+
+test('შერწყმა: ორივე მხარის ცვლილება რჩება, გვიანი იმარჯვებს, წაშლილი არ ცოცხლდება', () => {
+  const base = seed();
+  const s1 = stand.slots.create(base, { date: '2026-12-05', from: '10:00', to: '12:00' }, ctx('2026-12-01T10:00:00.000Z'));
+  const s2 = stand.slots.create(base, { date: '2026-12-12', from: '10:00', to: '12:00' }, ctx('2026-12-01T10:00:00.000Z'));
+  const A = stand.normalize(JSON.parse(JSON.stringify(base)));
+  const B = stand.normalize(JSON.parse(JSON.stringify(base)));
+  stand.slots.update(A, s1.id, { memberIds: ['m1'] }, ctx('2026-12-02T10:00:00.000Z'));
+  stand.slots.update(B, s1.id, { memberIds: ['m2'] }, ctx('2026-12-02T11:00:00.000Z'));
+  stand.slots.remove(A, s2.id, ctx('2026-12-02T12:00:00.000Z'));
+  stand.slots.create(B, { date: '2026-12-19', from: '10:00', to: '12:00' }, ctx('2026-12-02T09:00:00.000Z'));
+  stand.setRules(A, { gap: 90 }, ctx('2026-12-02T13:00:00.000Z'));
+  for (const m of [stand.merge(A, B, { membersFrom: 'remote' }), stand.merge(B, A, { membersFrom: 'local' })]) {
+    assert.deepEqual(stand.byId(m.slots, s1.id).memberIds, ['m2'], 'გვიანი ცვლილება');
+    assert.equal(stand.byId(m.slots, s2.id), null, 'წაშლილი');
+    assert.equal(stand.live(m.slots).length, 2);
+    assert.equal(m.rules.gap, 90, 'წესებიც გვიანით');
+  }
+});
+
+test('შერწყმა: მაუწყებლები და ჯგუფები მთავარი პროგრამიდან მოდის, ძველი წაშლილები ქრება', () => {
+  const local = seed();
+  const remote = stand.normalize(JSON.parse(JSON.stringify(local)));
+  remote.members = [{ id: 'evil', name: 'ჩამატებული', phone: '', active: true }];
+  remote.groups = [];
+  remote.congregationName = 'გადარქმეული';
+  const s = stand.slots.create(local, { date: '2026-01-05', from: '10:00', to: '12:00' }, ctx('2026-01-01T10:00:00.000Z'));
+  stand.slots.remove(local, s.id, ctx('2026-01-02T10:00:00.000Z'));
+  const fromMain = stand.merge(local, remote, { membersFrom: 'local', now: '2026-12-20T00:00:00.000Z' });
+  assert.equal(fromMain.members.length, PEOPLE.length);
+  assert.equal(fromMain.groups.length, 2);
+  assert.equal(fromMain.congregationName, 'ცენტრი');
+  assert.equal(fromMain.slots.length, 0, '90 დღეზე ძველი წაშლის ნიშანი აღარ ინახება');
+  const fromResp = stand.merge(local, remote, { membersFrom: 'remote' });
+  assert.deepEqual(fromResp.members.map((m) => m.id), ['evil'], 'პასუხისმგებელთან სია Drive-იდან მოდის');
+});
+
+test('normalize: გაფუჭებული ან უცხო მონაცემი პროგრამას არ აჩერებს; ადგილიანი ძველი ჩანაწერი იკითხება', () => {
+  assert.deepEqual(stand.normalize(null), stand.empty());
+  const d = stand.normalize({
+    rev: '7',
+    members: [{ id: 'm1', name: 'ა', gender: 'x', pioneer: 'yes', groupId: '<b>' }, { id: '<script>', name: 'ბ' }, null, { id: 'm2' }],
+    groups: [{ id: 'g1', name: 'ჯ', meetings: [{ weekday: 9, time: '10:00' }, { weekday: 2, time: '7:5' }, { weekday: 2, time: '18:00' }] }, { id: 'g1', name: 'ორეული' }, 'x'],
+    rules: { gap: 17, sameGender: 0 },
+    places: [{ id: 'p1', name: 'ბაზარი' }],
+    pattern: [{ id: 'x', weekday: 9, from: '10:00', to: '12:00' }, { id: 'y', weekday: 6, from: '10:00', to: '12:00', placeId: 'p1', len: 5 }],
+    slots: [{ id: 's', date: '2026-13-40', from: '10:00', to: '12:00' }, { id: 's2', date: '2026-12-05', from: '10:00', to: '12:00', placeId: 'p1', memberIds: ['m1', 'm1', 5], count: 99, who: 'x' }],
+  });
+  assert.equal(d.rev, 7);
+  assert.deepEqual(d.members, [{ id: 'm1', name: 'ა', phone: '', active: true, gender: '', pioneer: false, groupId: '' }]);
+  assert.deepEqual(d.groups, [{ id: 'g1', name: 'ჯ', meetings: [{ weekday: 2, time: '18:00' }] }]);
+  assert.deepEqual([d.rules.gap, d.rules.sameGender], [60, true]);
+  assert.equal(d.places, undefined);
+  assert.deepEqual(d.pattern.map((p) => [p.id, p.len]), [['y', 120]]);
+  assert.deepEqual(d.slots.map((s) => [s.id, s.memberIds, s.count, s.who, s.placeId]), [['s2', ['m1'], 2, 'all', undefined]]);
+});
+
+test('ტექსტები: მთელი თვე და ერთი მაუწყებლის ცვლები', () => {
+  const doc = seed();
+  stand.slots.create(doc, { date: '2026-12-05', from: '10:00', to: '11:00', memberIds: ['m1', 'm2'] }, ctx());
+  stand.slots.create(doc, { date: '2026-12-12', from: '10:00', to: '11:00' }, ctx());
+  const all = stand.monthText(doc, 2026, 12);
+  assert.match(all, /დეკემბერი 2026 · ცენტრი/);
+  assert.match(all, /შაბ 05\.12 · 10:00–11:00: ნინო ბერიძე, გელა კაპანაძე/);
+  assert.match(all, /შაბ 12\.12 · 10:00–11:00: —/);
+  const mine = stand.memberText(doc, 'm1', 2026, 12);
+  assert.match(mine, /გამარჯობა, ნინო ბერიძე!/);
+  assert.match(mine, /შაბ 05\.12 · 10:00–11:00 \(თქვენთან ერთად: გელა კაპანაძე\)/);
+  assert.doesNotMatch(mine, /12\.12/);
+  assert.match(stand.memberText(doc, 'm4', 2026, 12), /ცვლები არ არის/);
+});
+
+test('same: rev და რიგი არ ითვლება, შინაარსი ითვლება', () => {
+  const a = seed();
+  stand.slots.create(a, { date: '2026-12-05', from: '10:00', to: '12:00' }, ctx());
+  const b = stand.normalize(JSON.parse(JSON.stringify(a)));
+  b.rev = 9;
+  b.members.reverse();
+  assert.equal(stand.same(a, b), true);
+  b.slots[0].notes = 'წვიმაში არ გავდივართ';
+  assert.equal(stand.same(a, b), false);
+});
+
+test('კვირის განრიგის რედაქტირება: დრო, ხანგრძლივობა, ვინ; გადაფარვა სხვა სტრიქონთან — უარი', () => {
+  const doc = seed();
+  const a = stand.pattern.create(doc, { weekday: 4, from: '11:00', to: '17:00', len: 60 }, ctx());
+  const b = stand.pattern.create(doc, { weekday: 7, from: '12:00', to: '15:00', len: 60 }, ctx());
+  stand.pattern.update(doc, a.id, { from: '10:00', to: '14:00', len: 120, who: 'pioneers', count: 3 }, ctx('2026-12-02T10:00:00.000Z'));
+  assert.deepEqual([a.from, a.to, a.len, a.who, a.count, a.updatedAt], ['10:00', '14:00', 120, 'pioneers', 3, '2026-12-02T10:00:00.000Z']);
+  assert.equal(stand.pattern.parts(a).length, 2);
+  // მხოლოდ დღის შეცვლა — დანარჩენი რჩება
+  stand.pattern.update(doc, a.id, { weekday: 2 }, ctx());
+  assert.deepEqual([a.weekday, a.from, a.len, a.who], [2, '10:00', 120, 'pioneers']);
+  assert.throws(() => stand.pattern.update(doc, a.id, { weekday: 7, from: '14:00', to: '16:00' }, ctx()), /უკვე არის/);
+  assert.throws(() => stand.pattern.update(doc, a.id, { len: 600 }, ctx()), /გრძელი/);
+  assert.throws(() => stand.pattern.update(doc, 'nope', {}, ctx()), /ვერ მოიძებნა/);
+  // დროის შემოკლებისას ცვლის სიგრძე მთელ დროს არ აჭარბებს
+  stand.pattern.update(doc, b.id, { from: '12:00', to: '12:30' }, ctx());
+  assert.equal(b.len, 30);
+});
+
+test('სვეტები კვირის დღეებით და ბეჭდვის ნაწილები (დღე × ვინ მონაწილეობს)', () => {
+  const doc = seed();
+  stand.pattern.create(doc, { weekday: 2, from: '10:00', to: '12:00', len: 60, who: 'pioneers' }, ctx());
+  stand.pattern.create(doc, { weekday: 4, from: '11:00', to: '13:00', len: 60 }, ctx());
+  stand.pattern.create(doc, { weekday: 7, from: '12:00', to: '13:00', len: 60 }, ctx());
+  stand.fillMonth(doc, 2026, 12, ctx());
+  const cols = stand.columns(doc, 2026, 12);
+  assert.deepEqual(cols.map((c) => c.weekday), [2, 4, 7]);
+  // ერთი კვირის დღის ყველა თარიღი ერთ სვეტშია, თარიღის რიგით
+  assert.deepEqual(cols[1].days.map((d) => d.date), ['2026-12-03', '2026-12-10', '2026-12-17', '2026-12-24', '2026-12-31']);
+  assert.equal(cols[1].days[0].slots.length, 2);
+  const parts = stand.parts(doc, 2026, 12);
+  assert.deepEqual(parts.map((p) => p.key), ['2|pioneers', '4|all', '7|all']);
+  assert.equal(parts[0].slots, 10);
+  // არჩეული ნაწილები: მხოლოდ პიონერების სამშაბათი
+  const only = stand.columns(doc, 2026, 12, ['2|pioneers']);
+  assert.deepEqual(only.map((c) => c.weekday), [2]);
+  assert.equal(stand.columns(doc, 2026, 12, []).length, 0);
+  assert.match(stand.dayTitle('2026-12-03'), /^3 დეკემბერი \(ხუთშაბათი\)$/);
+});
+
+test('Excel-ის ფურცელი: სვეტებად კვირის დღეები, ძმები ლურჯად, დები ვარდისფრად', () => {
+  const doc = seed();
+  stand.pattern.create(doc, { weekday: 4, from: '11:00', to: '13:00', len: 60 }, ctx());
+  stand.pattern.create(doc, { weekday: 7, from: '12:00', to: '13:00', len: 60 }, ctx());
+  stand.fillMonth(doc, 2026, 12, ctx());
+  const [first, second] = stand.monthSlots(doc, 2026, 12);
+  stand.slots.update(doc, first.id, { memberIds: ['m2', 'm5'] }, ctx());
+  stand.slots.update(doc, second.id, { memberIds: ['m4'] }, ctx());
+  const sheet = stand.monthSheet(doc, 2026, 12);
+  assert.match(sheet.rows[0][0].v, /სტენდის განრიგი — დეკემბერი 2026 · ცენტრი/);
+  // ხუთშაბათი: A–C სვეტები, D ცარიელი, კვირა: E–G
+  assert.equal(sheet.rows[2][0].v, '3 დეკემბერი (ხუთშაბათი)');
+  assert.equal(sheet.rows[2][4].v, '6 დეკემბერი (კვირა)');
+  assert.ok(sheet.merges.includes('A3:C3') && sheet.merges.includes('E3:G3'));
+  assert.deepEqual(sheet.rows[3].slice(0, 3).map((c) => [c.v, c.s]), [['11:00 - 12:00', 'm'], ['გელა კაპანაძე', 'm'], ['დათო ცხაკაია', 'm']]);
+  assert.deepEqual(sheet.rows[4].slice(0, 3).map((c) => [c.v, c.s]), [['12:00 - 13:00', 'f'], ['ლანა ჭოლარია', 'f'], ['', 'f']]);
+  assert.equal(sheet.cols.length, 8);
+  assert.equal(sheet.landscape, false);
+  assert.equal(stand.monthSheet(doc, 2026, 12, ['7|all']).rows[2][0].v, '6 დეკემბერი (კვირა)');
+});
+
+test('ჯგუფების დაფა: სვეტი თითო ჯგუფზე, გვარით დალაგებული, ჯგუფის გარეშე დარჩენილები ბოლოს', () => {
+  const people = [...PEOPLE, { id: 'm8', name: 'ზურა აბაშიძე', active: true }, { id: 'm9', name: 'ძველი ჯგუფელი', active: true, groupId: 'gone' }];
+  const board = stand.groupBoard(GROUPS, people);
+  assert.deepEqual(board.map((g) => g.id), ['g1', 'g2', '']);
+  // არააქტიური (m3) არ ჩანს; გვარით: ბერიძე, გოგია
+  assert.deepEqual(board[0].members.map((m) => m.name), ['ნინო ბერიძე', 'შოთა გოგია']);
+  assert.deepEqual(board[2].members.map((m) => m.id).sort(), ['m8', 'm9']);
+  assert.equal(stand.groupHead(board[0]), 'ჯგუფი 1 · ხუთშაბათი 10:00');
+  assert.equal(stand.groupBoard(GROUPS, PEOPLE).length, 2);
+  const sheet = stand.groupsSheet(GROUPS, people);
+  assert.deepEqual(sheet.rows[0].map((c) => c.s), ['green', 'green', 'head']);
+  assert.equal(sheet.rows.length, 1 + 4);
+  assert.equal(sheet.rows[1][0].v, 'ნინო ბერიძე');
+  assert.equal(sheet.rows[4][0].v, '');
+});
+
+test('პერიოდი: კალენდარული თვე ან რამდენიმე კვირა; შემდეგი პერიოდი წინას აგრძელებს', () => {
+  assert.deepEqual(stand.periodRange({}, '2026-12-20'), { from: '2026-12-01', to: '2026-12-31' });
+  assert.deepEqual(stand.shiftRange({}, stand.monthRange(2026, 12), 1), { from: '2027-01-01', to: '2027-01-31' });
+  assert.deepEqual(stand.shiftRange({}, stand.monthRange(2027, 1), -1), { from: '2026-12-01', to: '2026-12-31' });
+  const rules = { period: 6, anchor: '2026-12-03' };
+  const now = stand.periodRange(rules, '2026-12-20');
+  assert.deepEqual(now, { from: '2026-12-03', to: '2027-01-13' });
+  assert.deepEqual(stand.periodRange(rules, '2026-12-03'), now);
+  assert.deepEqual(stand.periodRange(rules, '2027-01-13'), now);
+  assert.deepEqual(stand.shiftRange(rules, now, 1), { from: '2027-01-14', to: '2027-02-24' });
+  assert.deepEqual(stand.shiftRange(rules, now, -1), { from: '2026-10-22', to: '2026-12-02' });
+  // დაწყების თარიღის გარეშე პერიოდები ორშაბათიდან ითვლება
+  const free = stand.periodRange({ period: 4 }, '2026-12-20');
+  assert.equal(stand.weekdayOf(free.from), 1);
+  assert.equal(stand.addDays(free.from, 27), free.to);
+  assert.ok(free.from <= '2026-12-20' && free.to >= '2026-12-20');
+  assert.equal(stand.rangeTitle(2026, 12), 'დეკემბერი 2026');
+  assert.equal(stand.rangeTitle(now), '3 დეკემბერი – 13 იანვარი 2027');
+  assert.equal(stand.rangeKey(2026, 12), '2026-12');
+  assert.equal(stand.rangeKey(now), '2026-12-03_2027-01-13');
+  assert.equal(stand.isMonthRange({ from: '2026-02-01', to: '2026-02-28' }), true);
+  assert.equal(stand.isMonthRange(now), false);
+  assert.equal(stand.addDays('2026-12-31', 1), '2027-01-01');
+  assert.equal(stand.addDays('2028-03-01', -1), '2028-02-29');
+});
+
+test('კვირებიანი პერიოდი: შევსება, განაწილება და ტექსტი სხვა თვის დღეებსაც იღებს', () => {
+  const doc = seed();
+  stand.setRules(doc, { period: 6, anchor: '2026-12-03' }, ctx());
+  assert.deepEqual([doc.rules.period, doc.rules.anchor, doc.rules.gap], [6, '2026-12-03', 60]);
+  stand.setRules(doc, { period: 7, anchor: 'ხვალ' }, ctx());
+  assert.deepEqual([doc.rules.period, doc.rules.anchor], [0, '']);
+  stand.pattern.create(doc, { weekday: 4, from: '11:00', to: '13:00', len: 60 }, ctx());
+  const range = { from: '2026-12-03', to: '2027-01-13' };
+  assert.equal(stand.fillMonth(doc, range, null, ctx()), 12, '6 ხუთშაბათი × 2 ცვლა');
+  assert.equal(stand.fillMonth(doc, range, null, ctx()), 0, 'მეორედ არაფერი ემატება');
+  assert.equal(stand.fillMonth(doc, 2027, 1, ctx()), 6, 'გადაფარული თვე: მხოლოდ ის, რაც აკლდა (14, 21 და 28 იანვარი; 7 უკვე არის)');
+  assert.deepEqual([...new Set(stand.monthSlots(doc, range).map((s) => s.date))], ['2026-12-03', '2026-12-10', '2026-12-17', '2026-12-24', '2026-12-31', '2027-01-07']);
+  const r = stand.autoAssign(doc, range, null, { rng: rngOf(), ctx: ctx() });
+  assert.equal(r.filled, 12);
+  assert.equal(stand.monthSlots(doc, 2027, 1).filter((s) => s.memberIds.length).length, 2, 'პერიოდს გარეთ ცვლები ხელუხლებელია');
+  assert.deepEqual(stand.columns(doc, range).map((c) => c.days.length), [6]);
+  assert.match(stand.monthText(doc, range), /^სტენდის ცხრილი — 3 დეკემბერი – 13 იანვარი 2027 · ცენტრი/);
+  assert.match(stand.monthSheet(doc, range).rows[0][0].v, /3 დეკემბერი – 13 იანვარი 2027/);
+  assert.equal(stand.clearAssigned(doc, range, null, ctx()), 12);
+  assert.equal(stand.clearEmpty(doc, range, null, ctx()), 12);
+  assert.equal(stand.monthSlots(doc, 2027, 1).length, 6);
+});

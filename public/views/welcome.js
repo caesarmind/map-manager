@@ -24,7 +24,7 @@ Views.welcome = (m) => {
   } else if (m.step === 'login') {
     const inv = m.invite;
     body = `${brand}
-      <p class="welcome__lead">${inv ? (inv.name ? _t('თქვენ მოგიწვიეს კრებაში {name}. შედით Google-ით იმ ანგარიშით, რომელზეც მოწვევა მოვიდა.', { name: `<b>${esc(inv.name)}</b>` }) : _t('თქვენ მოგიწვიეს კრებაში. შედით Google-ით იმ ანგარიშით, რომელზეც მოწვევა მოვიდა.')) : _t('კრების უბნები, წევრები და ბარათები ერთ ადგილას.')}</p>
+      <p class="welcome__lead">${inv && inv.kind === 'reports' ? _t('თქვენ მოგიწვიეს მსახურების ანგარიშების შესავსებად{name}. შედით Google-ით იმ ანგარიშით, რომელზეც მოწვევა მოვიდა.', { name: inv.name ? ` (<b>${esc(inv.name)}</b>)` : '' }) : inv && inv.kind === 'stand' ? _t('თქვენ მოგიწვიეს სტენდის ცხრილის შესავსებად{name}. შედით Google-ით იმ ანგარიშით, რომელზეც მოწვევა მოვიდა.', { name: inv.name ? ` (<b>${esc(inv.name)}</b>)` : '' }) : inv ? (inv.name ? _t('თქვენ მოგიწვიეს კრებაში {name}. შედით Google-ით იმ ანგარიშით, რომელზეც მოწვევა მოვიდა.', { name: `<b>${esc(inv.name)}</b>` }) : _t('თქვენ მოგიწვიეს კრებაში. შედით Google-ით იმ ანგარიშით, რომელზეც მოწვევა მოვიდა.')) : _t('კრების უბნები, წევრები და ბარათები ერთ ადგილას.')}</p>
       ${m.inApp ? `<section class="welcome__card welcome__invite" id="wcInApp">
         <h2>${ico('alert')}${_t('გახსენით ჩვეულებრივ ბრაუზერში')}</h2>
         <p>${_t('ბმული სხვა პროგრამის (Messenger, Facebook, Viber…) შიგნით გაიხსნა. Google ასეთ ფანჯარაში შესვლას არ უშვებს. დააჭირეთ მენიუს (⋮ ან ···) და აირჩიეთ „ბრაუზერში გახსნა“, ან დააკოპირეთ ბმული და ჩასვით Chrome-ში ან Safari-ში.')}</p>
@@ -34,6 +34,46 @@ Views.welcome = (m) => {
       <p class="welcome__note">${_t('კრების მონაცემები მფლობელის Google Drive-ზე ინახება. შედით იმ ანგარიშით, რომლითაც კრება შექმენით ან მოწვევა მიიღეთ.')}</p>
       <p class="welcome__alt"><button class="link-btn" id="wcLocal">${_t('სადემონსტრაციო ვერსიის ნახვა')}</button> — ${_t('გამოგონილი მონაცემებით, ანგარიშის გარეშე; ამ მოწყობილობაზე არაფერი რჩება')}</p>
       ${Views.welcomeInfo(m.eldersHref)}`;
+  } else if (m.step === 'noaccess' && m.noAccess && m.noAccess.reports) {
+    body = `${brand}
+      <section class="welcome__card welcome__invite">
+        <h2>${ico('alert')}${_t('ანგარიშები ამ ანგარიშით ვერ გაიხსნა')}</h2>
+        <p>${_t('შესული ხართ როგორც {email}. ანგარიშების ფაილები ამ ანგარიშს არ უჩანს ან ფანჯარაში არ მონიშნეთ.', { email: `<b>${esc(m.email || '')}</b>` })}</p>
+        <p>${_t('ყველაზე ხშირი მიზეზი: მოწვევა სხვა Gmail-ზე მოგივიდათ. იპოვეთ Google Drive-ის წერილი მოწვევით და შედით იმ მისამართით, რომელზეც ის მოვიდა.')}</p>
+        <button class="btn btn-google lg" id="wcOtherAccount">${googleG()}${_t('სხვა ანგარიშით შესვლა')}</button>
+        <button class="btn" id="wcRetry">${_t('თავიდან ცდა')}</button>
+        <button class="link-btn" id="wcIgnore">${_t('ეს მოწვევა არ მინდა')}</button>
+      </section>`;
+  } else if (m.step === 'invite' && m.invite.kind === 'reports') {
+    const inv = m.invite;
+    body = `${brand}
+      <section class="welcome__card welcome__invite">
+        <h2>${ico('clock')}${_t('მსახურების ანგარიშები')}${inv.name ? `: ${esc(inv.name)}` : ''}</h2>
+        <p>${_t('თუ Google-ის ფანჯარა გაიხსნა, <b>მონიშნეთ ყველა ფაილი reports…</b> და დააჭირეთ „Select“. ამ მოწყობილობაზე მხოლოდ ანგარიშები გამოჩნდება: ჯგუფები, მაუწყებლების სახელები და თვიური ანგარიშები.')}</p>
+        <button class="btn primary lg" id="wcAccept">${ico('check')}${_t('ანგარიშების გახსნა')}</button>
+        <button class="link-btn" id="wcIgnore">${_t('ეს მოწვევა არ მინდა')}</button>
+      </section>
+      ${who()}`;
+  } else if (m.step === 'noaccess' && m.noAccess && m.noAccess.stand) {
+    body = `${brand}
+      <section class="welcome__card welcome__invite">
+        <h2>${ico('alert')}${_t('სტენდის ცხრილი ამ ანგარიშით ვერ გაიხსნა')}</h2>
+        <p>${_t('შესული ხართ როგორც {email}. ცხრილის ფაილი ამ ანგარიშს არ უჩანს ან ფანჯარაში არ მონიშნეთ.', { email: `<b>${esc(m.email || '')}</b>` })}</p>
+        <p>${_t('ყველაზე ხშირი მიზეზი: მოწვევა სხვა Gmail-ზე მოგივიდათ. იპოვეთ Google Drive-ის წერილი მოწვევით და შედით იმ მისამართით, რომელზეც ის მოვიდა.')}</p>
+        <button class="btn btn-google lg" id="wcOtherAccount">${googleG()}${_t('სხვა ანგარიშით შესვლა')}</button>
+        <button class="btn" id="wcRetry">${_t('თავიდან ცდა')}</button>
+        <button class="link-btn" id="wcIgnore">${_t('ეს მოწვევა არ მინდა')}</button>
+      </section>`;
+  } else if (m.step === 'invite' && m.invite.kind === 'stand') {
+    const inv = m.invite;
+    body = `${brand}
+      <section class="welcome__card welcome__invite">
+        <h2>${ico('stand')}${_t('სტენდის ცხრილი')}${inv.name ? `: ${esc(inv.name)}` : ''}</h2>
+        <p>${_t('თუ Google-ის ფანჯარა გაიხსნა, <b>მონიშნეთ ფაილი stand.json</b> და დააჭირეთ „Select“. ამ მოწყობილობაზე მხოლოდ სტენდის ცხრილი გამოჩნდება: მაუწყებლების სახელები და ტელეფონები, ადგილები და ცვლები.')}</p>
+        <button class="btn primary lg" id="wcAccept">${ico('check')}${_t('ცხრილის გახსნა')}</button>
+        <button class="link-btn" id="wcIgnore">${_t('ეს მოწვევა არ მინდა')}</button>
+      </section>
+      ${who()}`;
   } else if (m.step === 'noaccess') {
     const n = m.noAccess && m.noAccess.name;
     body = `${brand}

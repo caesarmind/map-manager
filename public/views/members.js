@@ -10,13 +10,83 @@ Views.members = {
     ${pageHead(
       _t('მაუწყებლები'),
       `${_t('{n} აქტიური', { n: m.activeCount })} · ${_t('{n} სულ', { n: m.total })}`,
-      `<button class="btn" data-action="member-import" title="${_t('სიის ჩასმა Excel-იდან ან CSV ფაილიდან')}">${ico('list')}${_t('სიის ჩასმა')}</button>
+      `<button class="btn" data-action="member-sheet" title="${_t('ყველა წევრი ერთ ცხრილში — შეცვლა აკრეფით ან Excel-იდან ჩასმით')}">${ico('grid')}${_t('ცხრილად რედაქტირება')}</button>
+       <button class="btn" data-action="member-import" title="${_t('სიის ჩასმა Excel-იდან ან CSV ფაილიდან')}">${ico('list')}${_t('სიის ჩასმა')}</button>
        <button class="btn primary" data-action="member-add">${ico('plus')}${_t('წევრის დამატება')}</button>`
     )}
-    <div class="toolbar">
-      <label class="search"><span class="sr-only">${_t('ძებნა')}</span>${ico('search')}<input type="search" id="memberSearch" placeholder="${_t('ძებნა სახელით ან ტელეფონით…')}" value="${esc(m.search)}"></label>
+    <div class="subtabs no-print" id="memberTabs">
+      <button class="subtab ${m.tab === 'groups' ? '' : 'active'}" data-tab="list">${_t('სია')}</button>
+      <button class="subtab ${m.tab === 'groups' ? 'active' : ''}" data-tab="groups">${_t('სამქადაგებლო ჯგუფები')}${m.looseCount ? ` <span class="count" title="${_t('ჯგუფის გარეშე')}">${m.looseCount}</span>` : ''}</button>
     </div>
+    ${
+      m.tab === 'groups'
+        ? ''
+        : `<div class="toolbar">
+      <label class="search"><span class="sr-only">${_t('ძებნა')}</span>${ico('search')}<input type="search" id="memberSearch" placeholder="${_t('ძებნა სახელით ან ტელეფონით…')}" value="${esc(m.search)}"></label>
+    </div>`
+    }
+    <div id="memberGroups"></div>
     <div id="memberList"></div>`,
+
+  /** ჯგუფების დაფის სვეტები (ეკრანი და ქაღალდი): b = [{ id, head, names: [სახელი] }], edit — ღილაკებით */
+  board: (b, edit) =>
+    `<div class="group-board" style="--group-cols:${b.length}">${b
+      .map(
+        (g) => `<section class="group-col${g.id ? '' : ' group-col--loose'}"><h3 class="group-col__head"><span>${esc(g.head)}</span>${
+          edit && g.id
+            ? `<span class="group-col__acts"><button class="icon-btn" data-action="group-edit" data-id="${esc(g.id)}" title="${_t('რედაქტირება')}">${ico('edit', '', _t('რედაქტირება'))}</button><button class="icon-btn" data-action="group-delete" data-id="${esc(g.id)}" title="${_t('წაშლა')}">${ico('trash', '', _t('წაშლა'))}</button></span>`
+            : ''
+        }</h3><ol class="group-col__list">${g.names.map((n) => `<li>${esc(n)}</li>`).join('')}</ol>${edit ? `<p class="group-col__foot small muted">${_t('{n} მაუწყებელი', { n: g.names.length })}</p>` : ''}</section>`
+      )
+      .join('')}</div>`,
+
+  /**
+   * სამქადაგებლო ჯგუფების ჩანართი: თითო ჯგუფი — სვეტი (სტენდის ცხრილი მათი შეხვედრის დროს ითვალისწინებს).
+   * m = { board: [{ id, head, names }], groupCount, looseCount }
+   */
+  groups: (m) => `<div class="panel">
+      <div class="btn-row no-print">
+        <button class="btn primary" data-action="group-add">${ico('plus')}${_t('ჯგუფის დამატება')}</button>
+        ${m.groupCount ? `<button class="btn" data-action="group-print">${ico('print')}${_t('ბეჭდვა')}</button><button class="btn" data-action="group-xlsx">${ico('download')}${_t('Excel ფაილი')}</button>` : ''}
+      </div>
+      ${
+        m.groupCount && m.looseCount
+          ? `<div class="notification notification--warning"><span>${_t('{n} აქტიური მაუწყებელი ჯგუფში არ არის განაწილებული — ბოლო სვეტშია.', { n: m.looseCount })}</span></div>`
+          : ''
+      }
+      ${
+        m.groupCount
+          ? Views.members.board(m.board, true)
+          : `<p class="hint">${_t('ჯგუფში უთითებთ, ვინ არის მასში და რომელ დღეს, რომელ საათზე იკრიბება სამქადაგებლოდ. სტენდის ცხრილი ამ დროს ითვალისწინებს.')}</p>`
+      }
+    </div>`,
+
+  /** ჯგუფების ქაღალდი დასაბეჭდად. p = { title, board } */
+  groupsPaper: (p) => `<div class="stand-paper"><h1 class="stand-paper__title">${esc(p.title)}</h1>${Views.members.board(p.board, false)}</div>`,
+
+  /**
+   * ჯგუფის ფორმა. f = { group | null, days: [{ value, label, time }], members: [{ id, name, checked, other (სხვა ჯგუფის სახელი) }] }
+   */
+  groupForm: (f) => `<form id="groupForm" class="form">
+      <label>${_t('ჯგუფის სახელი')} *<input name="name" required maxlength="60" value="${esc(f.group ? f.group.name : '')}" placeholder="${_t('მაგ. ჯგუფი 1 ან ხელმძღვანელის გვარი')}"></label>
+      <label>${_t('ჯგუფის ზედამხედველი (დალაგების გრაფიკში ეს სახელი ჩანს)')}<select name="overseerId"><option value="">${_t('— არ არის მითითებული —')}</option>${f.members.map((x) => `<option value="${x.id}"${x.id === f.overseerId ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
+      <fieldset class="group-days"><legend>${_t('სამქადაგებლო შეხვედრის დრო (რომელ დღესაც არ არის, ცარიელი დატოვეთ)')}</legend>
+        ${f.days.map((d) => `<label>${esc(d.label)}${timeInput(`t${d.value}`, d.time)}</label>`).join('')}
+      </fieldset>
+      <fieldset><legend>${_t('ვინ არის ამ ჯგუფში')}</legend>
+        ${
+          f.members.length
+            ? `<div class="stand-pick">${f.members
+                .map(
+                  (x) => `<label class="check stand-pick__row"><input type="checkbox" name="m" value="${x.id}"${x.checked ? ' checked' : ''}>
+                  <span class="stand-pick__name">${esc(x.name)}</span>${x.other ? `<span class="small muted">${esc(x.other)}</span>` : ''}</label>`
+                )
+                .join('')}</div>`
+            : `<p class="hint">${_t('ჯერ მაუწყებლები დაამატეთ.')}</p>`
+        }
+      </fieldset>
+      <div class="form-actions"><button type="button" class="btn" data-close>${_t('გაუქმება')}</button><button type="submit" class="btn primary">${_t('შენახვა')}</button></div>
+    </form>`,
 
   /**
    * წევრების ცხრილი (ან ცარიელი სიის ტექსტი).
@@ -24,11 +94,13 @@ Views.members = {
    */
   list: (m) =>
     m.members.length
-      ? `<div class="panel flush"><div class="table-wrap"><table class="table"><thead><tr><th>${_t('სახელი')}</th><th>${_t('ტელეფონი')}</th><th>${_t('უბნები')}</th><th>${_t('სტატუსი')}</th><th></th></tr></thead><tbody>${m.members
+      ? `<div class="panel flush"><div class="table-wrap"><table class="table"><thead><tr><th>${_t('სახელი')}</th><th>${_t('ტელეფონი')}</th><th>${_t('ჯგუფი')}</th><th>${_t('უბნები')}</th><th>${_t('სტატუსი')}</th><th></th></tr></thead><tbody>${m.members
           .map(
             (x) => `<tr class="${x.active ? '' : 'inactive'}">
-          <td><a href="#" data-action="member-show" data-id="${x.id}"><b>${esc(x.name)}</b></a></td>
+          <td><a href="#" data-action="member-show" data-id="${x.id}"><b>${esc(x.name)}</b></a>
+            <div class="member-tags"><button type="button" class="tag-btn${x.gender ? ` tag-btn--${x.gender}` : ''}" data-action="member-gender" data-id="${x.id}" title="${_t('დააჭირეთ შესაცვლელად: ძმა → და → არ არის მითითებული')}">${x.gender === 'm' ? _t('ძმა') : x.gender === 'f' ? _t('და') : _t('ძმა / და?')}</button><button type="button" class="tag-btn${x.pioneer ? ' tag-btn--on' : ''}" data-action="member-pioneer" data-id="${x.id}" aria-pressed="${x.pioneer ? 'true' : 'false'}" title="${_t('დააჭირეთ, თუ პიონერია')}">${_t('პიონერი')}</button></div></td>
           <td>${x.phone ? `<a href="tel:${esc(x.phone)}">${esc(x.phone)}</a>` : '<span class="muted">—</span>'}</td>
+          <td>${x.groupName ? esc(x.groupName) : '<span class="muted">—</span>'}</td>
           <td>${x.activeCount || '<span class="muted">0</span>'}${
             x.overdueCount ? ` <span class="pill overdue">${_t('{n} ვადაგადაცილებული', { n: x.overdueCount })}</span>` : ''
           }</td>
@@ -81,52 +153,34 @@ Views.members = {
           : `<p class="empty">${_t('ისტორია ცარიელია')}</p>`
       }`,
 
-  /** წევრის ფორმა. m = წევრი (რედაქტირება) ან null (ახალი). */
-  form: (m) => `<form id="memberForm" class="form">
+  /** წევრის ფორმა. m = წევრი (რედაქტირება) ან null (ახალი); groups = [{ id, name }]. */
+  form: (m, groups = []) => `<form id="memberForm" class="form">
       <label>${_t('სახელი, გვარი')} *<input name="name" required value="${esc(m ? m.name : '')}"></label>
       <div class="row2">
         <label>${_t('ტელეფონი')}<input name="phone" value="${esc(m ? m.phone : '')}" placeholder="5XX XX XX XX"></label>
         <label>${_t('ელფოსტა')}<input name="email" type="email" value="${esc(m ? m.email : '')}"></label>
       </div>
       <label>${_t('შენიშვნა')}<textarea name="notes" rows="2">${esc(m ? m.notes : '')}</textarea></label>
+      <div class="row2">
+        <label>${_t('ძმა / და')}<select name="gender"><option value="">${_t('არ არის მითითებული')}</option><option value="m"${m && m.gender === 'm' ? ' selected' : ''}>${_t('ძმა')}</option><option value="f"${m && m.gender === 'f' ? ' selected' : ''}>${_t('და')}</option></select></label>
+        <label>${_t('სამქადაგებლო ჯგუფი')}<select name="groupId"><option value="">${_t('არცერთი')}</option>${groups.map((g) => `<option value="${esc(g.id)}"${m && m.groupId === g.id ? ' selected' : ''}>${esc(g.name)}</option>`).join('')}</select></label>
+      </div>
+      <label class="check"><input type="checkbox" name="pioneer" ${m && m.pioneer ? 'checked' : ''}> ${_t('პიონერი')}</label>
       <label class="check"><input type="checkbox" name="active" ${!m || m.active ? 'checked' : ''}> ${_t('აქტიური (შეუძლია უბნის აღება)')}</label>
       <div class="form-actions"><button type="button" class="btn" data-close>${_t('გაუქმება')}</button><button type="submit" class="btn primary">${_t('შენახვა')}</button></div>
     </form>`,
 };
 
-/**
- * წევრების ჯგუფურად დამატების ცხრილი (Excel-ის მსგავსი).
- * sheet = { cols: ['name', 'phone', …, 'active'], labels: { name: 'სახელი, გვარი', … } }
- */
+/** წევრების ცხრილები (Excel-ის მსგავსი, ძრავა — public/sheet.js): სიის ჩასმა და ყველა წევრის რედაქტირება. */
 Views.memberImport = {
-  /** ერთი უჯრა: active — მოსანიშნი, დანარჩენი — ტექსტის ველი. */
-  cell: (sheet, col, value) => {
-    const c = sheet.cols.indexOf(col);
-    return col === 'active'
-      ? `<td class="sheet__check" data-c="${c}"><input type="checkbox" data-col="${col}" ${value === false ? '' : 'checked'} aria-label="${_t('აქტიური')}"></td>`
-      : `<td data-c="${c}"><input type="text" data-col="${col}" value="${esc(value || '')}" aria-label="${sheet.labels[col]}" autocomplete="off" spellcheck="false"></td>`;
-  },
-
-  /** ცხრილის სტრიქონი n ნომრით; r — უჯრების მნიშვნელობები სვეტის სახელით. */
-  row: (sheet, n, r = {}) =>
-    `<tr><td class="sheet__n" title="${_t('სტრიქონის მონიშვნა')}">${n}</td>${sheet.cols.map((c) => Views.memberImport.cell(sheet, c, r[c])).join('')}<td class="sheet__status"></td><td class="sheet__del"><button type="button" class="icon-btn" data-del title="${_t('სტრიქონის წაშლა')}">${ico('trash', '', _t('სტრიქონის წაშლა'))}</button></td></tr>`,
-
-  /** n ცარიელი სტრიქონი. */
-  rows: (sheet, n) => Array.from({ length: n }, (_, i) => Views.memberImport.row(sheet, i + 1)).join(''),
-
-  /** მთელი ფორმა. m = { sheet, rows (საწყისი სტრიქონების რაოდენობა) } */
-  form: ({ sheet, rows }) => `<form id="importForm" class="form">
+  /** სიის ჩასმის ფორმა. m = { rows (საწყისი სტრიქონების რაოდენობა) } */
+  form: ({ rows }) => `<form id="importForm" class="form">
       <p class="hint">${_t('ცხრილი Excel-ივით მუშაობს: დააწკაპუნეთ უჯრაზე და ჩასვით (Ctrl+V) Excel-ში დაკოპირებული სტრიქონები — ისინი სვეტებად დალაგდება; სათაურის სტრიქონი (სახელი / ტელეფონი / ელფოსტა…) თავად ამოიცნობა. მონიშვნა — გადათრევით, Shift+დაწკაპუნებით ან Shift+ისრებით; № — მთელი სტრიქონი, სვეტის სათაური — მთელი სვეტი; Ctrl+C / Ctrl+X / Ctrl+V — კოპირება, ამოჭრა, ჩასმა; Delete — გასუფთავება.')}</p>
       <div class="sheet-head">
         <label class="sheet-count">${_t('რამდენი წევრი დაემატება')}<input type="number" id="sheetCount" min="1" max="500" step="1" value="${rows}"></label>
         <span class="hint">${_t('ცხრილს ზუსტად ამდენი სტრიქონი ექნება; ჩასმისას ან Enter-ზე საჭიროებისამებრ ემატება.')}</span>
       </div>
-      <div class="sheet-wrap">
-        <table class="sheet" id="sheet">
-          <thead><tr><th class="sheet__n" title="${_t('ყველას მონიშვნა')}">#</th>${sheet.cols.map((c, i) => `<th data-c="${i}" title="${_t('სვეტის მონიშვნა')}">${sheet.labels[c]}</th>`).join('')}<th>${_t('სტატუსი')}</th><th class="sheet__del"></th></tr></thead>
-          <tbody id="sheetBody">${Views.memberImport.rows(sheet, rows)}</tbody>
-        </table>
-      </div>
+      <div id="sheetHost"></div>
       <div class="btn-row sheet-tools" style="margin:0;padding:0">
         <button type="button" class="btn sm" id="sheetAddRow">${ico('plus')}${_t('სტრიქონი')}</button>
         <label class="btn sm">${ico('upload')}${_t('ფაილიდან (CSV, TSV)')}<input type="file" name="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" hidden></label>
@@ -142,11 +196,28 @@ Views.memberImport = {
       </div>
     </form>`,
 
-  /** სტრიქონის სტატუსის უჯრა. s = { ok, active, label (გამოტოვების მიზეზი) } */
+  /** ყველა წევრის რედაქტირება ცხრილად. */
+  editForm: () => `<form id="memberSheetForm" class="form">
+      <p class="hint">${_t('ყველა წევრი ერთ ცხრილშია, როგორც Excel-ში: შეცვალეთ უჯრები აკრეფით ან ჩასვით Excel-იდან დაკოპირებული სვეტი (მაგ. ტელეფონები იმავე რიგით). მონიშვნა — გადათრევით ან Shift+ისრებით; Ctrl+C / Ctrl+V — კოპირება და ჩასმა; Delete — გასუფთავება. ინახება მხოლოდ შეცვლილი სტრიქონები. ახალი წევრები „სიის ჩასმით“ ემატება.')}</p>
+      <div id="sheetHost"></div>
+      <div class="btn-row sheet-tools" style="margin:0;padding:0">
+        <span class="hint" id="sheetSel"></span>
+        <span class="import-summary" id="importSummary"></span>
+      </div>
+      <div class="form-actions">
+        <button type="button" class="btn" data-close>${_t('გაუქმება')}</button>
+        <button type="submit" class="btn primary" id="memberSheetSubmit" disabled>${Views.memberImport.saveLabel(0)}</button>
+      </div>
+    </form>`,
+
+  /** სტრიქონის სტატუსის უჯრა. s = { ok, active, label (მიზეზი), warn } */
   status: (s) =>
     s.ok
       ? `<span class="status-pill available">${s.active ? _t('დაემატება') : _t('დაემატება · არააქტიური')}</span>`
-      : `<span class="status-pill dueSoon">${s.label}</span>`,
+      : `<span class="status-pill ${s.warn ? '' : 'dueSoon'}">${s.label}</span>`,
+
+  /** „შენახვა“ ღილაკის წარწერა; n > 0 — ფრჩხილებში რაოდენობა. */
+  saveLabel: (n) => `${ico('save')}${_t('შენახვა')}${n ? ` (${n})` : ''}`,
 
   /** ჯამი ცხრილის ქვეშ: რამდენი დაემატება, რამდენი გამოტოვდება. */
   summary: (added, skipped) =>

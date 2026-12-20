@@ -43,7 +43,7 @@ fs.rmSync(DIST, { recursive: true, force: true });
 fs.mkdirSync(DIST, { recursive: true });
 
 copy(path.join(ROOT, 'public'), DIST);
-for (const f of ['dates.js', 'kml-parse.js', 'domain.js', 'imagepack.js', 'table-parse.js']) copy(path.join(ROOT, 'src', f), path.join(DIST, 'src', f));
+for (const f of ['dates.js', 'kml-parse.js', 'domain.js', 'imagepack.js', 'table-parse.js', 'stand.js', 'cleaning.js', 'xlsx-lite.js', 'reports.js']) copy(path.join(ROOT, 'src', f), path.join(DIST, 'src', f));
 for (const [pkg, files] of Object.entries(VENDOR)) {
   for (const f of files) copy(path.join(NM, pkg, f), path.join(DIST, 'vendor', VENDOR_OUT[pkg], f));
 }

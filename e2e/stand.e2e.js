@@ -1,0 +1,392 @@
+'use strict';
+
+/* =========================================================
+   სტენდის ცხრილი — use-case ტესტები „ყალბ“ Drive-ზე: მფლობელი ქმნის ცხრილს და იწვევს
+   პასუხისმგებელს მხოლოდ stand.json ფაილზე; პასუხისმგებელს უბნები არ უჩანს.
+   გაშვება: npm run test:e2e. ტესტები თანმიმდევრულია.
+   ========================================================= */
+const { describe, it, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { startDrive } = require('./drive-env');
+const { sleep } = require('./harness');
+
+const OWNER = 'owner@e2e.test';
+const STAND = 'stand@e2e.test';
+
+let env = null;
+let skip = false;
+let owner;
+let resp;
+let next;
+let link = '';
+
+before(async () => {
+  env = await startDrive();
+  if (env.skip) {
+    skip = env.skip;
+    env = null;
+  }
+});
+after(async () => {
+  if (env) await env.stop();
+});
+
+const apiCall = (p, method, url, body) => p.eval(`(async () => { const r = await api(${JSON.stringify(method)}, ${JSON.stringify(url)}, ${JSON.stringify(body)}); await refresh(); return r; })()`);
+const standDoc = (p) => p.eval(`JSON.parse(JSON.stringify(StandStore.doc))`);
+const standFile = () => env.byName('stand.json')[0];
+const live = (list) => list.filter((x) => !x.deletedAt);
+const syncStand = (p) => p.eval(`standSync(true).then((r) => r && JSON.parse(JSON.stringify(r)))`);
+const until = async (fn, message) => {
+  for (let i = 0; i < 100; i++) {
+    if (await fn()) return;
+    await sleep(100);
+  }
+  assert.fail(message);
+};
+const okConfirm = (p) => p.eval(`(() => { const b = [...document.querySelectorAll('#modal-root .btn')].find((x) => x.classList.contains('danger') || x.classList.contains('primary')); b.click(); return true; })()`);
+
+describe('სტენდის ცხრილი Google Drive-ზე', { concurrency: false }, () => {
+  it('S1 მფლობელი ადგენს ცხრილს: stand.json კრების საქაღალდეშია, შიგნით მხოლოდ სახელი და ტელეფონი', async (t) => {
+    if (skip) return t.skip(skip);
+    owner = await env.person(OWNER);
+    await apiCall(owner, 'PUT', '/api/settings', { groups: [{ id: 'g1', name: 'ჯგუფი 1', meetings: [{ weekday: 6, time: '10:00' }] }] });
+    await apiCall(owner, 'POST', '/api/members', { name: 'ნინო ბერიძე', phone: '555 11 22 33', email: 'nino@example.com', notes: 'პირადი შენიშვნა', gender: 'f', pioneer: true, groupId: 'g1' });
+    await apiCall(owner, 'POST', '/api/members', { name: 'გელა კაპანაძე', gender: 'm' });
+    await owner.eval(`(async () => { const fd = new FormData(); fd.append('number', '7'); fd.append('name', 'საიდუმლო უბანი'); await api('POST', '/api/territories', fd); await refresh(); return true; })()`);
+    await owner.clickEl('#wcLogin').catch(() => {});
+    if (!(await owner.eval(`Drive.signedIn()`))) {
+      await owner.eval(`(openSettingsAt('drive'), true)`);
+      await owner.waitFor(`document.querySelector('#drvLogin')`);
+      await owner.clickEl('#drvLogin');
+    }
+    await owner.waitFor(`Drive.signedIn()`, { message: 'მფლობელი შევიდა' });
+    await owner.waitFor(`document.querySelector('#drvCreate')`);
+    await owner.fill('#drvCreate input[name=name]', 'სტენდის კრება');
+    await owner.clickEl('#drvCreate button[type=submit]');
+    await owner.waitFor(`Drive.state.folder && LocalStore.meta.lastPushAt && !LocalStore.meta.dirty && !Sync.state.busy`, { message: 'კრება შეიქმნა' });
+
+    // მენიუში „სტენდი“ ჩანს; ცარიელი ცხრილი Drive-ზე ფაილს ჯერ არ ქმნის
+    assert.equal(await owner.eval(`document.querySelector('#sideNav .nav-stand').hidden`), false);
+    await owner.eval(`(switchView('stand'), true)`);
+    await owner.waitFor(`standView.loaded && document.querySelector('[data-action="stand-pattern-add"]')`, { message: 'სტენდის გვერდი' });
+    assert.equal(env.byName('stand.json').length, 0);
+
+    // კვირის განრიგი ფორმით (შაბათი 10:00–12:00, საათიანი ცვლები) და თვის შევსება ღილაკით
+    await owner.clickEl('[data-action="stand-pattern-add"]');
+    await owner.waitFor(`document.querySelector('#standPatternForm')`);
+    await owner.eval(`((f) => ((f.from.value = '10:00'), (f.to.value = '12:00'), true))(document.querySelector('#standPatternForm'))`);
+    await owner.clickEl('#standPatternForm button[type=submit]');
+    await owner.waitFor(`StandStore.doc.pattern.length === 1 && !document.querySelector('#standPatternForm')`, { message: 'კვირის განრიგი დაემატა' });
+    assert.deepEqual(await owner.eval(`(({ weekday, from, to, len, who, count }) => [weekday, from, to, len, who, count])(StandStore.doc.pattern[0])`), [6, '10:00', '12:00', 60, 'all', 2]);
+    await owner.clickEl('[data-action="stand-fill"]');
+    await owner.waitFor(`StandStore.doc.slots.length >= 8`, { message: 'თვე შეივსო: შაბათში ორი საათიანი ცვლა' });
+    assert.ok((await owner.eval(`document.querySelectorAll('#view-stand .stand-row').length`)) >= 8);
+
+    // ავტომატური განაწილება: ნინოს ჯგუფი შაბათს 10:00-ზე იკრიბება, გელა მარტოა და ძმა-და ერთად არ ჯდება — ცვლები ნაკლული რჩება
+    await owner.clickEl('[data-action="stand-auto"]');
+    await owner.waitFor(`StandStore.doc.slots.some((s) => (s.memberIds || []).length === 1)`, { message: 'ავტომატური განაწილება' });
+    const auto = await standDoc(owner);
+    const ninoId = auto.members.find((m) => m.name === 'ნინო ბერიძე').id;
+    assert.ok(live(auto.slots).every((s) => s.memberIds.length === 1 && !s.memberIds.includes(ninoId)), 'ჯგუფის შეხვედრის დროს ნინო არ ჩაისვა');
+    await owner.eval(`StandStore.mutate((d) => Ubnebi.stand.clearAssigned(d, standView.year, standView.month)).then(() => (renderStand(), true))`);
+
+    // ბეჭდვის ფანჯარა: ასარჩევი ნაწილები, წინასწარი ნახვა ღილაკების გარეშე, Excel ფაილი
+    await owner.clickEl('[data-action="stand-print"]');
+    await owner.waitFor(`document.querySelector('#standPrintForm .stand-paper .stand-daycard')`, { message: 'ბეჭდვის წინასწარი ნახვა' });
+    assert.deepEqual(await owner.eval(`[...document.querySelectorAll('#standPrintForm [name=part]')].map((x) => [x.value, x.checked])`), [['6|all', true]]);
+    assert.equal(await owner.eval(`document.querySelectorAll('#standPrintForm .stand-acts').length`), 0);
+    // ფურცელზე მორგება: რვა საათიანი ცვლა ერთ A4-ზე ეტევა, გაფრთხილება არ ჩანს
+    assert.deepEqual(await owner.eval(`[!!document.querySelector('#standPreview .paper-sheet'), document.querySelector('#standFit').className, standView.fit.fits, document.querySelector('#standFitWarn').hidden]`), [true, 'hint', true, true]);
+    const xlsx = await owner.eval(`(() => {
+      const made = [];
+      const oc = URL.createObjectURL, ac = HTMLAnchorElement.prototype.click;
+      URL.createObjectURL = (b) => (made.push(b.size, b.type), oc.call(URL, b));
+      HTMLAnchorElement.prototype.click = function () { made.push(this.download); };
+      document.querySelector('#standXlsx').click();
+      URL.createObjectURL = oc; HTMLAnchorElement.prototype.click = ac;
+      return made;
+    })()`);
+    assert.ok(xlsx[0] > 3000 && /spreadsheetml/.test(xlsx[1]) && /\.xlsx$/.test(xlsx[2]), `Excel ფაილი: ${xlsx}`);
+    // არაფერი მონიშნული — ქაღალდი ცარიელია
+    await owner.eval(`((c) => ((c.checked = false), c.dispatchEvent(new Event('change', { bubbles: true })), true))(document.querySelector('#standPrintForm [name=part]'))`);
+    await owner.waitFor(`!document.querySelector('#standPrintForm .stand-daycard')`, { message: 'წინასწარი ნახვა განახლდა' });
+    await owner.eval(`(closeModal(false), true)`);
+
+    // კვირის განრიგის რედაქტირება: ფორმა შევსებულია, უკვე შექმნილი ცვლები არ იცვლება
+    await owner.clickEl('[data-action="stand-pattern-edit"]');
+    await owner.waitFor(`document.querySelector('#standPatternForm')`);
+    assert.deepEqual(await owner.eval(`((f) => [f.weekday.value, f.from.value, f.to.value, f.len.value, f.who.value])(document.querySelector('#standPatternForm'))`), ['6', '10:00', '12:00', '60', 'all']);
+    const slotsBefore = await owner.eval(`StandStore.doc.slots.length`);
+    await owner.eval(`((f) => ((f.to.value = '13:00'), true))(document.querySelector('#standPatternForm'))`);
+    await owner.clickEl('#standPatternForm button[type=submit]');
+    await owner.waitFor(`StandStore.doc.pattern[0].to === '13:00' && !document.querySelector('#standPatternForm')`, { message: 'განრიგი შეიცვალა' });
+    assert.equal(await owner.eval(`StandStore.doc.slots.length`), slotsBefore);
+    await owner.eval(`StandStore.mutate((d) => Ubnebi.stand.pattern.update(d, d.pattern[0].id, { to: '12:00' })).then(() => (renderStand(), true))`);
+
+    // დროის ველი 24-საათიანია: „930“ → 09:30, არასწორი დრო ფორმას აჩერებს
+    await owner.clickEl('[data-action="stand-pattern-edit"]');
+    await owner.waitFor(`document.querySelector('#standPatternForm')`);
+    assert.deepEqual(
+      await owner.eval(`((f) => ['930', '14.5', '25:00'].map((v) => ((f.from.value = v), f.from.dispatchEvent(new Event('change', { bubbles: true })), f.from.value + (f.from.checkValidity() ? '' : '!'))).concat(f.from.type))(document.querySelector('#standPatternForm'))`),
+      ['09:30', '14:05', '25:00!', 'text']
+    );
+    await owner.eval(`(closeModal(false), true)`);
+
+    // პერიოდი: თვის ნაცვლად 6 კვირა — სხვა თვის დღეებიც შედის, „შემდეგი“ წინას აგრძელებს
+    const monthLabel = await owner.eval(`document.querySelector('.stand-month__label').textContent`);
+    await owner.eval(`((s) => ((s.value = '6'), s.dispatchEvent(new Event('change', { bubbles: true })), true))(document.querySelector('#standPeriod'))`);
+    await owner.waitFor(`StandStore.doc.rules.period === 6 && document.querySelector('#standStart')`, { message: 'პერიოდი 6 კვირაა' });
+    const six = await owner.eval(`(() => { const r = standRange(); return [r.from, r.to, Ubnebi.stand.addDays(r.from, 41), Ubnebi.stand.weekdayOf(r.from), StandStore.doc.rules.anchor, document.querySelector('#standStart').value, document.querySelector('.stand-month__label').textContent]; })()`);
+    assert.equal(six[1], six[2], '42 დღე');
+    assert.deepEqual([six[3], six[4], six[5]], [1, six[0], six[0]], 'ორშაბათიდან იწყება');
+    assert.match(six[6], / – /);
+    await owner.clickEl('[data-action="stand-month"][data-id="1"]');
+    assert.equal(await owner.eval(`standRange().from`), await owner.eval(`Ubnebi.stand.addDays(${JSON.stringify(six[1])}, 1)`));
+    await owner.eval(`((s) => ((s.value = '0'), s.dispatchEvent(new Event('change', { bubbles: true })), true))(document.querySelector('#standPeriod'))`);
+    await owner.waitFor(`StandStore.doc.rules.period === 0 && !document.querySelector('#standStart')`, { message: 'ისევ კალენდარული თვე' });
+    await owner.eval(`((standView.range = null), renderStand(), true)`);
+    assert.equal(await owner.eval(`document.querySelector('.stand-month__label').textContent`), monthLabel);
+
+    // სამქადაგებლო ჯგუფების ჩანართი: თითო ჯგუფი — სვეტი
+    await owner.eval(`(switchView('members'), true)`);
+    await owner.clickEl('#memberTabs [data-tab="groups"]');
+    await owner.waitFor(`document.querySelector('#memberGroups .group-col')`, { message: 'ჯგუფების დაფა' });
+    const board = await owner.eval(`[...document.querySelectorAll('#memberGroups .group-col')].map((c) => [c.querySelector('.group-col__head span').textContent, [...c.querySelectorAll('li')].map((li) => li.textContent)])`);
+    assert.ok(board.some(([head, names]) => /10:00/.test(head) && names.includes('ნინო ბერიძე')), JSON.stringify(board));
+    await owner.eval(`(document.querySelector('#memberTabs [data-tab="list"]').click(), switchView('stand'), true)`);
+
+    await syncStand(owner);
+    await owner.waitFor(`!StandStore.info.dirty && StandStore.info.fileId && state.settings.standFileId === StandStore.info.fileId`, { message: 'ცხრილი Drive-ზეა და id პარამეტრებშია' });
+    const f = standFile();
+    assert.ok(f, 'stand.json შეიქმნა');
+    assert.deepEqual([...f.parents], [env.folder().id]);
+    assert.equal(f.appProperties.ubnebi, 'stand');
+    assert.equal(f.permissions.length, 0, 'ჯერ არავისთან არის გაზიარებული');
+    const remote = await env.readJson(f);
+    assert.deepEqual(
+      remote.members.map((m) => Object.keys(m).sort().join()),
+      ['active,gender,groupId,id,name,phone,pioneer', 'active,gender,groupId,id,name,phone,pioneer']
+    );
+    assert.deepEqual(remote.groups, [{ id: 'g1', name: 'ჯგუფი 1', meetings: [{ weekday: 6, time: '10:00' }] }]);
+    const text = JSON.stringify(remote);
+    assert.ok(!text.includes('nino@example.com') && !text.includes('პირადი შენიშვნა') && !text.includes('საიდუმლო უბანი'), 'უბნები და პირადი ველები ცხრილში არ ხვდება');
+    assert.equal(remote.congregationName, 'სტენდის კრება');
+    assert.equal(remote.rev, 1);
+
+    // id კრების მონაცემებთან ერთად ქვეყნდება (ახალი მფლობელი და რედაქტორი აქედან იგებენ)
+    await owner.eval(`runSync('push').then(() => true)`);
+    const db = await env.readJson(env.byName('db.json')[0]);
+    assert.equal(db.settings.standFileId, f.id);
+    assert.equal(env.byName('stand.json').length, 1, 'მეორე ფაილი არ შექმნილა');
+  });
+
+  it('S2 მოწვევა მხოლოდ ფაილზე: საქაღალდეზე უფლება არ ემატება, ბმული ფაილის id-ით', async (t) => {
+    if (skip) return t.skip(skip);
+    await owner.eval(`(switchView('stand'), renderStand(), true)`);
+    await owner.waitFor(`document.querySelector('#standInviteForm')`, { message: 'მოწვევის ფორმა (მფლობელს)' });
+    await owner.fill('#standInviteForm input[name=email]', STAND);
+    await owner.clickEl('#standInviteForm button[type=submit]');
+    await until(() => standFile().permissions.length === 1, 'უფლება ფაილზე');
+    assert.deepEqual(
+      Array.from(standFile().permissions, (p) => `${p.emailAddress}:${p.role}`),
+      [`${STAND}:writer`]
+    );
+    assert.equal(env.folder().permissions.length, 0, 'საქაღალდეზე უფლება არ დამატებულა');
+    assert.equal(env.byName('db.json')[0].permissions.length, 0);
+    await owner.waitFor(`[...document.querySelectorAll('#standAccess .link-block__item')].some((li) => li.textContent.includes(${JSON.stringify(STAND)}))`, { message: 'მოწვეული სიაშია' });
+    link = await owner.eval(`document.querySelector('#standLink').value`);
+    assert.match(link, new RegExp(`[?&]stand=${standFile().id}(&|$)`));
+    assert.ok(env.FD.log.some((l) => l.includes('email → ' + STAND) && l.includes('stand=')), 'წერილში ბმულია');
+  });
+
+  it('S3 პასუხისმგებელი ბმულით შედის: ჩანს მხოლოდ „სტენდი“, Drive უბნებს არ აძლევს', async (t) => {
+    if (skip) return t.skip(skip);
+    resp = await env.person(STAND);
+    await resp.goto(link);
+    await resp.waitFor(`window.LocalStore && document.querySelector('#wcLogin')`, { message: 'საწყისი ეკრანი მოწვევით' });
+    assert.match(await resp.eval(`document.querySelector('#welcome .welcome__lead').textContent`), /სტენდის ცხრილის შესავსებად/);
+    assert.equal(await resp.eval(`location.search`), '', 'ბმულის პარამეტრები მისამართიდან მოიხსნა');
+    await resp.clickEl('#wcLogin');
+    await resp.waitFor(`document.querySelector('#wcAccept')`, { message: 'ცხრილის გახსნის ღილაკი' });
+    await resp.clickEl('#wcAccept');
+    await resp.waitFor(`LocalStore.meta.stand && standView.loaded && view === 'stand' && document.querySelector('#welcome').hidden && document.querySelector('.stand-cols')`, { message: 'ცხრილი გაიხსნა' });
+
+    assert.deepEqual(await resp.eval(`LocalStore.capabilities()`), ['stand']);
+    const tabs = await resp.eval(`[...document.querySelectorAll('#sideNav .tab')].filter((b) => b.offsetParent !== null).map((b) => b.dataset.view)`);
+    assert.deepEqual(tabs, ['stand'], 'მენიუში მხოლოდ სტენდია');
+    assert.equal(await resp.eval(`document.querySelector('#syncBar').hidden`), true);
+    assert.equal(await resp.eval(`document.querySelector('#congName').textContent`), 'სტენდის კრება — სტენდი');
+    const d = await resp.eval(`JSON.parse(JSON.stringify(LocalStore.data))`);
+    assert.equal(d.territories.length + d.members.length + d.assignments.length, 0, 'კრების მონაცემები ამ მოწყობილობაზე არ არის');
+    const doc = await standDoc(resp);
+    assert.deepEqual(doc.members.map((m) => m.name).sort(), ['გელა კაპანაძე', 'ნინო ბერიძე']);
+    assert.equal(doc.members.find((m) => m.name === 'ნინო ბერიძე').phone, '555 11 22 33');
+    assert.equal(live(doc.slots).length >= 4, true);
+
+    // Drive: db.json, images.pack და საქაღალდე ამ ანგარიშს არ უჩანს
+    const status = (id, q = '') => resp.eval(`Drive.ensureToken().then(() => fetch('https://www.googleapis.com/drive/v3/files/${id}${q}', { headers: { Authorization: 'Bearer ' + Drive.state.token } })).then((r) => r.status)`);
+    assert.equal(await status(env.byName('db.json')[0].id, '?alt=media'), 404);
+    assert.equal(await status(env.byName('images.pack')[0].id, '?alt=media'), 404);
+    assert.equal(await status(env.folder().id), 404);
+    assert.equal(await status(standFile().id), 200);
+    // აპის გზითაც: კრების მონაცემების შეცვლა აკრძალულია
+    const err = await resp.eval(`api('POST', '/api/members', { name: 'უცხო' }).then(() => '', (e) => e.message)`);
+    assert.ok(err, 'წევრის დამატება არ გამოდის');
+    // გადატვირთვის შემდეგაც სტენდის რეჟიმია
+    await resp.goto(env.base + '/');
+    await resp.waitFor(`window.LocalStore && LocalStore.meta.stand && standView.loaded && view === 'stand' && document.querySelector('.stand-cols')`, { message: 'გადატვირთვის შემდეგ ისევ ცხრილია' });
+    assert.equal(await resp.eval(`document.querySelector('#welcome').hidden`), true);
+  });
+
+  it('S4 პასუხისმგებელი ნიშნავს მაუწყებლებს — მფლობელთან ჩანს; გაგზავნა მხოლოდ ნომრით', async (t) => {
+    if (skip) return t.skip(skip);
+    await resp.clickEl('[data-action="stand-assign"]');
+    await resp.waitFor(`document.querySelectorAll('#standAssignForm input[name=m]').length === 2`, { message: 'დანიშვნის ფორმა ორი მაუწყებლით' });
+    // ნინოს ჯგუფის შეხვედრა ამ დროს ემთხვევა — ფორმა აფრთხილებს, მაგრამ ხელით ჩაწერა მაინც შეიძლება
+    assert.deepEqual(await resp.eval(`[...document.querySelectorAll('#standAssignForm .stand-pick__row')].filter((r) => r.querySelector('.pill.overdue')).map((r) => r.querySelector('.stand-name').textContent)`), ['ნინო ბერიძე']);
+    await resp.eval(`(document.querySelectorAll('#standAssignForm input[name=m]').forEach((c) => (c.checked = true)), true)`);
+    await resp.clickEl('#standAssignForm button[type=submit]');
+    await resp.waitFor(`StandStore.doc.slots.some((s) => (s.memberIds || []).length === 2) && !document.querySelector('#standAssignForm')`, { message: 'დაინიშნა' });
+    const r = await syncStand(resp);
+    assert.equal(r.pushed, true);
+    assert.equal((await env.readJson(standFile())).rev, 2);
+
+    // ნომრიანს WhatsApp/Viber/SMS აქვს, უნომროს — მხოლოდ ტექსტის კოპირება
+    const menus = await resp.eval(`[...document.querySelectorAll('#view-stand .panel .link-block__item')].filter((li) => li.querySelector('.send-menu')).map((li) => ({ name: li.querySelector('b').textContent, links: [...li.querySelectorAll('.send-menu__list a')].map((a) => a.textContent.trim()) }))`);
+    const of = (n) => menus.find((m) => m.name === n).links;
+    assert.deepEqual(of('ნინო ბერიძე'), ['WhatsApp', 'Viber', 'SMS', 'ტექსტის კოპირება']);
+    assert.deepEqual(of('გელა კაპანაძე'), ['ტექსტის კოპირება']);
+    const wa = await resp.eval(`decodeURIComponent([...document.querySelectorAll('#view-stand .send-menu__list a')].find((a) => a.textContent.trim() === 'WhatsApp').href)`);
+    assert.match(wa, /wa\.me\/995555112233\?text=გამარჯობა, ნინო ბერიძე! თქვენი სტენდის ცვლები/);
+    assert.match(wa, /10:00–11:00 \(თქვენთან ერთად: გელა კაპანაძე\)/);
+
+    const o = await syncStand(owner);
+    assert.equal(o.pulled, true);
+    const doc = await standDoc(owner);
+    assert.equal(live(doc.slots).filter((s) => s.memberIds.length === 2).length, 1);
+    await owner.eval(`(switchView('stand'), renderStand(), true)`);
+    assert.equal(await owner.eval(`document.querySelectorAll('#view-stand .stand-name').length`), 2);
+  });
+
+  it('S5 მაუწყებლის ტელეფონი მთავარ პროგრამაში იცვლება — ცხრილშიც ახლდება; უკან არაფერი ბრუნდება', async (t) => {
+    if (skip) return t.skip(skip);
+    const gela = (await owner.eval(`JSON.parse(JSON.stringify(state.members))`)).find((m) => m.name === 'გელა კაპანაძე');
+    await apiCall(owner, 'PUT', `/api/members/${gela.id}`, { name: 'გელა კაპანაძე', phone: '599 00 11 22' });
+    await owner.eval(`runSync('push').then(() => true)`);
+    await until(async () => (await env.readJson(standFile())).members.some((m) => m.phone === '599 00 11 22'), 'სარკე Drive-ზე განახლდა');
+    await syncStand(resp);
+    assert.equal((await standDoc(resp)).members.find((m) => m.id === gela.id).phone, '599 00 11 22');
+    // ჯგუფის შეხვედრის დროც მთავარი პროგრამიდან მოდის
+    await apiCall(owner, 'PUT', '/api/settings', { groups: [{ id: 'g1', name: 'ჯგუფი 1', meetings: [{ weekday: 6, time: '08:30' }] }] });
+    await owner.eval(`runSync('push').then(() => true)`);
+    await until(async () => ((await env.readJson(standFile())).groups[0] || { meetings: [{}] }).meetings[0].time === '08:30', 'ჯგუფის დრო Drive-ზე განახლდა');
+    await syncStand(resp);
+    assert.equal((await standDoc(resp)).groups[0].meetings[0].time, '08:30');
+    await resp.waitFor(`[...document.querySelectorAll('#view-stand .link-block__meta')].some((x) => x.textContent.includes('599 00 11 22'))`, { message: 'ახალი ნომერი პასუხისმგებლის ეკრანზე' });
+
+    // პასუხისმგებელი ფაილში სიას „ცვლის“ (პირდაპირ Drive-ზე) — მთავარი პროგრამა თავის სიას აბრუნებს, db.json უცვლელია
+    const before = await env.readJson(env.byName('db.json')[0]);
+    await resp.eval(`(async () => {
+      const id = StandStore.info.fileId;
+      const head = await Drive.stand.head(id);
+      const doc = await Drive.stand.fetch(id);
+      doc.members = [{ id: 'evil', name: 'ჩამატებული', phone: '1', active: true }];
+      doc.rev = head.rev + 1;
+      await Drive.stand.store(id, doc, head.rev);
+      return true;
+    })()`);
+    await syncStand(owner);
+    const fixed = await env.readJson(standFile());
+    assert.deepEqual(fixed.members.map((m) => m.name).sort(), ['გელა კაპანაძე', 'ნინო ბერიძე']);
+    await owner.eval(`runSync('pull').then(() => true)`);
+    const after = await env.readJson(env.byName('db.json')[0]);
+    assert.deepEqual(after.members, before.members, 'კრების წევრები ცხრილიდან არ იცვლება');
+    assert.equal((await owner.eval(`state.members.length`)), 2);
+  });
+
+  it('S6 ორივე ერთდროულად ცვლის — ორივე ცვლილება რჩება', async (t) => {
+    if (skip) return t.skip(skip);
+    await syncStand(resp);
+    const slots = live((await standDoc(owner)).slots).sort((a, b) => a.date.localeCompare(b.date));
+    const empty = slots.filter((s) => !s.memberIds.length);
+    assert.ok(empty.length >= 2);
+    const nino = (await standDoc(owner)).members.find((m) => m.name === 'ნინო ბერიძე').id;
+    await owner.eval(`StandStore.mutate((d) => Ubnebi.stand.slots.update(d, ${JSON.stringify(empty[0].id)}, { notes: 'მფლობელის შენიშვნა' })).then(() => true)`);
+    await resp.eval(`StandStore.mutate((d) => Ubnebi.stand.slots.update(d, ${JSON.stringify(empty[1].id)}, { memberIds: [${JSON.stringify(nino)}] })).then(() => true)`);
+    await syncStand(owner);
+    await syncStand(resp);
+    await syncStand(owner);
+    for (const p of [owner, resp]) {
+      const d = await standDoc(p);
+      assert.equal(d.slots.find((s) => s.id === empty[0].id).notes, 'მფლობელის შენიშვნა', p.email);
+      assert.deepEqual(d.slots.find((s) => s.id === empty[1].id).memberIds, [nino], p.email);
+    }
+  });
+
+  it('S7 წვდომის მოხსნა: პასუხისმგებელი Drive-ს ვეღარ კითხულობს, ეკრანზე ახსნაა', async (t) => {
+    if (skip) return t.skip(skip);
+    await owner.eval(`(switchView('stand'), standView.people = null, renderStand(), true)`);
+    await owner.waitFor(`document.querySelector('[data-action="stand-revoke"]')`, { message: 'მოხსნის ღილაკი' });
+    await owner.clickEl('[data-action="stand-revoke"]');
+    await owner.waitFor(`document.querySelector('#modal-root .btn.danger')`);
+    await okConfirm(owner);
+    await until(() => standFile().permissions.length === 0, 'უფლება მოიხსნა');
+    const r = await syncStand(resp);
+    assert.equal(r.noAccess, true);
+    await resp.waitFor(`document.querySelector('#view-stand .stand-notice') && /არ უჩანს/.test(document.querySelector('#view-stand .stand-notice').textContent)`, { message: 'ახსნა პასუხისმგებელთან' });
+    assert.ok(live((await standDoc(resp)).slots).length >= 4, 'ლოკალური ასლი რჩება');
+  });
+
+  it('S8 მფლობელობის გადაცემა: სტენდის ცხრილიც ახალ მფლობელზე გადადის და მასთან იხსნება', async (t) => {
+    if (skip) return t.skip(skip);
+    const NEW = 'next@e2e.test';
+    const kit = () => [env.folder(), env.byName('db.json')[0], env.byName('images.pack')[0], standFile()];
+    await owner.eval(`Drive.invite(${JSON.stringify(NEW)}, 'writer', '').then(() => true)`);
+    next = await env.person(NEW);
+    const doc = (f) => env.doc(f);
+    await next.eval(`(window.__picks = ${JSON.stringify([[doc(env.byName('db.json')[0]), doc(env.byName('images.pack')[0])]])}, true)`);
+    await next.clickEl('#wcLogin');
+    await next.waitFor(`document.querySelector('#wcJoin') || Drive.state.folder`, { message: 'საწყისი ეკრანი' });
+    if (await next.eval(`!!document.querySelector('#wcJoin')`)) {
+      await next.eval(`(window.__picks = ${JSON.stringify([doc(env.folder()), [doc(env.byName('db.json')[0]), doc(env.byName('images.pack')[0])]])}, true)`);
+      await next.clickEl('#wcJoin');
+    }
+    await next.waitFor(`Drive.state.folder && Drive.state.folder.dbId && Drive.state.folder.packId && LocalStore.meta.lastPullAt && !Sync.state.busy && document.querySelector('#welcome').hidden`, { message: 'რედაქტორი შეუერთდა' });
+    assert.equal(await next.eval(`state.settings.standFileId`), standFile().id, 'ფაილის id კრების მონაცემებიდან მოვიდა');
+    // რედაქტორს (ყველა უფლებით) „სტენდი“ უჩანს და ცხრილი ჩამოსდის
+    await next.eval(`(switchView('stand'), true)`);
+    await next.waitFor(`standView.loaded && !StandStore.state.busy && StandStore.doc.slots.length >= 4`, { message: 'ცხრილი რედაქტორთან' });
+    assert.equal(await next.eval(`!!document.querySelector('#standInviteForm')`), false, 'მოწვევა მხოლოდ მფლობელს შეუძლია');
+
+    await owner.eval(`runSync('pull').then(() => true)`);
+    await owner.eval(`(openSettingsAt('access'), true)`);
+    await owner.waitFor(`document.querySelector('button[data-handover="${NEW}"]')`, { message: 'გადაცემის ღილაკი' });
+    await owner.clickEl(`button[data-handover="${NEW}"]`);
+    await owner.waitFor(`document.querySelector('#handoverForm')`);
+    await owner.clickEl('#handoverForm button[type=submit]');
+    await owner.waitFor(`LocalStore.data.settings.handover && !LocalStore.meta.dirty && !Sync.state.busy`, { message: 'შეთავაზება გამოქვეყნდა' });
+    assert.ok(kit().every((f) => [...f.permissions].some((p) => p.emailAddress === NEW && p.pendingOwner)), 'pendingOwner ოთხივეზე, stand.json-ის ჩათვლით');
+
+    await next.eval(`runSync('pull').then(() => true)`);
+    await next.waitFor(`document.querySelector('#handoverBar:not([hidden]) #handoverAccept')`, { message: 'შეთავაზების ზოლი' });
+    await next.clickEl('#handoverAccept');
+    await next.waitFor(`document.querySelector('#cfYes')`);
+    await next.clickEl('#cfYes');
+    await next.waitFor(`Drive.state.folder.role === 'owner' && !LocalStore.data.settings.handover && !LocalStore.meta.dirty && !Sync.state.busy`, { message: 'მფლობელობა მიღებულია' });
+    assert.ok(kit().every((f) => f.ownerEmail === NEW), 'ოთხივე ფაილის მფლობელი ახალია');
+    // ახალი მფლობელი ცხრილს ცვლის და იწვევს
+    await next.eval(`(switchView('stand'), renderStand(), true)`);
+    await next.waitFor(`document.querySelector('#standInviteForm')`, { message: 'ახალ მფლობელს მოწვევის ფორმა უჩანს' });
+    const r = await syncStand(next);
+    assert.ok(r && !r.needPick && !r.skipped);
+  });
+
+  it('S9 არცერთ გვერდზე JS შეცდომა არ არის', async (t) => {
+    if (skip) return t.skip(skip);
+    for (const p of [owner, resp, next]) {
+      const errs = p.consoleErrors.filter((e) => !/Failed to load resource|ERR_|net::|BlockedByClient|status of (4|5)\d\d/.test(e));
+      assert.deepEqual(errs, [], p.email);
+      assert.deepEqual(p.routeErrors, [], p.email);
+    }
+  });
+});

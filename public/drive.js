@@ -591,6 +591,12 @@
       const p = (r.permissions || []).find((x) => x.id === permissionId);
       if (p) out.push({ fileId: f.id, role: p.role });
     }
+    const sid = standHint();
+    if (sid && (await fileMeta(sid))) {
+      const r = await drive('GET', `/files/${sid}/permissions`, { query: { fields: 'permissions(id,role)' } });
+      const p = (r.permissions || []).find((x) => x.id === permissionId);
+      if (p) out.push({ fileId: sid, role: p.role });
+    }
     return out;
   }
 
@@ -623,7 +629,22 @@
     if (!state.folder) throw new Error(_t('კრება არ არის არჩეული'));
     const db = await locate('dbId', DB_NAME);
     const pack = await locate('packId', PACK_NAME);
-    return [state.folder.id, db && db.id, pack && pack.id].filter(Boolean);
+    // სტენდის ცხრილიც კრების ფაილია — მფლობელობასთან ერთად გადადის (თუ ამ აპს უჩანს)
+    const sid = standHint();
+    const st = sid ? await fileMeta(sid) : null;
+    // ანგარიშების ფაილებიც (სარჩევი და ჯგუფები) — თუ ამ აპს უჩანს
+    const rep = [];
+    const rid = LocalStore.reportsHint ? LocalStore.reportsHint() : null;
+    if (rid && (await fileMeta(rid))) {
+      rep.push(rid);
+      try {
+        const idx = await media(rid).then((r) => r.json());
+        for (const g of (idx && idx.groups) || []) if (g && g.fileId && (await fileMeta(g.fileId))) rep.push(g.fileId);
+      } catch (e) {
+        /* სარჩევი ვერ წაიკითხა — მხოლოდ ის გადადის */
+      }
+    }
+    return [state.folder.id, db && db.id, pack && pack.id, st && st.id, ...rep].filter(Boolean);
   }
 
   async function permOf(fileId, email) {
@@ -1033,6 +1054,160 @@
     notify();
   }
 
+  /* ---------------- სტენდის ცხრილი (stand.json) ----------------
+     ცალკე ფაილი კრების საქაღალდეში. სტენდის პასუხისმგებელს უფლება მხოლოდ ამ ფაილზე ეძლევა
+     (არა საქაღალდეზე), ამიტომ db.json-სა და images.pack-ს ვერ ხსნის. ფაილის id კრების პარამეტრებში
+     წერია (settings.standFileId) — მოწვეული რედაქტორი და ახალი მფლობელი მას Picker-ით ნიშნავენ. */
+  const STAND_NAME = 'stand.json';
+  class StandConflict extends Error {}
+  const standHint = () => (LocalStore.standHint ? LocalStore.standHint() : null);
+  const stand = {
+    Conflict: StandConflict,
+
+    /** მფლობელი ქმნის ფაილს (ან პოულობს უკვე შექმნილს). აბრუნებს id-ს. */
+    async create(doc) {
+      const f = state.folder;
+      if (!f) throw new Error(_t('ჯერ კრება აირჩიეთ'));
+      if (f.role !== 'owner') throw new Error(_t('სტენდის ცხრილის ფაილს კრების მფლობელი ქმნის'));
+      const kids = await children(f.id, `name='${STAND_NAME}'`);
+      if (kids[0]) return kids[0].id;
+      const blob = new Blob([JSON.stringify(doc)], { type: 'application/json' });
+      const made = await upload(
+        'POST',
+        `${UPLOAD}/files`,
+        { name: STAND_NAME, parents: [f.id], mimeType: 'application/json', writersCanShare: false, appProperties: { rev: String(doc.rev || 0), [APP_KEY]: 'stand' } },
+        blob,
+        { fields: 'id,headRevisionId,md5Checksum' }
+      );
+      return made.id;
+    },
+
+    /** მხოლოდ ვერსია. null — ფაილი ამ ანგარიშს (ან ამ აპს) არ უჩანს. */
+    async head(id) {
+      const m = await fileMeta(id);
+      return m ? { id: m.id, rev: Number((m.appProperties && m.appProperties.rev) || 0), sig: sigOf(m) } : null;
+    },
+
+    fetch: (id) => media(id).then((r) => r.json()),
+
+    async store(id, doc, expectedRev) {
+      const m = await fileMeta(id);
+      if (!m) throw new Error(_t('სტენდის ცხრილის ფაილი ვერ მოიძებნა'));
+      if (Number((m.appProperties && m.appProperties.rev) || 0) !== expectedRev) throw new StandConflict();
+      const blob = new Blob([JSON.stringify(doc)], { type: 'application/json' });
+      const saved = await upload('PATCH', `${UPLOAD}/files/${id}`, { appProperties: { rev: String(doc.rev), [APP_KEY]: 'stand' } }, blob, { fields: 'id,headRevisionId,md5Checksum,modifiedTime' });
+      return { rev: doc.rev, sig: sigOf(saved) };
+    },
+
+    /** drive.file: მოწვეულს ფაილი მანამ არ უჩანს, სანამ Google-ის ფანჯარაში არ მონიშნავს. */
+    async pick(id) {
+      if (await fileMeta(id)) return true;
+      const docs = await pick('ids', { ids: [id], title: _t('სტენდის ცხრილი: მონიშნეთ ფაილი stand.json და დააჭირეთ „Select“') });
+      if (!docs) return false;
+      return !!(await fileMeta(id));
+    },
+
+    /** ვის აქვს უფლება მხოლოდ ამ ფაილზე (კრების საქაღალდის წევრების გარეშე). */
+    async people(id) {
+      const r = await drive('GET', `/files/${id}/permissions`, { query: { fields: 'permissions(id,type,role,emailAddress,displayName)' } });
+      const inFolder = new Set((state.folder ? await members() : []).map((p) => p.id));
+      return (r.permissions || []).filter((p) => p.type === 'user' && p.role !== 'owner' && !inFolder.has(p.id));
+    },
+
+    invite(id, email, message) {
+      const clean = String(email || '').trim().toLowerCase();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clean)) throw new Error(_t('არასწორი ელფოსტა'));
+      return drive('POST', `/files/${id}/permissions`, {
+        query: { sendNotificationEmail: 'true', emailMessage: message || '', fields: 'id,role,emailAddress' },
+        body: { role: 'writer', type: 'user', emailAddress: clean },
+      });
+    },
+
+    revoke: (id, permissionId) => gone404(drive('DELETE', `/files/${id}/permissions/${permissionId}`)),
+  };
+
+  /* ---------------- მსახურების ანგარიშები (reports.json + reports-<ჯგუფი>.json) ----------------
+     ცალკე ფაილები კრების საქაღალდეში: სარჩევი და თითო ჯგუფის ფაილი. ანგარიშების პასუხისმგებელს უფლება
+     მხოლოდ ამ ფაილებზე ეძლევა (სარჩევზე — წაკითხვის), ამიტომ db.json-ს ვერ ხსნის. სარჩევის id კრების
+     პარამეტრებშია (settings.reportsFileId), ჯგუფების ფაილების id-ები — სარჩევში. */
+  class ReportsConflict extends Error {}
+  const reports = {
+    Conflict: ReportsConflict,
+    INDEX: 'reports.json',
+    groupName: (groupId) => `reports-${groupId}.json`,
+
+    /** მფლობელი ქმნის ფაილს კრების საქაღალდეში (ან პოულობს უკვე შექმნილს იმავე სახელით). აბრუნებს id-ს. */
+    async create(name, doc) {
+      const f = state.folder;
+      if (!f) throw new Error(_t('ჯერ კრება აირჩიეთ'));
+      if (f.role !== 'owner') throw new Error(_t('ანგარიშების ფაილებს კრების მფლობელი ქმნის'));
+      const kids = await children(f.id, `name='${name.replace(/'/g, "\\'")}'`);
+      if (kids[0]) return kids[0].id;
+      const blob = new Blob([JSON.stringify(doc)], { type: 'application/json' });
+      const made = await upload(
+        'POST',
+        `${UPLOAD}/files`,
+        { name, parents: [f.id], mimeType: 'application/json', writersCanShare: false, appProperties: { rev: String(doc.rev || 0), [APP_KEY]: 'reports' } },
+        blob,
+        { fields: 'id,headRevisionId,md5Checksum' }
+      );
+      return made.id;
+    },
+
+    /** მხოლოდ ვერსია. null — ფაილი ამ ანგარიშს (ან ამ აპს) არ უჩანს. */
+    async head(id) {
+      const m = await fileMeta(id);
+      return m ? { id: m.id, rev: Number((m.appProperties && m.appProperties.rev) || 0), sig: sigOf(m) } : null;
+    },
+
+    fetch: (id) => media(id).then((r) => r.json()),
+
+    async store(id, doc, expectedRev) {
+      const m = await fileMeta(id);
+      if (!m) throw new Error(_t('ანგარიშების ფაილი ვერ მოიძებნა'));
+      if (Number((m.appProperties && m.appProperties.rev) || 0) !== expectedRev) throw new ReportsConflict();
+      const blob = new Blob([JSON.stringify(doc)], { type: 'application/json' });
+      const saved = await upload('PATCH', `${UPLOAD}/files/${id}`, { appProperties: { rev: String(doc.rev), [APP_KEY]: 'reports' } }, blob, { fields: 'id,headRevisionId,md5Checksum,modifiedTime' });
+      return { rev: doc.rev, sig: sigOf(saved) };
+    },
+
+    /** drive.file: მოწვეულს ფაილები მანამ არ უჩანს, სანამ Google-ის ფანჯარაში არ მონიშნავს — ყველას ერთად. */
+    async pick(ids) {
+      const missing = [];
+      for (const id of ids) if (!(await fileMeta(id))) missing.push(id);
+      if (!missing.length) return true;
+      const docs = await pick('ids', { ids: missing, multi: missing.length > 1, title: _t('ანგარიშები: მონიშნეთ ყველა ფაილი (reports…) და დააჭირეთ „Select“') });
+      if (!docs) return false;
+      for (const id of missing) if (!(await fileMeta(id))) return false;
+      return true;
+    },
+
+    /** რომელი ფაილები არ უჩანს ამ აპს (Picker-ით მოსანიშნი). */
+    async hidden(ids) {
+      const out = [];
+      for (const id of ids) if (!(await fileMeta(id))) out.push(id);
+      return out;
+    },
+
+    /** ვის აქვს უფლება ამ ფაილზე (კრების საქაღალდის წევრების გარეშე). */
+    async people(id) {
+      const r = await drive('GET', `/files/${id}/permissions`, { query: { fields: 'permissions(id,type,role,emailAddress,displayName)' } });
+      const inFolder = new Set((state.folder ? await members() : []).map((p) => p.id));
+      return (r.permissions || []).filter((p) => p.type === 'user' && p.role !== 'owner' && !inFolder.has(p.id));
+    },
+
+    /** ფაილზე უფლების მიცემა. notify — Google-ის წერილი (ერთი მოწვევისას მხოლოდ ერთ ფაილზე ვაგზავნით). */
+    share(id, email, role, notify, message) {
+      const clean = String(email || '').trim().toLowerCase();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clean)) throw new Error(_t('არასწორი ელფოსტა'));
+      const query = { sendNotificationEmail: notify ? 'true' : 'false', fields: 'id,role,emailAddress' };
+      if (notify && message) query.emailMessage = message;
+      return drive('POST', `/files/${id}/permissions`, { query, body: { role: role === 'reader' ? 'reader' : 'writer', type: 'user', emailAddress: clean } });
+    },
+
+    revoke: (id, permissionId) => gone404(drive('DELETE', `/files/${id}/permissions/${permissionId}`)),
+  };
+
   window.Drive = {
     state,
     available: () => !!config(),
@@ -1068,6 +1243,8 @@
     dailyBackup,
     backupsToDrop,
     remote,
+    stand,
+    reports,
     onChange: (fn) => listeners.add(fn),
   };
 })();

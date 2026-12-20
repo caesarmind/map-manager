@@ -67,6 +67,7 @@
     filter: '<path d="M3 5h18l-7 8v6l-4 2v-8z"/>',
     home: '<path d="m3 11 9-8 9 8v10h-6v-6H9v6H3z"/>',
     grid: '<rect x="3" y="3" width="8" height="8"/><rect x="13" y="3" width="8" height="8"/><rect x="3" y="13" width="8" height="8"/><rect x="13" y="13" width="8" height="8"/>',
+    stand: '<rect x="6" y="3" width="12" height="11" rx="1"/><path d="M9 7h6M9 10h4M9 14l-2 7M15 14l2 7M8 18h8"/>',
     calendar: '<rect x="3" y="5" width="18" height="16" rx="1"/><path d="M3 10h18M8 3v4M16 3v4"/>',
     list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
     more: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',

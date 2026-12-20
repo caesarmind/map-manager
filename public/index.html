@@ -43,6 +43,9 @@
   <script src="version.js"></script>
   <script src="diag.js"></script>
   <script src="i18n.js"></script>
+  <script src="i18n/stand.js"></script>
+  <script src="i18n/reports.js"></script>
+  <script src="i18n/cleaning.js"></script>
   <script src="i18n/common.js"></script>
   <script src="i18n/app.js"></script>
   <script src="i18n/views.js"></script>
@@ -56,6 +59,7 @@
     </div>
     <div class="top-nav__end">
       <div id="syncBar" class="sync-bar" hidden></div>
+      <button type="button" class="top-nav__icon-btn top-nav__bell" id="bellBtn" data-action="reminders" title="შეხსენებები" aria-label="შეხსენებები"><svg class="ico"><use href="#i-bell"/></svg><span class="top-nav__count" id="bellCount" hidden></span></button>
       <a class="top-nav__icon-btn" href="about.html" title="პროგრამის შესახებ — რა ინფორმაცია ინახება და სად" aria-label="პროგრამის შესახებ"><svg class="ico"><use href="#i-info"/></svg></a>
       <button type="button" class="top-nav__icon-btn" data-theme-toggle title="მუქი/ნათელი თემა"></button>
     </div>
@@ -74,11 +78,14 @@
         <li><button type="button" class="side-nav__link tab" data-view="territories"><svg class="ico"><use href="#i-shape"/></svg>უბნები</button></li>
         <li><button type="button" class="side-nav__link tab" data-view="members"><svg class="ico"><use href="#i-users"/></svg>მაუწყებლები</button></li>
         <li><button type="button" class="side-nav__link tab" data-view="journal"><svg class="ico"><use href="#i-calendar"/></svg>ჟურნალი</button></li>
+        <li class="nav-stand" hidden><button type="button" class="side-nav__link tab" data-view="stand"><svg class="ico"><use href="#i-stand"/></svg>სტენდი</button></li>
+        <li class="nav-reports" hidden><button type="button" class="side-nav__link tab" data-view="reports"><svg class="ico"><use href="#i-clock"/></svg>ანგარიშები</button></li>
       </ul>
       <div class="side-nav__end">
       <div class="side-nav__more">
         <ul class="side-nav__items">
           <li><button type="button" class="side-nav__link tab" data-view="stats"><svg class="ico"><use href="#i-target"/></svg>სტატისტიკა</button></li>
+          <li><button type="button" class="side-nav__link tab" data-view="cleaning"><svg class="ico"><use href="#i-sparkles"/></svg>დარბაზის დალაგება</button></li>
           <li><button type="button" class="side-nav__link tab" data-view="map"><svg class="ico"><use href="#i-map"/></svg>უბნების რუკა</button></li>
           <li><button type="button" class="side-nav__link" data-action="cong-manage"><svg class="ico"><use href="#i-hexagon"/></svg>კრების ტერიტორია</button></li>
         </ul>
@@ -145,6 +152,9 @@
         </section>
         <section id="view-stats" class="view" hidden></section>
         <section id="view-journal" class="view" hidden></section>
+        <section id="view-stand" class="view" hidden></section>
+        <section id="view-reports" class="view" hidden></section>
+        <section id="view-cleaning" class="view" hidden></section>
         <section id="view-settings" class="view" hidden></section>
       </main>
       <footer class="layout__footer">
@@ -169,10 +179,17 @@
   <script src="src/domain.js"></script>
   <script src="src/imagepack.js"></script>
   <script src="src/table-parse.js"></script>
+  <script src="src/stand.js"></script>
+  <script src="src/reports.js"></script>
+  <script src="src/cleaning.js"></script>
+  <script src="src/xlsx-lite.js"></script>
   <script src="demo-seed.js"></script>
   <script src="store.js"></script>
   <script src="share-core.js"></script>
   <script src="drive.js"></script>
+  <script src="sheet.js"></script>
+  <script src="stand-store.js"></script>
+  <script src="reports-store.js"></script>
   <script src="sync.js"></script>
   <script src="registry.js"></script>
   <script src="views/common.js"></script>
@@ -190,11 +207,17 @@
   <script src="views/notes.js"></script>
   <script src="views/journal.js"></script>
   <script src="views/stats.js"></script>
+  <script src="views/stand.js"></script>
+  <script src="views/reports.js"></script>
+  <script src="views/cleaning.js"></script>
   <script src="app/core.js"></script>
   <script src="app/sync-ui.js"></script>
   <script src="app/ui.js"></script>
   <script src="app/reminders.js"></script>
   <script src="app/roles.js"></script>
+  <script src="app/stand.js"></script>
+  <script src="app/reports.js"></script>
+  <script src="app/cleaning.js"></script>
   <script src="app/welcome.js"></script>
   <script src="app/shell.js"></script>
   <script src="app/dashboard.js"></script>

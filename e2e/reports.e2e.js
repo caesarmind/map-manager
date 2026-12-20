@@ -1,0 +1,265 @@
+'use strict';
+
+/* =========================================================
+   მსახურების ანგარიშები — use-case ტესტები „ყალბ“ Drive-ზე: მფლობელი ქმნის ანგარიშებს (სარჩევი + თითო ჯგუფის
+   ფაილი) და იწვევს პასუხისმგებელს მხოლოდ ამ ფაილებზე; პასუხისმგებელი ავსებს, მფლობელთან ჩანს.
+   გაშვება: npm run test:e2e. ტესტები თანმიმდევრულია.
+   ========================================================= */
+const { describe, it, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { startDrive } = require('./drive-env');
+const { sleep } = require('./harness');
+
+const OWNER = 'owner@e2e.test';
+const REP = 'reports@e2e.test';
+
+let env = null;
+let skip = false;
+let owner;
+let resp;
+let link = '';
+let month = '';
+
+before(async () => {
+  env = await startDrive();
+  if (env.skip) {
+    skip = env.skip;
+    env = null;
+  }
+});
+after(async () => {
+  if (env) await env.stop();
+});
+
+const apiCall = (p, method, url, body) => p.eval(`(async () => { const r = await api(${JSON.stringify(method)}, ${JSON.stringify(url)}, ${JSON.stringify(body)}); await refresh(); return r; })()`);
+const repSync = (p) => p.eval(`reportsSync(true).then((r) => r && JSON.parse(JSON.stringify(r)))`);
+const groupDocs = (p) => p.eval(`JSON.parse(JSON.stringify(ReportsStore.groups().map((g) => g.doc)))`);
+const indexFile = () => env.byName('reports.json')[0];
+const groupFile = (id) => env.byName(`reports-${id}.json`)[0];
+const until = async (fn, message) => {
+  for (let i = 0; i < 100; i++) {
+    if (await fn()) return;
+    await sleep(100);
+  }
+  assert.fail(message);
+};
+/** ველის შევსება ცხრილში (change მოვლენით, როგორც ხელით) */
+const setField = (p, name, field, value) =>
+  p.eval(`(() => {
+    const row = [...document.querySelectorAll('#view-reports .rep-table tr')].find((tr) => tr.querySelector('.rep-name') && tr.querySelector('.rep-name').textContent.includes(${JSON.stringify(name)}));
+    const el = row.querySelector('[data-f=${field}]');
+    el.value = ${JSON.stringify(String(value))};
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    return true;
+  })()`);
+
+describe('მსახურების ანგარიშები Google Drive-ზე', { concurrency: false }, () => {
+  it('R1 მფლობელი ავსებს ანგარიშს: Drive-ზე სარჩევი და თითო ჯგუფის ფაილი, შიგნით მხოლოდ სახელები', async (t) => {
+    if (skip) return t.skip(skip);
+    owner = await env.person(OWNER);
+    await apiCall(owner, 'PUT', '/api/settings', { groups: [{ id: 'g1', name: 'ჯგუფი 1', meetings: [] }, { id: 'g2', name: 'ჯგუფი 2', meetings: [] }] });
+    await apiCall(owner, 'POST', '/api/members', { name: 'ნინო ბერიძე', phone: '555 11 22 33', email: 'nino@example.com', notes: 'პირადი შენიშვნა', pioneer: true, groupId: 'g1' });
+    await apiCall(owner, 'POST', '/api/members', { name: 'გელა კაპანაძე', groupId: 'g1' });
+    await apiCall(owner, 'POST', '/api/members', { name: 'ლევან ცერცვაძე', groupId: 'g2' });
+    await apiCall(owner, 'POST', '/api/members', { name: 'მაკა ჯგუფისგარეშე' });
+    await owner.clickEl('#wcLogin').catch(() => {});
+    if (!(await owner.eval(`Drive.signedIn()`))) {
+      await owner.eval(`(openSettingsAt('drive'), true)`);
+      await owner.waitFor(`document.querySelector('#drvLogin')`);
+      await owner.clickEl('#drvLogin');
+    }
+    await owner.waitFor(`Drive.signedIn()`, { message: 'მფლობელი შევიდა' });
+    await owner.waitFor(`document.querySelector('#drvCreate')`);
+    await owner.fill('#drvCreate input[name=name]', 'ანგარიშების კრება');
+    await owner.clickEl('#drvCreate button[type=submit]');
+    await owner.waitFor(`Drive.state.folder && LocalStore.meta.lastPushAt && !LocalStore.meta.dirty && !Sync.state.busy`, { message: 'კრება შეიქმნა' });
+
+    assert.equal(await owner.eval(`document.querySelector('#sideNav .nav-reports').hidden`), false, 'მფლობელს მენიუში „ანგარიშები“ უჩანს');
+    await owner.eval(`(switchView('reports'), true)`);
+    await owner.waitFor(`reportsView.loaded && document.querySelectorAll('#view-reports .rep-group').length === 3`, { message: 'სამი სია: ორი ჯგუფი და „ჯგუფის გარეშე“' });
+    month = await owner.eval(`reportsView.month`);
+    assert.equal(env.byName('reports.json').length, 0, 'ცარიელი ანგარიშები Drive-ზე ფაილს არ ქმნის');
+
+    // ნინო პიონერია: საათები ჩაწერისას „იმსახურა“ თავისით ინიშნება; გელა მაუწყებელია — საათების ველი გამორთულია
+    assert.equal(await owner.eval(`[...document.querySelectorAll('#view-reports .rep-table tr')].find((tr) => tr.textContent.includes('გელა')).querySelector('[data-f=hours]').disabled`), true);
+    await setField(owner, 'ნინო ბერიძე', 'hours', 52);
+    await owner.waitFor(`ReportsStore.groups().find((g) => g.id === 'g1').doc.entries.length === 1`, { message: 'ნინოს ჩანაწერი' });
+    await setField(owner, 'გელა კაპანაძე', 'shared', 'yes');
+    await owner.waitFor(`ReportsStore.groups().find((g) => g.id === 'g1').doc.entries.length === 2`, { message: 'გელას ჩანაწერი' });
+    const sum = await owner.eval(`JSON.parse(JSON.stringify(Ubnebi.reports.summary(ReportsStore.groups().map((g) => g.doc), reportsView.month)))`);
+    assert.deepEqual(sum.pioneers, { count: 1, hours: 52, studies: 0 });
+    assert.equal(sum.publishers.count, 1);
+    assert.equal(sum.missing, 2);
+
+    await repSync(owner);
+    await owner.waitFor(`!ReportsStore.info.dirty && ReportsStore.index.fileId && state.settings.reportsFileId === ReportsStore.index.fileId`, { message: 'ანგარიშები Drive-ზეა და id პარამეტრებშია' });
+    const idx = await env.readJson(indexFile());
+    assert.deepEqual(idx.groups.map((g) => g.id).sort(), ['_none', 'g1', 'g2']);
+    for (const g of idx.groups) {
+      const f = groupFile(g.id);
+      assert.equal(g.fileId, f.id);
+      assert.deepEqual([...f.parents], [env.folder().id]);
+      assert.equal(f.appProperties.ubnebi, 'reports');
+    }
+    const g1 = await env.readJson(groupFile('g1'));
+    assert.deepEqual(g1.members.map((m) => m.name).sort(), ['გელა კაპანაძე', 'ნინო ბერიძე'], 'ჯგუფის ფაილში მხოლოდ ამ ჯგუფის წევრები');
+    assert.deepEqual(Object.keys(g1.members[0]).sort(), ['active', 'id', 'name', 'pioneer']);
+    const text = JSON.stringify(g1);
+    assert.ok(!text.includes('555') && !text.includes('nino@example.com') && !text.includes('პირადი შენიშვნა'), 'ტელეფონი, ელფოსტა და შენიშვნა ფაილში არ ხვდება');
+    assert.equal(g1.entries.find((e) => e.hours === 52).kind, 'rp');
+    assert.deepEqual((await env.readJson(groupFile('_none'))).members.map((m) => m.name), ['მაკა ჯგუფისგარეშე']);
+
+    await owner.eval(`runSync('push').then(() => true)`);
+    const db = await env.readJson(env.byName('db.json')[0]);
+    assert.equal(db.settings.reportsFileId, indexFile().id);
+  });
+
+  it('R2 მოწვევა: სარჩევზე წაკითხვა, ჯგუფებზე ჩაწერა; საქაღალდეზე უფლება არ ემატება', async (t) => {
+    if (skip) return t.skip(skip);
+    await owner.eval(`(switchView('reports'), renderReports(), true)`);
+    await owner.waitFor(`document.querySelector('#repInviteForm')`, { message: 'მოწვევის ფორმა' });
+    await owner.fill('#repInviteForm input[name=email]', REP);
+    await owner.clickEl('#repInviteForm button[type=submit]');
+    await until(() => indexFile().permissions.length === 1, 'უფლება სარჩევზე');
+    assert.deepEqual(Array.from(indexFile().permissions, (p) => `${p.emailAddress}:${p.role}`), [`${REP}:reader`]);
+    for (const id of ['g1', 'g2', '_none']) assert.deepEqual(Array.from(groupFile(id).permissions, (p) => `${p.emailAddress}:${p.role}`), [`${REP}:writer`]);
+    assert.equal(env.folder().permissions.length, 0);
+    assert.equal(env.FD.log.filter((l) => l.includes('email → ' + REP) && l.includes('reports=')).length, 1, 'ერთი წერილი, ბმულით');
+    await owner.waitFor(`[...document.querySelectorAll('#repAccess .link-block__item')].some((li) => li.textContent.includes(${JSON.stringify(REP)}))`, { message: 'მოწვეული სიაშია' });
+    link = await owner.eval(`document.querySelector('#repLink').value`);
+    assert.match(link, new RegExp(`[?&]reports=${indexFile().id}(&|$)`));
+  });
+
+  it('R3 პასუხისმგებელი ბმულით შედის: ჩანს მხოლოდ ანგარიშები, Drive უბნებს არ აძლევს', async (t) => {
+    if (skip) return t.skip(skip);
+    resp = await env.person(REP);
+    await resp.goto(link);
+    await resp.waitFor(`window.LocalStore && document.querySelector('#wcLogin')`, { message: 'საწყისი ეკრანი მოწვევით' });
+    assert.match(await resp.eval(`document.querySelector('#welcome .welcome__lead').textContent`), /ანგარიშების შესავსებად/);
+    assert.equal(await resp.eval(`location.search`), '');
+    await resp.clickEl('#wcLogin');
+    await resp.waitFor(`document.querySelector('#wcAccept')`, { message: 'გახსნის ღილაკი' });
+    await resp.clickEl('#wcAccept');
+    await resp.waitFor(`LocalStore.meta.reports && reportsView.loaded && view === 'reports' && document.querySelector('#welcome').hidden && document.querySelectorAll('#view-reports .rep-group').length === 3`, { message: 'ანგარიშები გაიხსნა' });
+    assert.ok((await resp.eval(`__pickerOpened`)) <= 1, 'Google-ის ფანჯარა მაქსიმუმ ერთხელ');
+
+    assert.deepEqual(await resp.eval(`LocalStore.capabilities()`), ['reports']);
+    const tabs = await resp.eval(`[...document.querySelectorAll('#sideNav .tab')].filter((b) => b.offsetParent !== null).map((b) => b.dataset.view)`);
+    assert.deepEqual(tabs, ['reports'], 'მენიუში მხოლოდ ანგარიშებია');
+    assert.equal(await resp.eval(`document.querySelector('#congName').textContent`), 'ანგარიშების კრება — ანგარიშები');
+    await resp.eval(`(reportsView.month = ${JSON.stringify(month)}, renderReports(), true)`);
+    const docs = await groupDocs(resp);
+    assert.equal(docs.find((d) => d.groupId === 'g1').entries.length, 2, 'მფლობელის ჩანაწერები ჩამოვიდა');
+
+    const status = (id, q = '') => resp.eval(`Drive.ensureToken().then(() => fetch('https://www.googleapis.com/drive/v3/files/${id}${q}', { headers: { Authorization: 'Bearer ' + Drive.state.token } })).then((r) => r.status)`);
+    assert.equal(await status(env.byName('db.json')[0].id, '?alt=media'), 404);
+    assert.equal(await status(env.folder().id), 404);
+    assert.equal(await status(groupFile('g2').id), 200);
+    // გადატვირთვის შემდეგაც ანგარიშების რეჟიმია
+    await resp.goto(env.base + '/');
+    await resp.waitFor(`window.LocalStore && LocalStore.meta.reports && reportsView.loaded && view === 'reports' && document.querySelector('.rep-group')`, { message: 'გადატვირთვის შემდეგ ისევ ანგარიშებია' });
+  });
+
+  it('R4 პასუხისმგებელი ავსებს — მფლობელთან ჩანს; მფლობელის ცვლილება სიაში — პასუხისმგებელთან', async (t) => {
+    if (skip) return t.skip(skip);
+    const idxRev = (await env.readJson(indexFile())).rev;
+    await resp.eval(`(reportsView.month = ${JSON.stringify(month)}, renderReports(), true)`);
+    await setField(resp, 'ლევან ცერცვაძე', 'kind', 'ap');
+    await resp.waitFor(`ReportsStore.groups().find((g) => g.id === 'g2').doc.entries.length === 1`, { message: 'ლევანის ჩანაწერი' });
+    await setField(resp, 'ლევან ცერცვაძე', 'hours', 31);
+    await setField(resp, 'ლევან ცერცვაძე', 'studies', 2);
+    await resp.waitFor(`(ReportsStore.groups().find((g) => g.id === 'g2').doc.entries[0] || {}).studies === 2`, { message: 'შესწავლები' });
+    const r = await repSync(resp);
+    assert.equal(r.pushed, true);
+    const g2 = await env.readJson(groupFile('g2'));
+    assert.deepEqual(
+      (({ kind, hours, studies, shared }) => ({ kind, hours, studies, shared }))(g2.entries[0]),
+      { kind: 'ap', hours: 31, studies: 2, shared: true }
+    );
+    // სარჩევი პასუხისმგებელმა ვერ შეცვალა (მხოლოდ კითხულობს)
+    assert.equal((await env.readJson(indexFile())).rev, idxRev);
+
+    const o = await repSync(owner);
+    assert.equal(o.pulled, true);
+    const sum = await owner.eval(`JSON.parse(JSON.stringify(Ubnebi.reports.summary(ReportsStore.groups().map((g) => g.doc), ${JSON.stringify(month)})))`);
+    assert.deepEqual(sum.aux, { count: 1, hours: 31, studies: 2 });
+
+    // მფლობელი გელას g2-ში გადაიყვანს: g1-დან ქრება, g2-ში ჩნდება; გელას ძველი ჩანაწერი g1-ის ისტორიაში რჩება
+    const gela = await owner.eval(`state.members.find((m) => m.name === 'გელა კაპანაძე').id`);
+    await apiCall(owner, 'PUT', `/api/members/${gela}`, { groupId: 'g2' });
+    await owner.eval(`runSync('push').then(() => reportsAfterMainSync()).then(() => true)`);
+    await owner.waitFor(`!ReportsStore.info.dirty`, { message: 'სარკე აიტვირთა' });
+    const remote = await env.readJson(groupFile('g2'));
+    assert.ok(remote.members.some((m) => m.id === gela));
+    assert.ok(!(await env.readJson(groupFile('g1'))).members.some((m) => m.id === gela));
+    await repSync(resp);
+    const docs = await groupDocs(resp);
+    assert.ok(docs.find((d) => d.groupId === 'g2').members.some((m) => m.name === 'გელა კაპანაძე'), 'პასუხისმგებელთან განახლდა');
+  });
+
+  it('R5 ახალი ჯგუფი: მფლობელთან ფაილი იქმნება და პასუხისმგებელს უფლებაც ავტომატურად ეძლევა', async (t) => {
+    if (skip) return t.skip(skip);
+    await apiCall(owner, 'PUT', '/api/settings', { groups: [{ id: 'g1', name: 'ჯგუფი 1', meetings: [] }, { id: 'g2', name: 'ჯგუფი 2', meetings: [] }, { id: 'g3', name: 'ჯგუფი 3', meetings: [] }] });
+    const maka = await owner.eval(`state.members.find((m) => m.name === 'მაკა ჯგუფისგარეშე').id`);
+    await apiCall(owner, 'PUT', `/api/members/${maka}`, { groupId: 'g3' });
+    await owner.eval(`runSync('push').then(() => reportsSync(false)).then(() => true)`);
+    await until(() => groupFile('g3') && groupFile('g3').permissions.length === 1, 'g3 შეიქმნა და გაზიარდა');
+    assert.deepEqual(Array.from(groupFile('g3').permissions, (p) => `${p.emailAddress}:${p.role}`), [`${REP}:writer`]);
+    assert.ok((await env.readJson(indexFile())).groups.some((g) => g.id === 'g3'));
+
+    // პასუხისმგებელთან ახალი ჯგუფი სარჩევიდან ჩნდება (ყალბი Drive id-ით გახსნას უშვებს; ნამდვილზე — „ფაილების მონიშვნა“)
+    await repSync(resp);
+    await resp.waitFor(`!ReportsStore.state.needPick.length && ReportsStore.groups().some((g) => g.id === 'g3' && g.doc.members.length === 1)`, { message: 'g3 გამოჩნდა' });
+  });
+
+  it('R6 Excel-ის რეჟიმი: ზედამხედველის ცხრილი სახელებით ნაწილდება (სხვა რიგით, „გვარი სახელი“), უცნობი სახელი ჩანს', async (t) => {
+    if (skip) return t.skip(skip);
+    await resp.eval(`(reportsView.month = Ubnebi.reports.shiftMonth(${JSON.stringify(month)}, -1), renderReports(), true)`);
+    await resp.clickEl('[data-action="rep-sheet"]');
+    await resp.waitFor(`document.querySelector('#repSheetForm .sheet tbody tr')`, { message: 'ცხრილი გაიხსნა' });
+    const tsv = ['სახელი\tიმსახურა\tდამხმარე პიონერი\tშესწავლები\tსაათები\tშენიშვნა', 'ცერცვაძე ლევან\tდიახ\t✓\t1\t30\t', 'უცნობი კაცი\tდიახ\t\t\t\t', 'ბერიძე ნინო\t\t\t3\t70\tკარგი თვე', 'გელა კაპანაძე\tარა\t\t\t\t'].join('\n');
+    await resp.eval(`(() => {
+      const sel = document.querySelector('#repSheetForm td[data-c="3"] select');
+      sel.focus();
+      const dt = new DataTransfer();
+      dt.setData('text/plain', ${JSON.stringify(tsv)});
+      sel.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+      return true;
+    })()`);
+    await resp.waitFor(`/3/.test(document.querySelector('#repSheetSummary').textContent)`, { message: 'სამი სტრიქონი შეიცვლება' });
+    assert.match(await resp.eval(`document.querySelector('#repSheetSummary').textContent`), /უცნობი კაცი/);
+    await resp.clickEl('#repSheetSubmit');
+    await resp.waitFor(`!document.querySelector('#repSheetForm')`, { message: 'შეინახა' });
+    const m = await resp.eval(`reportsView.month`);
+    const docs = await groupDocs(resp);
+    const all = docs.flatMap((d) => d.entries.filter((x) => x.month === m).map((x) => ({ ...x, name: d.members.find((mm) => mm.id === x.memberId).name })));
+    const of = (n) => (({ shared, kind, studies, hours, note }) => ({ shared, kind, studies, hours, note }))(all.find((x) => x.name === n));
+    assert.deepEqual(of('ლევან ცერცვაძე'), { shared: true, kind: 'ap', studies: 1, hours: 30, note: '' });
+    assert.deepEqual(of('ნინო ბერიძე'), { shared: true, kind: 'rp', studies: 3, hours: 70, note: 'კარგი თვე' });
+    assert.deepEqual(of('გელა კაპანაძე'), { shared: false, kind: 'p', studies: null, hours: null, note: '' });
+    assert.equal(all.length, 3);
+  });
+
+  it('R7 მაუწყებლები ცხრილად: ჩასმული ტელეფონების სვეტი ინახება მხოლოდ შეცვლილ სტრიქონებში', async (t) => {
+    if (skip) return t.skip(skip);
+    await owner.eval(`(switchView('members'), true)`);
+    await owner.clickEl('[data-action="member-sheet"]');
+    await owner.waitFor(`document.querySelector('#memberSheetForm .sheet tbody tr')`, { message: 'ცხრილი გაიხსნა' });
+    const before = await owner.eval(`state.members.map((m) => m.name).sort((a, b) => a.localeCompare(b))`);
+    await owner.eval(`(() => {
+      const inp = document.querySelector('#memberSheetForm tbody tr td[data-c="1"] input');
+      inp.focus();
+      const dt = new DataTransfer();
+      dt.setData('text/plain', ${JSON.stringify('599 00 00 01\n599000002')});
+      inp.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+      return true;
+    })()`);
+    await owner.waitFor(`!document.querySelector('#memberSheetSubmit').disabled`, { message: 'შენახვა ჩაირთო' });
+    assert.match(await owner.eval(`document.querySelector('#importSummary').textContent`), /2/);
+    await owner.clickEl('#memberSheetSubmit');
+    await owner.waitFor(`!document.querySelector('#memberSheetForm')`, { message: 'შეინახა' });
+    const phones = await owner.eval(`Object.fromEntries(state.members.map((m) => [m.name, m.phone || '']))`);
+    assert.equal(phones[before[0]], '599 00 00 01');
+    assert.equal(phones[before[1]], '599 00 00 02');
+  });
+});

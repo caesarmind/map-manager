@@ -27,7 +27,9 @@ function renderTerrList() {
     assigned: T.filter(isAssigned).length,
     overdue: T.filter((t) => t.status === 'overdue').length,
     all: T.length,
+    lost: T.filter((t) => t.cardLostAt).length,
   };
+  $('#terrLost').innerHTML = terrTab === 'lost' && counts.lost ? Views.territories.lostBar(counts.lost) : '';
   $('#terrTabs').innerHTML = Views.territories.tabs({ active: terrTab, counts });
   $$('#terrTabs .subtab').forEach((b) =>
     b.addEventListener('click', () => {
@@ -41,6 +43,7 @@ function renderTerrList() {
     if (terrTab === 'all') return true;
     if (terrTab === 'available') return !isAssigned(t);
     if (terrTab === 'assigned') return isAssigned(t);
+    if (terrTab === 'lost') return !!t.cardLostAt;
     return t.status === 'overdue';
   });
   if (q) {
@@ -111,6 +114,7 @@ function territoryForm(t) {
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const fd = new FormData(form);
+        fd.set('cardLost', form.cardLost.checked ? '1' : '0'); // მოუნიშნავი ველი ფორმას არ მიჰყვება
         const ok = await act(async () => {
           if (isEdit) await api('PUT', `/api/territories/${t.id}`, fd, true);
           else await api('POST', '/api/territories', fd, true);
@@ -120,6 +124,20 @@ function territoryForm(t) {
       });
     },
   });
+}
+
+/** ნიშნის „ბარათი დაკარგულია“ დასმა/მოხსნა დეტალებიდან. უბნების რედაქტორს და მასაც, ვინც უბნებს გასცემს. */
+async function toggleCardLost(id) {
+  const t = byId(state.territories, id);
+  if (!t) return;
+  if (!can('territories') && !can('assign')) return toast(_t('თქვენს როლს ეს არ შეუძლია'), 'error');
+  const lost = !t.cardLostAt;
+  const ctx = detailCtx;
+  const ok = await act(async () => {
+    await api('PUT', `/api/territories/${id}/card-lost`, { lost });
+    closeModal(false);
+  }, lost ? _t('მოინიშნა: ბარათი დაკარგულია') : _t('ნიშანი მოიხსნა: ბარათი გვაქვს'));
+  if (ok) reopenDetail(ctx);
 }
 
 async function deleteTerritory(id) {

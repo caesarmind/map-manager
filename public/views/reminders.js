@@ -6,21 +6,34 @@
  * s = { territoryId, memberName, memberPhone, text (შეხსენების ტექსტი), intl (ნომერი +-ის გარეშე), ios, canCopyImage }
  */
 Views.sendMenu = (s, cls = 'sm') => {
-  if (!s || !s.memberPhone) return '';
+  if (!s) return '';
+  const tel = !!s.memberPhone; // ნომრის გარეშე: დარეკვა, WhatsApp, Viber და SMS არ ჩანს
   const text = encodeURIComponent(s.text);
   const smsSep = s.ios ? '&' : '?'; // iOS: sms:…&body=
   return `<details class="send-menu">
-      <summary class="btn ${cls}" title="${_t('შეხსენების გაგზავნა — {name}, {phone}', { name: esc(s.memberName), phone: esc(s.memberPhone) })}">${ico('message')}${_t('გაგზავნა')}</summary>
+      <summary class="btn ${cls}" title="${tel ? _t('შეხსენების გაგზავნა — {name}, {phone}', { name: esc(s.memberName), phone: esc(s.memberPhone) }) : _t('შეხსენების გაგზავნა — {name}', { name: esc(s.memberName) })}">${ico('message')}${_t('გაგზავნა')}</summary>
       <div class="send-menu__list" role="menu">
         <a role="menuitem" href="#" data-action="terr-share" data-id="${s.territoryId}">${ico('image')}${_t('რუკის გაზიარება')}</a>
         ${s.canCopyImage ? `<a role="menuitem" href="#" data-action="terr-copy-img" data-id="${s.territoryId}">${ico('copy')}${_t('სურათის კოპირება')}</a>` : ''}
-        <a role="menuitem" href="https://wa.me/${s.intl}?text=${text}" target="_blank" rel="noopener">${ico('message')}WhatsApp</a>
+        ${
+          tel
+            ? `<a role="menuitem" href="https://wa.me/${s.intl}?text=${text}" target="_blank" rel="noopener">${ico('message')}WhatsApp</a>
         <a role="menuitem" href="#" data-action="send-viber" data-id="${s.territoryId}">${ico('message')}Viber</a>
-        <a role="menuitem" href="sms:${esc(s.memberPhone)}${smsSep}body=${text}">${ico('message')}SMS</a>
+        <a role="menuitem" href="sms:${esc(s.memberPhone)}${smsSep}body=${text}">${ico('message')}SMS</a>`
+            : ''
+        }
         <a role="menuitem" href="#" data-action="copy-text" data-id="${s.territoryId}">${ico('copy')}${_t('ტექსტის კოპირება')}</a>
+        ${tel ? '' : `<p class="send-menu__note">${_t('ტელეფონის ნომერი მიწერილი არ არის, ამიტომ დარეკვა, WhatsApp, Viber და SMS არ ჩანს.')}</p>`}
       </div>
     </details>`;
 };
+
+/** შეხსენებების ფანჯარა (ზედა ზოლის ზარი). m = { overdue: [reminderItem], soon: [reminderItem] } */
+Views.remindersPanel = (m) =>
+  m.overdue.length + m.soon.length === 0
+    ? `<div class="notification notification--success">${ico('check-circle')}<div class="notification__body">${_t('ყველაფერი რიგზეა — ვადაგადაცილებული ან ვადამოახლოებული უბანი არ არის.')}</div></div>`
+    : `${m.overdue.length ? `${homeSub(_t('ვადაგადაცილებული'), m.overdue.length, 'overdue', _t('უნდა დაბრუნდეს'))}${Views.reminderList(m.overdue)}` : ''}
+       ${m.soon.length ? `${homeSub(_t('ვადა ახლოვდება'), m.soon.length, 'dueSoon', _t('შეახსენე წინასწარ'))}${Views.reminderList(m.soon)}` : ''}`;
 
 /**
  * შეხსენებების სია — ბრენდ-ბუქის ბმულთა ბლოკი: სათაური, წევრი, თარიღები; მარჯვნივ ვადის badge და მოქმედებები.

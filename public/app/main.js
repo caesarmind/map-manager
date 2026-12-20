@@ -28,6 +28,10 @@ function checkNotifications(force = false) {
 
 /* ---------- actions ---------- */
 const actions = {
+  ...standActions,
+  ...reportsActions,
+  ...cleaningActions,
+  ...memberGroupActions,
   'goto-terr': (tab) => {
     leaveMapThen(() => {
       terrTab = tab || 'all';
@@ -42,6 +46,7 @@ const actions = {
     });
   },
   'goto-view': (v) => switchView(v),
+  reminders: () => openReminders(),
   'a2hs-dismiss': () => {
     try {
       localStorage.setItem(A2HS_KEY, '1');
@@ -54,6 +59,7 @@ const actions = {
   'terr-add': () => territoryForm(null),
   'terr-edit': (id) => territoryForm(byId(state.territories, id)),
   'terr-delete': (id) => deleteTerritory(id),
+  'terr-card-lost': (id) => toggleCardLost(id),
   'terr-map': (id) => focusTerritory(id),
   'terr-geom': (id) => editTerritoryGeometry(id),
   'note-add': (id) => startPlaceNote(id || 'info'),
@@ -87,6 +93,7 @@ const actions = {
   'member-show': (id) => showMember(id),
   'member-add': () => memberForm(null),
   'member-import': () => memberImportForm(),
+  'member-sheet': () => memberSheetForm(),
   'cong-manage': () => {
     document.body.classList.remove('nav-open');
     if (view === 'map') return congregationManager();
@@ -292,7 +299,9 @@ function registerServiceWorker() {
     if (hadController) {
       // ახალი ვერსია ჩვეულებრივ გახსნიდან რამდენიმე წამში მოდის. თუ ჯერ არაფერი დაგვიწყია (ფანჯარა არ არის ღია),
       // გვერდი თვითონ გადაიტვირთება — თორემ ტელეფონზე ძველი კოდი რჩება და ახალი ღილაკები არ ჩანს
-      if (performance.now() < 30000 && !$('#modal-root').children.length) return location.reload();
+      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
+      const busy = $('#modal-root').children.length || editing || noteMode || typing; // ხატვა ან აკრეფა არ უნდა დაიკარგოს
+      if (performance.now() < 30000 && !busy) return location.reload();
       toast(_t('პროგრამის ახალი ვერსია ჩაიტვირთა — გადატვირთეთ გვერდი'));
     }
     hadController = true;

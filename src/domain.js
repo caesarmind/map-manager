@@ -58,6 +58,7 @@
     cards: _t('უბნის ბარათები'),
     map: _t('რუკის შენიშვნები და კრების ტერიტორია'),
     settings: _t('პარამეტრები და იმპორტი'),
+    stand: _t('სტენდის ცხრილი'),
   };
   const ALL_CAPS = Object.keys(CAPS);
   const BUILTIN_ROLES = [
@@ -202,6 +203,65 @@
     return out;
   }
 
+  /** სამქადაგებლო ჯგუფები: [{ id, name, meetings: [{ weekday (1 = ორშ … 7 = კვ), time 'HH:MM' }] }] */
+  function cleanGroups(list) {
+    const seen = new Set();
+    const out = [];
+    for (const g of Array.isArray(list) ? list : []) {
+      if (!isObj(g) || !STAND_ID.test(String(g.id)) || seen.has(g.id)) continue;
+      const name = str(g.name).slice(0, 60);
+      if (!name) continue;
+      const times = new Set();
+      const meetings = [];
+      for (const m of Array.isArray(g.meetings) ? g.meetings : []) {
+        const t = isObj(m) && /^([01]\d|2[0-3]):[0-5]\d$/.test(String(m.time)) ? String(m.time) : null;
+        const wd = isObj(m) ? Number(m.weekday) : 0;
+        if (!t || !(wd >= 1 && wd <= 7) || times.has(`${wd}|${t}`)) continue;
+        times.add(`${wd}|${t}`);
+        meetings.push({ weekday: wd, time: t });
+      }
+      meetings.sort((a, b) => a.weekday - b.weekday || a.time.localeCompare(b.time));
+      seen.add(g.id);
+      const group = { id: String(g.id), name, meetings: meetings.slice(0, 14) };
+      if (safeId(g.overseerId)) group.overseerId = g.overseerId; // ჯგუფის ზედამხედველი (წევრის id)
+      out.push(group);
+    }
+    return out.slice(0, 40);
+  }
+
+  /** დარბაზის დალაგების გრაფიკის წესები (იხ. src/cleaning.js). არასწორი ველი ნაგულისხმევით იცვლება. */
+  function cleanCleaning(raw) {
+    if (!isObj(raw)) return undefined;
+    const ids = (v) => [...new Set((Array.isArray(v) ? v : []).filter((x) => typeof x === 'string' && STAND_ID.test(x)))].slice(0, 40);
+    const weekdays = [...new Set((Array.isArray(raw.weekdays) ? raw.weekdays : []).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 7))].sort((a, b) => a - b);
+    const off = [];
+    for (const o of Array.isArray(raw.off) ? raw.off : []) {
+      const from = isObj(o) ? dateOrNull(o.from) : null;
+      if (!from) continue;
+      const to = dateOrNull(o.to);
+      off.push({ from, to: to && to >= from ? to : from, note: str(o.note).slice(0, 60) });
+    }
+    const swaps = {};
+    for (const [d, g] of Object.entries(isObj(raw.swaps) ? raw.swaps : {}).slice(0, 400)) if (dateOrNull(d) && typeof g === 'string' && STAND_ID.test(g)) swaps[d] = g;
+    const deep = isObj(raw.deep) ? raw.deep : {};
+    const n = Number(deep.n);
+    const cycles = Number(raw.cycles);
+    return {
+      weekdays,
+      start: dateOrNull(raw.start) || '',
+      mode: raw.mode === 'meeting' ? 'meeting' : 'week',
+      cycles: Number.isInteger(cycles) ? Math.min(40, Math.max(1, cycles)) : 2,
+      order: ids(raw.order),
+      skip: ids(raw.skip),
+      off: off.slice(0, 60),
+      deep: { auto: ['nth', 'month'].includes(deep.auto) ? deep.auto : 'off', n: Number.isInteger(n) ? Math.min(30, Math.max(2, n)) : 4 },
+      deepFlip: [...new Set((Array.isArray(raw.deepFlip) ? raw.deepFlip : []).filter(dateOrNull))].sort().slice(0, 400),
+      swaps,
+      title: str(raw.title).slice(0, 120),
+      notes: raw.notes == null ? null : String(raw.notes).slice(0, 4000),
+    };
+  }
+
   function cleanSettings(raw) {
     const s = { ...DEFAULT_SETTINGS, ...(isObj(raw) ? raw : {}) };
     const int = (v, lo, hi) => Number.isInteger(Number(v)) && Number(v) >= lo && Number(v) <= hi;
@@ -211,6 +271,15 @@
     else s.warnDays = Number(s.warnDays);
     const c = s.cardCenter;
     if (!isObj(c) || !Number.isFinite(c.lat) || !Number.isFinite(c.lng)) s.cardCenter = DEFAULT_SETTINGS.cardCenter;
+    // სტენდის ცხრილის ფაილი Drive-ზე (stand.json) — ბმულებსა და მოთხოვნებში ისმება
+    if (s.standFileId !== undefined && !STAND_ID.test(String(s.standFileId))) delete s.standFileId;
+    // ანგარიშების სარჩევი Drive-ზე (reports.json)
+    if (s.reportsFileId !== undefined && !STAND_ID.test(String(s.reportsFileId))) delete s.reportsFileId;
+    if (s.groups !== undefined) s.groups = cleanGroups(s.groups);
+    if (s.cleaning !== undefined) {
+      s.cleaning = cleanCleaning(s.cleaning);
+      if (!s.cleaning) delete s.cleaning;
+    }
     return s;
   }
 
@@ -485,6 +554,7 @@
     return { type: g.type, coordinates: g.coordinates };
   }
 
+  const STAND_ID = /^[\w-]{1,200}$/;
   function cleanMember(body, existing) {
     const e = existing || {};
     const name = str(body.name, e.name);
@@ -495,6 +565,11 @@
       email: str(body.email, e.email || ''),
       notes: str(body.notes, e.notes || ''),
       active: bool(body.active, e.active === undefined ? true : e.active),
+      // სტენდის ცხრილისთვის: ძმა / და, პიონერი, სამქადაგებლო ჯგუფი (settings.groups)
+      // (ცარიელი მნიშვნელობა არ ინახება — undefined, რომ ძველ ჩანაწერებში ტყუილი ცვლილება არ ჩაიწეროს)
+      gender: (body.gender === undefined ? e.gender : body.gender === 'm' || body.gender === 'f' ? body.gender : '') || undefined,
+      pioneer: bool(body.pioneer, e.pioneer === true) || undefined,
+      groupId: (body.groupId === undefined ? e.groupId : STAND_ID.test(String(body.groupId)) ? String(body.groupId) : '') || undefined,
     };
   }
 
@@ -569,6 +644,13 @@
     },
   };
 
+  /** ნიშანი „ბარათი დაკარგულია“ თარიღით (როდის მოინიშნა). უკვე მონიშნულის თარიღი არ იცვლება; ძველ უბნებს ველი არ აქვთ. */
+  function applyCardLost(territory, lost, ctx) {
+    if (lost) {
+      if (!territory.cardLostAt) territory.cardLostAt = ctx.today();
+    } else if (territory.cardLostAt) territory.cardLostAt = null;
+  }
+
   /* ---------------- territories ---------------- */
   const territories = {
     get: (data, id) => findOr404(data.territories, id, _t('უბანი ვერ მოიძებნა')),
@@ -586,6 +668,7 @@
         geometry: validGeometry(body.geometry),
         createdAt: ctx.now(),
       };
+      if (bool(body.cardLost, false)) applyCardLost(territory, true, ctx);
       data.territories.push(territory);
       log(data, ctx, { action: 'create', collection: 'territories', ref: territory.id, label: describe('territories', territory) });
       return touch(data, territory, ctx);
@@ -602,6 +685,7 @@
       Object.assign(territory, fields);
       if (body.image) territory.image = body.image;
       else if (bool(body.removeImage, false)) territory.image = null;
+      if (body.cardLost !== undefined) applyCardLost(territory, bool(body.cardLost, false), ctx);
       log(data, ctx, { action: 'update', collection: 'territories', ref: territory.id, label: describe('territories', territory), changes: diffFields(before, territory), coalesce: true });
       return touch(data, territory, ctx);
     },
@@ -618,6 +702,24 @@
         label: describe('territories', territory),
         changes: [{ field: 'geometry', from: had ? null : '', to: territory.geometry ? null : '' }],
         coalesce: true,
+      });
+      return touch(data, territory, ctx);
+    },
+
+    /** „ბარათი დაკარგულია“: ქაღალდის ბარათი აღარ გვაქვს (დასაბეჭდია). lost=false — ნიშნის მოხსნა. */
+    setCardLost(data, id, lost, ctx) {
+      ctx = makeCtx(ctx);
+      const territory = territories.get(data, id);
+      const before = territory.cardLostAt || '';
+      applyCardLost(territory, !!lost, ctx);
+      const after = territory.cardLostAt || '';
+      if (before === after) return territory;
+      log(data, ctx, {
+        action: 'update',
+        collection: 'territories',
+        ref: territory.id,
+        label: describe('territories', territory),
+        changes: [after ? { field: 'cardLostAt', from: '', to: after } : { field: 'cardLostAt', from: null, to: '' }], // ჟურნალში: თარიღი ან „მოიხსნა“
       });
       return touch(data, territory, ctx);
     },
@@ -978,6 +1080,20 @@
       if (b.reminderSoon !== undefined) s.reminderSoon = str(b.reminderSoon).slice(0, 1000);
       if (b.cardCenter !== undefined) s.cardCenter = latLng(b.cardCenter, _t('ცენტრი')) || DEFAULT_SETTINGS.cardCenter;
       if (b.cardLocality !== undefined) s.cardLocality = str(b.cardLocality).slice(0, 60);
+      if (b.groups !== undefined) s.groups = cleanGroups(b.groups);
+      if (b.cleaning !== undefined) {
+        const c = cleanCleaning(b.cleaning);
+        if (!c) fail(400, _t('არასწორი დალაგების გრაფიკი'));
+        s.cleaning = c;
+      }
+      if (b.standFileId !== undefined) {
+        if (b.standFileId && STAND_ID.test(String(b.standFileId))) s.standFileId = String(b.standFileId);
+        else delete s.standFileId;
+      }
+      if (b.reportsFileId !== undefined) {
+        if (b.reportsFileId && STAND_ID.test(String(b.reportsFileId))) s.reportsFileId = String(b.reportsFileId);
+        else delete s.reportsFileId;
+      }
       if (b.roles !== undefined) s.roles = cleanRoles(b.roles);
       if (b.strictRoles !== undefined) s.strictRoles = bool(b.strictRoles, false);
       if (b.roleOf !== undefined) {
@@ -1082,6 +1198,8 @@
     cardCenter: _t('ბარათის ცენტრი'),
     cardLocality: _t('ბარათის დასახლება'),
     paperMarkAt: _t('ქაღალდზე გადატანა'),
+    groups: _t('სამქადაგებლო ჯგუფები'),
+    cleaning: _t('დალაგების გრაფიკი'),
     roles: _t('როლები'),
     roleOf: _t('როლების მინიჭება'),
     strictRoles: _t('მკაცრი რეჟიმი'),
@@ -1451,10 +1569,19 @@
      ინახავს, ვინ ატვირთა (revisions → lastModifyingUser), და ამას ვერავინ გააყალბებს. sync.js ყოველ ახალ
      ვერსიას წინა სანდო მდგომარეობას ადარებს და ავტორს უტოვებს მხოლოდ იმას, რისი უფლებაც ჰქონდა:
      როლებს — მხოლოდ მფლობელი, დანარჩენს — როლის უფლებების მიხედვით (როლები წინა სანდო ვერსიიდან). */
-  const ROLE_KEYS = ['roles', 'roleOf', 'strictRoles', 'handover', 'formerOwners', 'names'];
+  const ROLE_KEYS = ['roles', 'roleOf', 'strictRoles', 'handover', 'formerOwners', 'names', 'standFileId', 'reportsFileId'];
   const COLLECTION_CAP = { members: 'members', territories: 'territories', cards: 'cards', notes: 'map', congregation: 'map', assignments: 'history' };
   // „გაცემის“ უფლებით არსებულ გაცემაში იცვლება მხოლოდ ეს ველები (დაბრუნება, შეხსენება, შენიშვნა)
   const ASSIGN_FIELDS = new Set(['returnedAt', 'returnRecordedAt', 'remindedAt', 'notes', 'updatedAt', 'updatedBy']);
+
+  // „გაცემის“ უფლებით უბანზე იცვლება მხოლოდ ნიშანი „ბარათი დაკარგულია“
+  const CARD_LOST_FIELDS = new Set(['cardLostAt', 'updatedAt', 'updatedBy']);
+  function cardLostChangeOk(p, c) {
+    if (!p || !c) return false;
+    const keys = new Set([...Object.keys(p), ...Object.keys(c)]);
+    for (const k of keys) if (!same(p[k], c[k]) && !CARD_LOST_FIELDS.has(k)) return false;
+    return true;
+  }
 
   /** ავტორს ამ ჩანაწერის ასე შეცვლა „გაცემის“ უფლებით შეეძლო? (ახალი გაცემა, დაბრუნება, შეხსენება) */
   function assignChangeOk(p, c) {
@@ -1487,7 +1614,7 @@
     for (const k of keys) {
       if (same(prev.settings[k], cur.settings[k])) continue;
       const touched = !base || !same(base.settings[k], cur.settings[k]);
-      const ok = touched && (owner || (!ROLE_KEYS.includes(k) && (caps.has('settings') || (k === 'paperMarkAt' && caps.has('assign')))));
+      const ok = touched && (owner || (!ROLE_KEYS.includes(k) && (caps.has('settings') || (k === 'paperMarkAt' && caps.has('assign')) || ((k === 'groups' || k === 'cleaning') && caps.has('members')))));
       if (ok) continue;
       if (prev.settings[k] === undefined) delete out.settings[k];
       else out.settings[k] = prev.settings[k];
@@ -1498,6 +1625,7 @@
       const allowed = caps.has(COLLECTION_CAP[col]);
       if (allowed && !base) continue;
       const assignOnly = col === 'assignments' && caps.has('assign');
+      const lostOnly = col === 'territories' && caps.has('assign');
       const p = toMap(prev[col]);
       const c = toMap(cur[col]);
       const b = base ? toMap(base[col]) : null;
@@ -1510,7 +1638,7 @@
           back.set(id, pe); // ავტორს არ შეუცვლია — სანდო მდგომარეობა რჩება
           continue;
         }
-        if (allowed || (assignOnly && assignChangeOk(pe, ce))) continue;
+        if (allowed || (assignOnly && assignChangeOk(pe, ce)) || (lostOnly && cardLostChangeOk(pe, ce))) continue;
         back.set(id, pe);
         rejected.push({ collection: col, id, label: describe(col, ce || pe) });
       }
@@ -1565,6 +1693,7 @@
     firstName,
     capsOf,
     ROLE_KEYS,
+    cleanSettings,
     verifyStep,
   };
 });

@@ -34,19 +34,20 @@ function phoneIntl(phone) {
 /** Views.sendMenu-ის model: ნომერი, შეხსენების ტექსტი და მოწყობილობა (iOS-ზე SMS-ის ბმული სხვაგვარია). */
 function sendModel(t) {
   const c = t.current;
-  if (!c || !c.memberPhone) return null;
+  if (!c) return null;
+  // ნომრის გარეშეც: რუკის გაზიარება და ტექსტის კოპირება მუშაობს
   return {
     territoryId: t.id,
     memberName: c.memberName,
-    memberPhone: c.memberPhone,
+    memberPhone: c.memberPhone || '',
     text: reminderText(t),
-    intl: phoneIntl(c.memberPhone),
+    intl: c.memberPhone ? phoneIntl(c.memberPhone) : '',
     ios: /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent),
     canCopyImage: !!t.imageUrl && !canShareFiles() && canCopyImage(), // ტელეფონზე გაზიარება ისედაც სურათს აგზავნის
   };
 }
 
-/** „გაგზავნა“ ღილაკი უბნისთვის (ცარიელია, თუ წევრს ნომერი არ აქვს). */
+/** „გაგზავნა“ ღილაკი უბნისთვის (ნომრის გარეშე — მხოლოდ ის ვარიანტები, რომლებსაც ნომერი არ სჭირდება). */
 const sendMenu = (t, cls = 'sm') => Views.sendMenu(sendModel(t), cls);
 
 /** Viber-ს ბმულით ტექსტის ჩასმა ყველა ვერსიაში არ შეუძლია — ჯერ ვაკოპირებთ, მერე ვხსნით ჩატს ამ ნომრით. */
@@ -103,6 +104,8 @@ function mapEntry(t) {
       .then((f) => {
         e.file = f;
         e.done = true;
+        // ჩავარდნა დიდხანს არ გვახსოვს: ნახევარ წუთში სურათს თავიდან ვცდით
+        if (!f) setTimeout(() => mapFileCache.get(key) === e && mapFileCache.delete(key), 30000);
         return f;
       });
     mapFileCache.set(key, e);
@@ -161,7 +164,7 @@ async function shareMap(territoryId) {
     toast(_t('უბნის სურათი მზადდება — რამდენიმე წამში ისევ დააჭირეთ „რუკის გაზიარებას“'), 'info');
     const f = await entry.promise;
     if (f) toast(_t('სურათი მზადაა — დააჭირეთ „რუკის გაზიარებას“'));
-    else toast(_t('სურათი ვერ შეიქმნა — გაიგზავნება მხოლოდ ტექსტი'), 'error');
+    else toast(_t('სურათი ვერ ჩაიტვირთა — ახლა დაჭერით მხოლოდ ტექსტი გაიგზავნება'), 'error');
     return;
   }
   const file = entry ? entry.file : null;

@@ -12,28 +12,37 @@
 
   // სადემონსტრაციო რეჟიმი („სცადეთ ანგარიშის გარეშე“): ცალკე, გამოგონილი მონაცემებით სავსე ბაზა მხოლოდ ამ
   // ჩანართისთვის (sessionStorage). ნამდვილ ბაზას არ ეხება; გასვლისას ან ჩანართის დახურვის შემდეგ იშლება.
+  // ყოველ დემოს თავისი ბაზა აქვს (ubnebi-demo-<შემთხვევითი>): ძველის წაშლას არ ველოდებით. თუ ძველი დემო-ბაზა
+  // სხვა ჩანართში ან მთავარ ეკრანზე დამატებულ პროგრამაში ღიაა, მისი წაშლა ჩერდება და დემო აღარ იხსნებოდა.
   const DEMO_KEY = 'ubnebi.demo';
-  const DEMO_DB = 'ubnebi-demo';
-  const DEMO = (() => {
+  const DEMO_PREFIX = 'ubnebi-demo';
+  const DEMO_DB = (() => {
     try {
-      return sessionStorage.getItem(DEMO_KEY) === '1';
+      const v = sessionStorage.getItem(DEMO_KEY);
+      return v === '1' ? DEMO_PREFIX : v && v.startsWith(DEMO_PREFIX) ? v : null;
     } catch (e) {
-      return false;
+      return null;
     }
   })();
+  const DEMO = !!DEMO_DB;
   const DB_NAME = DEMO ? DEMO_DB : 'ubnebi';
-  if (!DEMO) {
-    try {
-      indexedDB.deleteDatabase(DEMO_DB); // წინა დემოს ნარჩენი
-    } catch (e) {
-      /* */
-    }
-  }
-  const deleteDb = (name) =>
+  /** ბაზის წაშლა; არ ველოდებით დიდხანს — დაბლოკილი წაშლა ფონზე დასრულდება, როცა ის ჩანართი დაიხურება. */
+  const deleteDb = (name, wait = 1500) =>
     new Promise((resolve) => {
-      const r = indexedDB.deleteDatabase(name);
-      r.onsuccess = r.onerror = r.onblocked = () => resolve();
+      try {
+        const r = indexedDB.deleteDatabase(name);
+        r.onsuccess = r.onerror = r.onblocked = () => resolve();
+      } catch (e) {
+        resolve();
+      }
+      setTimeout(resolve, wait);
     });
+  if (!DEMO) {
+    // წინა დემოების ნარჩენები (ფონზე)
+    Promise.resolve(indexedDB.databases ? indexedDB.databases().catch(() => []) : [{ name: DEMO_PREFIX }]).then((list) =>
+      list.filter((d) => d.name && d.name.startsWith(DEMO_PREFIX)).forEach((d) => deleteDb(d.name, 0))
+    );
+  }
   const DB_VERSION = 1;
   const IMAGE_MAX_SIDE = 1600; // სურათები Drive-ზე ასატვირთად პატარავდება
   const IMAGE_QUALITY = 0.85;
@@ -91,7 +100,7 @@
   // remoteSig — Drive-ის db.json-ის ვერსია (headRevisionId), რომელიც ბოლოს ვნახეთ: თუ არ შეცვლილა, ფაილს აღარ ვტვირთავთ
   // dataOf — რომელი კრების (Drive-ის საქაღალდის) მონაცემებია ამ მოწყობილობაზე; null — არცერთის (ახალი ან ლოკალური).
   //   სხვა კრებასთან დაკავშირებისას მონაცემები არ ერწყმის — იცვლება (მომხმარებლის თანხმობით, sync.js / app.js)
-  const META0 = { dirty: false, user: null, role: 'editor', drive: null, lastPullAt: null, lastPushAt: null, remoteSig: null, dataOf: null };
+  const META0 = { dirty: false, user: null, role: 'editor', drive: null, lastPullAt: null, lastPushAt: null, remoteSig: null, dataOf: null, stand: null, reports: null };
   let meta = { ...META0 };
   const urls = new Map(); // image id → blob URL
 
@@ -361,6 +370,10 @@
       meta.drive = drive || null;
     }),
     setUser: metaSetter((email) => { meta.user = email || null; }),
+    // სტენდის რეჟიმი: ამ მოწყობილობაზე მხოლოდ სტენდის ცხრილია (stand.json), კრების მონაცემები — არა
+    setStand: metaSetter((s) => { meta.stand = s && s.fileId ? { fileId: String(s.fileId), name: String(s.name || '') } : null; }),
+    // ანგარიშების რეჟიმი: ამ მოწყობილობაზე მხოლოდ მსახურების ანგარიშებია (reports*.json)
+    setReports: metaSetter((s) => { meta.reports = s && s.fileId ? { fileId: String(s.fileId), name: String(s.name || '') } : null; }),
 
     /** ადგილზე შეცვლილი data-ს შენახვა (მაგ. სურათების ინდექსი ატვირთვის შემდეგ). */
     async save() {
@@ -645,6 +658,7 @@
     ['DELETE', /^\/api\/members\/([^/]+)$/, (m) => mutate(() => domain.members.remove(data, m[1], ctx())).then(ok)],
 
     ['POST', /^\/api\/territories$/, (m, b) => createTerritory(b)],
+    ['PUT', /^\/api\/territories\/([^/]+)\/card-lost$/, (m, b) => mutate(() => domain.territories.setCardLost(data, m[1], !!(b && b.lost), ctx()))],
     ['PUT', /^\/api\/territories\/([^/]+)\/geometry$/, (m, b) => mutate(() => domain.territories.setGeometry(data, m[1], b ? b.geometry : null, ctx()))],
     ['PUT', /^\/api\/territories\/([^/]+)$/, (m, b) => updateTerritory(m[1], b)],
     ['DELETE', /^\/api\/territories\/([^/]+)$/, (m) => deleteTerritory(m[1])],
@@ -669,6 +683,8 @@
     if (/^\/api\/assignments$/.test(path) || /^\/api\/assignments\/[^/]+\/(return|reminded)$/.test(path)) return 'assign';
     if (/^\/api\/assignments\//.test(path)) return 'history';
     if (/^\/api\/members/.test(path)) return 'members';
+    // „ბარათი დაკარგულია“ — უბნების რედაქტორს და მასაც, ვინც უბნებს გასცემს
+    if (/^\/api\/territories\/[^/]+\/card-lost$/.test(path)) return can('assign') ? 'assign' : 'territories';
     if (/^\/api\/territories/.test(path)) return 'territories';
     if (/^\/api\/cards/.test(path)) return 'cards';
     if (/^\/api\/(notes|congregation)/.test(path)) return 'map';
@@ -676,6 +692,9 @@
       const keys = Object.keys(body || {});
       if (keys.some((k) => window.Ubnebi.domain.ROLE_KEYS.includes(k))) return 'owner';
       if (keys.length && keys.every((k) => k === 'paperMarkAt')) return 'assign';
+      if (keys.length && keys.every((k) => k === 'groups')) return 'members';
+      // დალაგების გრაფიკი — ვინც ჯგუფებს (მაუწყებლებს) ან პარამეტრებს მართავს
+      if (keys.length && keys.every((k) => k === 'cleaning')) return can('members') ? 'members' : 'settings';
       return 'settings';
     }
     if (/^\/api\/import$/.test(path)) return importCap();
@@ -694,6 +713,8 @@
 
   /** ამ მომხმარებლის უფლებები: მფლობელს და Drive-ის გარეშე — ყველა; მნახველს — არცერთი. */
   function capabilities() {
+    if (meta.stand) return ['stand']; // სტენდის პასუხისმგებელი: მხოლოდ ცხრილი
+    if (meta.reports) return ['reports']; // ანგარიშების პასუხისმგებელი: მხოლოდ ანგარიშები
     if (meta.role === 'viewer') return [];
     // ყველა უფლება: მფლობელს, ან მოწყობილობას, რომელიც კრებასთან არასოდეს ყოფილა (ლოკალური/დემო).
     // კრების მოხსნის შემდეგ ბოლო როლი მოქმედებს (dataOf რჩება), თორემ მოხსნა შეზღუდვის გვერდის ავლა იქნებოდა.
@@ -765,21 +786,36 @@
     wipe,
     capabilities,
     can,
+    /** სტენდის ცხრილისთვის (stand-store.js): იგივე ბაზის kv, ფაილის id პარამეტრებიდან, წევრების სარკის წყარო. */
+    kv: { get: (k) => ready.then(() => kvGet(k)), put: (k, v) => ready.then(() => kvPut(k, v)) },
+    standHint: () => (data && data.settings.standFileId) || null,
+    /** ანგარიშებისთვის (reports-store.js): სარჩევის id და მაუწყებლების სარკის წყარო. */
+    reportsHint: () => (data && data.settings.reportsFileId) || null,
+    reportsSource: () => ({
+      members: (data ? data.members : []).map((m) => ({ id: m.id, name: m.name, active: m.active, pioneer: m.pioneer, groupId: m.groupId })),
+      groups: (data && data.settings.groups) || [],
+      name: data ? data.settings.congregationName : '',
+    }),
+    standSource: () => ({
+      members: (data ? data.members : []).map((m) => ({ id: m.id, name: m.name, phone: m.phone, active: m.active, gender: m.gender, pioneer: m.pioneer, groupId: m.groupId })),
+      groups: (data && data.settings.groups) || [],
+      name: data ? data.settings.congregationName : '',
+    }),
     capFor, // რომელი უფლება სჭირდება მოთხოვნას (ტესტებისთვისაც)
     downloadKml,
     sync,
     demo: DEMO,
     /** დემოში შესვლა: ცარიელი დემო-ბაზა, გამოგონილი მონაცემები (ჩატვირთვისას). */
     async enterDemo() {
-      await deleteDb(DEMO_DB);
-      sessionStorage.setItem(DEMO_KEY, '1');
+      const rnd = crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2);
+      sessionStorage.setItem(DEMO_KEY, `${DEMO_PREFIX}-${rnd}`);
       location.reload();
     },
     /** დემოდან გასვლა: დემო-ბაზა იშლება, ნამდვილი მონაცემები უცვლელია. */
     async exitDemo() {
       sessionStorage.removeItem(DEMO_KEY);
       if (idb) idb.close();
-      await deleteDb(DEMO_DB);
+      if (DEMO_DB) await deleteDb(DEMO_DB);
       location.reload();
     },
     /** სხვა გვერდმა (ჩანართმა) მონაცემები შეცვალა და ეს ასლი თავიდან ჩაიტვირთა. */

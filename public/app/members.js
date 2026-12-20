@@ -2,12 +2,24 @@
 /* უბნების მენეჯერი — წევრები და სიის ჩასმა. */
 
 /* ---------- members ---------- */
+let memberTab = 'list'; // 'list' | 'groups'
+
 function renderMembers() {
+  const ids = new Set(memberGroups().map((g) => g.id));
   $('#view-members').innerHTML = Views.members.page({
     activeCount: state.members.filter((m) => m.active).length,
     total: state.members.length,
     search: memberSearch,
+    tab: memberTab,
+    looseCount: ids.size ? state.members.filter((m) => m.active && !ids.has(m.groupId)).length : 0,
   });
+  $$('#memberTabs .subtab').forEach((b) =>
+    b.addEventListener('click', () => {
+      memberTab = b.dataset.tab;
+      renderMembers();
+    })
+  );
+  if (memberTab === 'groups') return renderMemberGroups();
   $('#memberSearch').addEventListener('input', (e) => {
     memberSearch = e.target.value;
     renderMemberList();
@@ -15,12 +27,110 @@ function renderMembers() {
   renderMemberList();
 }
 
+/* ---------- სამქადაგებლო ჯგუფები (settings.groups; წევრს — groupId) ---------- */
+const memberGroups = () => state.settings.groups || [];
+const WEEKDAYS_SHORT = () => [_t('ორშ'), _t('სამ'), _t('ოთხ'), _t('ხუთ'), _t('პარ'), _t('შაბ'), _t('კვ')];
+const WEEKDAYS_LONG = () => [_t('ორშაბათი'), _t('სამშაბათი'), _t('ოთხშაბათი'), _t('ხუთშაბათი'), _t('პარასკევი'), _t('შაბათი'), _t('კვირა')];
+
+/** ზედამხედველის სახელი ჯგუფის სათაურისთვის (თუ მითითებულია). */
+function groupOverseerTail(id) {
+  const g = memberGroups().find((x) => x.id === id);
+  const m = g && g.overseerId ? byId(state.members, g.overseerId) : null;
+  return m ? ` · ${_t('ზედამხ.')} ${m.name}` : '';
+}
+
+/** ჯგუფების დაფა: თითო ჯგუფი — სვეტი, ზემოთ სახელი და შეხვედრის დრო; ბოლოს — ჯგუფის გარეშე დარჩენილები. */
+const groupBoardModel = () => Ubnebi.stand.groupBoard(memberGroups(), state.members).map((g) => ({ id: g.id, head: Ubnebi.stand.groupHead(g) + groupOverseerTail(g.id), names: g.members.map((m) => m.name) }));
+
+function renderMemberGroups() {
+  const el = $('#memberGroups');
+  if (!el || memberTab !== 'groups') return;
+  const board = groupBoardModel();
+  const loose = board.find((g) => !g.id);
+  el.innerHTML = Views.members.groups({ board, groupCount: memberGroups().length, looseCount: loose ? loose.names.length : 0 });
+}
+
+function groupForm(id) {
+  const groups = memberGroups();
+  const group = id ? groups.find((g) => g.id === id) : null;
+  if (id && !group) return;
+  const nameOf = new Map(groups.map((g) => [g.id, g.name]));
+  const long = WEEKDAYS_LONG();
+  openModal({
+    title: group ? _t('ჯგუფის რედაქტირება') : _t('ახალი ჯგუფი'),
+    body: Views.members.groupForm({
+      group,
+      overseerId: (group && group.overseerId) || '',
+      days: long.map((label, i) => ({ value: i + 1, label, time: (((group && group.meetings) || []).find((m) => m.weekday === i + 1) || {}).time || '' })),
+      members: state.members
+        .filter((m) => m.active || (group && m.groupId === group.id))
+        .map((m) => ({ id: m.id, name: m.name, checked: !!group && m.groupId === group.id, other: group && m.groupId === group.id ? '' : nameOf.get(m.groupId) || '' }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    }),
+    onMount(el) {
+      const form = $('#groupForm', el);
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const fd = new FormData(form);
+        const gid = group ? group.id : crypto.randomUUID();
+        const next = {
+          id: gid,
+          name: String(fd.get('name') || '').trim(),
+          meetings: [1, 2, 3, 4, 5, 6, 7].map((d) => ({ weekday: d, time: fd.get(`t${d}`) })).filter((m) => m.time),
+          ...(fd.get('overseerId') ? { overseerId: String(fd.get('overseerId')) } : {}),
+        };
+        const picked = new Set(fd.getAll('m'));
+        await act(async () => {
+          await api('PUT', '/api/settings', { groups: group ? groups.map((g) => (g.id === gid ? next : g)) : [...groups, next] });
+          for (const m of state.members) {
+            const inNow = m.groupId === gid;
+            if (picked.has(m.id) && !inNow) await api('PUT', `/api/members/${m.id}`, { groupId: gid });
+            else if (!picked.has(m.id) && inNow) await api('PUT', `/api/members/${m.id}`, { groupId: '' });
+          }
+          closeModal(false);
+        }, _t('ჯგუფი შენახულია'));
+      });
+    },
+  });
+}
+
+async function deleteGroup(id) {
+  const group = memberGroups().find((g) => g.id === id);
+  if (!group) return;
+  if (!(await confirmDialog(_t('ჯგუფი „{name}“ წაიშლება; მისი მაუწყებლები ჯგუფის გარეშე დარჩებიან. გავაგრძელო?', { name: group.name }), { okLabel: _t('წაშლა'), danger: true }))) return;
+  await act(async () => {
+    await api('PUT', '/api/settings', { groups: memberGroups().filter((g) => g.id !== id) });
+    for (const m of state.members) if (m.groupId === id) await api('PUT', `/api/members/${m.id}`, { groupId: '' });
+  }, _t('ჯგუფი წაიშალა'));
+}
+
+/** სიიდან ერთი დაჭერით: ძმა → და → არ არის მითითებული; პიონერი კი / არა. */
+const memberGroupActions = {
+  'group-print': () => {
+    const board = groupBoardModel();
+    printHtml(Views.members.groupsPaper({ title: `${_t('სამქადაგებლო ჯგუფები')}${state.settings.congregationName ? ` · ${state.settings.congregationName}` : ''}`, board }));
+  },
+  'group-xlsx': () => saveXlsx([Ubnebi.stand.groupsSheet(memberGroups(), state.members)], _t('სამქადაგებლო ჯგუფები')),
+  'group-add': () => groupForm(null),
+  'group-edit': (id) => groupForm(id),
+  'group-delete': (id) => deleteGroup(id),
+  'member-gender': (id) => {
+    const m = byId(state.members, id);
+    if (m) act(() => api('PUT', `/api/members/${id}`, { gender: m.gender === 'm' ? 'f' : m.gender === 'f' ? '' : 'm' }));
+  },
+  'member-pioneer': (id) => {
+    const m = byId(state.members, id);
+    if (m) act(() => api('PUT', `/api/members/${id}`, { pioneer: !m.pioneer }));
+  },
+};
+
 function renderMemberList() {
   const q = memberSearch.trim().toLowerCase();
   const list = state.members.filter(
     (m) => !q || m.name.toLowerCase().includes(q) || String(m.phone || '').includes(q)
   );
-  $('#memberList').innerHTML = Views.members.list({ members: list, hasAny: state.members.length > 0 });
+  const groupName = new Map(memberGroups().map((g) => [g.id, g.name]));
+  $('#memberList').innerHTML = Views.members.list({ members: list.map((m) => ({ ...m, groupName: groupName.get(m.groupId) || '' })), hasAny: state.members.length > 0 });
 }
 
 function showMember(id) {
@@ -47,7 +157,7 @@ function memberForm(m) {
   const ctx = detailCtx;
   openModal({
     title: isEdit ? _t('წევრის რედაქტირება — {name}', { name: m.name }) : _t('ახალი წევრი'),
-    body: Views.members.form(m),
+    body: Views.members.form(m, memberGroups()),
     onMount(el) {
       const form = $('#memberForm', el);
       form.addEventListener('submit', async (e) => {
@@ -58,6 +168,9 @@ function memberForm(m) {
           email: form.email.value,
           notes: form.notes.value,
           active: form.active.checked,
+          gender: form.gender.value,
+          pioneer: form.pioneer.checked,
+          groupId: form.groupId.value,
         };
         const ok = await act(async () => {
           if (isEdit) await api('PUT', `/api/members/${m.id}`, body);
@@ -70,431 +183,130 @@ function memberForm(m) {
   });
 }
 
-/* ---------- წევრების ჯგუფურად დამატება: Excel-ის მსგავსი ცხრილი (ჩასმა, აკრეფა, მონიშვნა, ფაილი) ---------- */
+/* ---------- Excel-ის მსგავსი ცხრილები (public/sheet.js): წევრების სიის ჩასმა და ყველა წევრის რედაქტირება ---------- */
+const memberCols = () => ({
+  name: { key: 'name', label: _t('სახელი, გვარი'), type: 'text' },
+  phone: { key: 'phone', label: _t('ტელეფონი'), type: 'text', normalize: (v) => Ubnebi.tableParse.normalizePhone(v) },
+  email: { key: 'email', label: _t('ელფოსტა'), type: 'text' },
+  notes: { key: 'notes', label: _t('შენიშვნა'), type: 'text' },
+  gender: {
+    key: 'gender',
+    label: _t('ძმა / და'),
+    type: 'select',
+    blank: '',
+    options: [{ value: '', label: '—' }, { value: 'm', label: _t('ძმა') }, { value: 'f', label: _t('და') }],
+    parse: (t) => {
+      const s = String(t).trim().toLowerCase();
+      if (/^(ძმ|m$|male|brother|бр|муж|м$)/.test(s)) return 'm';
+      if (/^(და$|დ$|f$|female|sister|сест|жен|ж$)/.test(s)) return 'f';
+      return undefined;
+    },
+  },
+  pioneer: { key: 'pioneer', label: _t('პიონერი'), type: 'check', blank: false },
+  groupId: {
+    key: 'groupId',
+    label: _t('ჯგუფი'),
+    type: 'select',
+    blank: '',
+    options: [{ value: '', label: '—' }, ...memberGroups().map((g) => ({ value: g.id, label: g.name }))],
+  },
+  active: { key: 'active', label: _t('აქტიური'), type: 'check', blank: true },
+});
+/** სათაურის სტრიქონი Excel-იდან (სახელი / ტელეფონი / …) → სვეტების გასაღებები, ან null */
+function memberHeaderKeys(row) {
+  const g = Ubnebi.tableParse.guessMapping([row]);
+  return g.header ? g.mapping : null;
+}
+
 function memberImportForm() {
   const TP = window.Ubnebi && Ubnebi.tableParse;
-  if (!TP) return toast(_t('სიის გარჩევის მოდული ვერ ჩაიტვირთა'), 'error');
-  const COLS = ['name', 'phone', 'email', 'notes', 'active'];
-  const COL_LABEL = { name: _t('სახელი, გვარი'), phone: _t('ტელეფონი'), email: _t('ელფოსტა'), notes: _t('შენიშვნა'), active: _t('აქტიური') };
+  if (!TP || !window.Sheet) return toast(_t('სიის გარჩევის მოდული ვერ ჩაიტვირთა'), 'error');
+  const C = memberCols();
+  const COLS = [C.name, C.phone, C.email, C.notes, C.active];
   const STATUS_LABEL = { ok: '', empty: _t('სახელი ცარიელია'), exists: _t('უკვე არსებობს'), duplicate: _t('სიაში ორჯერაა') };
   const MIN_ROWS = 8;
-  const LAST = COLS.length - 1;
   const existing = state.members.map((m) => m.name);
   let members = [];
-  let onMouseUp = null; // გადათრევის დასასრული — დოკუმენტზე, მოდალის დახურვისას იხსნება
-  let onMouseMove = null; // გადათრევა ცხრილის გარეთაც (ავტო-სქროლი)
-
-  const SHEET = { cols: COLS, labels: COL_LABEL }; // Views.memberImport-ისთვის
-  const rowHtml = (n, r = {}) => Views.memberImport.row(SHEET, n, r);
+  let sheet = null;
 
   openModal({
     title: _t('წევრების სიის ჩასმა'),
     wide: true,
-    onClose: () => {
-      if (onMouseUp) document.removeEventListener('mouseup', onMouseUp);
-      if (onMouseMove) document.removeEventListener('mousemove', onMouseMove);
-    },
-    body: Views.memberImport.form({ sheet: SHEET, rows: MIN_ROWS }),
+    onClose: () => sheet && sheet.destroy(),
+    body: Views.memberImport.form({ rows: MIN_ROWS }),
     onMount(el) {
       const form = $('#importForm', el);
-      const table = $('#sheet', el);
-      const body = $('#sheetBody', el);
       const summary = $('#importSummary', el);
       const submit = $('#importSubmit', el);
-      const selInfo = $('#sheetSel', el);
-      const delRowsBtn = $('#sheetDelRows', el);
-      const rowsEl = () => $$('tr', body);
-      const inputAt = (tr, col) => $(`[data-col="${col}"]`, tr);
-      const cellAt = (r, c) => {
-        const tr = rowsEl()[r];
-        return tr ? $(`td[data-c="${c}"]`, tr) : null;
-      };
-      const readRow = (tr) => ({
-        name: inputAt(tr, 'name').value,
-        phone: inputAt(tr, 'phone').value,
-        email: inputAt(tr, 'email').value,
-        notes: inputAt(tr, 'notes').value,
-        active: inputAt(tr, 'active').checked ? 'დიახ' : 'არა',
-      });
-      const isBlank = (tr) => ['name', 'phone', 'email', 'notes'].every((c) => !inputAt(tr, c).value.trim());
-      const renumber = () => rowsEl().forEach((tr, i) => ($('.sheet__n', tr).textContent = i + 1));
       const countEl = $('#sheetCount', el);
-      const syncCount = () => (countEl.value = rowsEl().length);
-      const addRow = (values) => {
-        body.insertAdjacentHTML('beforeend', rowHtml(rowsEl().length + 1, values || {}));
-        syncCount();
-        return body.lastElementChild;
+      const syncCount = () => (countEl.value = sheet.count());
+
+      /** ყველა სტრიქონის შემოწმება: სტატუსის უჯრა, ჯამი, ღილაკი. */
+      const recompute = () => {
+        const rows = sheet.rows();
+        const all = TP.toMembers(
+          rows.map((r) => [r.values.name, r.values.phone, r.values.email, r.values.notes, r.values.active ? 'დიახ' : 'არა']),
+          ['name', 'phone', 'email', 'notes', 'active'],
+          false,
+          existing
+        );
+        members = [];
+        all.forEach((m, i) => {
+          const row = rows[i];
+          row.tr.classList.toggle('sheet__row--skip', !row.blank && m.status !== 'ok');
+          if (row.blank) sheet.setStatus(i, '');
+          else if (m.status === 'ok') {
+            sheet.setStatus(i, Views.memberImport.status({ ok: true, active: m.active }));
+            members.push(m);
+          } else sheet.setStatus(i, Views.memberImport.status({ ok: false, label: STATUS_LABEL[m.status] }));
+        });
+        const skipped = all.filter((m, i) => !rows[i].blank && m.status !== 'ok').length;
+        summary.innerHTML = Views.memberImport.summary(members.length, skipped);
+        submit.disabled = !members.length;
+        submit.innerHTML = Views.memberImport.submitLabel(members.length);
       };
-      const ensureRows = (n) => {
-        while (rowsEl().length < n) addRow();
-      };
-      /** ცხრილს ზუსტად n სტრიქონი: ბოლოდან მხოლოდ ცარიელი სტრიქონები იშლება. */
+
+      sheet = Sheet.mount($('#sheetHost', el), {
+        cols: COLS,
+        rows: Array.from({ length: MIN_ROWS }, () => ({})),
+        status: true,
+        selInfo: $('#sheetSel', el),
+        delRowsBtn: $('#sheetDelRows', el),
+        delRowsLabel: (n) => Views.memberImport.delRowsLabel(n),
+        headerKeys: memberHeaderKeys,
+        onChange: () => (syncCount(), recompute()),
+        onRows: syncCount,
+      });
       const setRowCount = (n) => {
-        n = Math.max(1, Math.min(500, Math.round(Number(n) || 0)));
-        ensureRows(n);
-        let trs = rowsEl();
-        while (trs.length > n && isBlank(trs[trs.length - 1])) {
-          trs[trs.length - 1].remove();
-          trs = rowsEl();
-        }
-        if (trs.length > n) toast(_t('ბოლო შევსებული სტრიქონი {last}-ეა — {count}-მდე ვერ შემცირდება, ჯერ გაასუფთავეთ', { last: trs.length, count: n }), 'warning');
+        const left = sheet.setRowCount(n);
+        if (left > Math.round(Number(n) || 0)) toast(_t('ბოლო შევსებული სტრიქონი {last}-ეა — {count}-მდე ვერ შემცირდება, ჯერ გაასუფთავეთ', { last: left, count: n }), 'warning');
         syncCount();
-        renumber();
-        clearSel();
-        recompute();
       };
       countEl.addEventListener('change', () => setRowCount(countEl.value));
       countEl.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
           e.preventDefault();
           setRowCount(countEl.value);
-          focusCell(0, 0);
+          sheet.focusCell(0, 0);
         }
       });
-      const focusCell = (r, c) => {
-        const td = cellAt(r, c);
-        if (td) $('input', td).focus();
-      };
-      const pos = (input) => {
-        const td = input.closest('td[data-c]');
-        return td ? { r: rowsEl().indexOf(td.closest('tr')), c: Number(td.dataset.c) } : null;
-      };
-
-      /* ---- მონიშვნა (Excel-ის დიაპაზონი): anchor — საიდან დაიწყო, focus — სად მიდის ---- */
-      let sel = null; // { r1, c1, r2, c2 } ნორმალიზებული
-      let anchor = null;
-      let dragging = false;
-      const selSize = () => (sel ? (sel.r2 - sel.r1 + 1) * (sel.c2 - sel.c1 + 1) : 0);
-      const fullRows = () => sel && sel.c1 === 0 && sel.c2 === LAST;
-      const renderSel = () => {
-        $$('td.sel', body).forEach((td) => td.classList.remove('sel'));
-        if (sel) for (let r = sel.r1; r <= sel.r2; r++) for (let c = sel.c1; c <= sel.c2; c++) cellAt(r, c)?.classList.add('sel');
-        const n = selSize();
-        selInfo.textContent = n > 1 ? _t('მონიშნულია {rows}×{cols} · Ctrl+C კოპირება · Delete გასუფთავება', { rows: sel.r2 - sel.r1 + 1, cols: sel.c2 - sel.c1 + 1 }) : '';
-        delRowsBtn.hidden = !(fullRows() && n);
-        if (!delRowsBtn.hidden) delRowsBtn.innerHTML = Views.memberImport.delRowsLabel(sel.r2 - sel.r1 + 1);
-      };
-      const setRange = (a, b) => {
-        sel = { r1: Math.min(a.r, b.r), c1: Math.min(a.c, b.c), r2: Math.max(a.r, b.r), c2: Math.max(a.c, b.c) };
-        renderSel();
-      };
-      const clearSel = () => {
-        sel = null;
-        renderSel();
-      };
-      const cellValue = (r, c) => {
-        const input = $('input', cellAt(r, c));
-        return input.type === 'checkbox' ? (input.checked ? 'დიახ' : 'არა') : input.value;
-      };
-      const setCellValue = (r, c, v) => {
-        const input = $('input', cellAt(r, c));
-        if (input.type === 'checkbox') input.checked = TP.parseActive(v);
-        else input.value = COLS[c] === 'phone' ? TP.normalizePhone(v) : v;
-      };
-      const rangeTsv = () => {
-        const lines = [];
-        for (let r = sel.r1; r <= sel.r2; r++) {
-          const cells = [];
-          for (let c = sel.c1; c <= sel.c2; c++) cells.push(cellValue(r, c));
-          lines.push(cells.join('\t'));
-        }
-        return lines.join('\n');
-      };
-      const clearRange = () => {
-        for (let r = sel.r1; r <= sel.r2; r++) for (let c = sel.c1; c <= sel.c2; c++) setCellValue(r, c, c === LAST ? 'დიახ' : '');
-        recompute();
-      };
-
-      /** ყველა სტრიქონის შემოწმება: სტატუსის უჯრა, ჯამი, ღილაკი. */
-      const recompute = () => {
-        const trs = rowsEl();
-        const rows = trs.map((tr) => {
-          const r = readRow(tr);
-          return [r.name, r.phone, r.email, r.notes, r.active];
-        });
-        const all = TP.toMembers(rows, COLS, false, existing);
-        members = [];
-        all.forEach((m, i) => {
-          const tr = trs[i];
-          const blank = isBlank(tr);
-          const cell = $('.sheet__status', tr);
-          tr.classList.toggle('sheet__row--skip', !blank && m.status !== 'ok');
-          if (blank) cell.innerHTML = '';
-          else if (m.status === 'ok') {
-            cell.innerHTML = Views.memberImport.status({ ok: true, active: m.active });
-            members.push(m);
-          } else cell.innerHTML = Views.memberImport.status({ ok: false, label: STATUS_LABEL[m.status] });
-        });
-        const skipped = all.filter((m, i) => !isBlank(trs[i]) && m.status !== 'ok').length;
-        summary.innerHTML = Views.memberImport.summary(members.length, skipped);
-        submit.disabled = !members.length;
-        submit.innerHTML = Views.memberImport.submitLabel(members.length);
-      };
-      let timer;
-      const schedule = () => {
-        clearTimeout(timer);
-        timer = setTimeout(recompute, 150);
-      };
-
-      /** ჩასმული ბლოკის ჩაწერა: startRow/startCol-იდან; სათაურიანი ბლოკი — სვეტების როლების მიხედვით. */
-      const fillFrom = (text, startRow, startCol) => {
-        const { rows } = TP.parse(text);
-        if (!rows.length) return;
-        const g = TP.guessMapping(rows);
-        const data = g.header ? rows.slice(1) : rows;
-        const target = g.header ? g.mapping : rows[0].map((_, j) => COLS[startCol + j] || 'skip');
-        ensureRows(startRow + data.length);
-        data.forEach((r, i) => {
-          target.forEach((role, j) => {
-            const c = COLS.indexOf(role);
-            if (c >= 0) setCellValue(startRow + i, c, r[j] || '');
-          });
-        });
-        recompute();
-        // ჩასმული ბლოკი მონიშნული რჩება, როგორც Excel-ში
-        const cols = target.map((role) => COLS.indexOf(role)).filter((c) => c >= 0);
-        if (cols.length) setRange({ r: startRow, c: Math.min(...cols) }, { r: startRow + data.length - 1, c: Math.max(...cols) });
-        focusCell(startRow, Math.min(...(cols.length ? cols : [0])));
-      };
-
-      /* ---- თაგვი: დაწკაპუნება/გადათრევა უჯრებზე, № — სტრიქონი, სათაური — სვეტი ---- */
-      body.addEventListener('mousedown', (e) => {
-        const nCell = e.target.closest('td.sheet__n');
-        if (nCell) {
-          e.preventDefault();
-          const r = rowsEl().indexOf(nCell.closest('tr'));
-          if (e.shiftKey && anchor) setRange({ r: anchor.r, c: 0 }, { r, c: LAST });
-          else {
-            anchor = { r, c: 0 };
-            setRange({ r, c: 0 }, { r, c: LAST });
-          }
-          focusCell(r, 0);
-          dragging = 'rows';
-          return;
-        }
-        const td = e.target.closest('td[data-c]');
-        if (!td) return;
-        const p = { r: rowsEl().indexOf(td.closest('tr')), c: Number(td.dataset.c) };
-        if (e.shiftKey && anchor) {
-          e.preventDefault();
-          setRange(anchor, p);
-          return;
-        }
-        anchor = p;
-        clearSel();
-        dragging = 'cells';
-      });
-      const wrap = table.parentElement;
-      let pointer = null;
-      let raf = 0;
-      /** მონიშვნის გაგრძელება იმ უჯრამდე, რომელიც ეკრანის (x, y) წერტილშია. */
-      const extendTo = (x, y) => {
-        const hit = document.elementFromPoint(x, y);
-        const td = hit && hit.closest('td[data-c], td.sheet__n');
-        if (!td || !body.contains(td)) return;
-        const r = rowsEl().indexOf(td.closest('tr'));
-        const c = td.dataset.c !== undefined ? Number(td.dataset.c) : 0;
-        if (dragging === 'rows') setRange({ r: anchor.r, c: 0 }, { r, c: LAST });
-        else if (r !== anchor.r || c !== anchor.c || sel) {
-          table.classList.add('sheet--dragging');
-          setRange(anchor, { r, c });
-        }
-      };
-      /** კიდესთან (ან ცხრილის გარეთ) გაჩერებული თაგვი ცხრილს ასქროლებს და მონიშვნას აგრძელებს. */
-      const EDGE = 28;
-      let lastTick = 0;
-      const tick = () => {
-        raf = 0;
-        if (!dragging || !pointer) return;
-        const now = performance.now();
-        const dt = Math.min(100, lastTick ? now - lastTick : 16); // კადრების სიხშირისგან დამოუკიდებლად
-        lastTick = now;
-        const b = wrap.getBoundingClientRect();
-        // რაც უფრო შორსაა თაგვი კიდიდან, მით სწრაფად სქროლავს (0.3–1.5 px/ms)
-        const step = (over) => Math.round(dt * (0.3 + Math.min(1.2, Math.max(0, over) / 50)));
-        let moved = false;
-        if (pointer.y < b.top + EDGE && wrap.scrollTop > 0) {
-          wrap.scrollTop -= step(b.top + EDGE - pointer.y);
-          moved = true;
-        } else if (pointer.y > b.bottom - EDGE && wrap.scrollTop + wrap.clientHeight < wrap.scrollHeight) {
-          wrap.scrollTop += step(pointer.y - (b.bottom - EDGE));
-          moved = true;
-        }
-        if (pointer.x < b.left + EDGE && wrap.scrollLeft > 0) {
-          wrap.scrollLeft -= step(b.left + EDGE - pointer.x);
-          moved = true;
-        } else if (pointer.x > b.right - EDGE && wrap.scrollLeft + wrap.clientWidth < wrap.scrollWidth) {
-          wrap.scrollLeft += step(pointer.x - (b.right - EDGE));
-          moved = true;
-        }
-        if (moved || pointer.x < b.left || pointer.x > b.right || pointer.y < b.top || pointer.y > b.bottom) {
-          const x = Math.min(b.right - EDGE, Math.max(b.left + EDGE, pointer.x));
-          const y = Math.min(b.bottom - EDGE, Math.max(b.top + EDGE + 40, pointer.y)); // 40 — მიმაგრებული სათაური
-          extendTo(x, y);
-        }
-        raf = setTimeout(tick, 16);
-      };
-      onMouseMove = (e) => {
-        if (!dragging || !anchor) return;
-        pointer = { x: e.clientX, y: e.clientY };
-        extendTo(e.clientX, e.clientY);
-        if (!raf) raf = setTimeout(tick, 16);
-      };
-      document.addEventListener('mousemove', onMouseMove);
-      onMouseUp = () => {
-        dragging = false;
-        pointer = null;
-        lastTick = 0;
-        if (raf) clearTimeout(raf);
-        raf = 0;
-        table.classList.remove('sheet--dragging');
-      };
-      document.addEventListener('mouseup', onMouseUp);
-      $('thead', table).addEventListener('click', (e) => {
-        const th = e.target.closest('th');
-        if (!th) return;
-        const last = rowsEl().length - 1;
-        if (th.classList.contains('sheet__n')) {
-          anchor = { r: 0, c: 0 };
-          setRange({ r: 0, c: 0 }, { r: last, c: LAST });
-        } else if (th.dataset.c !== undefined) {
-          const c = Number(th.dataset.c);
-          anchor = { r: 0, c };
-          setRange({ r: 0, c }, { r: last, c });
-        }
-        focusCell(anchor.r, anchor.c);
-      });
-
-      /* ---- კლავიატურა ---- */
-      body.addEventListener('keydown', (e) => {
-        const input = e.target.closest('input');
-        if (!input) return;
-        const p = pos(input);
-        if (!p) return;
-        const lastRow = rowsEl().length - 1;
-        const ctrl = e.ctrlKey || e.metaKey;
-        if (ctrl && e.key.toLowerCase() === 'a') {
-          e.preventDefault();
-          anchor = { r: 0, c: 0 };
-          setRange({ r: 0, c: 0 }, { r: lastRow, c: LAST });
-          return;
-        }
-        if (e.key === 'Escape' && sel) {
-          e.preventDefault();
-          e.stopPropagation();
-          clearSel();
-          return;
-        }
-        if ((e.key === 'Delete' || e.key === 'Backspace') && selSize() > 1) {
-          e.preventDefault();
-          clearRange();
-          return;
-        }
-        const arrows = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
-        if (e.shiftKey && arrows[e.key]) {
-          e.preventDefault();
-          if (!anchor) anchor = p;
-          const cur = sel ? { r: sel.r1 === anchor.r ? sel.r2 : sel.r1, c: sel.c1 === anchor.c ? sel.c2 : sel.c1 } : anchor;
-          const next = { r: Math.min(lastRow, Math.max(0, cur.r + arrows[e.key][0])), c: Math.min(LAST, Math.max(0, cur.c + arrows[e.key][1])) };
-          setRange(anchor, next);
-          return;
-        }
-        if (e.key === 'Enter' || e.key === 'ArrowDown') {
-          e.preventDefault();
-          if (e.key === 'Enter' && p.r === lastRow) addRow();
-          clearSel();
-          focusCell(p.r + 1, p.c);
-          anchor = { r: p.r + 1, c: p.c };
-        } else if (e.key === 'ArrowUp') {
-          e.preventDefault();
-          clearSel();
-          if (p.r > 0) focusCell(p.r - 1, p.c);
-          anchor = { r: Math.max(0, p.r - 1), c: p.c };
-        } else if (!ctrl && e.key.length === 1 && selSize() > 1) {
-          clearSel(); // აკრეფა მონიშვნას ხსნის, სიმბოლო ფოკუსირებულ უჯრაში ჩაიწერება
-        }
-      });
-      body.addEventListener('focusin', (e) => {
-        const p = pos(e.target);
-        if (p && !dragging && !e.shiftKey) {
-          if (!sel || p.r < sel.r1 || p.r > sel.r2 || p.c < sel.c1 || p.c > sel.c2) {
-            anchor = p;
-            if (sel) clearSel();
-          }
-        }
-      });
-
-      /* ---- ბუფერი: კოპირება/ამოჭრა დიაპაზონისა, ჩასმა ბლოკისა ---- */
-      const onCopy = (e, cut) => {
-        const input = e.target.closest('input');
-        if (!input) return;
-        const p = pos(input);
-        if (!p) return;
-        const textSelected = input.type !== 'checkbox' && input.selectionStart !== input.selectionEnd;
-        if (!sel && textSelected) return; // ჩვეულებრივი ტექსტის კოპირება უჯრის შიგნით
-        if (!sel) setRange(p, p);
-        e.preventDefault();
-        e.clipboardData.setData('text/plain', rangeTsv());
-        if (cut) clearRange();
-      };
-      body.addEventListener('copy', (e) => onCopy(e, false));
-      body.addEventListener('cut', (e) => onCopy(e, true));
-      body.addEventListener('paste', (e) => {
-        const input = e.target.closest('input');
-        if (!input) return;
-        const text = (e.clipboardData || window.clipboardData).getData('text');
-        const p = pos(input);
-        if (!p) return;
-        if (!/[\t\n\r]/.test(text) && input.type !== 'checkbox' && !sel) return; // ერთი უჯრა — ჩვეულებრივი ჩასმა
-        e.preventDefault();
-        const start = sel ? { r: sel.r1, c: sel.c1 } : p;
-        fillFrom(text, start.r, start.c);
-      });
-
-      body.addEventListener('input', schedule);
-      body.addEventListener('change', (e) => {
-        if (e.target.dataset.col === 'phone') e.target.value = TP.normalizePhone(e.target.value);
-        schedule();
-      });
-      body.addEventListener('click', (e) => {
-        const del = e.target.closest('[data-del]');
-        if (!del) return;
-        const tr = del.closest('tr');
-        if (rowsEl().length > 1) tr.remove();
-        else ['name', 'phone', 'email', 'notes'].forEach((c) => (inputAt(tr, c).value = ''));
+      $('#sheetAddRow', el).addEventListener('click', () => {
+        const tr = sheet.addRow();
         syncCount();
-        renumber();
-        clearSel();
-        recompute();
+        $('input', tr.querySelector('td[data-c]')).focus();
       });
-      delRowsBtn.addEventListener('click', () => {
-        if (!fullRows()) return;
-        const first = sel.r1;
-        rowsEl()
-          .slice(sel.r1, sel.r2 + 1)
-          .forEach((tr) => tr.remove());
-        ensureRows(1);
-        syncCount();
-        renumber();
-        clearSel();
-        recompute();
-        focusCell(Math.min(first, rowsEl().length - 1), 0);
-      });
-      $('#sheetAddRow', el).addEventListener('click', () => inputAt(addRow(), 'name').focus());
       $('#sheetClear', el).addEventListener('click', () => {
         const n = Math.max(1, Math.min(500, Number(countEl.value) || MIN_ROWS));
-        body.innerHTML = Views.memberImport.rows(SHEET, n);
-        clearSel();
-        recompute();
-        focusCell(0, 0);
+        sheet.reset(Array.from({ length: n }, () => ({})));
+        sheet.focusCell(0, 0);
       });
       form.file.addEventListener('change', async () => {
         const f = form.file.files[0];
         if (!f) return;
         const text = await f.text();
         form.file.value = '';
-        const first = rowsEl().findIndex(isBlank);
-        fillFrom(text, first < 0 ? rowsEl().length : first, 0);
+        const first = sheet.rows().findIndex((r) => r.blank);
+        sheet.fillFrom(text, first < 0 ? sheet.count() : first, 0);
       });
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -520,6 +332,100 @@ function memberImportForm() {
       recompute();
       countEl.focus();
       countEl.select();
+    },
+  });
+}
+
+/** ყველა წევრი ერთ ცხრილში (Excel-ის რეჟიმი): შეცვლა აკრეფით ან Excel-იდან ჩასმით; ინახება მხოლოდ შეცვლილი სტრიქონები. */
+function memberSheetForm() {
+  if (!window.Sheet || !window.Ubnebi || !Ubnebi.tableParse) return toast(_t('სიის გარჩევის მოდული ვერ ჩაიტვირთა'), 'error');
+  if (!state.members.length) return toast(_t('ჯერ არცერთი წევრი არ არის დამატებული. დააჭირეთ „+ წევრის დამატება“.'), 'info');
+  const C = memberCols();
+  const COLS = [C.name, C.phone, C.email, C.notes, C.gender, C.pioneer, C.groupId, C.active];
+  const KEYS = COLS.map((c) => c.key);
+  const list = state.members.slice().sort((a, b) => a.name.localeCompare(b.name));
+  const groupIds = new Set(memberGroups().map((g) => g.id));
+  const orig = new Map(
+    list.map((m) => [
+      m.id,
+      { name: m.name || '', phone: m.phone || '', email: m.email || '', notes: m.notes || '', gender: m.gender || '', pioneer: !!m.pioneer, groupId: groupIds.has(m.groupId) ? m.groupId : '', active: m.active !== false },
+    ])
+  );
+  const same = (a, b) => KEYS.every((k) => (typeof a[k] === 'boolean' ? a[k] === b[k] : String(a[k]).trim() === String(b[k]).trim()));
+  let sheet = null;
+  let changes = [];
+
+  openModal({
+    title: _t('წევრების რედაქტირება ცხრილად'),
+    wide: true,
+    onClose: () => sheet && sheet.destroy(),
+    body: Views.memberImport.editForm(),
+    onMount(el) {
+      const form = $('#memberSheetForm', el);
+      const submit = $('#memberSheetSubmit', el);
+      const summary = $('#importSummary', el);
+      const recompute = () => {
+        const rows = sheet.rows();
+        const names = new Map();
+        rows.forEach((r) => {
+          const k = r.values.name.trim().toLowerCase();
+          if (k) names.set(k, (names.get(k) || 0) + 1);
+        });
+        changes = [];
+        let bad = 0;
+        rows.forEach((r, i) => {
+          const o = orig.get(r.id);
+          const v = r.values;
+          const changed = o && !same(o, v);
+          let status = '';
+          if (!v.name.trim()) {
+            status = Views.memberImport.status({ ok: false, label: _t('სახელი ცარიელია') });
+            bad++;
+          } else if (names.get(v.name.trim().toLowerCase()) > 1) status = Views.memberImport.status({ ok: false, label: _t('სიაში ორჯერაა'), warn: true });
+          if (changed && v.name.trim()) {
+            changes.push({ id: r.id, body: { ...v, name: v.name.trim() } });
+            if (!status) status = `<span class="status-pill available">${_t('შეიცვლება')}</span>`;
+          }
+          r.tr.classList.toggle('sheet__row--changed', !!changed);
+          sheet.setStatus(i, status);
+        });
+        summary.innerHTML = changes.length ? `<span class="status-pill available">${_t('{n} შეიცვლება', { n: changes.length })}</span>` : '';
+        if (bad) summary.innerHTML += `<span class="status-pill dueSoon">${_t('{n} სტრიქონს სახელი არ აქვს — არ შეინახება', { n: bad })}</span>`;
+        submit.disabled = !changes.length;
+        submit.innerHTML = Views.memberImport.saveLabel(changes.length);
+      };
+      sheet = Sheet.mount($('#sheetHost', el), {
+        cols: COLS,
+        fixed: true,
+        status: true,
+        rows: list.map((m) => ({ id: m.id, values: orig.get(m.id) })),
+        selInfo: $('#sheetSel', el),
+        headerKeys: memberHeaderKeys,
+        onChange: recompute,
+      });
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        recompute();
+        const todo = changes.slice();
+        if (!todo.length) return;
+        submit.disabled = true;
+        let done = 0;
+        const success = await act(async () => {
+          for (const c of todo) {
+            submit.innerHTML = Views.memberImport.progress(done + 1, todo.length);
+            await api('PUT', `/api/members/${c.id}`, c.body);
+            done++;
+          }
+          closeModal(false);
+        }, _t('შეიცვალა {n} წევრი', { n: todo.length }));
+        if (!success) {
+          submit.disabled = false;
+          submit.innerHTML = Views.memberImport.saveLabel(todo.length - done);
+          if (done) toast(_t('შეიცვალა {n}, დანარჩენი ვერა — შეასწორეთ და სცადეთ ისევ', { n: done }), 'warning');
+        }
+      });
+      recompute();
+      sheet.focusCell(0, 0);
     },
   });
 }

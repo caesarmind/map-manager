@@ -22,6 +22,7 @@ Views.assignments = {
 
   /** გაცემის ფორმა. m = { members: [აქტიური წევრი { id, name, activeCount }], today, dueAt (ნაგულისხმევი ვადა) } */
   assignForm: (m) => `<form id="assignForm" class="form">
+      ${m.cardLost ? `<div class="notification notification--warning">${ico('alert')}<div class="notification__body">${_t('ამ უბნის ქაღალდის ბარათი დაკარგულია. გაცემის შემდეგ რუკა ტელეფონზე გაუგზავნეთ, ან ჯერ ბარათი დაბეჭდეთ.')}</div></div>` : ''}
       <label>${_t('წევრი')} *<select name="memberId" required><option value="">${_t('— აირჩიეთ წევრი —')}</option>${m.members
         .map(
           (mb) =>

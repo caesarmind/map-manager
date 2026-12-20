@@ -49,10 +49,15 @@
         <div class="row">
           <button class="btn sm" id="selAll">ყველა</button>
           <button class="btn sm" id="selNone">არცერთი</button>
+          <button class="btn sm" id="selLost" hidden title="მხოლოდ ის უბნები, რომელთა ქაღალდის ბარათი დაკარგულია"></button>
         </div>
         <input id="terrFilter" type="search" placeholder="ძებნა № ან სახელით">
         <div id="terrList" class="terr-list"></div>
         <p class="hint" id="terrInfo"></p>
+        <div id="lostDone" hidden>
+          <p class="hint" id="lostDoneInfo"></p>
+          <button class="btn sm" id="btnLostDone"><svg class="ico"><use href="#i-check"/></svg>ნიშნის მოხსნა</button>
+        </div>
       </section>
       <section class="panel-sec">
         <h3>პაკეტური გენერაცია</h3>

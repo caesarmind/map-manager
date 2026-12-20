@@ -2,6 +2,9 @@
 /* უბნების მენეჯერი — იერსახე: უბნების სია, ბარათები, დეტალები, შენიშვნები, ისტორია, ფორმა. წესები: views/common.js; model-ს app/territories.js ადგენს. */
 
 /* labels = { available, assigned, dueSoon, overdue } — სტატუსის სახელები (ლოგიკა STATUS-იდან ადგენს). */
+/** ნიშანი „ბარათი დაკარგულია“ — ქაღალდის ბარათი აღარ გვაქვს. */
+const cardLostText = (t) => _t('ბარათი დაკარგულია ({date}-დან)', { date: fmtDate(t.cardLostAt) });
+
 Views.territories = {
   /** გვერდის თავი და ხელსაწყოები. m = { count, search, view: 'grid' | 'list' } */
   page: (m) => `
@@ -20,7 +23,12 @@ Views.territories = {
       </span>
     </div>
     <div class="subtabs" id="terrTabs"></div>
+    <div id="terrLost"></div>
     <div id="terrList"></div>`,
+
+  /** „ბარათი დაკარგულია“ ჩანართის თავი: რამდენია და ერთად დაბეჭდვა. n = რაოდენობა */
+  lostBar: (n) => `<div class="notification notification--warning">${ico('alert')}<div class="notification__body">${_t('ამ უბნების ქაღალდის ბარათი არ გვაქვს: {n}. დაბეჭდეთ ერთად, მერე ნიშანი მოხსენით.', { n })}
+      <a class="btn sm" href="print.html?lost=1">${ico('print')}${_t('დაკარგულების დაბეჭდვა')}</a></div></div>`,
 
   /** ქვეჩანართები მთვლელებით. m = { active, counts: { available, assigned, overdue, all } } */
   tabs: (m) =>
@@ -29,6 +37,7 @@ Views.territories = {
       ['assigned', _t('გაცემული')],
       ['overdue', _t('ვადაგადაცილებული')],
       ['all', _t('ყველა')],
+      ...(m.counts.lost || m.active === 'lost' ? [['lost', _t('ბარათი დაკარგულია')]] : []),
     ]
       .map(
         ([k, l]) =>
@@ -65,6 +74,7 @@ Views.territories = {
             : `<span>${t.lastReturnedAt ? _t('ბოლოს დაბრუნდა: {date}', { date: fmtDate(t.lastReturnedAt) }) : _t('ჯერ არ გაცემულა')}</span>`
         }
         ${t.geometry ? '' : `<span class="line">${ico('alert')}${_t('რუკაზე საზღვარი არ არის')}</span>`}
+        ${t.cardLostAt ? `<span class="line card-lost">${ico('alert')}${cardLostText(t)}</span>` : ''}
       </div>
     </div>
     <div class="link-block__side">
@@ -94,6 +104,7 @@ Views.territories = {
           : `<div class="small muted">${t.lastReturnedAt ? _t('ბოლოს დაბრუნდა: {date}', { date: fmtDate(t.lastReturnedAt) }) : _t('ჯერ არ გაცემულა')}</div>`
       }
       ${t.geometry ? '' : `<div class="small muted line">${ico('alert')}${_t('რუკაზე საზღვარი არ არის')}</div>`}
+      ${t.cardLostAt ? `<div class="small line card-lost">${ico('alert')}${cardLostText(t)}</div>` : ''}
       <div class="btn-row">
         ${Views.territories.mainBtn(t)}
         <button class="btn sm" data-action="terr-show" data-id="${t.id}">${_t('დეტალები')}</button>
@@ -120,6 +131,7 @@ Views.territories = {
         <span class="status-pill ${t.status}">${m.statusLabel}</span>
         ${t.description ? `<p>${esc(t.description)}</p>` : ''}
         ${t.notes ? `<p class="muted small line">${ico('note')}${esc(t.notes)}</p>` : ''}
+        ${t.cardLostAt ? `<p class="small line card-lost">${ico('alert')}${cardLostText(t)}</p>` : ''}
         ${
           c
             ? `<div class="current-box ${t.status}">
@@ -152,6 +164,7 @@ Views.territories = {
               : `<button class="btn" data-action="terr-geom" data-id="${t.id}">${ico('pen-tool')}${_t('საზღვრის დახაზვა')}</button>`
           }
           <a class="btn" href="card.html?t=${t.id}" title="${_t('უბნის ბარათის რედაქტორი — ჩარჩო, ნახაზები, QR, ამობეჭდვა')}">${ico('card')}${_t('ბარათი')}${t.hasCard ? ico('check') : ''}</a>
+          <button class="btn" data-action="terr-card-lost" data-id="${t.id}" title="${_t('ქაღალდის ბარათი არ გვაქვს — დასაბეჭდია')}">${ico(t.cardLostAt ? 'check' : 'alert')}${t.cardLostAt ? _t('ბარათი გვაქვს') : _t('ბარათი დაკარგულია')}</button>
           <button class="btn" data-action="terr-edit" data-id="${t.id}">${ico('edit')}${_t('რედაქტირება')}</button>
           <button class="btn danger" data-action="terr-delete" data-id="${t.id}">${ico('trash')}${_t('წაშლა')}</button>
         </div>
@@ -208,6 +221,7 @@ Views.territories = {
       <label>${_t('აღწერა')}<textarea name="description" rows="3" placeholder="${_t('ქუჩები, საზღვრები, კორპუსები…')}">${esc(t ? t.description : '')}</textarea></label>
       <label>${_t('შენიშვნა')}<textarea name="notes" rows="2">${esc(t ? t.notes : '')}</textarea></label>
       <label>${_t('უბნის სურათი (რუკის ფოტო / სკანი)')}<input type="file" name="image" accept="image/*"></label>
+      <label class="check"><input type="checkbox" name="cardLost" value="1"${t && t.cardLostAt ? ' checked' : ''}> ${_t('ბარათი დაკარგულია')}<span class="small muted"> — ${_t('ქაღალდის ბარათი არ გვაქვს — დასაბეჭდია')}</span></label>
       <div class="img-preview" id="imgPreview">${
         t && t.imageUrl
           ? `<img src="${t.imageUrl}" alt=""><label class="check"><input type="checkbox" name="removeImage" value="1"> ${_t('სურათის წაშლა')}</label>`

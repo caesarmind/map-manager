@@ -42,14 +42,19 @@ test('views იტვირთება Node-ში და აწყობს HT
     congName: 'ტესტი <b>', total: 2, activeMembers: 1,
     counts: { available: 1, assigned: 1, dueSoon: 0, overdue: 1 },
     start: null,
-    overdue: [{ territory: { id: 't1', number: 5, name: '', status: 'overdue', current: { id: 'a1', memberId: 'm1', memberName: 'გელა', memberPhone: '', assignedAt: '2026-01-01', dueAt: '2026-05-01', daysLeft: -3 } }, send: null }],
-    soon: [],
     idle: [{ id: 't2', number: 7, name: 'ცენტრი' }],
   });
   assert.match(html, /ტესტი &lt;b&gt;/);
-  assert.match(html, /№5/);
   assert.match(html, /№7 · ცენტრი/);
-  assert.match(html, /3 დღით გადაცილებული/);  // თარიღი HTML-ში esc-ის გარეშე ისმება: არათარიღი არ უნდა გავიდეს
+  assert.doesNotMatch(html, /data-action="reminded"/, 'შეხსენებები დაფაზე აღარ არის — ზედა ზოლის ზარშია');
+  // შეხსენებების ფანჯარა (ზარი)
+  const rem = ctx.Views.remindersPanel({
+    overdue: [{ territory: { id: 't1', number: 5, name: '', status: 'overdue', current: { id: 'a1', memberId: 'm1', memberName: 'გელა', memberPhone: '', assignedAt: '2026-01-01', dueAt: '2026-05-01', daysLeft: -3 } }, send: null }],
+    soon: [],
+  });
+  assert.match(rem, /№5/);
+  assert.match(rem, /3 დღით გადაცილებული/);
+  assert.match(ctx.Views.remindersPanel({ overdue: [], soon: [] }), /ყველაფერი რიგზეა/);  // თარიღი HTML-ში esc-ის გარეშე ისმება: არათარიღი არ უნდა გავიდეს
   const fmt = vm.runInContext('[fmtDate("2026-05-01"), fmtDate("1-1-<img src=x>"), fmtDate(null), fmtWhen("<img>")]', ctx);
   assert.deepEqual(fmt, ['01.05.2026', '—', '—', '—']);
 });

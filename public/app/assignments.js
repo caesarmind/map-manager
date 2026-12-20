@@ -12,7 +12,7 @@ function assignForm(territoryId) {
   const today = state.today;
   openModal({
     title: _t('უბნის გაცემა — {title}', { title: terrTitle(t) }),
-    body: Views.assignments.assignForm({ members, today, dueAt: addMonths(today, state.settings.defaultMonths) }),
+    body: Views.assignments.assignForm({ cardLost: !!t.cardLostAt, members, today, dueAt: addMonths(today, state.settings.defaultMonths) }),
     onMount(el) {
       const form = $('#assignForm', el);
       form.assignedAt.addEventListener('change', () => {

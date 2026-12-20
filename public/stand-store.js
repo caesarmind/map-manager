@@ -1,0 +1,179 @@
+/* უბნების მენეჯერი — სტენდის ცხრილის ლოკალური ასლი და სინქრონიზაცია (window.StandStore).
+ *
+ * ასლი იმავე IndexedDB-შია, სადაც დანარჩენი (kv: "stand") — ამიტომ დემოში დემო-ბაზაშია, მოწყობილობის
+ * გასუფთავებისას კი დანარჩენთან ერთად იშლება. Drive-ზე ეს არის stand.json (drive.js → Drive.stand).
+ *
+ * ორი რეჟიმი:
+ *   main — მთავარი პროგრამა (მფლობელი, რედაქტორი უფლებით „სტენდი“): მაუწყებლების სარკეს ის წერს;
+ *   solo — სტენდის პასუხისმგებელი (LocalStore.meta.stand): მხოლოდ ეს ფაილი უჩანს, სარკეს მხოლოდ კითხულობს. */
+(function () {
+  'use strict';
+
+  const S = window.Ubnebi.stand;
+  const KEY = 'stand';
+  const REC0 = { doc: null, dirty: false, fileId: null, sig: null, syncedAt: null, of: null };
+  let rec = { ...REC0, doc: S.empty() };
+  let ver = 0; // ლოკალური ცვლილებების მთვლელი — სინქრონიზაციის დროს გაკეთებული ცვლილება რომ არ დაიკარგოს
+  const state = { busy: false, error: null, needPick: false, noAccess: false };
+  const listeners = new Set();
+  const notify = () => listeners.forEach((fn) => { try { fn(); } catch (e) { /* */ } });
+  const locked = (fn) => (navigator.locks ? navigator.locks.request('ubnebi-stand', () => fn()) : fn());
+
+  const solo = () => !!LocalStore.meta.stand;
+  const folderId = () => (window.Drive && Drive.state.folder ? Drive.state.folder.id : null);
+  /** ამ მოწყობილობის ასლი რომელ ფაილს/კრებას ეკუთვნის */
+  const owner = () => (solo() ? `file:${LocalStore.meta.stand.fileId}` : LocalStore.meta.dataOf || folderId() || null);
+
+  async function load() {
+    const saved = await LocalStore.kv.get(KEY);
+    rec = { ...REC0, ...(saved || {}) };
+    rec.doc = S.normalize(rec.doc);
+    // სხვა კრების (ან სხვა ფაილის) ასლი — აქ არ გამოგვადგება
+    const of = owner();
+    if (rec.of && of && rec.of !== of) rec = { ...REC0, doc: S.empty() };
+    if (LocalStore.demo && !saved && window.UbnebiDemo && UbnebiDemo.stand) {
+      rec.doc = S.normalize(UbnebiDemo.stand(S, LocalStore.standSource()));
+      await save();
+    }
+  }
+  const save = () => LocalStore.kv.put(KEY, { ...rec, of: rec.of || owner() });
+  const ready = LocalStore.ready.then(load);
+
+  /** მთავარ პროგრამაში მაუწყებლების სია კრების მონაცემებიდან მოდის. აბრუნებს, შეიცვალა თუ არა. */
+  function mirror() {
+    if (solo()) return false;
+    const src = LocalStore.standSource();
+    return S.mirrorMembers(rec.doc, src.members, src.name, src.groups);
+  }
+
+  /** ცვლილება: fn(doc) ადგილზე ცვლის; შეცდომა (StandError) ზემოთ ადის და არაფერი ინახება. */
+  function mutate(fn) {
+    return ready.then(() =>
+      locked(async () => {
+        await load();
+        mirror();
+        const draft = S.normalize(JSON.parse(JSON.stringify(rec.doc)));
+        const out = fn(draft);
+        rec.doc = draft;
+        rec.dirty = true;
+        ver++;
+        await save();
+        notify();
+        return out;
+      })
+    );
+  }
+
+  const fileId = () => (solo() ? LocalStore.meta.stand.fileId : rec.fileId || LocalStore.standHint());
+  const online = () => !LocalStore.demo && !!window.Drive && Drive.available() && Drive.signedIn() && (solo() || !!Drive.state.folder);
+
+  /**
+   * სინქრონიზაცია Drive-თან: ჩამოტვირთვა → შერწყმა → (თუ რამე შეიცვალა) ატვირთვა.
+   * აბრუნებს { skipped } | { needPick } | { noAccess } | { pulled, pushed }.
+   */
+  async function sync() {
+    await ready;
+    if (state.busy) return { skipped: true };
+    if (!online()) return { skipped: true };
+    const id = fileId();
+    if (!id) return { skipped: true, noFile: true };
+    state.busy = true;
+    state.error = null;
+    notify();
+    try {
+      let result = null;
+      for (let attempt = 0; attempt < 3 && !result; attempt++) {
+        const head = await Drive.stand.head(id);
+        if (!head) {
+          state.needPick = !solo();
+          state.noAccess = solo();
+          return solo() ? { noAccess: true } : { needPick: true };
+        }
+        state.needPick = state.noAccess = false;
+        const startVer = ver;
+        let merged = S.normalize(JSON.parse(JSON.stringify(rec.doc)));
+        let remote = null;
+        let pulled = false;
+        if (head.sig !== rec.sig || !rec.sig) {
+          remote = S.normalize(await Drive.stand.fetch(id));
+          merged = S.merge(merged, remote, { membersFrom: solo() ? 'remote' : 'local', now: new Date().toISOString() });
+          pulled = !S.same(merged, rec.doc);
+        }
+        let changedMirror = false;
+        if (!solo()) {
+          const src = LocalStore.standSource();
+          changedMirror = S.mirrorMembers(merged, src.members, src.name, src.groups);
+        }
+        const push = rec.dirty || changedMirror || (!solo() && remote && !S.same(merged, remote));
+        let sig = head.sig;
+        if (push) {
+          merged.rev = head.rev + 1;
+          try {
+            sig = (await Drive.stand.store(id, merged, head.rev)).sig;
+          } catch (e) {
+            if (e instanceof Drive.stand.Conflict) continue; // სხვამ დაასწრო — თავიდან
+            throw e;
+          }
+        } else merged.rev = head.rev;
+        await locked(async () => {
+          // სინქრონიზაციის დროს გაკეთებული ცვლილება რჩება და შემდეგ ჯერზე აიტვირთება
+          const during = ver !== startVer;
+          rec.doc = during ? S.merge(rec.doc, merged, { membersFrom: 'remote' }) : merged;
+          rec.dirty = during;
+          rec.fileId = id;
+          rec.sig = sig;
+          rec.syncedAt = new Date().toISOString();
+          rec.of = owner();
+          await save();
+        });
+        result = { pulled, pushed: !!push };
+      }
+      if (!result) throw new Error(_t('ცხრილი ვერ აიტვირთა: სხვა მოწყობილობა ერთდროულად წერს. სცადეთ თავიდან.'));
+      return result;
+    } catch (e) {
+      state.error = e.message || String(e);
+      throw e;
+    } finally {
+      state.busy = false;
+      notify();
+    }
+  }
+
+  /** მფლობელი: ფაილის შექმნა Drive-ზე (id-ს კრების პარამეტრებში app/stand.js წერს). */
+  async function createFile() {
+    await ready;
+    mirror();
+    const id = await Drive.stand.create(rec.doc);
+    rec.fileId = id;
+    rec.sig = null;
+    rec.dirty = true;
+    await save();
+    return id;
+  }
+
+  window.StandStore = {
+    ready,
+    state,
+    get doc() {
+      return rec.doc;
+    },
+    get info() {
+      return { dirty: rec.dirty, fileId: fileId(), syncedAt: rec.syncedAt, solo: solo(), online: online() };
+    },
+    /** სხვა ჩანართის ან სინქრონიზაციის შემდეგ — ასლის თავიდან წაკითხვა და სარკის განახლება. */
+    async refresh() {
+      await ready;
+      await load();
+      if (mirror()) {
+        if (fileId()) rec.dirty = true; // სია შეიცვალა — Drive-ზეც უნდა განახლდეს
+        await save();
+      }
+      return rec.doc;
+    },
+    mutate,
+    sync,
+    createFile,
+    solo,
+    onChange: (fn) => (listeners.add(fn), () => listeners.delete(fn)),
+  };
+})();

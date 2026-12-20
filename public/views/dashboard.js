@@ -28,7 +28,7 @@ function dashboardStart(start) {
 /**
  * m = { congName, total, activeMembers, counts: { available, assigned, dueSoon, overdue },
  *       start: null | { territories, members, settings },
- *       overdue: [reminderItem], soon: [reminderItem], idle: [უბანი] }
+ *       idle: [უბანი] }  (შეხსენებები ზედა ზოლის ზარშია: Views.remindersPanel)
  */
 Views.dashboard = (m) => `
     ${pageHead(
@@ -57,16 +57,6 @@ Views.dashboard = (m) => `
       <div class="stat" data-action="goto-members"><div class="stat-value">${m.activeMembers}</div><div class="stat-label">${_t('აქტიური წევრი')}</div></div>
     </div>
     ${m.start ? dashboardStart(m.start) : `<section class="home-section">
-      ${homeHead(_t('შეხსენებები'), 'bell')}
-      ${
-        m.overdue.length + m.soon.length === 0
-          ? `<div class="notification notification--success">${ico('check-circle')}<div class="notification__body">${_t('ყველაფერი რიგზეა — ვადაგადაცილებული ან ვადამოახლოებული უბანი არ არის.')}</div></div>`
-          : ''
-      }
-      ${m.overdue.length ? `${homeSub(_t('ვადაგადაცილებული'), m.overdue.length, 'overdue', _t('უნდა დაბრუნდეს'))}${Views.reminderList(m.overdue)}` : ''}
-      ${m.soon.length ? `${homeSub(_t('ვადა ახლოვდება'), m.soon.length, 'dueSoon', _t('შეახსენე წინასწარ'))}${Views.reminderList(m.soon)}` : ''}
-    </section>
-    <section class="home-section">
       ${homeHead(_t('ყველაზე დიდხანს გაუცემელი უბნები'), 'clock')}
       ${
         m.idle.length

@@ -2,10 +2,27 @@
 /* უბნების მენეჯერი — გარსი: render(), ხედების გადართვა, სათაურები, ქვედა ზოლი. */
 
 function render() {
+  // სტენდის პასუხისმგებლის მოწყობილობა: მხოლოდ სტენდის გვერდი
+  const solo = standMode();
+  // ანგარიშების პასუხისმგებლის მოწყობილობა: მხოლოდ ანგარიშების გვერდი
+  const repSolo = reportsMode();
+  if (solo && view !== 'stand') view = 'stand';
+  if (repSolo && view !== 'reports') view = 'reports';
+  if (view === 'stand' && !standOn()) view = 'dashboard';
+  if (view === 'reports' && !reportsOn()) view = 'dashboard';
+  document.body.classList.toggle('stand-mode', solo || repSolo);
+  const navStand = $('#sideNav .nav-stand');
+  if (navStand) navStand.hidden = !standOn();
+  const navRep = $('#sideNav .nav-reports');
+  if (navRep) navRep.hidden = !reportsOn();
   document.body.classList.toggle('viewer', isViewer());
   applyCapStyle();
-  const name = state.settings.congregationName;
-  $('#congName').textContent = name ? `${name} — ${_t('უბნები')}` : _t('უბნების მენეჯერი');
+  const name = solo
+    ? StandStore.doc.congregationName || LocalStore.meta.stand.name
+    : repSolo
+      ? ReportsStore.index.doc.congregationName || LocalStore.meta.reports.name
+      : state.settings.congregationName;
+  $('#congName').textContent = name ? `${name} — ${solo ? _t('სტენდი') : repSolo ? _t('ანგარიშები') : _t('უბნები')}` : _t('უბნების მენეჯერი');
   document.title = name ? `${name} — ${_t('უბნების მენეჯერი')}` : _t('უბნების მენეჯერი');
   const foot = $('#footerText');
   if (foot) foot.innerHTML = Views.footerText({ name, app: APP, build: window.UBNEBI_VERSION });
@@ -13,6 +30,18 @@ function render() {
   const badge = $('#badgeOverdue');
   badge.hidden = !overdue;
   badge.textContent = overdue;
+  // ზარი: აქტიური შეხსენებები = ვადაგადაცილებული + ვადამოახლოებული
+  const due = overdue + state.territories.filter((t) => t.status === 'dueSoon').length;
+  const bell = $('#bellBtn');
+  $('#bellCount').hidden = !due;
+  $('#bellCount').textContent = due > 99 ? '99+' : due;
+  bell.classList.toggle('has-overdue', overdue > 0);
+  bell.title = due ? `${_t('შეხსენებები')}: ${due}` : _t('შეხსენებები');
+  bell.setAttribute('aria-label', bell.title);
+  // „კრების ტერიტორია“ მენიუში მხოლოდ მას უჩანს, ვისაც რუკის შეცვლა შეუძლია
+  const congLink = $('#sideNav [data-action="cong-manage"]');
+  if (congLink) congLink.closest('li').hidden = isViewer() || !can('map');
+  renderReminders();
 
   $$('.tab').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
   // მენიუს ჯგუფი, რომელშიც მიმდინარე გვერდია — მონიშნული და გახსნილი
@@ -32,6 +61,9 @@ function render() {
     journal: renderJournal,
     stats: renderStats,
     settings: renderSettings,
+    stand: renderStand,
+    reports: renderReports,
+    cleaning: renderCleaning,
   };
   renderers[view]();
   if (view !== 'map' && map) refreshMapLayers();

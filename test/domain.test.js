@@ -293,3 +293,28 @@ test('normalize: HTML-ში ჩასასმელი ველები მ�
   assert.equal(d.log[0].collection, null);
   assert.equal(evil.notes[0].type, '"><img>', 'შემავალი ობიექტი არ იცვლება');
 });
+
+test('ბარათი დაკარგულია: ნიშანი თარიღით, მოხსნა, ფორმიდან, ჟურნალი', () => {
+  const d = domain.empty();
+  const c = ctx();
+  const t = domain.territories.create(d, { number: '1' }, c);
+  assert.equal(t.cardLostAt, undefined, 'ახალ უბანს ველი არ აქვს');
+  domain.territories.setCardLost(d, t.id, true, c);
+  assert.match(t.cardLostAt, /^\d{4}-\d{2}-\d{2}$/);
+  const first = t.cardLostAt;
+  const logs = d.log.length;
+  domain.territories.setCardLost(d, t.id, true, c);
+  assert.equal(t.cardLostAt, first, 'უკვე მონიშნულის თარიღი არ იცვლება');
+  assert.equal(d.log.length, logs, 'უცვლელზე ჟურნალში არაფერი იწერება');
+  assert.equal(domain.snapshot(d).territories[0].cardLostAt, first);
+  domain.territories.setCardLost(d, t.id, false, c);
+  assert.equal(t.cardLostAt, null);
+  // ფორმიდან: cardLost '1' / '0'; ველის გარეშე არ იცვლება
+  domain.territories.update(d, t.id, { number: '1', cardLost: '1' }, c);
+  assert.ok(t.cardLostAt);
+  domain.territories.update(d, t.id, { number: '1', name: 'ახალი' }, c);
+  assert.ok(t.cardLostAt, 'ველის გარეშე ნიშანი რჩება');
+  domain.territories.update(d, t.id, { number: '1', cardLost: '0' }, c);
+  assert.equal(t.cardLostAt, null);
+  assert.ok(domain.territories.create(d, { number: '2', cardLost: '1' }, c).cardLostAt);
+});

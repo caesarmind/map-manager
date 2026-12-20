@@ -67,13 +67,50 @@
     $('#terrList').innerHTML = list
       .map(
         (t) =>
-          `<label class="${printable(t) ? '' : 'nocard'}"><input type="checkbox" value="${t.id}" ${printable(t) ? '' : 'disabled'} ${selected.has(t.id) && printable(t) ? 'checked' : ''} title="${printable(t) ? '' : _t('საზღვარი არ აქვს — ჯერ რუკაზე დახაზეთ')}"> ${esc(terrTitle(t))}${suffix(t)}</label>`
+          `<label class="${printable(t) ? '' : 'nocard'}"><input type="checkbox" value="${t.id}" ${printable(t) ? '' : 'disabled'} ${selected.has(t.id) && printable(t) ? 'checked' : ''} title="${printable(t) ? '' : _t('საზღვარი არ აქვს — ჯერ რუკაზე დახაზეთ')}"> ${esc(terrTitle(t))}${suffix(t)}${t.cardLostAt ? ` <small class="lost">${_t('ბარათი დაკარგულია')}</small>` : ''}</label>`
       )
       .join('');
+    renderLost();
     const ready = data.territories.filter((t) => t.hasCard && t.cardFrame).length;
     const auto = data.territories.filter((t) => printable(t) && !(t.hasCard && t.cardFrame)).length;
     const none = data.territories.length - ready - auto;
     $('#terrInfo').textContent = `${_t('ბარათი მზადაა: {ready} / {total}', { ready, total: data.territories.length })}${auto ? ` · ${_t('თავად შეიქმნება: {n}', { n: auto })}` : ''}${none ? ` · ${_t('საზღვრის გარეშე: {n}', { n: none })}` : ''}`;
+  }
+
+  /* ---------- დაკარგული ბარათები: ერთად არჩევა და დაბეჭდვის შემდეგ ნიშნის მოხსნა ---------- */
+  const lostList = () => data.territories.filter((t) => t.cardLostAt && printable(t));
+  const canMarkLost = () => canDo('territories') || canDo('assign');
+
+  function renderLost() {
+    const n = lostList().length;
+    $('#selLost').hidden = !n;
+    $('#selLost').textContent = _t('დაკარგულები ({n})', { n });
+    // დახატულ ბარათებს შორის დაკარგულები: დაბეჭდვის შემდეგ ნიშანი ერთი დაჭერით იხსნება
+    const done = data.territories.filter((t) => t.cardLostAt && rendered.has(t.id));
+    $('#lostDone').hidden = !done.length || !canMarkLost();
+    $('#lostDoneInfo').textContent = _t('დახატულებში {n} უბნის ბარათი დაკარგულად არის მონიშნული. დაბეჭდვის შემდეგ ნიშანი მოხსენით.', { n: done.length });
+  }
+
+  function selectLost() {
+    selected.clear();
+    lostList().forEach((t) => selected.add(t.id));
+    renderList();
+  }
+
+  async function lostDone() {
+    const done = data.territories.filter((t) => t.cardLostAt && rendered.has(t.id));
+    let n = 0;
+    for (const t of done) {
+      try {
+        await api('PUT', `/api/territories/${t.id}/card-lost`, { lost: false });
+        t.cardLostAt = null;
+        n++;
+      } catch (e) {
+        toast(`${terrTitle(t)}: ${e.message}`, 'error');
+      }
+    }
+    if (n) toast(_t('ნიშანი მოიხსნა {n} უბანზე', { n }));
+    renderList();
   }
 
   const selectedIds = () => data.territories.filter((t) => printable(t) && selected.has(t.id)).sort(numCmp).map((t) => t.id);
@@ -143,6 +180,7 @@
     $('#btnRender').disabled = false;
     $('#btnPrint').disabled = !rendered.size;
     busy = false;
+    renderLost();
   }
 
   /* ---------- პაკეტური გენერაცია ---------- */
@@ -246,6 +284,7 @@
       ids.forEach((id) => selected.add(id));
       renderList();
     } else if (params.get('all')) setAll(true);
+    else if (params.get('lost')) selectLost();
     $('#terrList').addEventListener('change', (e) => {
       if (e.target.type !== 'checkbox') return;
       if (e.target.checked) selected.add(e.target.value);
@@ -254,6 +293,8 @@
     $('#terrFilter').addEventListener('input', renderList);
     $('#selAll').addEventListener('click', () => setAll(true));
     $('#selNone').addEventListener('click', () => setAll(false));
+    $('#selLost').addEventListener('click', selectLost);
+    $('#btnLostDone').addEventListener('click', lostDone);
     $('#btnRender').addEventListener('click', renderCards);
     $('#btnPrint').addEventListener('click', () => window.print());
     $('#btnBatch').addEventListener('click', batchCreate);
@@ -261,7 +302,7 @@
     // ვისაც ბარათების/უბნების შეცვლის უფლება არ აქვს, მას შესანახი ღილაკები არ უჩანს (ბეჭდვა — კი)
     if (!canDo('cards')) $('#btnBatch').style.display = 'none';
     if (!canDo('territories')) $('#btnSaveAll').style.display = 'none';
-    if (ids.length || params.get('all')) renderCards();
+    if (ids.length || params.get('all') || (params.get('lost') && selected.size)) renderCards();
   }
 
   document.addEventListener('DOMContentLoaded', init);

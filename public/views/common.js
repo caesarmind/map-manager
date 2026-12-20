@@ -42,6 +42,10 @@ function daysLeftText(n) {
 
 const terrTitle = (t) => `№${t.number}${t.name ? ' · ' + t.name : ''}`;
 
+/** დროის ველი 24-საათიანი ჩანაწერით: type="time" ბრაუზერის ენის მიხედვით AM/PM-ს აჩვენებს. აკრეფილს normTime (app/ui.js) ასწორებს. */
+const timeInput = (name, value, required) =>
+  `<input name="${name}" type="text" inputmode="numeric" data-time maxlength="5" placeholder="00:00" autocomplete="off" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" title="${_t('24-საათიანი დრო, მაგ. 14:30')}"${required ? ' required' : ''} value="${esc(value || '')}">`;
+
 /* ---------- გვერდის ნაწილები ---------- */
 /** გვერდის სათაური ქვესათაურით და (არჩევით) მოქმედებებით მარჯვნივ — ბრენდ-ბუქის page__heading. */
 const pageHead = (title, sub, actions = '') =>

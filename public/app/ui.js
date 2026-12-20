@@ -244,3 +244,22 @@ function closeLightbox() {
   lightbox.el.remove();
   lightbox = null;
 }
+
+/* ---------- დროის ველი (Views: timeInput) ---------- */
+/** „9“ → 09:00, „930“ → 09:30, „14.5“ → 14:05, „1430“ → 14:30. რასაც ვერ გაიგებს, უცვლელად ტოვებს — ველის pattern შეაჩერებს. */
+function normTime(v) {
+  const s = String(v == null ? '' : v).trim();
+  let m = s.match(/^(\d{1,2})\s*[:.,;\s-]\s*(\d{1,2})$/);
+  if (!m && /^\d{1,2}$/.test(s)) m = [s, s, '0'];
+  if (!m && /^\d{3,4}$/.test(s)) m = [s, s.slice(0, -2), s.slice(-2)];
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return s;
+  return `${m[1].padStart(2, '0')}:${m[2].padStart(2, '0')}`;
+}
+// capture: ფორმის საკუთარ change/submit დამმუშავებლებამდე
+document.addEventListener(
+  'change',
+  (e) => {
+    if (e.target && e.target.matches && e.target.matches('input[data-time]')) e.target.value = normTime(e.target.value);
+  },
+  true
+);

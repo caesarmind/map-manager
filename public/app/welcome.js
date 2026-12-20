@@ -10,6 +10,33 @@ const welcome = { list: null, busy: '', loading: false, noAccess: null };
 /** მოწვევის პირადი ბმული: ?join=<საქაღალდე>&f=<db>,<pack> — ინახება, სანამ ადამიანი შევა და დაეთანხმება. */
 function captureInviteLink() {
   const q = new URLSearchParams(location.search);
+  // სტენდის პასუხისმგებლის ბმული: ?stand=<stand.json-ის id>&n=<კრება>
+  const sid = q.get('stand');
+  if (sid) {
+    try {
+      if (STAND_ID_RE.test(sid)) localStorage.setItem(JOIN_KEY, JSON.stringify({ kind: 'stand', id: sid, name: q.get('n') || '' }));
+    } catch (e) {
+      /* ignore */
+    }
+    ['stand', 'n'].forEach((k) => q.delete(k));
+    history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+    if (isDemo()) LocalStore.exitDemo();
+    return;
+  }
+  // ანგარიშების პასუხისმგებლის ბმული: ?reports=<reports.json-ის id>&f=<ჯგუფების ფაილები>&n=<კრება>
+  const rid = q.get('reports');
+  if (rid) {
+    try {
+      const files = (q.get('f') || '').split(',').filter((x) => STAND_ID_RE.test(x));
+      if (STAND_ID_RE.test(rid)) localStorage.setItem(JOIN_KEY, JSON.stringify({ kind: 'reports', id: rid, files, name: q.get('n') || '' }));
+    } catch (e) {
+      /* ignore */
+    }
+    ['reports', 'f', 'n'].forEach((k) => q.delete(k));
+    history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+    if (isDemo()) LocalStore.exitDemo();
+    return;
+  }
   const id = q.get('join');
   if (!id) return;
   try {
@@ -35,8 +62,22 @@ function needsWelcome() {
   if (SERVER_MODE || !hasDrive()) return false;
   if (welcome.busy) return true;
   const inv = pendingInvite();
-  if (inv && Drive.state.folder && Drive.state.folder.id === inv.id) clearInvite();
+  if (inv && inv.kind === 'stand') {
+    // ეს მოწყობილობა უკვე ამ ცხრილზეა, ან აქ მთელი კრებაა გახსნილი (მაშინ „სტენდი“ მენიუშია)
+    if (standMode() && LocalStore.meta.stand.fileId === inv.id) clearInvite();
+    else if (Drive.state.folder || state.territories.length || state.members.length) {
+      clearInvite();
+      toast(_t('ეს ბმული სტენდის პასუხისმგებლისთვისაა. ამ მოწყობილობაზე კრება უკვე გახსნილია — ცხრილი მენიუშია: „სტენდი“.'), 'info');
+    } else return true;
+  } else if (inv && inv.kind === 'reports') {
+    if (reportsMode() && LocalStore.meta.reports.fileId === inv.id) clearInvite();
+    else if (Drive.state.folder || state.territories.length || state.members.length) {
+      clearInvite();
+      toast(_t('ეს ბმული ანგარიშების პასუხისმგებლისთვისაა. ამ მოწყობილობაზე კრება უკვე გახსნილია — ანგარიშები მენიუშია: „ანგარიშები“.'), 'info');
+    } else return true;
+  } else if (inv && Drive.state.folder && Drive.state.folder.id === inv.id) clearInvite();
   else if (inv) return true;
+  if (standMode() || reportsMode()) return false;
   if (Drive.state.folder) return false;
   return !state.territories.length && !state.members.length;
 }
@@ -185,7 +226,21 @@ function bindWelcome(el) {
   );
   on('#wcAccept', 'click', () => {
     const inv = pendingInvite();
+    if (inv.kind === 'stand') {
+      return welcomeStep(_t('ცხრილი იხსნება…'), async () => {
+        if (await standJoin(inv)) clearInvite();
+        else welcome.noAccess = { name: inv.name, stand: true };
+      });
+    }
+    if (inv.kind === 'reports') {
+      return welcomeStep(_t('ანგარიშები იხსნება…'), async () => {
+        if (await reportsJoin(inv)) clearInvite();
+        else welcome.noAccess = { name: inv.name, reports: true };
+      });
+    }
     welcomeStep(_t('კრებას ვუერთდებით…'), async () => {
+      if (standMode()) await LocalStore.sync.setStand(null); // მთელ კრებაში მოწვევა სტენდის რეჟიმს ცვლის
+      if (reportsMode()) await LocalStore.sync.setReports(null); // და ანგარიშების რეჟიმსაც
       const folder = await joinOrExplain(() => Drive.joinByLink(inv.id, inv.files), inv.name);
       if (!folder) return;
       clearInvite();

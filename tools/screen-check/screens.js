@@ -26,6 +26,7 @@ module.exports = [
   { id: 'assign', label: 'უბნის გაცემა', app: true, run: `assignForm((${FREE}).id)` },
   { id: 'return', label: 'უბნის დაბრუნება', app: true, run: `returnForm((${OPEN_ASSIGNMENT}).id)` },
   { id: 'quick-assign', label: 'სწრაფი გაცემა (ძებნა)', app: true, run: `quickAssignPicker()` },
+  { id: 'reminders', label: 'შეხსენებები (ზარი)', app: true, run: `openReminders()` },
   { id: 'members', label: 'მაუწყებლები', app: true, run: `switchView('members')` },
   { id: 'member', label: 'მაუწყებლის ბარათი', app: true, run: `showMember((${MEMBER}).id)` },
   { id: 'member-edit', label: 'მაუწყებლის რედაქტირება', app: true, run: `memberForm(${MEMBER})` },

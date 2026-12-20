@@ -95,6 +95,17 @@ async function acceptHandover(btn) {
   try {
     // ჯერ უახლესი ასლი — სანამ ძველი მფლობელი ჯერ კიდევ მფლობელია, მისი ცვლილებები ჩვეულებრივ მოწმდება
     await runSync('pull');
+    // სტენდის ცხრილიც კრების ფაილია: სანამ ამ აპს არ უჩანს, Drive საქაღალდეს არ გადმოსცემს
+    const sid = state.settings.standFileId;
+    if (sid && !(await Drive.stand.pick(sid))) throw new Error(_t('კრებას სტენდის ცხრილიც აქვს. მფლობელობის მისაღებად Google-ის ფანჯარაში მონიშნეთ ფაილი stand.json.'));
+    // ანგარიშების ფაილებიც: ჯერ სარჩევი, მერე მასში ჩაწერილი ჯგუფების ფაილები
+    const rid = state.settings.reportsFileId;
+    if (rid) {
+      const msg = _t('კრებას მსახურების ანგარიშებიც აქვს. მფლობელობის მისაღებად Google-ის ფანჯარაში მონიშნეთ ყველა ფაილი reports….');
+      if (!(await Drive.reports.pick([rid]))) throw new Error(msg);
+      const idx = Ubnebi.reports.normalizeIndex(await Drive.reports.fetch(rid));
+      if (!(await Drive.reports.pick(idx.groups.map((g) => g.fileId)))) throw new Error(msg);
+    }
     const got = await Drive.acceptOwnership();
     if (!got) throw new Error(_t('Drive-მა მფლობელობა ვერ გადმოგცათ. სცადეთ თავიდან.'));
     // წვდომის მოხსნა — სანამ შეთავაზება მონაცემებში წერია: თუ აქ შეწყდა, ზოლი რჩება და „მიღება“ თავიდან ცდის

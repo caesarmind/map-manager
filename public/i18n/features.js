@@ -72,4 +72,9 @@ I18N.add({
   'ქართული, რუსული და ინგლისური, ღია და მუქი თემით.': { ru: 'Грузинский, русский и английский, светлая и тёмная тема.', en: 'Georgian, Russian and English, with light and dark themes.' },
   'უბნების მენეჯერი — შესაძლებლობები': { ru: 'Менеджер участков — возможности', en: 'Territory Manager — features' },
   'რას აკეთებს უბნების მენეჯერი: უბნების დახაზვა რუკაზე, გაცემა და დაბრუნება, ბარათების ბეჭდვა, სტატისტიკა და ერთად მუშაობა.': { ru: 'Что умеет Менеджер участков: границы участков на карте, выдача и сдача, печать карточек, статистика и совместная работа.', en: 'What Territory Manager does: territory boundaries on a map, assigning and returning, printing cards, statistics and working together.' },
+  'სტენდის ცხრილი': { ru: 'График стенда', en: 'Cart schedule' },
+  'თვის ცხრილი თავისით ნაწილდება: ითვალისწინებს სამქადაგებლო ჯგუფების დროს, პიონერებს და ძმებს დებისგან ცალკე აწყვილებს. პასუხისმგებელს პროგრამაში მხოლოდ ეს გვერდი უჩანს, უბნები არა.': {
+    ru: 'График на месяц распределяется сам: учитывает время групп для служения и пионеров, братьев и сестёр ставит в пары отдельно. Ответственный видит в программе только эту страницу, участки ему не видны.',
+    en: 'The monthly schedule assigns itself: it respects field service group times and pioneers, and pairs brothers and sisters separately. The person in charge sees only this page of the app, not the territories.',
+  },
 });

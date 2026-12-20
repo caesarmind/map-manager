@@ -9,6 +9,13 @@ const hasDrive = () => !SERVER_MODE && !isDemo() && window.Drive && Drive.availa
 function renderSync() {
   const el = $('#syncBar');
   if (!el) return;
+  // სტენდის რეჟიმი: კრების სინქრონიზაცია არ არის — ცხრილს თავისი მდგომარეობა აქვს გვერდზე
+  if (standMode() || reportsMode()) {
+    el.hidden = true;
+    renderSyncBanner(false);
+    renderLoginBanner(false);
+    return;
+  }
   if (!hasSync()) {
     // Drive კონფიგურირებულია, მაგრამ ჯერ არ ვართ შესული ან კრება არ არის არჩეული
     if (hasDrive()) {
@@ -290,6 +297,8 @@ async function runSync(kind, opts) {
   if (window.Registry) Registry.ping(); // კრებების აღრიცხვა ადმინისტრატორისთვის — დღეში ერთხელ, ფონურად
   // ჩამოტვირთვის შემდეგ (მაგ. შესვლა ვადის გასვლის მერე) გამოუქვეყნებელი ცვლილებები თავისით მიდის
   if (kind === 'pull') scheduleAutoPush(1000);
+  standAfterMainSync(); // მაუწყებლების სია სტენდის ცხრილშიც ახლდება
+  reportsAfterMainSync(); // და ანგარიშებშიც (სახელები, ჯგუფები, პიონერობა)
   return r;
 }
 

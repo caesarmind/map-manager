@@ -5,9 +5,14 @@
   'use strict';
 
   const PEOPLE = [
-    { name: 'ქალი ქალაძე', phone: '+995 555 00 00 01' },
-    { name: 'ბიჭი გვარაძე', phone: '+995 555 00 00 02' },
-    { name: 'კაცი კაცაძე', phone: '+995 555 00 00 03' },
+    { name: 'ქალი ქალაძე', phone: '+995 555 00 00 01', gender: 'f', pioneer: true, groupId: 'demo-g1' },
+    { name: 'ბიჭი გვარაძე', phone: '+995 555 00 00 02', gender: 'm', groupId: 'demo-g1' },
+    { name: 'კაცი კაცაძე', phone: '+995 555 00 00 03', gender: 'm', pioneer: true, groupId: 'demo-g2' },
+    { name: 'გოგო გოგოძე', phone: '+995 555 00 00 04', gender: 'f', pioneer: true, groupId: 'demo-g2' },
+    { name: 'დეიდა დეიდაძე', phone: '', gender: 'f', groupId: 'demo-g1' },
+    { name: 'ბიძია ბიძიაშვილი', phone: '+995 555 00 00 06', gender: 'm', pioneer: true, groupId: 'demo-g2' },
+    { name: 'ბებო ბებიაშვილი', phone: '+995 555 00 00 07', gender: 'f', groupId: 'demo-g2' },
+    { name: 'პაპა პაპაშვილი', phone: '', gender: 'm' },
   ];
 
   // უბნები — მართკუთხედები ბარათის ცენტრის გარშემო (3 × 3 ბადე)
@@ -31,7 +36,17 @@
     const today = dates.localDate();
     const ago = (months) => dates.addMonths(today, -months);
 
-    domain.settings.update(data, { congregationName: t('სადემონსტრაციო კრება') }, ctx);
+    domain.settings.update(
+      data,
+      {
+        congregationName: t('სადემონსტრაციო კრება'),
+        groups: [
+          { id: 'demo-g1', name: t('ჯგუფი 1'), meetings: [{ weekday: 6, time: '10:00' }] },
+          { id: 'demo-g2', name: t('ჯგუფი 2'), meetings: [{ weekday: 7, time: '11:00' }] },
+        ],
+      },
+      ctx
+    );
     const center = data.settings.cardCenter;
 
     const members = PEOPLE.map((p) => domain.members.create(data, p, ctx));
@@ -52,5 +67,38 @@
     return data;
   }
 
-  root.UbnebiDemo = { seed, PEOPLE };
+  /** დემოს სტენდის ცხრილი: კვირის განრიგი და მიმდინარე თვე, ავტომატურად განაწილებული (ბოლო ცვლები თავისუფალია). */
+  function stand(S, source) {
+    const doc = S.empty();
+    S.mirrorMembers(doc, source.members, source.name, source.groups);
+    S.pattern.create(doc, { weekday: 4, from: '11:00', to: '14:00', len: 60 });
+    S.pattern.create(doc, { weekday: 2, from: '10:00', to: '12:00', len: 60, who: 'pioneers' });
+    S.pattern.create(doc, { weekday: 7, from: '12:00', to: '15:00', len: 60 });
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = now.getMonth() + 1;
+    S.fillMonth(doc, y, m);
+    S.autoAssign(doc, y, m);
+    S.monthSlots(doc, y, m)
+      .slice(-4)
+      .forEach((s) => S.slots.update(doc, s.id, { memberIds: [] }));
+    return doc;
+  }
+
+  /** დემოს ანგარიშები: ნაგულისხმევი თვე, ყოველი მეხუთე ჯერ არ ჩაუბარებია. groups — { id: { doc } } */
+  function reports(R, groups) {
+    const month = R.defaultMonth();
+    let i = 0;
+    for (const g of Object.values(groups)) {
+      for (const m of g.doc.members) {
+        i++;
+        if (!m.active || i % 5 === 0) continue;
+        if (m.pioneer) R.setEntry(g.doc, month, m.id, { kind: 'rp', hours: 48 + (i % 4) * 7, studies: i % 3 });
+        else if (i % 7 === 3) R.setEntry(g.doc, month, m.id, { kind: 'ap', hours: 30, studies: 1 });
+        else R.setEntry(g.doc, month, m.id, { shared: i % 6 !== 4, studies: i % 4 === 1 ? 1 : 0 });
+      }
+    }
+  }
+
+  root.UbnebiDemo = { seed, PEOPLE, stand, reports };
 })(typeof self !== 'undefined' ? self : this);

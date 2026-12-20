@@ -143,3 +143,25 @@ test('სხვისი უარყოფილი ცვლილება, �
   assert.deepEqual(s3.rejected, []);
   assert.equal(s3.data.territories.find((x) => x.id === t1.id).name, t1.name);
 });
+
+test('გამცემი უბანზე მხოლოდ ნიშანს „ბარათი დაკარგულია“ ცვლის; სხვა ველი მასთან ერთად უარყოფილია', () => {
+  const { d, t1 } = trusted();
+  let cur = clone(d);
+  domain.territories.setCardLost(cur, t1.id, true, at(T(2), 'disp@x'));
+  let res = domain.verifyStep(d, cur, DISP);
+  assert.equal(res.data.territories.find((x) => x.id === t1.id).cardLostAt, '2026-09-02');
+  assert.deepEqual(res.rejected, []);
+  // ნიშანთან ერთად სახელის შეცვლა — მთლიანად ბრუნდება
+  cur = clone(d);
+  domain.territories.update(cur, t1.id, { number: '1', name: 'გადარქმეული', cardLost: '1' }, at(T(2), 'disp@x'));
+  res = domain.verifyStep(d, cur, DISP);
+  const back = res.data.territories.find((x) => x.id === t1.id);
+  assert.equal(back.name, '');
+  assert.ok(!back.cardLostAt);
+  assert.deepEqual(res.rejected.map((r) => r.collection), ['territories']);
+  // როლის გარეშე რედაქტორს (მხოლოდ ნახვა) ნიშანიც არ შეუძლია
+  cur = clone(d);
+  domain.territories.setCardLost(cur, t1.id, true, at(T(2), 'nobody@x'));
+  res = domain.verifyStep({ ...d, settings: { ...d.settings, strictRoles: true } }, cur, { owner: false, email: 'nobody@x' });
+  assert.ok(!res.data.territories.find((x) => x.id === t1.id).cardLostAt);
+});
