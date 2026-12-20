@@ -12,7 +12,7 @@
     phone: { label: 'ტელეფონი', heads: ['ტელეფონი', 'ტელ', 'ტელ.', 'მობილური', 'ნომერი', 'phone', 'mobile', 'tel', 'телефон'] },
     email: { label: 'ელფოსტა', heads: ['ელფოსტა', 'ელ-ფოსტა', 'ელ. ფოსტა', 'მეილი', 'email', 'e-mail', 'mail', 'почта'] },
     notes: { label: 'შენიშვნა', heads: ['შენიშვნა', 'შენიშვნები', 'კომენტარი', 'notes', 'note', 'comment', 'comments', 'примечание'] },
-    active: { label: 'აქტიური', heads: ['აქტიური', 'სტატუსი', 'active', 'status', 'статус'] },
+    active: { label: 'სტენდი', heads: ['სტენდი', 'stand', 'cart', 'стенд', 'აქტიური', 'სტატუსი', 'active', 'status', 'статус'] },
     skip: { label: '— გამოტოვება', heads: [] },
   };
   const ORDER = ['name', 'phone', 'email', 'notes'];

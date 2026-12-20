@@ -70,7 +70,7 @@
     }
     const onTime = returns.filter((a) => a.dueAt && a.returnedAt <= a.dueAt).length;
     const withinNorm = durations.filter((d) => d <= normDays).length;
-    const activeMembers = members.filter((m) => m.active !== false).length;
+    const activeMembers = members.length;
     const participants = new Set(assigns.map((a) => a.memberId)).size;
     const doneCount = doneTerr.size;
     return {
@@ -209,7 +209,7 @@
     const totalDone = people.reduce((s, p) => s + p.completed, 0);
     const top3 = people.slice(0, 3).reduce((s, p) => s + p.completed, 0);
     const idleMembers = data.members
-      .filter((m) => m.active !== false && !data.assignments.some((a) => a.memberId === m.id && (a.assignedAt || '') > yearWin.from))
+      .filter((m) => !data.assignments.some((a) => a.memberId === m.id && (a.assignedAt || '') > yearWin.from))
       .map((m) => m.name)
       .sort((a, b) => a.localeCompare(b, LOC));
 

@@ -90,6 +90,7 @@
     const src = LocalStore.reportsSource();
     const next = R.normalizeIndex({
       congregationName: src.name,
+      full: rec.index.doc.full,
       groups: Object.entries(rec.groups)
         .filter(([, g]) => g.fileId)
         .map(([gid, g]) => ({ id: gid, name: g.doc.groupName, fileId: g.fileId })),
@@ -148,9 +149,10 @@
       }
     }
     if (created && rec.index.fileId) {
-      // უკვე მოწვეულ პასუხისმგებლებს ახალი ჯგუფის ფაილზეც ეძლევათ უფლება
+      // ყველა ჯგუფზე მოწვეულებს ახალი ჯგუფის ფაილზეც ეძლევათ უფლება; ერთ ჯგუფზე მოწვეულს — არა
       try {
-        const people = await Drive.reports.people(rec.index.fileId);
+        const full = rec.index.doc.full;
+        const people = (await Drive.reports.people(rec.index.fileId)).filter((p) => !full || full.includes(p.id));
         for (const [, g] of Object.entries(rec.groups)) {
           const have = new Set((await Drive.reports.people(g.fileId)).map((p) => p.id));
           for (const p of people) if (p.emailAddress && !have.has(p.id)) await Drive.reports.share(g.fileId, p.emailAddress, 'writer', false);
@@ -210,7 +212,10 @@
       if (!head) return 'hidden';
       let remote = null;
       if (head.sig !== rec.index.sig || !rec.index.sig) remote = R.normalizeIndex(await Drive.reports.fetch(id));
-      const known = remote || rec.index.doc;
+      // ერთ ჯგუფზე მოწვეულს სხვა ჯგუფების ფაილები არ ეძლევა: სარჩევიდან მხოლოდ მისი ჯგუფები რჩება
+      const only = solo() && Array.isArray(LocalStore.meta.reports.only) ? new Set(LocalStore.meta.reports.only) : null;
+      const whole = remote || rec.index.doc;
+      const known = only ? { ...whole, groups: whole.groups.filter((x) => only.has(x.fileId)) } : whole;
       // სხვა მოწყობილობაზე შექმნილი ჯგუფის ფაილი — აქაც ის გამოიყენება (ორჯერ რომ არ შეიქმნას)
       for (const x of known.groups) {
         const g = rec.groups[x.id];
@@ -227,6 +232,7 @@
         return remote ? 'pulled' : 'same';
       }
       rec.index.fileId = id;
+      if (remote && !rec.index.dirty) rec.index.doc.full = remote.full; // სხვა მოწყობილობიდან მოწვეულები
       mirror();
       const differs = remote ? !R.sameIndex(rec.index.doc, remote) : rec.index.dirty;
       if (!differs) {
@@ -335,6 +341,31 @@
       });
     },
     mutate,
+    /** ვინ არის მოწვეული ყველა ჯგუფზე (permission id-ები): მხოლოდ მათ ეძლევათ ახალი ჯგუფის ფაილი. */
+    setFull(ids) {
+      return ready.then(() =>
+        locked(async () => {
+          await load();
+          mirror();
+          const next = [...new Set(ids)].sort();
+          if (JSON.stringify(next) === JSON.stringify(rec.index.doc.full)) return;
+          rec.index.doc.full = next;
+          rec.index.dirty = true;
+          await save();
+          notify();
+        })
+      );
+    },
+    /** სარჩევი შემდეგ სინქრონიზაციაზე თავიდან ჩამოიტვირთება (ბმულით სხვა ჯგუფები გაიხსნა). */
+    resetIndex() {
+      return ready.then(() =>
+        locked(async () => {
+          await load();
+          rec.index.sig = null;
+          await save();
+        })
+      );
+    },
     sync,
     solo,
     onChange: (fn) => (listeners.add(fn), () => listeners.delete(fn)),

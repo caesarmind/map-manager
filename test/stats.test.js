@@ -44,7 +44,7 @@ test('მიმდინარე და წინა 6 თვე: დაფა�
   assert.equal(s.cur.withinNormPct, 50);
   assert.equal(s.cur.assigned, 2);
   assert.equal(s.cur.participants, 2);
-  assert.ok(Math.abs(s.cur.participationPct - 200 / 3) < 1e-9); // არააქტიური წევრი არ ითვლება
+  assert.ok(Math.abs(s.cur.participationPct - 50) < 1e-9); // სიაში მყოფი ყველა წევრი ითვლება
   assert.equal(s.cur.fullCoverMonths, 12);
   // ლოდინი: t1 დაბრუნდა 03-10, ხელახლა გაიცა 07-01
   assert.equal(s.cur.avgIdleDays, 113);
@@ -74,7 +74,7 @@ test('თვიური სერია, ხანგრძლივობი�
   assert.equal(s.durationBins.find((b) => b.label === '4–6 თვე').overNorm, true);
   assert.equal(s.people[0].name, 'A');
   assert.equal(s.people.find((p) => p.memberId === 'c').overdue, 1);
-  assert.deepEqual(s.idleMembers, []);
+  assert.deepEqual(s.idleMembers.map((m) => m.name || m), ['D']);
   assert.equal(s.quality.noGeometry, 3);
   assert.equal(s.quality.noCard, 3);
   assert.equal(s.quality.openIssues, 1);

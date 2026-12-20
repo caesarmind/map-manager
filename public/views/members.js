@@ -9,7 +9,7 @@ Views.members = {
   page: (m) => `
     ${pageHead(
       _t('მაუწყებლები'),
-      `${_t('{n} აქტიური', { n: m.activeCount })} · ${_t('{n} სულ', { n: m.total })}`,
+      _t('{n} მაუწყებელი', { n: m.total }),
       `<button class="btn" data-action="member-sheet" title="${_t('ყველა წევრი ერთ ცხრილში — შეცვლა აკრეფით ან Excel-იდან ჩასმით')}">${ico('grid')}${_t('ცხრილად რედაქტირება')}</button>
        <button class="btn" data-action="member-import" title="${_t('სიის ჩასმა Excel-იდან ან CSV ფაილიდან')}">${ico('list')}${_t('სიის ჩასმა')}</button>
        <button class="btn primary" data-action="member-add">${ico('plus')}${_t('წევრის დამატება')}</button>`
@@ -51,7 +51,7 @@ Views.members = {
       </div>
       ${
         m.groupCount && m.looseCount
-          ? `<div class="notification notification--warning"><span>${_t('{n} აქტიური მაუწყებელი ჯგუფში არ არის განაწილებული — ბოლო სვეტშია.', { n: m.looseCount })}</span></div>`
+          ? `<div class="notification notification--warning"><span>${_t('{n} მაუწყებელი ჯგუფში არ არის განაწილებული — ბოლო სვეტშია.', { n: m.looseCount })}</span></div>`
           : ''
       }
       ${
@@ -94,9 +94,9 @@ Views.members = {
    */
   list: (m) =>
     m.members.length
-      ? `<div class="panel flush"><div class="table-wrap"><table class="table"><thead><tr><th>${_t('სახელი')}</th><th>${_t('ტელეფონი')}</th><th>${_t('ჯგუფი')}</th><th>${_t('უბნები')}</th><th>${_t('სტატუსი')}</th><th></th></tr></thead><tbody>${m.members
+      ? `<div class="panel flush"><div class="table-wrap"><table class="table"><thead><tr><th>${_t('სახელი')}</th><th>${_t('ტელეფონი')}</th><th>${_t('ჯგუფი')}</th><th>${_t('უბნები')}</th><th>${_t('სტენდი')}</th><th></th></tr></thead><tbody>${m.members
           .map(
-            (x) => `<tr class="${x.active ? '' : 'inactive'}">
+            (x) => `<tr>
           <td><a href="#" data-action="member-show" data-id="${x.id}"><b>${esc(x.name)}</b></a>
             <div class="member-tags"><button type="button" class="tag-btn${x.gender ? ` tag-btn--${x.gender}` : ''}" data-action="member-gender" data-id="${x.id}" title="${_t('დააჭირეთ შესაცვლელად: ძმა → და → არ არის მითითებული')}">${x.gender === 'm' ? _t('ძმა') : x.gender === 'f' ? _t('და') : _t('ძმა / და?')}</button><button type="button" class="tag-btn${x.pioneer ? ' tag-btn--on' : ''}" data-action="member-pioneer" data-id="${x.id}" aria-pressed="${x.pioneer ? 'true' : 'false'}" title="${_t('დააჭირეთ, თუ პიონერია')}">${_t('პიონერი')}</button></div></td>
           <td>${x.phone ? `<a href="tel:${esc(x.phone)}">${esc(x.phone)}</a>` : '<span class="muted">—</span>'}</td>
@@ -104,7 +104,7 @@ Views.members = {
           <td>${x.activeCount || '<span class="muted">0</span>'}${
             x.overdueCount ? ` <span class="pill overdue">${_t('{n} ვადაგადაცილებული', { n: x.overdueCount })}</span>` : ''
           }</td>
-          <td>${x.active ? _t('აქტიური') : `<span class="muted">${_t('არააქტიური')}</span>`}</td>
+          <td>${x.active ? _t('დიახ') : `<span class="muted">${_t('არა')}</span>`}</td>
           <td class="nowrap"><button class="icon-btn" data-action="member-edit" data-id="${x.id}" title="${_t('რედაქტირება')}">${ico('edit', '', _t('რედაქტირება'))}</button><button class="icon-btn" data-action="member-delete" data-id="${x.id}" title="${_t('წაშლა')}">${ico('trash', '', _t('წაშლა'))}</button></td>
         </tr>`
           )
@@ -120,7 +120,7 @@ Views.members = {
         ${m.phone ? `<div class="line">${ico('phone')}<a href="tel:${esc(m.phone)}" class="nowrap">${esc(m.phone)}</a></div>` : ''}
         ${m.email ? `<div class="line">${ico('mail')}<a href="mailto:${esc(m.email)}">${esc(m.email)}</a></div>` : ''}
         ${m.notes ? `<div class="muted line">${ico('note')}${esc(m.notes)}</div>` : ''}
-        <div>${m.active ? `<span class="c-available"><span class="dot available"></span>${_t('აქტიური')}</span>` : `<span class="muted"><span class="dot"></span>${_t('არააქტიური')}</span>`}</div>
+        <div class="muted">${m.active ? _t('სტენდზე დგას') : _t('სტენდზე არ დგას')}</div>
       </div>
       <div class="btn-row">
         <button class="btn" data-action="member-edit" data-id="${m.id}">${ico('edit')}${_t('რედაქტირება')}</button>
@@ -166,7 +166,7 @@ Views.members = {
         <label>${_t('სამქადაგებლო ჯგუფი')}<select name="groupId"><option value="">${_t('არცერთი')}</option>${groups.map((g) => `<option value="${esc(g.id)}"${m && m.groupId === g.id ? ' selected' : ''}>${esc(g.name)}</option>`).join('')}</select></label>
       </div>
       <label class="check"><input type="checkbox" name="pioneer" ${m && m.pioneer ? 'checked' : ''}> ${_t('პიონერი')}</label>
-      <label class="check"><input type="checkbox" name="active" ${!m || m.active ? 'checked' : ''}> ${_t('აქტიური (შეუძლია უბნის აღება)')}</label>
+      <label class="check"><input type="checkbox" name="active" ${!m || m.active ? 'checked' : ''}> ${_t('სტენდზე დგას')}</label>
       <div class="form-actions"><button type="button" class="btn" data-close>${_t('გაუქმება')}</button><button type="submit" class="btn primary">${_t('შენახვა')}</button></div>
     </form>`,
 };
@@ -213,7 +213,7 @@ Views.memberImport = {
   /** სტრიქონის სტატუსის უჯრა. s = { ok, active, label (მიზეზი), warn } */
   status: (s) =>
     s.ok
-      ? `<span class="status-pill available">${s.active ? _t('დაემატება') : _t('დაემატება · არააქტიური')}</span>`
+      ? `<span class="status-pill available">${s.active ? _t('დაემატება') : _t('დაემატება · სტენდზე არა')}</span>`
       : `<span class="status-pill ${s.warn ? '' : 'dueSoon'}">${s.label}</span>`,
 
   /** „შენახვა“ ღილაკის წარწერა; n > 0 — ფრჩხილებში რაოდენობა. */

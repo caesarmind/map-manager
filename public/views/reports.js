@@ -57,7 +57,7 @@ Views.reports = {
         <thead><tr><th>${_t('მაუწყებელი')}</th><th>${_t('იმსახურა')}</th><th>${_t('ამ თვეში')}</th><th>${_t('შესწავლები')}</th><th>${_t('საათები')}</th><th>${_t('შენიშვნა')}</th><th class="no-print"></th></tr></thead>
         <tbody>${g.rows.map((r) => Views.reports.row(g.id, r, m)).join('')}</tbody>
       </table></div>`
-            : `<p class="hint">${_t('ამ ჯგუფში აქტიური მაუწყებელი არ არის.')}</p>`
+            : `<p class="hint">${_t('ამ ჯგუფში მაუწყებელი არ არის.')}</p>`
       }
     </section>`,
 
@@ -90,19 +90,20 @@ Views.reports = {
                 : a.people.length
                   ? `<ul class="link-block">${a.people
                       .map(
-                        (p) => `<li class="link-block__item"><div class="link-block__main"><b>${esc(p.email)}</b></div>
-                        <div class="link-block__side"><button class="btn sm danger" data-action="rep-revoke" data-id="${esc(p.id)}">${_t('წვდომის მოხსნა')}</button></div></li>`
+                        (p) => `<li class="link-block__item"><div class="link-block__main"><b>${esc(p.email)}</b><span class="muted small">${esc(p.groups)}</span></div>
+                        <div class="link-block__side"><button class="btn sm" data-action="rep-person-link" data-id="${esc(p.id)}">${ico('copy')}${_t('ბმული')}</button><button class="btn sm danger" data-action="rep-revoke" data-id="${esc(p.id)}">${_t('წვდომის მოხსნა')}</button></div></li>`
                       )
                       .join('')}</ul>`
                   : `<p class="hint">${a.error ? esc(a.error) : _t('ჯერ არავინ არის მოწვეული.')}</p>`
             }
             <form id="repInviteForm" class="form stand-invite">
               <label>${_t('პასუხისმგებლის Gmail')}<input name="email" type="email" required placeholder="name@gmail.com" autocomplete="off"></label>
+              <label>${_t('რომელი ჯგუფი')}<select name="group" id="repInviteGroup"><option value="">${_t('ყველა ჯგუფი')}</option>${a.groups.map((g) => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('')}</select></label>
               <button type="submit" class="btn primary">${ico('mail')}${_t('მოწვევა')}</button>
             </form>
             <p class="hint">${_t('Google მას წერილს გაუგზავნის. ამის შემდეგ გაუგზავნეთ ეს ბმულიც — ის პროგრამას პირდაპირ ანგარიშებზე ხსნის:')}</p>
             <div class="stand-link"><input readonly id="repLink" value="${esc(a.link)}"><button class="btn" data-action="rep-copy-link">${ico('copy')}${_t('ბმულის კოპირება')}</button></div>
-            <p class="hint">${_t('ყოველ ჯგუფს თავისი ფაილი აქვს, რომ მომავალში ჯგუფის ზედამხედველს მხოლოდ თავისი ჯგუფი გაუზიაროთ.')}</p>`
+            <p class="hint">${_t('ჯგუფის ზედამხედველი მხოლოდ თავის ჯგუფზე მოიწვიეთ: სხვა ჯგუფების ანგარიშებს ის ვერ გახსნის. ვინც ყველა ჯგუფზეა მოწვეული, ახალი ჯგუფიც თავისით ეძლევა. ბმული არჩეულ ჯგუფს მიჰყვება; უკვე მოწვეულის ბმულს სიაში ღილაკი „ბმული“ აკოპირებს.')}</p>`
           : `<p class="hint">${esc(a.why)}</p>${a.canCreate ? `<div class="btn-row"><button class="btn" data-action="rep-create">${ico('cloud')}${_t('ანგარიშების შენახვა Drive-ზე')}</button></div>` : ''}`
       }
     </div>`,

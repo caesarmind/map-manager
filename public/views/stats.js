@@ -233,7 +233,7 @@ Views.stats = {
     ${row(!q.noImage, _t('უბანი სურათის გარეშე'), q.noImage)}
     ${row(!q.openIssues, _t('მოუგვარებელი ხარვეზი რუკაზე'), q.openIssues)}
     ${q.avgIssueDays !== null ? `<li class="ok">${ico('clock')}<span>${_t('ხარვეზი საშუალოდ გვარდება <b>{v}</b> დღეში', { v: V.num(q.avgIssueDays), n: Math.round(q.avgIssueDays) })}</span></li>` : ''}
-    ${s.idleMembers.length ? `<li class="warn">${ico('users')}<span>${_t('აქტიური წევრი, რომელსაც 12 თვეში უბანი არ აუღია:')} <b>${s.idleMembers.length}</b> <span class="muted">(${esc(s.idleMembers.slice(0, 8).join(', '))}${s.idleMembers.length > 8 ? '…' : ''})</span></span></li>` : ''}
+    ${s.idleMembers.length ? `<li class="warn">${ico('users')}<span>${_t('წევრი, რომელსაც 12 თვეში უბანი არ აუღია:')} <b>${s.idleMembers.length}</b> <span class="muted">(${esc(s.idleMembers.slice(0, 8).join(', '))}${s.idleMembers.length > 8 ? '…' : ''})</span></span></li>` : ''}
     ${s.concentrationPct !== null ? `<li class="${s.concentrationPct > 60 ? 'warn' : 'ok'}">${ico('target')}<span>${_t('დასრულებების <b>{p}%</b> მოდის 3 ყველაზე აქტიურ წევრზე', { p: V.num(s.concentrationPct) })}</span></li>` : ''}
   </ul>`;
   },
@@ -286,7 +286,7 @@ Views.stats = {
         ${V.kpi({ label: _t('ვადაში დაბრუნდა'), cur: c.onTimePct, prev: p.onTimePct, unit: '%', hint: _t('დაბრუნების თარიღი ≤ დათქმული ვადა') })}
         ${V.kpi({ label: _t('დასრულება თვეში (საშ.)'), cur: c.perMonthCompleted, prev: p.perMonthCompleted, d: 1 })}
         ${V.kpi({ label: _t('გაცემა თვეში (საშ.)'), cur: c.perMonthAssigned, prev: p.perMonthAssigned, d: 1 })}
-        ${V.kpi({ label: _t('წევრების მონაწილეობა'), cur: c.participationPct, prev: p.participationPct, unit: '%', hint: _t('აქტიური წევრებიდან რამდენმა აიღო უბანი ({n})', { n: c.participants }) })}
+        ${V.kpi({ label: _t('წევრების მონაწილეობა'), cur: c.participationPct, prev: p.participationPct, unit: '%', hint: _t('წევრებიდან რამდენმა აიღო უბანი ({n})', { n: c.participants }) })}
         ${V.kpi({ label: _t('ლოდინი ხელახლა გაცემამდე'), cur: c.avgIdleDays, prev: p.avgIdleDays, unit: _t(' დღე'), better: 'down', hint: _t('დაბრუნებიდან იმავე უბნის შემდეგ გაცემამდე, საშუალოდ') })}
         ${V.kpi({ label: _t('მთელი ტერიტორიის დაფარვა'), cur: c.fullCoverMonths, prev: p.fullCoverMonths, unit: _t(' თვე'), better: 'down', hint: _t('რამდენ თვეში დამუშავდება ყველა უბანი ამ პერიოდის ტემპით') })}
       </div>

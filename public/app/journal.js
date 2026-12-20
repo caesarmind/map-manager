@@ -39,7 +39,7 @@ const FIELD_LABEL = {
   phone: _t('ტელეფონი'),
   email: _t('ელფოსტა'),
   notes: _t('შენიშვნა'),
-  active: _t('აქტიური'),
+  active: _t('სტენდი'),
   gender: _t('ძმა / და'),
   pioneer: _t('პიონერი'),
   groupId: _t('სამქადაგებლო ჯგუფი'),

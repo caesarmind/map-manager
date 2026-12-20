@@ -6,7 +6,7 @@ function assignForm(territoryId) {
   const t = byId(state.territories, territoryId);
   if (!t) return;
   if (t.current) return toast(_t('ეს უბანი უკვე გაცემულია'), 'error');
-  const members = state.members.filter((m) => m.active);
+  const members = [...state.members];
   if (!members.length) return toast(_t('ჯერ დაამატეთ კრების წევრები'), 'error');
   const ctx = detailCtx;
   const today = state.today;

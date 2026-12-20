@@ -321,8 +321,8 @@ test('ჯგუფების დაფა: სვეტი თითო ჯგ
   const people = [...PEOPLE, { id: 'm8', name: 'ზურა აბაშიძე', active: true }, { id: 'm9', name: 'ძველი ჯგუფელი', active: true, groupId: 'gone' }];
   const board = stand.groupBoard(GROUPS, people);
   assert.deepEqual(board.map((g) => g.id), ['g1', 'g2', '']);
-  // არააქტიური (m3) არ ჩანს; გვარით: ბერიძე, გოგია
-  assert.deepEqual(board[0].members.map((m) => m.name), ['ნინო ბერიძე', 'შოთა გოგია']);
+  // სტენდზე არმდგომიც (m3) ჩანს — ჯგუფი სტენდს არ ეხება; გვარით: ბერიძე, გოგია, ლომიძე
+  assert.deepEqual(board[0].members.map((m) => m.name), ['ნინო ბერიძე', 'შოთა გოგია', 'მაია ლომიძე']);
   assert.deepEqual(board[2].members.map((m) => m.id).sort(), ['m8', 'm9']);
   assert.equal(stand.groupHead(board[0]), 'ჯგუფი 1 · ხუთშაბათი 10:00');
   assert.equal(stand.groupBoard(GROUPS, PEOPLE).length, 2);

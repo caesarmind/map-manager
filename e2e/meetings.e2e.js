@@ -56,7 +56,7 @@ describe('შეხვედრის განრიგი', { concurrency: fal
     assert.deepEqual(await page.eval(`[...document.querySelectorAll('#view-meetings .mt-date b')].map((x) => x.textContent)`), ['26/07', '02/08', '09/08', '16/08', '23/08']);
   });
 
-  it('სიაში მხოლოდ აქტიური ძმებია', async (t) => {
+  it('სიაში მხოლოდ ძმებია', async (t) => {
     if (skip) return t.skip(skip);
     await page.waitFor(`document.querySelectorAll('#mtBrothers option').length === 1`, { message: 'ძმების სია' });
     assert.deepEqual(await page.eval(`[...document.querySelectorAll('#mtBrothers option')].map((o) => o.value)`), ['ძმა გიორგი']);

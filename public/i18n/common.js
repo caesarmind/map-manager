@@ -15,6 +15,15 @@ I18N.add({
   'უბნების გაცემა, დაბრუნება, შეხსენება': { ru: 'Выдача и сдача участков, напоминания', en: 'Assigning and returning territories, reminders' },
   'გაცემის ისტორიის შესწორება და წაშლა': { ru: 'Исправление и удаление истории выдач', en: 'Editing and deleting assignment history' },
   'წევრების მართვა': { ru: 'Управление возвещателями', en: 'Managing publishers' },
+  'კვირის შეხვედრის განრიგი': { ru: 'График встреч в выходные', en: 'Weekend meeting schedule' },
+  '„მსახურების ანგარიშები“ არცერთ ჩაშენებულ როლში არ შედის და როლის გარეშე რედაქტორსაც არ უჩანს. ვისაც უნდა უჩანდეს, ცალკე როლში მოუნიშნეთ.': {
+    ru: '«Отчёты о служении» не входят ни в одну встроенную роль и не видны редактору без роли. Тому, кто должен их видеть, отметьте этот пункт в отдельной роли.',
+    en: '“Field service reports” are not part of any built-in role and are hidden from an editor without a role. For someone who should see them, tick this box in a separate role.',
+  },
+  '„წევრების მართვა“ ჯგუფებსა და სამივე განრიგსაც მოიცავს, „პარამეტრები და იმპორტი“ კი განრიგებს. ამიტომ ეს მოსანიშნები მათთან ერთად თავისით ინიშნება. ვინც მხოლოდ დალაგების გრაფიკს ან განრიგს ადგენს, მონიშნეთ მხოლოდ ის ერთი.': {
+    ru: '«Управление возвещателями» включает группы и все три графика, а «Настройки и импорт» включают графики. Поэтому эти флажки ставятся вместе с ними сами. Тому, кто составляет только график уборки или график встреч, отметьте только этот один пункт.',
+    en: '“Managing publishers” also covers the groups and all three schedules, and “Settings and import” covers the schedules. So those boxes are ticked along with them. For someone who only makes the cleaning rota or a meeting schedule, tick just that one box.',
+  },
   'უბნების მართვა (დამატება, რედაქტირება, საზღვარი, სურათი)': { ru: 'Управление участками (добавление, правка, граница, изображение)', en: 'Managing territories (add, edit, boundary, image)' },
   'უბნის ბარათები': { ru: 'Карточки участков', en: 'Territory cards' },
   'რუკის შენიშვნები და კრების ტერიტორია': { ru: 'Заметки на карте и территория собрания', en: 'Map notes and congregation territory' },

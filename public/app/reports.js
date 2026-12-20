@@ -6,17 +6,32 @@
  * მთავარ პროგრამაში გვერდი მხოლოდ კრების მფლობელს უჩანს (და დემოში). */
 
 const reportsMode = () => !SERVER_MODE && !!window.LocalStore && !!LocalStore.meta.reports;
-const reportsOn = () => !SERVER_MODE && !!window.ReportsStore && (reportsMode() || (can('owner') && !isViewer()));
+const reportsOn = () => !SERVER_MODE && !!window.ReportsStore && (reportsMode() || (can('reports') && !isViewer()));
 const reportsView = { month: Ubnebi.reports.defaultMonth(), loaded: false, people: null, peopleBusy: false, peopleError: '' };
 
 /** პასუხისმგებლის ბმული: ?reports=<სარჩევი>&f=<ჯგუფების ფაილები>&n=<კრება> — ერთ Google-ის ფანჯარაში ყველა ფაილი მოინიშნება. */
-const reportsLink = (id, files, name) => {
+const reportsLink = (id, files, name, only) => {
   const q = new URLSearchParams({ reports: id });
   if (files && files.length) q.set('f', files.join(','));
   if (name) q.set('n', name);
+  if (only) q.set('g', '1'); // მხოლოდ ეს ჯგუფები: დანარჩენი ამ ადამიანს არ ეძლევა და არც უჩანს
   return `${location.origin + location.pathname}?${q}`;
 };
 const reportsCanEdit = () => reportsOn() && !ReportsStore.state.noAccess;
+const repGroupName = (g) => g.doc.groupName || (g.id === Ubnebi.reports.NO_GROUP ? _t('ჯგუფის გარეშე') : g.id);
+/** ბმული ერთი ჯგუფისთვის (gid), მოცემული ფაილებისთვის (fileIds) ან ყველა ჯგუფისთვის. */
+function reportsLinkFor(gid, fileIds) {
+  const info = ReportsStore.info;
+  const ids = fileIds || (gid ? ReportsStore.groups().filter((g) => g.id === gid && g.fileId).map((g) => g.fileId) : info.fileIds);
+  return reportsLink(info.fileId, ids, state.settings.congregationName, !!gid || !!fileIds);
+}
+/** ეს მოწყობილობა უკვე ამ ბმულითაა შეერთებული (იგივე სარჩევი და იგივე ჯგუფები)? */
+function reportsJoined(inv) {
+  const cur = reportsMode() && LocalStore.meta.reports;
+  if (!cur || cur.fileId !== inv.id) return false;
+  const key = (list) => (list ? [...list].sort().join(',') : '*');
+  return key(cur.only) === key(inv.only ? inv.files || [] : null);
+}
 const reportsKind = (k) => ({ p: _t('მაუწყებელი'), ap: _t('დამხმარე პიონერი'), rp: _t('პიონერი') })[k] || '';
 
 function reportsModel() {
@@ -57,7 +72,7 @@ function reportsModel() {
             id: r.member.id,
             name: r.member.name,
             gone: !!r.member.gone,
-            inactive: !r.member.active && !r.member.gone,
+            inactive: false,
             pioneer: r.member.pioneer,
             shared: e ? e.shared : null,
             kind: r.kind,
@@ -75,7 +90,7 @@ function reportsModel() {
   if (!solo && isDemo()) access = { ready: false, why: _t('ნამდვილ კრებაში აქ მიუთითებთ პასუხისმგებელი ძმის Gmail-ს და ის პროგრამაში მხოლოდ ამ გვერდს დაინახავს. სადემონსტრაციო ვერსიაში მოწვევა არ მუშაობს.'), canCreate: false };
   else if (!solo && hasDrive() && Drive.state.folder && Drive.state.folder.role === 'owner') {
     access = info.fileId
-      ? { ready: true, link: reportsLink(info.fileId, info.fileIds, state.settings.congregationName), people: reportsView.people, error: reportsView.peopleError }
+      ? { ready: true, link: reportsLinkFor(''), groups: groups.filter((g) => g.fileId).map((g) => ({ id: g.id, name: repGroupName(g) })), people: reportsView.people, error: reportsView.peopleError }
       : { ready: false, why: _t('მოსაწვევად ანგარიშები ჯერ Drive-ზე უნდა შეინახოს.'), canCreate: signedIn };
   }
 
@@ -117,6 +132,8 @@ function renderReports() {
   I18N.bindLangSelect($('#repLang', el));
   const form = $('#repInviteForm', el);
   if (form) form.addEventListener('submit', (e) => (e.preventDefault(), reportsInvite(form)));
+  const pick = $('#repInviteGroup', el);
+  if (pick) pick.addEventListener('change', () => ($('#repLink', el).value = reportsLinkFor(pick.value)));
   if (m.access && m.access.ready && reportsView.people === null) reportsLoadPeople();
 }
 
@@ -224,13 +241,23 @@ async function reportsCopy(text, done) {
 }
 
 /* ---------------- წვდომა (მფლობელი) ----------------
-   მოწვეულს სარჩევზე წაკითხვის უფლება ეძლევა (Google წერილს მხოლოდ ერთხელ აგზავნის), ჯგუფების ფაილებზე — ჩაწერის. */
+   მოწვეულს სარჩევზე წაკითხვის უფლება ეძლევა (Google წერილს მხოლოდ ერთხელ აგზავნის), ჯგუფების ფაილებზე — ჩაწერის:
+   ყველა ჯგუფზე ან მხოლოდ ერთზე (ჯგუფის ზედამხედველი). ვინ არის ყველაზე მოწვეული, სარჩევში ინახება (full). */
 async function reportsLoadPeople() {
   const id = ReportsStore.info.fileId;
   if (reportsView.peopleBusy || !id || !ReportsStore.info.online) return;
   reportsView.peopleBusy = true;
   try {
-    reportsView.people = (await Drive.reports.people(id)).map((p) => ({ id: p.id, email: p.emailAddress || p.displayName || '' }));
+    const listed = await Drive.reports.people(id);
+    const groups = ReportsStore.groups().filter((g) => g.fileId);
+    const has = new Map();
+    for (const g of groups) has.set(g.id, new Set((await Drive.reports.people(g.fileId)).map((p) => p.id)));
+    const full = ReportsStore.index.doc.full;
+    reportsView.people = listed.map((p) => {
+      const mine = groups.filter((g) => has.get(g.id).has(p.id));
+      const all = full ? full.includes(p.id) : mine.length === groups.length;
+      return { id: p.id, email: p.emailAddress || p.displayName || '', all, fileIds: mine.map((g) => g.fileId), groups: all ? _t('ყველა ჯგუფი') : mine.map(repGroupName).join(', ') || '—' };
+    });
     reportsView.peopleError = '';
   } catch (e) {
     reportsView.people = [];
@@ -240,15 +267,35 @@ async function reportsLoadPeople() {
   reportsRepaint(false);
 }
 
+/** სარჩევში ინახება, ვინ არის მოწვეული ყველა ჯგუფზე. ძველ სარჩევში (full არ არის) — ვისაც ახლა ყველა ფაილი აქვს. */
+async function reportsSetFull(pid, on) {
+  if (!pid) return;
+  const cur = ReportsStore.index.doc.full || (reportsView.people || []).filter((p) => p.all).map((p) => p.id);
+  await ReportsStore.setFull(on ? [...cur, pid] : cur.filter((x) => x !== pid));
+}
+
 async function reportsInvite(form) {
   const info = ReportsStore.info;
-  const email = String(new FormData(form).get('email') || '').trim();
+  const fd = new FormData(form);
+  const email = String(fd.get('email') || '').trim();
+  const gid = String(fd.get('group') || '');
   const btn = $('button[type=submit]', form);
   btn.disabled = true;
   try {
-    for (const fid of info.fileIds) await Drive.reports.share(fid, email, 'writer', false);
-    const link = reportsLink(info.fileId, info.fileIds, state.settings.congregationName);
-    await Drive.reports.share(info.fileId, email, 'reader', true, _t('მოგიწვიეთ მსახურების ანგარიშების შესავსებად. გახსენით ეს ბმული: {link}', { link }));
+    if (reportsView.people === null) await reportsLoadPeople();
+    const fids = gid ? ReportsStore.groups().filter((g) => g.id === gid && g.fileId).map((g) => g.fileId) : info.fileIds;
+    if (!fids.length) throw new Error(_t('ჯგუფი ვერ მოიძებნა'));
+    // უკვე მოწვეულს მხოლოდ ის ფაილები ემატება, რომლებიც არ აქვს (წერილი მეორედ არ მიდის)
+    const had = (reportsView.people || []).find((p) => p.email.toLowerCase() === email.toLowerCase());
+    for (const fid of fids) if (!had || !had.fileIds.includes(fid)) await Drive.reports.share(fid, email, 'writer', false);
+    let pid = had && had.id;
+    if (!had) {
+      const link = reportsLinkFor(gid);
+      const perm = await Drive.reports.share(info.fileId, email, 'reader', true, _t('მოგიწვიეთ მსახურების ანგარიშების შესავსებად. გახსენით ეს ბმული: {link}', { link }));
+      pid = perm && perm.id;
+    }
+    if (!gid || !had || !had.all) await reportsSetFull(pid, !gid);
+    reportsSyncSoon(0);
     toast(_t('{email} მოწვეულია. გაუგზავნეთ ბმულიც.', { email }));
     reportsView.people = null;
     renderReports();
@@ -266,6 +313,8 @@ async function reportsRevoke(pid) {
     const p = list.find((x) => x.id === pid || (who && who.email && x.emailAddress === who.email));
     if (p) await Drive.reports.revoke(fid, p.id);
   }
+  await reportsSetFull(pid, false);
+  reportsSyncSoon(0);
 }
 
 /* ---------------- შეერთება (პასუხისმგებელი, ბმულით) ---------------- */
@@ -273,8 +322,9 @@ async function reportsRevoke(pid) {
 async function reportsJoin(inv) {
   await Drive.reports.pick([inv.id, ...(inv.files || [])]);
   if ((await Drive.reports.hidden([inv.id])).length) return false;
-  await LocalStore.sync.setReports({ fileId: inv.id, name: inv.name || '' });
+  await LocalStore.sync.setReports({ fileId: inv.id, name: inv.name || '', only: inv.only ? inv.files || [] : null });
   await ReportsStore.refresh();
+  await ReportsStore.resetIndex();
   reportsView.loaded = true;
   await ReportsStore.sync();
   view = 'reports';
@@ -282,6 +332,13 @@ async function reportsJoin(inv) {
 }
 
 async function reportsLeave() {
+  // ამ მოწყობილობაზე სტენდის ცხრილიც არის: მხოლოდ ანგარიშები იხსნება, Google-ის ანგარიში რჩება
+  if (standMode()) {
+    if (!(await confirmDialog(_t('ანგარიშები ამ მოწყობილობიდან მოიხსნება, სტენდის ცხრილი რჩება. Drive-ზე ყველაფერი უცვლელი რჩება; დასაბრუნებლად ისევ მოწვევის ბმული გახსენით.'), { okLabel: _t('მოხსნა'), danger: true }))) return;
+    await LocalStore.sync.setReports(null);
+    view = 'stand';
+    return render();
+  }
   const ok = await confirmDialog(_t('ანგარიშები ამ მოწყობილობიდან მოიხსნება და Google-ის ანგარიშიდან გამოხვალთ. Drive-ზე ყველაფერი უცვლელი რჩება; დასაბრუნებლად ისევ მოწვევის ბმული გახსენით.'), { okLabel: _t('მოხსნა'), danger: true });
   if (!ok) return;
   if (window.Drive) Drive.reset();
@@ -543,6 +600,10 @@ const reportsActions = {
     reportsCopy(Ubnebi.reports.summaryText(docs, reportsView.month, reportsModel().sub), _t('ტექსტი დაკოპირდა'));
   },
   'rep-copy-link': () => reportsCopy($('#repLink').value, _t('ბმული დაკოპირდა')),
+  'rep-person-link': (pid) => {
+    const p = (reportsView.people || []).find((x) => x.id === pid);
+    if (p) reportsCopy(p.all ? reportsLinkFor('') : reportsLinkFor(null, p.fileIds), _t('ბმული დაკოპირდა'));
+  },
   'rep-revoke': async (pid) => {
     if (!(await confirmDialog(_t('ამ ადამიანს ანგარიშებზე წვდომა მოეხსნება. გავაგრძელო?'), { okLabel: _t('მოხსნა'), danger: true }))) return;
     try {

@@ -65,6 +65,11 @@
   function translateDom(rootEl) {
     if (lang === 'ka' || typeof document === 'undefined') return;
     const top = rootEl || document.documentElement;
+    // data-i18n-key: ქართული წარწერა სხვაა, თარგმანი კი ამ გასაღებით (როცა იგივე ქართული სიტყვა სხვაგან სხვას ნიშნავს)
+    top.querySelectorAll('[data-i18n-key]').forEach((el) => {
+      const k = el.getAttribute('data-i18n-key');
+      if (has(k)) el.textContent = t(k);
+    });
     top.querySelectorAll('[data-i18n]').forEach((el) => {
       const k = el.innerHTML.trim().replace(/\s+/g, ' ');
       if (has(k)) el.innerHTML = t(k);
@@ -72,7 +77,7 @@
     const w = document.createTreeWalker(top, NodeFilter.SHOW_TEXT, {
       acceptNode(n) {
         const p = n.parentNode;
-        if (!p || p.nodeName === 'SCRIPT' || p.nodeName === 'STYLE' || (p.closest && p.closest('[data-i18n]'))) return NodeFilter.FILTER_REJECT;
+        if (!p || p.nodeName === 'SCRIPT' || p.nodeName === 'STYLE' || (p.closest && (p.closest('[data-i18n]') || p.closest('[data-i18n-key]')))) return NodeFilter.FILTER_REJECT;
         return /[ა-ჿ]/.test(n.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
       },
     });

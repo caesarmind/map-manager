@@ -33,7 +33,7 @@ function dashboardStart(start) {
 Views.dashboard = (m) => `
     ${pageHead(
       m.hello ? esc(_t('სალამი, {name}!', { name: m.hello })) : _t('დაფა'),
-      `${m.congName ? esc(m.congName) + ' · ' : ''}${_t('{n} უბანი', { n: m.total })} · ${_t('{n} აქტიური წევრი', { n: m.activeMembers })}`,
+      `${m.congName ? esc(m.congName) + ' · ' : ''}${_t('{n} უბანი', { n: m.total })} · ${_t('{n} მაუწყებელი', { n: m.activeMembers })}`,
       `<button class="btn" data-action="quick-assign">${ico('hand-out')}${_t('გაცემა')}</button>
        <button class="btn primary" data-action="quick-return">${ico('return')}${_t('დაბრუნება')}</button>`
     )}
@@ -54,7 +54,7 @@ Views.dashboard = (m) => `
       ${stat(_t('გაცემული'), m.counts.assigned, 'assigned', 'assigned')}
       ${stat(_t('ვადა ახლოვდება'), m.counts.dueSoon, 'dueSoon', 'assigned')}
       ${stat(_t('ვადაგადაცილებული'), m.counts.overdue, 'overdue', 'overdue')}
-      <div class="stat" data-action="goto-members"><div class="stat-value">${m.activeMembers}</div><div class="stat-label">${_t('აქტიური წევრი')}</div></div>
+      <div class="stat" data-action="goto-members"><div class="stat-value">${m.activeMembers}</div><div class="stat-label">${_t('მაუწყებელი')}</div></div>
     </div>
     ${m.start ? dashboardStart(m.start) : `<section class="home-section">
       ${homeHead(_t('ყველაზე დიდხანს გაუცემელი უბნები'), 'clock')}

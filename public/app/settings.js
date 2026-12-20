@@ -253,11 +253,31 @@ function renderRolesEditor(el) {
   const custom = state.settings.roles || [];
   el.innerHTML = Views.settings.rolesEditor({ caps: Ubnebi.domain.CAPS, builtin: Ubnebi.domain.BUILTIN_ROLES, custom, strict: !!state.settings.strictRoles });
   $('#strictRoles', el).addEventListener('change', (e) => setStrictRoles(e.target));
+  // ფართო უფლება ვიწროებს მოიცავს: ისინი თავისით ინიშნება და ცალკე აღარ იცვლება
+  const implied = Ubnebi.domain.CAP_IMPLIES;
+  const syncImplied = (card) => {
+    const on = new Set();
+    for (const [k, list] of Object.entries(implied)) if ($(`input[data-cap="${k}"]`, card).checked) list.forEach((c) => on.add(c));
+    for (const i of $$('input[data-cap]', card)) {
+      if (on.has(i.dataset.cap)) {
+        if (!i.checked) i.dataset.auto = '1';
+        i.checked = i.disabled = true;
+      } else if (i.disabled) {
+        i.disabled = false;
+        if (i.dataset.auto) i.checked = false;
+        delete i.dataset.auto;
+      }
+    }
+  };
+  $$('.role-card[data-role]', el).forEach((c) => {
+    syncImplied(c);
+    c.addEventListener('change', () => syncImplied(c));
+  });
   const collect = () =>
     $$('.role-card[data-role]', el).map((c) => ({
       id: c.dataset.role,
       name: $('.role-name', c).value,
-      caps: $$('input[data-cap]:checked', c).map((i) => i.dataset.cap),
+      caps: $$('input[data-cap]:checked', c).filter((i) => !i.dataset.auto).map((i) => i.dataset.cap),
     }));
   const save = async (roles, msg) => {
     try {

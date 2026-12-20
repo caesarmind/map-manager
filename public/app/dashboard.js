@@ -61,7 +61,7 @@ function dashboardModel() {
         ? { email: LocalStore.meta.user || '' }
         : null,
     total: T.length,
-    activeMembers: state.members.filter((m) => m.active).length,
+    activeMembers: state.members.length,
     counts: { available: count('available'), assigned: T.filter(isAssigned).length, dueSoon: count('dueSoon'), overdue: count('overdue') },
     // ცარიელი კრება — „საიდან დავიწყოთ“ მხოლოდ იმას აჩვენებს, რისი უფლებაც აქვს
     start: !T.length && !isViewer() && (canT || canM) ? { territories: canT, members: canM, settings: can('settings') } : null,

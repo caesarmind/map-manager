@@ -182,6 +182,31 @@
     // ქაღალდის ჩანაწერში ბოლოს 12 დღის წინ გადაიტანეს — მას შემდეგ ჩაწერილი „გადასატანია“
     const marked = addDays(today, -12);
     domain.settings.update(data, { paperMarkAt: `${marked}T18:00:00.000Z` }, at(marked));
+
+    // შუა კვირის შეხვედრის დემო განრიგი: 5 კვირა, ძმების სახელებით ნაწილობრივ შევსებული
+    const brothers = active.filter((m) => m.gender === 'm');
+    const sisters = active.filter((m) => m.gender === 'f');
+    const br = (i) => brothers[i % brothers.length].name;
+    const sr = (i) => sisters[i % sisters.length].name;
+    const mwStart = addDays(today, -((new Date(`${today}T00:00:00Z`).getUTCDay() + 5) % 7));
+    const mwWeeks = [];
+    for (let w = 0; w < 5; w++) {
+      const filled = w < 3;
+      mwWeeks.push({
+        chairman: filled ? br(w) : '', openPrayer: filled ? br(w + 5) : '', closePrayer: filled ? br(w + 10) : '',
+        mic1: filled ? br(w + 15) : '', mic2: filled ? br(w + 20) : '',
+        talk: filled ? br(w + 25) : '', digging: filled ? br(w + 30) : '', reading: filled ? br(w + 35) : '',
+        ministry: [
+          { min: 3, a: filled ? sr(w) : '', b: filled ? sr(w + 5) : '' },
+          { min: 4, a: filled ? sr(w + 10) : '', b: filled ? sr(w + 15) : '' },
+          { min: 5, a: filled ? br(w + 40) : '', b: '' },
+        ],
+        living: [{ min: 15, assignee: filled ? br(w + 45) : '' }],
+        conductor: filled ? br(w + 50) : '', reader: filled ? br(w + 55) : '',
+      });
+    }
+    domain.settings.update(data, { midweek: { periods: [{ start: mwStart, weeks: mwWeeks }] } }, at(mwStart));
+
     return data;
   }
 
@@ -219,5 +244,5 @@
   }
 
   // VERSION: შეცვლისას ადრე გახსნილი დემოც თავიდან იქმნება (store.js)
-  root.UbnebiDemo = { seed, PEOPLE, VERSION: 4, stand, reports };
+  root.UbnebiDemo = { seed, PEOPLE, VERSION: 5, stand, reports };
 })(typeof self !== 'undefined' ? self : this);

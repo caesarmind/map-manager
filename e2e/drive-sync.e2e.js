@@ -494,6 +494,11 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     });
     await settled();
     await owner.clickEl('.role-card[data-role] input[data-cap="members"]');
+    // მოცული უფლებები თავისით ინიშნება და იკეტება; როლში ცალკე არ ინახება
+    assert.deepEqual(
+      await owner.eval(`['groups', 'cleaning', 'meetings', 'midweek', 'cards'].map((k) => { const i = document.querySelector('.role-card[data-role] input[data-cap="' + k + '"]'); return [i.checked, i.disabled]; })`),
+      [[true, true], [true, true], [true, true], [true, true], [false, false]]
+    );
     await owner.eval(`(() => { const i = document.querySelector('.role-card[data-role] .role-name'); i.value = 'გამცემი + წევრები'; return true; })()`);
     await owner.clickEl('#roleSave');
     await owner.waitFor(`!Sync.state.busy`);
@@ -512,10 +517,86 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
       await sleep(100);
     }
     await syncRun(viewer, 'pull');
-    assert.deepEqual([...(await viewer.eval(`LocalStore.capabilities()`))].sort(), ['assign', 'members']);
+    // „წევრების მართვა“ ჯგუფებსა და განრიგებსაც მოიცავს
+    assert.deepEqual([...(await viewer.eval(`LocalStore.capabilities()`))].sort(), ['assign', 'cleaning', 'groups', 'meetings', 'members', 'midweek']);
     assert.ok(await viewer.eval(`api('POST', '/api/members', { name: 'როლით დამატებული' }).then(() => true)`));
     const err = await viewer.eval(`api('POST', '/api/territories', (() => { const f = new FormData(); f.append('number', '99'); return f; })()).then(() => null, (e) => e.message)`);
     assert.match(err || '', /თქვენს როლს/);
+  });
+
+  it('UC16b ვიწრო უფლებები: „ჯგუფებით“ იცვლება ჯგუფები და მაუწყებლის ჯგუფი, „დალაგებით“ — მხოლოდ გრაფიკი', async (t) => {
+    if (skip) return t.skip(skip);
+    const role = await owner.eval(`LocalStore.data.settings.roles[0]`);
+    const setCaps = async (caps) => {
+      await owner.eval(`api('PUT', '/api/settings', { roles: [{ id: ${JSON.stringify(role.id)}, name: ${JSON.stringify(role.name)}, caps: ${JSON.stringify(caps)} }] }).then(() => refresh()).then(() => true)`);
+      await syncRun(owner, 'push');
+      await syncRun(viewer, 'pull');
+    };
+    const tryApi = (method, url, body) => viewer.eval(`api(${JSON.stringify(method)}, ${JSON.stringify(url)}, ${JSON.stringify(body)}).then(() => null, (e) => e.message)`);
+    await syncRun(viewer, 'push');
+    await syncRun(owner, 'pull');
+
+    await setCaps(['groups']);
+    assert.deepEqual(await viewer.eval(`LocalStore.capabilities()`), ['groups']);
+    const m = (await dataOf(viewer)).members[0];
+    assert.equal(await tryApi('PUT', '/api/settings', { groups: [{ id: 'gx', name: 'ჯგუფი X', meetings: [] }] }), null, 'ჯგუფის შექმნა');
+    assert.equal(await tryApi('PUT', `/api/members/${m.id}`, { groupId: 'gx' }), null, 'მაუწყებლის ჯგუფში გადაყვანა');
+    assert.match((await tryApi('PUT', `/api/members/${m.id}`, { name: 'სხვა' })) || '', /თქვენს როლს/);
+    assert.match((await tryApi('DELETE', `/api/members/${m.id}`)) || '', /თქვენს როლს/);
+    assert.match((await tryApi('PUT', '/api/settings', { warnDays: 5 })) || '', /თქვენს როლს/);
+    await viewer.eval(`(switchView('members'), true)`);
+    await viewer.waitFor(`document.querySelector('[data-action="member-add"]')`);
+    assert.equal(await viewer.eval(`getComputedStyle(document.querySelector('[data-action="member-add"]')).display`), 'none');
+    await viewer.clickEl('#memberTabs .subtab[data-tab="groups"]');
+    await viewer.waitFor(`document.querySelector('[data-action="group-add"]')`);
+    assert.notEqual(await viewer.eval(`getComputedStyle(document.querySelector('[data-action="group-add"]')).display`), 'none');
+    await viewer.clickEl('#memberTabs .subtab:not([data-tab="groups"])');
+    assert.equal((await syncRun(viewer, 'push')).status, 'pushed');
+    const got = await syncRun(owner, 'pull');
+    assert.ok(!got.report || !(got.report.rejected || []).length, 'მფლობელთან არაფერი უარყოფილა');
+    const od = await dataOf(owner);
+    assert.deepEqual(od.settings.groups.map((g) => g.id), ['gx']);
+    assert.equal(od.members.find((x) => x.id === m.id).groupId, 'gx');
+
+    // დალაგების უფლებით ჯგუფები აღარ იცვლება; გვერდზე რედაქტირება ჩართულია, შეხვედრების განრიგზე — არა
+    await setCaps(['cleaning']);
+    assert.deepEqual(await viewer.eval(`LocalStore.capabilities()`), ['cleaning']);
+    assert.match((await tryApi('PUT', '/api/settings', { groups: [] })) || '', /თქვენს როლს/);
+    assert.match((await tryApi('PUT', `/api/members/${m.id}`, { groupId: '' })) || '', /თქვენს როლს/);
+    assert.deepEqual(await viewer.eval(`[cleanCanEdit(), mtCanEdit(), mwCanEdit()]`), [true, false, false]);
+
+    // „მსახურების ანგარიშები“: რედაქტორს თავისით არ უჩანს; როლში მონიშვნის შემდეგ ავსებს და მფლობელთან ჩანს
+    assert.equal(await viewer.eval(`reportsOn()`), false);
+    assert.equal(await viewer.eval(`document.querySelector('#sideNav .nav-reports').hidden`), true);
+    await owner.eval(`(switchView('reports'), true)`);
+    await owner.waitFor(`reportsView.loaded && document.querySelector('#view-reports .rep-group')`, { message: 'მფლობელის ანგარიშები' });
+    await owner.eval(`reportsSync(true).then(() => true)`);
+    await owner.waitFor(`LocalStore.reportsHint() && !ReportsStore.info.dirty`, { message: 'ანგარიშების ფაილები Drive-ზეა' });
+    await syncRun(owner, 'push');
+    await setCaps(['reports']);
+    assert.deepEqual(await viewer.eval(`LocalStore.capabilities()`), ['reports']);
+    await viewer.eval(`(render(), switchView('reports'), true)`);
+    await viewer.waitFor(`view === 'reports' && reportsView.loaded && document.querySelector('#view-reports .rep-group')`, { message: 'რედაქტორს ანგარიშები გაეხსნა' });
+    assert.equal(await viewer.eval(`document.querySelector('#sideNav .nav-reports').hidden`), false);
+    assert.equal(await viewer.eval(`!!document.querySelector('#repAccess')`), false, 'მოწვევა მხოლოდ მფლობელისაა');
+    assert.match((await tryApi('PUT', `/api/members/${m.id}`, { name: 'სხვა' })) || '', /თქვენს როლს/);
+    await viewer.eval(`reportsSync(true).then(() => true)`);
+    const rg = await viewer.eval(`(() => { const g = ReportsStore.groups().find((x) => x.doc.members.length); return { id: g.id, member: g.doc.members[0].id }; })()`);
+    await viewer.eval(`ReportsStore.mutate(${JSON.stringify(rg.id)}, (doc) => Ubnebi.reports.setEntry(doc, reportsView.month, ${JSON.stringify(rg.member)}, { note: 'რედაქტორისგან' })).then(() => true)`);
+    // ფონური სინქრონიზაცია შეიძლება სწორედ ახლა მიდიოდეს — ველოდებით, სანამ ორივე მხარე დაასრულებს
+    let seen = false;
+    for (let i = 0; i < 50 && !seen; i++) {
+      await viewer.eval(`ReportsStore.sync(true).then(() => true, () => false)`);
+      await owner.eval(`ReportsStore.sync(true).then(() => true, () => false)`);
+      seen = await owner.eval(`ReportsStore.groups().find((x) => x.id === ${JSON.stringify(rg.id)}).doc.entries.some((e) => e.note === 'რედაქტორისგან')`);
+      if (!seen) await sleep(100);
+    }
+    assert.ok(seen, 'რედაქტორის ჩანაწერი მფლობელთან ჩანს');
+    await owner.eval(`(switchView('dashboard'), true)`);
+    await viewer.eval(`(switchView('dashboard'), true)`);
+
+    await setCaps(role.caps);
+    assert.deepEqual([...(await viewer.eval(`LocalStore.capabilities()`))].sort(), ['assign', 'cleaning', 'groups', 'meetings', 'members', 'midweek']);
   });
 
   it('UC17 ჟურნალი: უბნების მოძრაობა (ქაღალდზე გადატანის ნიშნით) და ყველა ქმედება — ვინ რა გააკეთა', async (t) => {
@@ -627,7 +708,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     const local = await env.person('local@e2e.test');
     await local.clickEl('#wcLocal');
     await local.waitFor(`window.LocalStore && LocalStore.demo && document.querySelector('#demoBar') && document.querySelector('#welcome').hidden && LocalStore.data.members.length === 80`, { message: 'დემო გაიხსნა' });
-    // ნამდვილი კრების ზომა: 100 უბანი, 80 მაუწყებელი (6 არააქტიური), ორი წლის ისტორია
+    // ნამდვილი კრების ზომა: 100 უბანი, 80 მაუწყებელი (6 სტენდზე არ დგას), ორი წლის ისტორია
     const demo = await dataOf(local);
     const names = demo.members.map((m) => m.name);
     for (const n of ['ქალი ქალაძე', 'ბიჭი გვარაძე', 'კაცი კაცაძე']) assert.ok(names.includes(n), n);
@@ -1072,7 +1153,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     // ჩვეულებრივ რეჟიმში ის სრული რედაქტორია
     const manual = await env.person(MANUAL);
     await join(manual);
-    assert.deepEqual(await manual.eval(`LocalStore.capabilities()`), await manual.eval(`Ubnebi.domain.ALL_CAPS`));
+    assert.deepEqual(await manual.eval(`LocalStore.capabilities()`), await manual.eval(`Ubnebi.domain.EDITOR_CAPS`));
 
     // მკაცრი რეჟიმის ჩართვა: ახლანდელ რედაქტორებს „რედაქტორი“ ეწერება, წვდომა არავის ეკარგება
     await owner.waitFor(`document.querySelector('#strictRoles')`);
@@ -1084,7 +1165,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     assert.equal(remote.settings.strictRoles, true);
     assert.equal(remote.settings.roleOf[MANUAL], 'editor', 'ახლანდელ რედაქტორს ცალსახად მიენიჭა „რედაქტორი“');
     await syncRun(manual, 'pull');
-    assert.deepEqual(await manual.eval(`LocalStore.capabilities()`), await manual.eval(`Ubnebi.domain.ALL_CAPS`), 'ჩართვამ წვდომა არ წაართვა');
+    assert.deepEqual(await manual.eval(`LocalStore.capabilities()`), await manual.eval(`Ubnebi.domain.EDITOR_CAPS`), 'ჩართვამ წვდომა არ წაართვა');
 
     // ჩართვის შემდეგ Drive-ში დამატებული — ვერაფერს ცვლის და ხედავს, რატომ
     const LATE = 'late@e2e.test';
@@ -1542,7 +1623,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     assert.equal((await syncRun(owner, 'push')).status, 'pushed');
     const got = await syncRun(viewer, 'pull');
     assert.ok(!(got.report && got.report.rejected));
-    assert.equal((await viewer.eval(`LocalStore.capabilities()`)).length, 8, 'მფლობელის ვერსია — როლი შეიცვალა');
+    assert.equal((await viewer.eval(`LocalStore.capabilities()`)).length, await viewer.eval(`Ubnebi.domain.EDITOR_CAPS.length`), 'მფლობელის ვერსია — როლი შეიცვალა');
   });
 
   it('UC41 გრძელი ისტორია: ერთი ავტორის ზედიზედ ვერსიები ერთად მოწმდება, სხვისი შუაში — ცალკე', async (t) => {

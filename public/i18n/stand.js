@@ -54,6 +54,10 @@ I18N.add({
     ru: 'График будет убран с этого устройства, и вы выйдете из аккаунта Google. На Drive график останется без изменений; чтобы вернуться, снова откройте ссылку из приглашения.',
     en: 'The schedule will be removed from this device and you will be signed out of Google. The schedule on Drive stays as it is; to come back, open the invitation link again.',
   },
+  'სტენდის ცხრილი ამ მოწყობილობიდან მოიხსნება, ანგარიშები რჩება. Drive-ზე ცხრილი უცვლელი რჩება; დასაბრუნებლად ისევ მოწვევის ბმული გახსენით.': {
+    ru: 'График стенда будет снят с этого устройства, отчёты останутся. На Drive график не изменится; чтобы вернуться, снова откройте ссылку из приглашения.',
+    en: 'The cart schedule will be removed from this device; the reports stay. The schedule on Drive is not changed; to come back, open the invitation link again.',
+  },
   'დაემატა {n} ცვლა': {
     ru: { one: 'Добавлена {n} смена', few: 'Добавлено {n} смены', many: 'Добавлено {n} смен', other: 'Добавлено {n} смены' },
     en: { one: '{n} shift added', other: '{n} shifts added' },

@@ -323,6 +323,50 @@ describe('სტენდის ცხრილი Google Drive-ზე', { concu
     }
   });
 
+  it('S6b ერთი ადამიანი ორ რამეზე: სტენდის პასუხისმგებელს ანგარიშებიც ეძლევა — მენიუში ორივეა და ორივე იხსნება', async (t) => {
+    if (skip) return t.skip(skip);
+    // მფლობელი ანგარიშებს Drive-ზე ინახავს და იმავე ადამიანს ანგარიშებზეც იწვევს
+    await owner.eval(`(switchView('reports'), true)`);
+    await owner.waitFor(`reportsView.loaded && document.querySelector('#view-reports .rep-group')`, { message: 'ანგარიშების გვერდი' });
+    await owner.eval(`reportsSync(true).then(() => true)`);
+    await owner.waitFor(`document.querySelector('#repInviteForm') && reportsView.people`, { message: 'მოწვევის ფორმა' });
+    await owner.fill('#repInviteForm input[name=email]', STAND);
+    await owner.clickEl('#repInviteForm button[type=submit]');
+    await until(() => env.byName('reports.json')[0].permissions.some((p) => p.emailAddress === STAND), 'უფლება ანგარიშებზე');
+    const repLink = await owner.eval(`document.querySelector('#repLink').value`);
+
+    await resp.goto(repLink);
+    await resp.waitFor(`window.LocalStore && document.querySelector('#wcAccept')`, { message: 'ანგარიშების მოწვევა სტენდის მოწყობილობაზე' });
+    await resp.clickEl('#wcAccept');
+    await resp.waitFor(`LocalStore.meta.reports && LocalStore.meta.stand && reportsView.loaded && view === 'reports' && document.querySelector('#welcome').hidden && document.querySelector('#view-reports .rep-group')`, { message: 'ანგარიშები გაიხსნა, სტენდი დარჩა' });
+    assert.deepEqual(await resp.eval(`LocalStore.capabilities()`), ['stand', 'reports']);
+    const tabs = () => resp.eval(`[...document.querySelectorAll('#sideNav .tab')].filter((b) => b.offsetParent !== null).map((b) => b.dataset.view)`);
+    assert.deepEqual(await tabs(), ['stand', 'reports'], 'მენიუში ორივეა და სხვა არაფერი');
+    assert.equal(await resp.eval(`document.querySelector('#congName').textContent`), 'სტენდის კრება — ანგარიშები');
+
+    await resp.clickEl('#sideNav .tab[data-view="stand"]');
+    await resp.waitFor(`view === 'stand' && !document.querySelector('#view-stand').hidden && document.querySelector('.stand-cols')`, { message: 'სტენდზე გადავიდა და იქ დარჩა' });
+    assert.equal(await resp.eval(`document.querySelector('#congName').textContent`), 'სტენდის კრება — სტენდი');
+    assert.equal(live((await standDoc(resp)).slots).length >= 4, true);
+    await resp.clickEl('#sideNav .tab[data-view="reports"]');
+    await resp.waitFor(`view === 'reports' && document.querySelector('#view-reports .rep-group')`, { message: 'ანგარიშებზე დაბრუნდა' });
+    // გადატვირთვის შემდეგაც ორივეა
+    await resp.goto(env.base + '/');
+    await resp.waitFor(`window.LocalStore && LocalStore.meta.stand && LocalStore.meta.reports && standView.loaded && document.querySelector('.stand-cols')`, { message: 'გადატვირთვის შემდეგ' });
+    assert.deepEqual(await tabs(), ['stand', 'reports']);
+
+    // ანგარიშების მოხსნა სტენდს არ ეხება და Google-იდან არ გამოდის
+    await resp.eval(`(switchView('reports'), true)`);
+    await resp.waitFor(`document.querySelector('[data-action="rep-leave"]')`);
+    await resp.clickEl('[data-action="rep-leave"]');
+    await resp.waitFor(`document.querySelector('#modal-root .btn.danger')`);
+    await okConfirm(resp);
+    await resp.waitFor(`!LocalStore.meta.reports && view === 'stand' && document.querySelector('.stand-cols')`, { message: 'მხოლოდ სტენდი დარჩა' });
+    assert.equal(await resp.eval(`Drive.signedIn()`), true);
+    assert.deepEqual(await tabs(), ['stand']);
+    await owner.eval(`(switchView('stand'), true)`);
+  });
+
   it('S7 წვდომის მოხსნა: პასუხისმგებელი Drive-ს ვეღარ კითხულობს, ეკრანზე ახსნაა', async (t) => {
     if (skip) return t.skip(skip);
     await owner.eval(`(switchView('stand'), standView.people = null, renderStand(), true)`);

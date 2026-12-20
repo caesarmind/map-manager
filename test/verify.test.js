@@ -165,3 +165,58 @@ test('გამცემი უბანზე მხოლოდ ნიშა�
   res = domain.verifyStep({ ...d, settings: { ...d.settings, strictRoles: true } }, cur, { owner: false, email: 'nobody@x' });
   assert.ok(!res.data.territories.find((x) => x.id === t1.id).cardLostAt);
 });
+
+test('ვიწრო უფლებები: დალაგება, კვირის განრიგი და ჯგუფები ცალ-ცალკე ეძლევა; „წევრების მართვა“ სამივეს მოიცავს', () => {
+  const { d } = trusted();
+  domain.settings.update(
+    d,
+    {
+      groups: [{ id: 'g1', name: 'ჯგუფი 1', meetings: [] }],
+      roles: [
+        { id: 'clean', name: 'დალაგება', caps: ['cleaning'] },
+        { id: 'grp', name: 'ჯგუფები', caps: ['groups'] },
+        { id: 'mem', name: 'წევრები', caps: ['members'] },
+      ],
+      roleOf: { 'clean@x': 'clean', 'grp@x': 'grp', 'mem@x': 'mem' },
+    },
+    at(T(1))
+  );
+  assert.deepEqual(domain.capsOf(d.settings, 'clean@x'), ['cleaning']);
+  assert.deepEqual(domain.capsOf(d.settings, 'mem@x'), ['members', 'groups', 'midweek', 'meetings', 'cleaning']);
+  assert.deepEqual(domain.capsOf(d.settings, 'stranger@x'), domain.EDITOR_CAPS);
+  assert.ok(!domain.EDITOR_CAPS.includes('reports') && domain.ALL_CAPS.includes('reports'), 'ანგარიშები რედაქტორს თავისით არ ეძლევა');
+  const gela = d.members.find((x) => x.name === 'გელა');
+  const groups2 = [{ id: 'g1', name: 'ჯგუფი 1', meetings: [] }, { id: 'g2', name: 'ჯგუფი 2', meetings: [] }];
+
+  // დალაგების უფლებით: სხვა პარამეტრი, ჯგუფები და მაუწყებლები უკან ბრუნდება
+  let cur = clone(d);
+  cur.settings.cleaning = { marker: 'x' };
+  cur.settings.meetings = { marker: 'y' };
+  cur.settings.groups = groups2;
+  cur.members.find((x) => x.id === gela.id).groupId = 'g1';
+  cur.members = cur.members.filter((x) => x.name !== 'ნინო');
+  let res = domain.verifyStep(d, cur, { owner: false, email: 'clean@x' });
+  assert.deepEqual(res.data.settings.cleaning, { marker: 'x' });
+  assert.deepEqual(res.data.settings.meetings, d.settings.meetings);
+  assert.equal(res.data.settings.groups.length, 1);
+  assert.equal(res.data.members.length, 2, 'წაშლილი მაუწყებელი დაბრუნდა');
+  assert.ok(!res.data.members.find((x) => x.id === gela.id).groupId);
+  assert.deepEqual(res.rejected.map((r) => r.id).sort(), [gela.id, d.members.find((x) => x.name === 'ნინო').id, 'groups', 'meetings'].sort());
+
+  // ჯგუფების უფლებით: ჯგუფების სია და მაუწყებლის ჯგუფი რჩება, სახელის შეცვლა და წაშლა — არა
+  cur = clone(d);
+  cur.settings.groups = groups2;
+  domain.members.update(cur, gela.id, { groupId: 'g2' }, at(T(2), 'grp@x'));
+  const nino = cur.members.find((x) => x.name === 'ნინო');
+  domain.members.update(cur, nino.id, { name: 'სხვა სახელი', groupId: 'g1' }, at(T(2), 'grp@x'));
+  cur.settings.cleaning = { marker: 'x' };
+  res = domain.verifyStep(d, cur, { owner: false, email: 'grp@x' });
+  assert.equal(res.data.settings.groups.length, 2);
+  assert.equal(res.data.members.find((x) => x.id === gela.id).groupId, 'g2');
+  assert.equal(res.data.members.find((x) => x.id === nino.id).name, 'ნინო');
+  assert.deepEqual(res.rejected.map((r) => r.id).sort(), [nino.id, 'cleaning'].sort());
+
+  // „წევრების მართვით“ ყველაფერი ეს ისევ შეიძლება, როგორც აქამდე
+  res = domain.verifyStep(d, cur, { owner: false, email: 'mem@x' });
+  assert.deepEqual(res.rejected, []);
+});

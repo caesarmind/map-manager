@@ -5,7 +5,7 @@
 const cleanCfg = () => state.settings.cleaning || {};
 const cleanGroups = () => state.settings.groups || [];
 /** გრაფიკს ცვლის ის, ვინც მაუწყებლებს (ჯგუფებს) ან პარამეტრებს მართავს. */
-const cleanCanEdit = () => !isViewer() && (can('members') || can('settings'));
+const cleanCanEdit = () => !isViewer() && can('cleaning');
 const cleanPlan = () => Ubnebi.cleaning.plan(cleanCfg(), cleanGroups());
 /** სტრიქონის სახელი: ზედამხედველი, თუ მითითებულია; თორემ ჯგუფის სახელი. */
 const cleanLabel = (g) => Ubnebi.cleaning.overseerOf(g, state.members) || g.name;
@@ -32,7 +32,7 @@ function renderCleaning() {
   const name = state.settings.congregationName;
   el.innerHTML = Views.cleaning.page({
     canEdit: cleanCanEdit(),
-    canGroups: can('members') && !isViewer(),
+    canGroups: can('groups') && !isViewer(),
     missing: miss,
     sub: p && p.dates.length ? `${fmtDate(p.dates[0].date)} – ${fmtDate(p.end)}${name ? ` · ${name}` : ''}` : name || '',
     table: p ? cleanTable(p) : null,

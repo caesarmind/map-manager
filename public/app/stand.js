@@ -57,7 +57,7 @@ const standLen = (min) => (min % 60 === 0 ? _t('{n} სთ', { n: min / 60 }) : 
 const standWho = (who) => (who === 'pioneers' ? _t('მხოლოდ პიონერები') : _t('ყველა მაუწყებელი'));
 /** რატომ არ ერგება მაუწყებელი ცვლას (Ubnebi.stand.whyNot-ის კოდი → ტექსტი) */
 const standWhy = (code) =>
-  ({ inactive: _t('არააქტიურია'), pioneer: _t('პიონერი არ არის'), group: _t('ჯგუფის შეხვედრა აქვს'), busy: _t('ამ დროს დაკავებულია') })[code] || '';
+  ({ inactive: _t('სტენდზე არ დგას'), pioneer: _t('პიონერი არ არის'), group: _t('ჯგუფის შეხვედრა აქვს'), busy: _t('ამ დროს დაკავებულია') })[code] || '';
 
 /** Ubnebi.stand.columns → იერსახის მოდელი (სათაურები, ფერი, გაფრთხილებები). clash — Set('slotId|memberId'). */
 function standCols(doc, columns, clash) {
@@ -615,6 +615,13 @@ async function standJoin(inv) {
 }
 
 async function standLeave() {
+  // ამ მოწყობილობაზე ანგარიშებიც არის: მხოლოდ ცხრილი იხსნება, Google-ის ანგარიში რჩება
+  if (reportsMode()) {
+    if (!(await confirmDialog(_t('სტენდის ცხრილი ამ მოწყობილობიდან მოიხსნება, ანგარიშები რჩება. Drive-ზე ცხრილი უცვლელი რჩება; დასაბრუნებლად ისევ მოწვევის ბმული გახსენით.'), { okLabel: _t('მოხსნა'), danger: true }))) return;
+    await LocalStore.sync.setStand(null);
+    view = 'reports';
+    return render();
+  }
   const ok = await confirmDialog(_t('ცხრილი ამ მოწყობილობიდან მოიხსნება და Google-ის ანგარიშიდან გამოხვალთ. Drive-ზე ცხრილი უცვლელი რჩება; დასაბრუნებლად ისევ მოწვევის ბმული გახსენით.'), { okLabel: _t('მოხსნა'), danger: true });
   if (!ok) return;
   if (window.Drive) Drive.reset();

@@ -50,7 +50,8 @@
     return Math.min(max, Math.round(n));
   }
 
-  const emptyIndex = () => ({ v: VERSION, rev: 0, kind: 'index', congregationName: '', groups: [] });
+  /** full — ყველა ჯგუფზე მოწვეულების Drive-ის permission id-ები (null — ძველი სარჩევი: ყველა მოწვეული ასეთად ითვლება) */
+  const emptyIndex = () => ({ v: VERSION, rev: 0, kind: 'index', congregationName: '', groups: [], full: null });
   const emptyGroup = (groupId, groupName) => ({ v: VERSION, rev: 0, kind: 'group', groupId: groupId || NO_GROUP, groupName: groupName || '', congregationName: '', members: [], entries: [] });
 
   function cleanMember(m) {
@@ -94,6 +95,7 @@
     d.rev = Number(x.rev) > 0 ? Math.floor(Number(x.rev)) : 0;
     d.congregationName = str(x.congregationName, 120);
     d.groups = uniq((Array.isArray(x.groups) ? x.groups : []).map(cleanIndexGroup), (g) => g.id);
+    d.full = Array.isArray(x.full) ? [...new Set(x.full.filter((v) => typeof v === 'string' && /^\S{1,200}$/.test(v)))].sort() : null;
     return d;
   }
 
@@ -238,7 +240,6 @@
     const rows = [];
     for (const m of doc.members) {
       const e = entryOf(doc, month, m.id);
-      if (!m.active && blank(e)) continue;
       rows.push({ member: m, entry: e && !blank(e) ? e : null, kind: e && !blank(e) ? e.kind : defaultKind(m) });
     }
     // ჯგუფიდან წასული, მაგრამ ამ თვის ჩანაწერი აქვს — ისტორია რომ არ დაიკარგოს
@@ -259,10 +260,10 @@
     const out = { publishers: { count: 0, studies: 0 }, aux: { count: 0, hours: 0, studies: 0 }, pioneers: { count: 0, hours: 0, studies: 0 }, notShared: 0, missing: 0, total: 0 };
     for (const doc of docs) {
       for (const r of groupMonth(doc, month)) {
-        if (r.member.active) out.total++;
+        if (!r.member.gone) out.total++;
         const e = r.entry;
         if (!reported(e)) {
-          if (r.member.active) out.missing++;
+          if (!r.member.gone) out.missing++;
           continue;
         }
         if (!e.shared) {
@@ -280,7 +281,7 @@
 
   /** ჯგუფის მოკლე მდგომარეობა თვეში: { total, done } */
   function progress(doc, month) {
-    const rows = groupMonth(doc, month).filter((r) => r.member.active);
+    const rows = groupMonth(doc, month).filter((r) => !r.member.gone);
     return { total: rows.length, done: rows.filter((r) => reported(r.entry)).length };
   }
 

@@ -11,7 +11,7 @@ function renderMembers() {
     total: state.members.length,
     search: memberSearch,
     tab: memberTab,
-    looseCount: ids.size ? state.members.filter((m) => m.active && !ids.has(m.groupId)).length : 0,
+    looseCount: ids.size ? state.members.filter((m) => !ids.has(m.groupId)).length : 0,
   });
   $$('#memberTabs .subtab').forEach((b) =>
     b.addEventListener('click', () => {
@@ -63,7 +63,6 @@ function groupForm(id) {
       overseerId: (group && group.overseerId) || '',
       days: long.map((label, i) => ({ value: i + 1, label, time: (((group && group.meetings) || []).find((m) => m.weekday === i + 1) || {}).time || '' })),
       members: state.members
-        .filter((m) => m.active || (group && m.groupId === group.id))
         .map((m) => ({ id: m.id, name: m.name, checked: !!group && m.groupId === group.id, other: group && m.groupId === group.id ? '' : nameOf.get(m.groupId) || '' }))
         .sort((a, b) => a.name.localeCompare(b.name)),
     }),
@@ -210,7 +209,7 @@ const memberCols = () => ({
     blank: '',
     options: [{ value: '', label: '—' }, ...memberGroups().map((g) => ({ value: g.id, label: g.name }))],
   },
-  active: { key: 'active', label: _t('აქტიური'), type: 'check', blank: true },
+  active: { key: 'active', label: _t('სტენდი'), type: 'check', blank: true },
 });
 /** სათაურის სტრიქონი Excel-იდან (სახელი / ტელეფონი / …) → სვეტების გასაღებები, ან null */
 function memberHeaderKeys(row) {

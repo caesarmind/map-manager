@@ -54,15 +54,28 @@
     assign: _t('უბნების გაცემა, დაბრუნება, შეხსენება'),
     history: _t('გაცემის ისტორიის შესწორება და წაშლა'),
     members: _t('წევრების მართვა'),
+    groups: _t('სამქადაგებლო ჯგუფები'),
     territories: _t('უბნების მართვა (დამატება, რედაქტირება, საზღვარი, სურათი)'),
     cards: _t('უბნის ბარათები'),
     map: _t('რუკის შენიშვნები და კრების ტერიტორია'),
     settings: _t('პარამეტრები და იმპორტი'),
     stand: _t('სტენდის ცხრილი'),
+    midweek: _t('შუა კვირის შეხვედრა'),
+    meetings: _t('კვირის შეხვედრის განრიგი'),
+    cleaning: _t('დარბაზის დალაგება'),
+    reports: _t('მსახურების ანგარიშები'),
   };
   const ALL_CAPS = Object.keys(CAPS);
+  /** რედაქტორის ჩვეულებრივი უფლებები. ანგარიშები მათში არ შედის: მფლობელი მათ ცალკე, როლში მონიშვნით აძლევს. */
+  const EDITOR_CAPS = ALL_CAPS.filter((c) => c !== 'reports');
+  /** ფართო უფლება ვიწროებს მოიცავს: ვინც წევრებს მართავს, ჯგუფებსაც და განრიგებსაც ცვლის; „პარამეტრები“ — განრიგებს. */
+  const CAP_IMPLIES = { members: ['groups', 'cleaning', 'meetings', 'midweek'], settings: ['cleaning', 'meetings', 'midweek'] };
+  function withImplied(caps) {
+    const all = new Set(caps.flatMap((c) => [c, ...(CAP_IMPLIES[c] || [])]));
+    return ALL_CAPS.filter((c) => all.has(c));
+  }
   const BUILTIN_ROLES = [
-    { id: 'editor', name: _t('რედაქტორი — ყველაფერი'), caps: ALL_CAPS, builtin: true },
+    { id: 'editor', name: _t('რედაქტორი — ყველაფერი'), caps: EDITOR_CAPS, builtin: true },
     { id: 'dispatcher', name: _t('უბნების გამცემი — მხოლოდ გაცემა/დაბრუნება'), caps: ['assign'], builtin: true },
   ];
   const allRoles = (s) => [...BUILTIN_ROLES, ...((s && s.roles) || [])];
@@ -105,8 +118,8 @@
   function capsOf(s, email) {
     const id = roleIdOf(s, email);
     const role = id && allRoles(s).find((r) => r.id === id);
-    if (role) return role.caps.filter((c) => CAPS[c]);
-    return s && s.strictRoles ? [] : ALL_CAPS;
+    if (role) return withImplied(role.caps.filter((c) => CAPS[c]));
+    return s && s.strictRoles ? [] : EDITOR_CAPS;
   }
   function cleanRoles(list) {
     if (!Array.isArray(list)) fail(400, _t('არასწორი როლები'));
@@ -278,6 +291,34 @@
     };
   }
 
+  const MIDWEEK_FIXED = ['chairman', 'openPrayer', 'closePrayer', 'mic1', 'mic2', 'talk', 'digging', 'reading', 'conductor', 'reader'];
+  function cleanMidweekWeek(w) {
+    if (!isObj(w)) return null;
+    const fixed = Object.fromEntries(MIDWEEK_FIXED.map((f) => [f, str(w[f]).slice(0, 80)]));
+    const ministry = (Array.isArray(w.ministry) ? w.ministry : []).slice(0, 6).map((m) => {
+      if (!isObj(m)) return { min: 3, a: '', b: '' };
+      const mn = Number(m.min);
+      return { min: Number.isInteger(mn) && mn >= 1 && mn <= 30 ? mn : 3, a: str(m.a).slice(0, 80), b: str(m.b).slice(0, 80) };
+    });
+    const living = (Array.isArray(w.living) ? w.living : []).slice(0, 4).map((l) => {
+      if (!isObj(l)) return { min: 15, assignee: '' };
+      const mn = Number(l.min);
+      return { min: Number.isInteger(mn) && mn >= 1 && mn <= 60 ? mn : 15, assignee: str(l.assignee).slice(0, 80) };
+    });
+    return { ...fixed, ministry: ministry.length ? ministry : [{ min: 3, a: '', b: '' }], living: living.length ? living : [{ min: 15, assignee: '' }] };
+  }
+  function cleanMidweek(raw) {
+    if (!isObj(raw)) return undefined;
+    const byStart = new Map();
+    for (const p of Array.isArray(raw.periods) ? raw.periods : []) {
+      const start = isObj(p) ? dateOrNull(p.start) : null;
+      if (!start) continue;
+      const weeks = (Array.isArray(p.weeks) ? p.weeks : []).slice(0, 8).map(cleanMidweekWeek).filter(Boolean);
+      if (weeks.length) byStart.set(start, { start, weeks });
+    }
+    return { periods: [...byStart.values()].sort((a, b) => a.start.localeCompare(b.start)).slice(-40) };
+  }
+
   function cleanSettings(raw) {
     const s = { ...DEFAULT_SETTINGS, ...(isObj(raw) ? raw : {}) };
     const int = (v, lo, hi) => Number.isInteger(Number(v)) && Number(v) >= lo && Number(v) <= hi;
@@ -299,6 +340,10 @@
     if (s.meetings !== undefined) {
       s.meetings = cleanMeetings(s.meetings);
       if (!s.meetings) delete s.meetings;
+    }
+    if (s.midweek !== undefined) {
+      s.midweek = cleanMidweek(s.midweek);
+      if (!s.midweek) delete s.midweek;
     }
     return s;
   }
@@ -1225,7 +1270,9 @@
     paperMarkAt: _t('ქაღალდზე გადატანა'),
     groups: _t('სამქადაგებლო ჯგუფები'),
     cleaning: _t('დალაგების გრაფიკი'),
+    midweek: _t('შუა კვირის შეხვედრა'),
     meetings: _t('შეხვედრების განრიგი'),
+    midweek: _t('შუა კვირის შეხვედრის განრიგი'),
     roles: _t('როლები'),
     roleOf: _t('როლების მინიჭება'),
     strictRoles: _t('მკაცრი რეჟიმი'),
@@ -1609,6 +1656,12 @@
     return true;
   }
 
+  // „ჯგუფების“ უფლებით მაუწყებელზე იცვლება მხოლოდ ის, რომელ ჯგუფშია
+  const GROUP_FIELDS = new Set(['groupId', 'updatedAt', 'updatedBy']);
+  const groupChangeOk = (p, c) => !!p && !!c && [...new Set([...Object.keys(p), ...Object.keys(c)])].every((k) => same(p[k], c[k]) || GROUP_FIELDS.has(k));
+  // პარამეტრის გასაღები → უფლება, რომლითაც ის „პარამეტრების“ უფლების გარეშეც იცვლება
+  const SETTINGS_KEY_CAP = { paperMarkAt: 'assign', groups: 'groups', cleaning: 'cleaning', meetings: 'meetings', midweek: 'midweek' };
+
   /** ავტორს ამ ჩანაწერის ასე შეცვლა „გაცემის“ უფლებით შეეძლო? (ახალი გაცემა, დაბრუნება, შეხსენება) */
   function assignChangeOk(p, c) {
     if (!c) return false; // წაშლა — ისტორიის შესწორებაა
@@ -1640,7 +1693,7 @@
     for (const k of keys) {
       if (same(prev.settings[k], cur.settings[k])) continue;
       const touched = !base || !same(base.settings[k], cur.settings[k]);
-      const ok = touched && (owner || (!ROLE_KEYS.includes(k) && (caps.has('settings') || (k === 'paperMarkAt' && caps.has('assign')) || ((k === 'groups' || k === 'cleaning' || k === 'meetings') && caps.has('members')))));
+      const ok = touched && (owner || (!ROLE_KEYS.includes(k) && (caps.has('settings') || caps.has(SETTINGS_KEY_CAP[k]))));
       if (ok) continue;
       if (prev.settings[k] === undefined) delete out.settings[k];
       else out.settings[k] = prev.settings[k];
@@ -1652,6 +1705,7 @@
       if (allowed && !base) continue;
       const assignOnly = col === 'assignments' && caps.has('assign');
       const lostOnly = col === 'territories' && caps.has('assign');
+      const groupOnly = col === 'members' && caps.has('groups');
       const p = toMap(prev[col]);
       const c = toMap(cur[col]);
       const b = base ? toMap(base[col]) : null;
@@ -1664,7 +1718,7 @@
           back.set(id, pe); // ავტორს არ შეუცვლია — სანდო მდგომარეობა რჩება
           continue;
         }
-        if (allowed || (assignOnly && assignChangeOk(pe, ce)) || (lostOnly && cardLostChangeOk(pe, ce))) continue;
+        if (allowed || (assignOnly && assignChangeOk(pe, ce)) || (lostOnly && cardLostChangeOk(pe, ce)) || (groupOnly && groupChangeOk(pe, ce))) continue;
         back.set(id, pe);
         rejected.push({ collection: col, id, label: describe(col, ce || pe) });
       }
@@ -1710,6 +1764,7 @@
     diffFields,
     CAPS,
     ALL_CAPS,
+    EDITOR_CAPS,
     BUILTIN_ROLES,
     allRoles,
     canonEmail,
@@ -1719,6 +1774,8 @@
     firstName,
     capsOf,
     ROLE_KEYS,
+    CAP_IMPLIES,
+    SETTINGS_KEY_CAP,
     cleanSettings,
     verifyStep,
   };

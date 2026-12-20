@@ -4,7 +4,7 @@
 
 const mtCfg = () => state.settings.meetings || { periods: [] };
 /** განრიგს ცვლის ის, ვინც მაუწყებლებს ან პარამეტრებს მართავს (როგორც დალაგების გრაფიკს). */
-const mtCanEdit = () => !isViewer() && (can('members') || can('settings'));
+const mtCanEdit = () => !isViewer() && can('meetings');
 let mtSel = null; // გახსნილი პერიოდის პირველი თარიღი
 
 function mtPeriod() {
@@ -17,7 +17,7 @@ function mtPeriod() {
 /** სიაში მხოლოდ აქტიური ძმები (მაუწყებლების გვერდზე „ძმა“ ნიშნით). */
 const mtBrothers = () =>
   state.members
-    .filter((m) => m.gender === 'm' && m.active !== false)
+    .filter((m) => m.gender === 'm')
     .map((m) => m.name)
     .sort((a, b) => a.localeCompare(b, 'ka'));
 

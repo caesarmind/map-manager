@@ -501,7 +501,7 @@
 
   /** სამქადაგებლო ჯგუფების დაფა: [{ id, name, times: [{ weekday, time }], members: [member] }] + ბოლოს ჯგუფის გარეშე დარჩენილები (id ''). მხოლოდ აქტიურები. */
   function groupBoard(groups, members) {
-    const act = (members || []).filter((m) => m.active !== false);
+    const act = members || [];
     const ids = new Set((groups || []).map((g) => g.id));
     const out = (groups || []).map((g) => ({ id: g.id, name: g.name, times: g.meetings || [], members: act.filter((m) => m.groupId === g.id).sort(bySurname) }));
     const loose = act.filter((m) => !ids.has(m.groupId)).sort(bySurname);

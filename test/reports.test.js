@@ -55,7 +55,7 @@ test('setEntry: პიონერს ნაგულისხმევად �
   assert.equal(R.setEntry(d, '2026-11', 'm2', { hours: 9999 }, NOW('03')).hours, R.MAX_HOURS);
 });
 
-test('summary: კრების ჯამი ჯგუფებიდან; არააქტიური ჯამში არ ითვლება, თუ ჩანაწერი არ აქვს', () => {
+test('summary: კრების ჯამი ჯგუფებიდან; ყველა მაუწყებელი ითვლება (სტატუსი აღარ არის)', () => {
   const g1 = groupDoc('g1');
   const g0 = groupDoc(R.NO_GROUP);
   R.setEntry(g1, '2026-11', 'm1', { hours: 50, studies: 1 }, NOW('01'));
@@ -67,10 +67,10 @@ test('summary: კრების ჯამი ჯგუფებიდან; �
   assert.deepEqual(s.aux, { count: 1, hours: 30, studies: 2 });
   assert.deepEqual(s.pioneers, { count: 1, hours: 50, studies: 1 });
   assert.equal(s.notShared, 1);
-  assert.equal(s.total, 4, 'm3 არააქტიურია');
-  assert.equal(s.missing, 0);
-  assert.equal(R.summary([g1, g0], '2026-10').missing, 4);
-  assert.deepEqual(R.progress(g1, '2026-11'), { total: 2, done: 2 });
+  assert.equal(s.total, 5, 'm3-იც ითვლება');
+  assert.equal(s.missing, 1, 'm3-ს ჯერ არ ჩაუბარებია');
+  assert.equal(R.summary([g1, g0], '2026-10').missing, 5);
+  assert.deepEqual(R.progress(g1, '2026-11'), { total: 3, done: 2 });
   assert.match(R.summaryText([g1, g0], '2026-11', 'კრება'), /პიონერები: 1, საათები: 50/);
 });
 
@@ -95,7 +95,7 @@ test('mergeGroup: გვიან შეცვლილი ჩანაწერ
   assert.ok(R.sameGroup(back, R.normalizeGroup(JSON.parse(JSON.stringify(back)))));
 });
 
-test('groupMonth: ჯგუფიდან წასულის ჩანაწერი ისტორიაში რჩება; არააქტიური ჩანს მხოლოდ ჩანაწერით', () => {
+test('groupMonth: ჯგუფიდან წასულის ჩანაწერი ისტორიაში რჩება; სიაში მყოფი ყველა ჩანს', () => {
   const d = groupDoc('g1');
   R.setEntry(d, '2026-11', 'm2', { shared: true }, NOW('01'));
   R.setEntry(d, '2026-11', 'm3', { shared: true }, NOW('01'));
@@ -103,7 +103,7 @@ test('groupMonth: ჯგუფიდან წასულის ჩანაწ
   const rows = R.groupMonth(d, '2026-11');
   assert.deepEqual(rows.map((r) => r.member.id).sort(), ['m1', 'm2', 'm3']);
   assert.equal(rows.find((r) => r.member.id === 'm2').member.gone, true);
-  assert.deepEqual(R.groupMonth(d, '2026-10').map((r) => r.member.id), ['m1']);
+  assert.deepEqual(R.groupMonth(d, '2026-10').map((r) => r.member.id).sort(), ['m1', 'm3']);
 });
 
 test('normalize: უცხო ველები და არასწორი ჩანაწერები იშლება', () => {

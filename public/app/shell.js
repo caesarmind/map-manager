@@ -6,8 +6,10 @@ function render() {
   const solo = standMode();
   // ანგარიშების პასუხისმგებლის მოწყობილობა: მხოლოდ ანგარიშების გვერდი
   const repSolo = reportsMode();
-  if (solo && view !== 'stand') view = 'stand';
-  if (repSolo && view !== 'reports') view = 'reports';
+  // ერთ ადამიანს ორივე შეიძლება ჰქონდეს: მაშინ მენიუში ორივე გვერდია და მათ შორის გადადის
+  const soloViews = [solo && 'stand', repSolo && 'reports'].filter(Boolean);
+  if (soloViews.length && !soloViews.includes(view)) view = soloViews[0];
+  const onStand = solo && view === 'stand';
   if (view === 'stand' && !standOn()) view = 'dashboard';
   if (view === 'reports' && !reportsOn()) view = 'dashboard';
   document.body.classList.toggle('stand-mode', solo || repSolo);
@@ -17,12 +19,12 @@ function render() {
   if (navRep) navRep.hidden = !reportsOn();
   document.body.classList.toggle('viewer', isViewer());
   applyCapStyle();
-  const name = solo
+  const name = onStand
     ? StandStore.doc.congregationName || LocalStore.meta.stand.name
     : repSolo
       ? ReportsStore.index.doc.congregationName || LocalStore.meta.reports.name
       : state.settings.congregationName;
-  $('#congName').textContent = name ? `${name} — ${solo ? _t('სტენდი') : repSolo ? _t('ანგარიშები') : _t('უბნები')}` : _t('უბნების მენეჯერი');
+  $('#congName').textContent = name ? `${name} — ${onStand ? _t('სტენდი') : repSolo ? _t('ანგარიშები') : _t('უბნები')}` : _t('უბნების მენეჯერი');
   document.title = name ? `${name} — ${_t('უბნების მენეჯერი')}` : _t('უბნების მენეჯერი');
   const foot = $('#footerText');
   if (foot) foot.innerHTML = Views.footerText({ name, app: APP, build: window.UBNEBI_VERSION });
@@ -65,6 +67,7 @@ function render() {
     reports: renderReports,
     cleaning: renderCleaning,
     meetings: renderMeetings,
+    midweek: renderMidweek,
   };
   renderers[view]();
   if (view !== 'map' && map) refreshMapLayers();

@@ -254,7 +254,7 @@
       former.some((o) => same(x, { email: o.email }) && (!x.at || !o.until || Date.parse(x.at) <= Date.parse(o.until)));
     const isOwner = (x) => isCurOwner(x) || wasOwner(x);
     const head = domain.normalize(r.data);
-    const fullCaps = (x) => domain.capsOf(trustedBase.settings, x.email).length === domain.ALL_CAPS.length;
+    const fullCaps = (x) => domain.EDITOR_CAPS.every((c) => domain.capsOf(trustedBase.settings, x.email).includes(c));
     const rolesSame = domain.ROLE_KEYS.every((k) => JSON.stringify(trustedBase.settings[k]) === JSON.stringify(head.settings[k]));
     // ხშირი შემთხვევა: ყველა ავტორს ყველაფრის უფლება აქვს და როლები არ შეცვლილა — ჩამოსატვირთი არაფერია
     if (steps.every((x) => isOwner(x) || (rolesSame && fullCaps(x)))) return { r, rejected: [] };

@@ -374,7 +374,7 @@
     // სტენდის რეჟიმი: ამ მოწყობილობაზე მხოლოდ სტენდის ცხრილია (stand.json), კრების მონაცემები — არა
     setStand: metaSetter((s) => { meta.stand = s && s.fileId ? { fileId: String(s.fileId), name: String(s.name || '') } : null; }),
     // ანგარიშების რეჟიმი: ამ მოწყობილობაზე მხოლოდ მსახურების ანგარიშებია (reports*.json)
-    setReports: metaSetter((s) => { meta.reports = s && s.fileId ? { fileId: String(s.fileId), name: String(s.name || '') } : null; }),
+    setReports: metaSetter((s) => { meta.reports = s && s.fileId ? { fileId: String(s.fileId), name: String(s.name || ''), ...(Array.isArray(s.only) ? { only: s.only.map(String) } : {}) } : null; }),
 
     /** ადგილზე შეცვლილი data-ს შენახვა (მაგ. სურათების ინდექსი ატვირთვის შემდეგ). */
     async save() {
@@ -683,6 +683,8 @@
   function capFor(method, path, body) {
     if (/^\/api\/assignments$/.test(path) || /^\/api\/assignments\/[^/]+\/(return|reminded)$/.test(path)) return 'assign';
     if (/^\/api\/assignments\//.test(path)) return 'history';
+    // მაუწყებლის ჯგუფში გადაყვანა — ვინც ჯგუფებს მართავს
+    if (method === 'PUT' && /^\/api\/members\/[^/]+$/.test(path) && body && Object.keys(body).length && Object.keys(body).every((k) => k === 'groupId')) return can('members') ? 'members' : 'groups';
     if (/^\/api\/members/.test(path)) return 'members';
     // „ბარათი დაკარგულია“ — უბნების რედაქტორს და მასაც, ვინც უბნებს გასცემს
     if (/^\/api\/territories\/[^/]+\/card-lost$/.test(path)) return can('assign') ? 'assign' : 'territories';
@@ -692,10 +694,9 @@
     if (/^\/api\/settings$/.test(path)) {
       const keys = Object.keys(body || {});
       if (keys.some((k) => window.Ubnebi.domain.ROLE_KEYS.includes(k))) return 'owner';
-      if (keys.length && keys.every((k) => k === 'paperMarkAt')) return 'assign';
-      if (keys.length && keys.every((k) => k === 'groups')) return 'members';
-      // დალაგების გრაფიკი — ვინც ჯგუფებს (მაუწყებლებს) ან პარამეტრებს მართავს
-      if (keys.length && keys.every((k) => k === 'cleaning' || k === 'meetings')) return can('members') ? 'members' : 'settings';
+      // ჯგუფები, განრიგები და ქაღალდის ნიშნული — თავისი უფლებით; დანარჩენი — „პარამეტრებით“
+      const need = [...new Set(keys.map((k) => window.Ubnebi.domain.SETTINGS_KEY_CAP[k] || 'settings'))];
+      if (need.length && !need.includes('settings')) return need.find((c) => !can(c)) || need[0];
       return 'settings';
     }
     if (/^\/api\/import$/.test(path)) return importCap();
@@ -714,8 +715,8 @@
 
   /** ამ მომხმარებლის უფლებები: მფლობელს და Drive-ის გარეშე — ყველა; მნახველს — არცერთი. */
   function capabilities() {
-    if (meta.stand) return ['stand']; // სტენდის პასუხისმგებელი: მხოლოდ ცხრილი
-    if (meta.reports) return ['reports']; // ანგარიშების პასუხისმგებელი: მხოლოდ ანგარიშები
+    // სტენდის ან ანგარიშების პასუხისმგებელი: მხოლოდ თავისი გვერდები (ერთ ადამიანს ორივე შეიძლება ჰქონდეს)
+    if (meta.stand || meta.reports) return [meta.stand && 'stand', meta.reports && 'reports'].filter(Boolean);
     if (meta.role === 'viewer') return [];
     // ყველა უფლება: მფლობელს, ან მოწყობილობას, რომელიც კრებასთან არასოდეს ყოფილა (ლოკალური/დემო).
     // კრების მოხსნის შემდეგ ბოლო როლი მოქმედებს (dataOf რჩება), თორემ მოხსნა შეზღუდვის გვერდის ავლა იქნებოდა.
