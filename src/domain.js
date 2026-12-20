@@ -1156,6 +1156,11 @@
         if (!c) fail(400, _t('არასწორი შეხვედრების განრიგი'));
         s.meetings = c;
       }
+      if (b.midweek !== undefined) {
+        const c = cleanMidweek(b.midweek);
+        if (!c) fail(400, _t('არასწორი შუა კვირის განრიგი'));
+        s.midweek = c;
+      }
       if (b.standFileId !== undefined) {
         if (b.standFileId && STAND_ID.test(String(b.standFileId))) s.standFileId = String(b.standFileId);
         else delete s.standFileId;
