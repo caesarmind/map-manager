@@ -361,6 +361,8 @@ async function driveSignInAndSync(prompt) {
   if (Drive.connected()) {
     Sync.configure(Drive.remote);
     await runSync('pull');
+    // პარამეტრების გვერდი შესვლამდე „შესვლა საჭიროას“ აჩვენებდა — შესვლის მერე წევრები და მოწვევა უნდა გამოჩნდეს
+    if (view === 'settings') renderSettings();
   } else {
     renderSync();
     openSettingsAt('drive');

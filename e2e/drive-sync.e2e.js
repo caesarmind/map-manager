@@ -492,10 +492,13 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
 
   it('UC16 როლების რედაქტორი: მფლობელი ქმნის ახალ როლს უფლებების მონიშვნით და ანიჭებს', async (t) => {
     if (skip) return t.skip(skip);
+    // „წევრები და წვდომაში“ რედაქტორი აღარ არის — იქიდან ბმულით იხსნება ქვეგვერდი „როლები“
     await openSettings(owner);
-    // წევრების სია ასინქრონულად იტვირთება და განლაგებას წევს — ჯერ ის
+    await owner.waitFor(`document.querySelector('#accessPanel [data-sub="roles"]')`, { message: 'ბმული „როლები და მკაცრი რეჟიმი“' });
+    assert.equal(await owner.eval(`!!document.querySelector('#roleAdd') || !!document.querySelector('#strictRoles')`), false, 'როლების რედაქტორი წვდომის გვერდზე აღარ არის');
+    await owner.clickEl('#accessPanel [data-sub="roles"]');
     const settled = async () => {
-      await owner.waitFor(`document.querySelector('#drvMembers table') && document.querySelector('#roleAdd')`, { message: 'პანელი ჩაიტვირთა' });
+      await owner.waitFor(`document.querySelector('#rolesPanel #roleAdd')`, { message: 'პანელი ჩაიტვირთა' });
       await sleep(150);
     };
     await settled();
@@ -1173,7 +1176,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     const MANUAL = 'manual@e2e.test';
     // ახალ კრებაზე მკაცრი რეჟიმი თავიდანვე ჩართულია. ძველ კრებებზე გამორთულია — ჯერ ეს ქცევა მოწმდება, ამიტომ ირთვება
     assert.equal((await env.readJson(env.byName('db.json')[0])).settings.strictRoles, true, 'ახალი კრება მკაცრი რეჟიმით იქმნება');
-    await openSettings(owner);
+    await openSettings(owner, 'roles');
     await owner.waitFor(`document.querySelector('#strictRoles') && document.querySelector('#strictRoles').checked`);
     await owner.eval(`(document.querySelector('#strictRoles').click(), true)`);
     await owner.waitFor(`state.settings.strictRoles === false && !LocalStore.meta.dirty && !Sync.state.busy`, { message: 'მკაცრი რეჟიმი გამოირთო' });
@@ -1189,7 +1192,9 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     assert.deepEqual(await manual.eval(`LocalStore.capabilities()`), await manual.eval(`Ubnebi.domain.EDITOR_CAPS`));
 
     // მკაცრი რეჟიმის ჩართვა: ახლანდელ რედაქტორებს „რედაქტორი“ ეწერება, წვდომა არავის ეკარგება
-    await owner.waitFor(`document.querySelector('#strictRoles')`);
+    // გაფრთხილებიდან ბმული პირდაპირ მკაცრ რეჟიმზე გადადის
+    await owner.clickEl('#drvMembers .role-warn [data-sub="roles"]');
+    await owner.waitFor(`document.querySelector('#rolesPanel #strictRoles')`);
     await owner.eval(`(document.querySelector('#strictRoles').click(), true)`);
     await owner.waitFor(`document.querySelector('#cfYes')`);
     await owner.eval(`(document.querySelector('#cfYes').click(), true)`);
@@ -1229,7 +1234,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     assert.deepEqual(await late.eval(`LocalStore.capabilities()`), ['assign']);
 
     // გამორთვა — ძველი ქცევა
-    await openSettings(owner);
+    await openSettings(owner, 'roles');
     await owner.waitFor(`document.querySelector('#strictRoles') && !document.querySelector('#strictRoles').disabled`);
     await owner.eval(`(document.querySelector('#strictRoles').click(), true)`);
     await owner.waitFor(`state.settings.strictRoles === false && !LocalStore.meta.dirty && !Sync.state.busy`, { message: 'მკაცრი რეჟიმი გამოირთო' });

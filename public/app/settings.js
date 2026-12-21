@@ -55,6 +55,7 @@ function renderDrivePanel() {
   const boxes = [
     ['drive', $('#drivePanel')],
     ['access', $('#accessPanel')],
+    ['roles', $('#rolesPanel')],
   ].filter(([, b]) => b);
   if (!boxes.length) return;
   const m = drivePanelModel();
@@ -633,9 +634,16 @@ function settingsOverviewModel() {
     access.rows.push({
       sub: 'access',
       icon: 'users',
-      label: folder && folder.role === 'owner' ? _t('ვის აქვს წვდომა, როლები, მოწვევა') : _t('ვის აქვს წვდომა'),
+      label: folder && folder.role === 'owner' ? _t('ვის აქვს წვდომა, მოწვევა') : _t('ვის აქვს წვდომა'),
       value: folder ? _t('თქვენ: {role}', { role: ROLE_LABEL[folder.role] || folder.role }) : _t('კრება Drive-ზე არ არის დაკავშირებული'),
     });
+    if (folder && folder.role === 'owner')
+      access.rows.push({
+        sub: 'roles',
+        icon: 'settings',
+        label: _t('როლები და მკაცრი რეჟიმი'),
+        value: s.strictRoles ? _t('მკაცრი რეჟიმი ჩართულია') : _t('მკაცრი რეჟიმი გამორთულია'),
+      });
     // მფლობელობის გადაცემა: მფლობელს ყოველთვის, სხვებს — როცა შეთავაზება მიმდინარეობს (ღილაკები წევრების სიაშია)
     const h = s.handover;
     if (folder && (folder.role === 'owner' || h))

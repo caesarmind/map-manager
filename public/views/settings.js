@@ -40,6 +40,7 @@ Views.settings = {
   drivePanel: (m, part = 'drive') => {
     const S = Views.settings;
     if (part === 'access') return S.accessPanel(m);
+    if (part === 'roles') return S.rolesPanel(m);
     const head = panelHead(_t('კრება Google Drive-ზე'), 'cloud');
     if (m.step === 'demo')
       return `${head}<p>${_t('სადემონსტრაციო ვერსიაში Google Drive გამორთულია. საკუთარი კრებისთვის გამოდით დემოდან და შედით Google-ით.')}</p>
@@ -103,7 +104,7 @@ Views.settings = {
     return `${head}${body}`;
   },
 
-  /** „წევრები და წვდომა“ ქვეგვერდი: ვის აქვს წვდომა, როლები, მოწვევა. კრება Drive-ზე უნდა იყოს დაკავშირებული. */
+  /** „წევრები და წვდომა“ ქვეგვერდი: ვის აქვს წვდომა და მოწვევა (როლების მორგება ცალკე ქვეგვერდია). კრება Drive-ზე უნდა იყოს დაკავშირებული. */
   accessPanel: (m) => {
     const S = Views.settings;
     const head = panelHead(_t('ვის აქვს წვდომა'), 'users');
@@ -112,7 +113,6 @@ Views.settings = {
       ${m.step === 'demo' ? '' : `<div class="btn-row"><button class="btn primary" type="button" data-sub="drive" data-anchor="drivePanel">${ico('cloud')}${_t('კრება Google Drive-ზე')}</button></div>`}`;
     return `${head}
       <div id="drvMembers"><p class="hint">${_t('წევრების სია იტვირთება…')}</p></div>
-      ${m.owner ? '<div id="drvRoles"></div>' : ''}
       ${
         m.owner
           ? `<h3>${_t('მოწვევა')}</h3>
@@ -126,9 +126,19 @@ Views.settings = {
           </div>
           <label>${_t('შეტყობინება წერილში')}<textarea name="message" rows="3">${esc(_t('გიწვევთ კრების უბნების პროგრამაში. გახსენით ეს ბმული და შედით Google-ით: {link}', { link: m.inviteLink }))}</textarea></label>
           <button class="btn primary" type="submit">${_t('მოწვევის გაგზავნა')}</button>
-        </form>`
+        </form>
+        <p class="more-link"><button type="button" class="ctx-link" data-sub="roles">${_t('როლები და მკაცრი რეჟიმი')}${ico('chevron-right')}</button></p>`
           : ''
       }`;
+  },
+
+  /** „როლები“ ქვეგვერდი (მხოლოდ მფლობელი): მკაცრი რეჟიმი და საკუთარი როლები. შიგთავსს app/settings.js ავსებს (#drvRoles). */
+  rolesPanel: (m) => {
+    const head = panelHead(_t('როლები და მკაცრი რეჟიმი'), 'settings');
+    if (m.step !== 'folder')
+      return `${head}<p>${m.step === 'demo' ? _t('სადემონსტრაციო ვერსიაში Google Drive გამორთულია. საკუთარი კრებისთვის გამოდით დემოდან და შედით Google-ით.') : _t('წევრები და როლები ჩანს, როცა კრება Google Drive-ზეა დაკავშირებული.')}</p>`;
+    if (!m.owner) return `${head}<p>${_t('როლებს მხოლოდ კრების მფლობელი ცვლის.')}</p>`;
+    return `${head}<div id="drvRoles"></div>`;
   },
 
   /** როლების რედაქტორი (მხოლოდ მფლობელი). m = { caps: { key: label }, builtin: [როლი], custom: [როლი] }; როლი = { id, name, caps: [key] } */
@@ -140,9 +150,14 @@ Views.settings = {
             `<label class="check"><input type="checkbox" data-cap="${k}" ${role.caps.includes(k) ? 'checked' : ''} ${disabled ? 'disabled' : ''}> ${esc(label)}</label>`
         )
         .join('');
-    return `<h3>${_t('როლები')}</h3>
-    <p class="hint">${_t('რედაქტორს (Drive-ზე „რედაქტირების“ უფლებით) აპში შეგიძლიათ როლით შეუზღუდოთ, რისი გაკეთება შეუძლია — მაგ. მხოლოდ უბნების გაცემა/დაბრუნება. როლი ვინმეს წევრების სიაში ან მოწვევისას მიანიჭეთ. მნახველს არაფრის შეცვლა არ შეუძლია.')}</p>
-    <div class="notification notification--info">${ico('info')}<div class="notification__body">${_t('როლებს კრების ყველა მოწყობილობა ამოწმებს Drive-ის ისტორიით, სადაც ჩანს, ვინ ატვირთა თითოეული ვერსია. თუ რედაქტორი კრების ფაილში პირდაპირ შეცვლის იმას, რაც მის როლს არ ეკუთვნის (მაგ. თავის როლს), ეს ცვლილება არ მიიღება და ყველასთან წინა მდგომარეობა აღდგება. მაინც, რედაქტორად მხოლოდ სანდო ძმები მოიწვიეთ. ვისაც მხოლოდ ნახვა სჭირდება, მიანიჭეთ „მნახველი“: მას ფაილის შეცვლა Drive-იც არ აძლევს.')}</div></div>
+    return `<p class="hint">${_t('რედაქტორს (Drive-ზე „რედაქტირების“ უფლებით) აპში შეგიძლიათ როლით შეუზღუდოთ, რისი გაკეთება შეუძლია — მაგ. მხოლოდ უბნების გაცემა/დაბრუნება. როლი ვინმეს წევრების სიაში ან მოწვევისას მიანიჭეთ. მნახველს არაფრის შეცვლა არ შეუძლია.')}</p>
+    <div id="strictBox">
+      <label class="check"><input type="checkbox" id="strictRoles" ${m.strict ? 'checked' : ''}> <b>${_t('მკაცრი რეჟიმი')}</b></label>
+      <p class="hint">${_t('ჩართვისას რედაქტორი, რომელსაც როლი არ აქვს მინიჭებული (მაგ. სხვა მისამართით შევიდა), ვერაფერს შეცვლის, სანამ წევრების სიაში როლს არ მიანიჭებთ. გამორთვისას ასეთი ადამიანი სრული რედაქტორია.')}</p>
+    </div>
+    <div class="notification notification--info">${ico('info')}<div class="notification__body">${_t('როლს კრების ყველა მოწყობილობა ამოწმებს: თუ რედაქტორი თავისი როლის გარეთ რამეს შეცვლის, ცვლილება არ მიიღება. მაინც, რედაქტორად მხოლოდ სანდო ძმები მოიწვიეთ; ვისაც მხოლოდ ნახვა სჭირდება, მიანიჭეთ „მნახველი“.')}</div></div>
+    <h3>${_t('როლების მორგება')}</h3>
+    <p class="hint">${_t('ჩვეულებრივ საკმარისია მზა როლი ან „რამდენიმე პასუხისმგებლობა…“, რომელიც მოწვევისას ირჩევა. აქ საკუთარი როლი იქმნება უფლებების მონიშვნით.')}</p>
     <p class="hint">${_t('„წევრების მართვა“ ჯგუფებსა და სამივე განრიგსაც მოიცავს, „პარამეტრები და იმპორტი“ კი განრიგებს. ამიტომ ეს მოსანიშნები მათთან ერთად თავისით ინიშნება. ვინც მხოლოდ დალაგების გრაფიკს ან განრიგს ადგენს, მონიშნეთ მხოლოდ ის ერთი.')}</p>
     <p class="hint">${_t('„მსახურების ანგარიშები“ არცერთ ჩაშენებულ როლში არ შედის და როლის გარეშე რედაქტორსაც არ უჩანს. ვისაც უნდა უჩანდეს, ცალკე როლში მოუნიშნეთ.')}</p>
     <div class="roles-list">
@@ -160,9 +175,7 @@ Views.settings = {
     <div class="btn-row">
       <button class="btn" id="roleAdd">${ico('plus')}${_t('ახალი როლი')}</button>
       <button class="btn primary" id="roleSave" ${m.custom.length ? '' : 'hidden'}>${_t('როლების შენახვა')}</button>
-    </div>
-    <label class="check"><input type="checkbox" id="strictRoles" ${m.strict ? 'checked' : ''}> <b>${_t('მკაცრი რეჟიმი')}</b></label>
-    <p class="hint">${_t('ჩართვისას რედაქტორი, რომელსაც როლი არ აქვს მინიჭებული (მაგ. სხვა მისამართით შევიდა), ვერაფერს შეცვლის, სანამ წევრების სიაში როლს არ მიანიჭებთ. გამორთვისას ასეთი ადამიანი სრული რედაქტორია.')}</p>`;
+    </div>`;
   },
 
   /** „თქვენი კრებები“ — Drive-ის საქაღალდეები. list = [{ id, name, owners (ელფოსტები მძიმით) }] */
@@ -180,14 +193,14 @@ Views.settings = {
    *       appRole (აპის როლის id), roleName (აპის როლის სახელი), roleLabel (Drive-ის როლის წარწერა) }
    */
   driveMembers: (m) =>
-    `<h3>${_t('ვის აქვს წვდომა')}</h3>${m.handover ? Views.settings.handoverNotice(m.handover, m.owner) : ''}<div class="table-wrap"><table class="table"><tbody>${m.rows
+    `${m.handover ? Views.settings.handoverNotice(m.handover, m.owner) : ''}<div class="table-wrap"><table class="table"><tbody>${m.rows
       .map((p) => {
         const warn = p.unassigned
           ? `<div class="small role-warn">${ico('alert')} ${
               m.strict
                 ? _t('როლი არ აქვს მინიჭებული — ვერაფერს შეცვლის. აირჩიეთ როლი.')
                 : _t('როლი არ აქვს მინიჭებული — სრული რედაქტორია. თუ ასე არ უნდა იყოს, აირჩიეთ როლი.')
-            }</div>`
+            }${m.owner && !m.strict ? ` <a href="#" data-sub="roles" data-anchor="strictBox">${_t('მკაცრი რეჟიმი')}</a>` : ''}</div>`
           : '';
         const none = p.unassigned ? `<option value="" selected disabled>${_t('— როლი არ არის —')}</option>` : '';
         const control = p.editable
@@ -200,7 +213,7 @@ Views.settings = {
         const rename = m.owner
           ? ` <button class="btn sm rename-btn" data-rename="${esc(p.email)}" data-name="${esc(p.given || '')}" title="${_t('სახელის შეცვლა')}">${ico('edit', '', _t('სახელის შეცვლა'))}</button>`
           : '';
-        const noName = m.owner && !p.given ? `<div class="small muted">${_t('სახელი არ არის მითითებული')}</div>` : '';
+        const noName = m.owner && !p.given ? `<div class="small muted">${_t('სახელი პროგრამაში არ არის ჩაწერილი — სხვებთან ელფოსტა ჩანს')}</div>` : '';
         return `<tr><td>${esc(p.name)}${p.isMe ? ` <span class="muted">(${_t('თქვენ')})</span>` : ''}${rename}<div class="small muted">${esc(p.email)}</div>${noName}${warn}</td><td class="nowrap">${control}</td></tr>`;
       })
       .join('')}</tbody></table></div>`,
@@ -280,7 +293,7 @@ Views.settings = {
 
   /**
    * პარამეტრები. m.sub = '' — მიმოხილვა (JW ანგარიშის გვერდის სტილი: ჯგუფები, სტრიქონი → ქვეგვერდი);
-   * სხვაგვარად ქვეგვერდი: 'cong' | 'access' | 'drive' | 'me' | 'help'.
+   * სხვაგვარად ქვეგვერდი: 'cong' | 'access' | 'roles' | 'drive' | 'me' | 'help'.
    * m = { sub, s (state.settings), serverMode, notif, app, build, share, overview: { sub, left: [ჯგუფი], right: [ჯგუფი] } }
    */
   page: (m) => (m.sub ? Views.settings.subPage(m) : Views.settings.overview(m)),
@@ -307,6 +320,7 @@ Views.settings = {
     ({
       cong: _t('კრება'),
       access: _t('წევრები და წვდომა'),
+      roles: _t('როლები'),
       drive: serverMode ? _t('სარეზერვო ასლი') : _t('Drive და ასლები'),
       me: _t('ამ მოწყობილობაზე'),
       help: _t('დახმარება'),
@@ -317,11 +331,14 @@ Views.settings = {
     const body = {
       cong: () => S.secCong(m),
       access: () => '<section class="panel" id="accessPanel"></section><section class="panel" id="sharePanel"></section>',
+      roles: () => '<section class="panel" id="rolesPanel"></section>',
       drive: () => `${m.serverMode ? '' : '<section class="panel" id="drivePanel"></section>'}${S.secBackup(m)}`,
       me: () => `${S.secLook(m)}${S.secNotif(m)}`,
       help: () => S.secHelp(m),
     }[m.sub];
-    return `<button type="button" class="ctx-link" data-sub="">${ico('chevron-left')}${_t('პარამეტრები')}</button>
+    // „როლები“ „წევრები და წვდომიდან“ იხსნება — უკან იქვე ბრუნდება
+    const up = m.sub === 'roles' ? 'access' : '';
+    return `<button type="button" class="ctx-link" data-sub="${up}">${ico('chevron-left')}${up ? S.subTitle(up, m.serverMode) : _t('პარამეტრები')}</button>
     ${pageHead(S.subTitle(m.sub, m.serverMode), '')}
     ${body ? body() : ''}`;
   },
