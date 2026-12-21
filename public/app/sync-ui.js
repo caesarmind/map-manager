@@ -39,9 +39,12 @@ function renderSync() {
   const dirty = meta.dirty && !isViewer();
   const img = st.images;
   const working = st.busy || !!img;
+  // სესიის ვადა მუშაობისას გავიდა (Google-ის ტოკენი 1 საათია): ფონური განახლება და გამოქვეყნება ჩერდება
+  const expired = !!(hasDrive() && Drive.state.folder && !Drive.signedIn());
   el.hidden = false;
   el.innerHTML = Views.syncBar({
     mode: 'sync',
+    expired,
     busy: st.busy,
     busyText: st.busyText,
     error: st.error,
@@ -57,7 +60,18 @@ function renderSync() {
   $('#syncPull', el).addEventListener('click', () => runSync('pull'));
   $('#syncPush', el).addEventListener('click', () => runSync('push'));
   // ავტომატური გამოქვეყნების მოლოდინში ბანერი არ ჩანს — რამდენიმე წამში თავად გამოქვეყნდება
-  renderSyncBanner(dirty && !working && !autoTimer);
+  if (expired && !working) renderLoginBanner(true);
+  else renderSyncBanner(dirty && !working && !autoTimer);
+}
+// ვადის გასვლა მოვლენას არ იწვევს — წუთში ორჯერ ვამოწმებთ და ზოლს ვანახლებთ
+let syncSignedIn = null;
+if (typeof document !== 'undefined') {
+  setInterval(() => {
+    if (SERVER_MODE || !window.Drive || !Drive.state.folder) return;
+    const now = Drive.signedIn();
+    if (syncSignedIn !== null && now !== syncSignedIn) renderSync();
+    syncSignedIn = now;
+  }, 30000);
 }
 
 /* ---------------- ავტომატური გამოქვეყნება ----------------

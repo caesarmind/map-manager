@@ -8,8 +8,10 @@ const JOIN_KEY = 'ubnebi.join';
 const welcome = { list: null, busy: '', loading: false, noAccess: null };
 
 /** მოწვევის პირადი ბმული: ?join=<საქაღალდე>&f=<db>,<pack> — ინახება, სანამ ადამიანი შევა და დაეთანხმება. */
+let inviteHref = ''; // მოწვევის სრული ბმული, როგორც გაიხსნა (მისამართიდან პარამეტრები მერე იშლება)
 function captureInviteLink() {
   const q = new URLSearchParams(location.search);
+  if (q.get('stand') || q.get('reports') || q.get('join')) inviteHref = location.href;
   // სტენდის პასუხისმგებლის ბმული: ?stand=<stand.json-ის id>&n=<კრება>
   const sid = q.get('stand');
   if (sid) {
@@ -56,6 +58,18 @@ function pendingInvite() {
   }
 }
 const clearInvite = () => localStorage.removeItem(JOIN_KEY);
+/** ბმული სხვა ბრაუზერში გასახსნელად: მოწვევა შენახულია მხოლოდ ამ (ჩაშენებულ) ბრაუზერში, ამიტომ ბმულს პარამეტრებიანად ვაბრუნებთ. */
+function inviteLinkHref() {
+  if (inviteHref) return inviteHref;
+  const inv = pendingInvite();
+  if (!inv || !inv.id) return location.href;
+  const q = new URLSearchParams();
+  q.set(inv.kind === 'stand' ? 'stand' : inv.kind === 'reports' ? 'reports' : 'join', inv.id);
+  if (inv.kind !== 'stand' && Array.isArray(inv.files) && inv.files.length) q.set('f', inv.files.join(','));
+  if (inv.name) q.set('n', inv.name);
+  if (inv.kind === 'reports' && inv.only) q.set('g', '1');
+  return `${location.origin}${location.pathname}?${q}`;
+}
 /** უხუცესების პრეზენტაცია ამ ენაზე (public/elders/). */
 const eldersHref = () => 'elders/' + ({ ru: 'ru.html', en: 'en.html' }[window.I18N ? I18N.lang : 'ka'] || '');
 function needsWelcome() {
@@ -176,10 +190,10 @@ function bindWelcome(el) {
   on('#wcDiag', 'click', () => openModal({ title: _t('ტექნიკური ინფორმაცია'), body: Views.diag({ share: !!navigator.share }), wide: true, onMount: bindDiag }));
   on('#wcCopyLink', 'click', async () => {
     try {
-      await navigator.clipboard.writeText(location.href);
+      await navigator.clipboard.writeText(inviteLinkHref());
       toast(_t('ბმული დაკოპირდა. ჩასვით Chrome-ში ან Safari-ში.'));
     } catch (e) {
-      toast(location.href, 'info');
+      toast(inviteLinkHref(), 'info');
     }
   });
   on('#wcLogin', 'click', async (e) => {
@@ -303,7 +317,10 @@ async function joinOrExplain(fn, name) {
  * (ადრე წინა კრების ისტორიასთან შერწყმა „წაშლილად“ თვლიდა ყველაფერს, რაც ახალ ცარიელ ფაილში არ იყო.)
  */
 async function createOnDrive(name, setName) {
-  if (setName) await api('PUT', '/api/settings', { congregationName: name });
+  // ახალ კრებაზე მკაცრი რეჟიმი თავიდანვე ჩართულია: რედაქტორი, რომელსაც როლი არ აქვს (Drive-იდან პირდაპირ დამატებული,
+  // ან როლი წაეშალა), ვერაფერს ცვლის, სანამ მფლობელი როლს არ მიანიჭებს. ჯერ არავინაა მოწვეული, ამიტომ არავის ზღუდავს.
+  // არსებულ კრებებს არ ეხება — იქ მფლობელი თვითონ რთავს (პარამეტრები → როლები).
+  await api('PUT', '/api/settings', setName ? { congregationName: name, strictRoles: true } : { strictRoles: true });
   const { data } = await LocalStore.sync.atomic(() => LocalStore.sync.snapshot());
   data.rev = 0;
   data.wid = Ubnebi.domain.makeCtx().uuid();
@@ -325,4 +342,5 @@ function renderDemoBar() {
   document.body.prepend(bar);
   document.body.classList.add('demo-mode');
   $('#demoExit', bar).addEventListener('click', () => LocalStore.exitDemo());
+  trackTopBar(bar);
 }

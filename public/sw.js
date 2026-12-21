@@ -16,6 +16,7 @@ const SHELL = [
   'i18n/cleaning.js',
   'i18n/meetings.js',
   'i18n/midweek.js',
+  'i18n/focus.js',
   'i18n/card.js',
   'i18n/about.js',
   'about.html',
@@ -56,6 +57,7 @@ const SHELL = [
   'app/cleaning.js',
   'app/meetings.js',
   'app/midweek.js',
+  'app/focus.js',
   'app/welcome.js',
   'app/shell.js',
   'app/dashboard.js',
@@ -110,6 +112,7 @@ const SHELL = [
   'vendor/fonts/noto-sans-georgian-latin-700-normal.woff2',
   'src/dates.js',
   'src/kml-parse.js',
+  'src/roles.js',
   'src/domain.js',
   'src/imagepack.js',
   'src/table-parse.js',
@@ -155,7 +158,9 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin || url.pathname.includes('/__remote/')) return;
+  // /api/ (დროებითი ბმულები და სხვა) ქეშში არ ინახება: გაუქმებული ბმული ოფლაინ არ უნდა იხსნებოდეს,
+  // ignoreSearch-ით კი ერთი ბმულის პასუხი მეორისად ჩაითვლებოდა
+  if (url.origin !== self.location.origin || url.pathname.includes('/__remote/') || url.pathname.includes('/api/')) return;
   e.respondWith(
     fetch(req)
       .then((res) => {

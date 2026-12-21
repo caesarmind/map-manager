@@ -31,9 +31,12 @@ Views.sendMenu = (s, cls = 'sm', iconOnly = false) => {
 
 /** შეხსენებების ფანჯარა (ზედა ზოლის ზარი). m = { overdue: [reminderItem], soon: [reminderItem] } */
 Views.remindersPanel = (m) =>
-  `${m.paper && m.paper.items.length ? Views.paperPending(m.paper) : ''}
+  `${m.tasks && m.tasks.length ? `<section class="rem-tasks">${homeSub(_t('მოსაგვარებელი'), m.tasks.length, 'dueSoon')}<ul class="rem-list">${m.tasks.map((t) => `<li class="rem-row"><div class="rem-row__main"><a class="rem-row__title" href="#" data-action="rem-goto" data-id="${t.view}">${ico(t.icon)}${esc(t.text)}</a></div></li>`).join('')}</ul></section>` : ''}
+   ${m.paper && m.paper.items.length ? Views.paperPending(m.paper) : ''}
    ${
-     m.overdue.length + m.soon.length === 0
+     m.terr === false
+       ? m.tasks && m.tasks.length ? '' : `<div class="notification notification--success">${ico('check-circle')}<div class="notification__body">${_t('ყველაფერი რიგზეა.')}</div></div>`
+       : m.overdue.length + m.soon.length === 0
        ? `<div class="notification notification--success">${ico('check-circle')}<div class="notification__body">${_t('ყველაფერი რიგზეა — ვადაგადაცილებული ან ვადამოახლოებული უბანი არ არის.')}</div></div>`
        : `${m.overdue.length ? `${homeSub(_t('ვადაგადაცილებული'), m.overdue.length, 'overdue', _t('უნდა დაბრუნდეს'))}${Views.reminderList(m.overdue)}` : ''}
        ${m.soon.length ? `${homeSub(_t('ვადა ახლოვდება'), m.soon.length, 'dueSoon', _t('შეახსენე წინასწარ'))}${Views.reminderList(m.soon)}` : ''}`

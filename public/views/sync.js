@@ -17,7 +17,7 @@ Views.syncBar = (m) => {
            <button class="top-nav__icon-btn sync-btn" id="driveSetup" title="${_t('Google Drive — პარამეტრები')}">${ico('cloud', '', 'Drive')}</button>`;
   const img = m.images;
   const working = m.busy || !!img;
-  const kind = working ? 'busy' : m.error ? 'error' : m.dirty ? 'dirty' : 'ok';
+  const kind = working ? 'busy' : m.error ? 'error' : m.dirty || m.expired ? 'dirty' : 'ok';
   const pending = m.pending === null ? '' : `: ${m.pending}`;
   const text = img
     ? img.direction === 'up'
@@ -29,6 +29,8 @@ Views.syncBar = (m) => {
         ? _t('შეცდომა')
         : m.dirty
           ? `${_t('გამოუქვეყნებელი ცვლილება')}${pending}`
+          : m.expired
+            ? _t('შესვლა საჭიროა')
           : m.viewer
             ? `${_t('მხოლოდ ნახვა')}${m.lastSync ? ' · ' + fmtWhen(m.lastSync) : ''}`
             : `${_t('სინქრონიზებულია')}${m.lastSync ? ' · ' + fmtWhen(m.lastSync) : ''}`;

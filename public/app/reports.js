@@ -61,12 +61,13 @@ function reportsModel() {
 
   const docs = groups.filter((g) => !hiddenIds.has(g.fileId)).map((g) => g.doc);
   const sum = R.summary(docs, month);
+  const names = new Map(docs.flatMap((d) => d.members.map((x) => [x.id, x.name])));
   const canEdit = reportsCanEdit();
   const list = groups.map((g) => {
     const hidden = hiddenIds.has(g.fileId);
     const rows = hidden
       ? []
-      : R.groupMonth(g.doc, month).map((r) => {
+      : R.groupMonth(g.doc, month, names).map((r) => {
           const e = r.entry;
           return {
             id: r.member.id,
@@ -144,7 +145,9 @@ function reportsField(input) {
   const f = input.dataset.f;
   if (!g || !id || !f) return;
   const value = input.type === 'checkbox' ? input.checked : input.value;
-  reportsDo(g, (doc) => Ubnebi.reports.setEntry(doc, reportsView.month, id, { [f]: f === 'shared' ? (value === '' ? null : value) : value })).then((r) => {
+  // თვე ახლავე ფიქსირდება: შენახვა ასინქრონულია და ამ დროს თვის ისარზე დაჭერა ჩანაწერს სხვა თვეში ჩაწერდა
+  const month = reportsView.month;
+  reportsDo(g, (doc) => Ubnebi.reports.setEntry(doc, month, id, { [f]: f === 'shared' ? (value === '' ? null : value) : value })).then((r) => {
     // ტიპის შეცვლისას საათების ველი ჩაირთვება/გამოირთვება; „იმსახურა“ შეიძლება ავტომატურად მოინიშნა
     if (r.ok) reportsRepaint(true);
   });
@@ -347,12 +350,7 @@ async function reportsLeave() {
 }
 
 /* ---------------- Excel-ის რეჟიმი: თვე ცხრილად, ჩასმა Excel-იდან სახელების მიხედვით ---------------- */
-const repNorm = (s) =>
-  String(s == null ? '' : s)
-    .toLowerCase()
-    .replace(/[.,;:()"'«»„“]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+const repNorm = Ubnebi.reports.pasteNorm;
 /** სახელის გასაღები: სიტყვები ანბანის რიგით — „ბერიძე ნინო“ = „ნინო ბერიძე“; ბოლო „ი“ თანხმოვნის შემდეგ არ ითვლება — „დავითი“ = „დავით“ */
 const repNameKey = (s) =>
   repNorm(s)
@@ -362,23 +360,9 @@ const repNameKey = (s) =>
     .sort()
     .join(' ');
 const REP_NUM = /^\d+([.,]\d+)?$/;
-const REP_YES = ['დიახ', 'კი', 'ki', 'diax', 'yes', 'y', 'да', 'д', '1', '+', '✓', '✔', 'x', 'х', 'v'];
-const REP_NO = ['არა', 'ara', 'no', 'n', 'нет', 'н', '0', '-', '—', '–'];
-function repParseShared(t) {
-  const s = repNorm(t);
-  if (!s) return '';
-  if (REP_YES.includes(s)) return 'yes';
-  if (REP_NO.includes(s)) return 'no';
-  return undefined;
-}
-function repParseKind(t) {
-  const s = repNorm(t);
-  if (!s) return undefined;
-  if (/დამხ|^დპ$|aux|^ap$|подсоб|^пп$/.test(s)) return 'ap';
-  if (/პიონ|^რპ$|^პ$|pioneer|^rp$|пионер|^п$/.test(s)) return 'rp';
-  if (/მაუწ|publisher|^p$|возв|^в$/.test(s)) return 'p';
-  return undefined;
-}
+// უჯრის ტექსტის გარჩევა — src/reports.js (ტესტებით)
+const repParseShared = Ubnebi.reports.parseShared;
+const repParseKind = Ubnebi.reports.parseKind;
 /** სათაურის უჯრა → ველი (ან null) */
 function repHeaderField(t) {
   const s = repNorm(t);
@@ -517,21 +501,7 @@ function reportsSheetForm() {
             if (n > 0 || hasHeader) missing.push(name); // პირველი უცნობი სტრიქონი ალბათ სათაურია („N-5 ჯგუფი“)
             continue;
           }
-          const values = {};
-          fields.forEach((f, j) => {
-            if (!f || f === 'name') return;
-            const cell = r[j] == null ? '' : String(r[j]);
-            if (!cell.trim()) return; // ცარიელი უჯრა უკვე შეყვანილს არ შლის
-            if (f === 'aux') {
-              if (repParseShared(cell) === 'yes') values.kind = 'ap';
-            } else if (f === 'shared' && REP_NUM.test(cell.trim())) {
-              // „იმსახურა“-ს ადგილას რიცხვი საათებია; მაუწყებელს საათები არ ეწერება, ესე იგი ამ თვეში დამხმარე პიონერია
-              values.shared = 'yes';
-              values.hours = cell.trim();
-              if (sheetRows[i].values.kind === 'p') values.kind = 'ap';
-            } else values[f] = cell;
-          });
-          placed.push({ r: i, values });
+          placed.push({ r: i, values: Ubnebi.reports.pasteRow(fields, r, sheetRows[i].values.kind) });
         }
         missingNote =
           (ambiguous.length
@@ -613,8 +583,9 @@ const reportsActions = {
   'rep-create': () => reportsSync(true),
   'rep-clear': async (key) => {
     const [g, id] = String(key).split('|');
+    const month = reportsView.month; // ის თვე, რომელიც დადასტურების ფანჯრის გახსნისას ჩანდა
     if (!(await confirmDialog(_t('ამ თვის ჩანაწერი გასუფთავდება. გავაგრძელო?'), { okLabel: _t('გასუფთავება'), danger: true }))) return;
-    const r = await reportsDo(g, (doc) => Ubnebi.reports.clearEntry(doc, reportsView.month, id));
+    const r = await reportsDo(g, (doc) => Ubnebi.reports.clearEntry(doc, month, id));
     if (r.ok) reportsRepaint(true);
   },
   'rep-print': () => window.print(),

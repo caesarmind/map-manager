@@ -266,7 +266,9 @@
       const date = b.date !== undefined ? validDate(b.date) : s.date;
       if (!date) fail(_t('თარიღი არასწორია'));
       const next = { date, ...cleanTimes(b, s) };
-      if (live(doc.slots).some((x) => x.id !== id && x.date === next.date && x.from === next.from)) fail(_t('ასეთი ცვლა ამ დღეს უკვე არის'));
+      // მოწმდება მხოლოდ დღის ან დროის შეცვლისას: ადამიანების ჩაწერას ძველი ორმაგი ცვლა არ უნდა ბლოკავდეს
+      const moved = next.date !== s.date || next.from !== s.from;
+      if (moved && live(doc.slots).some((x) => x.id !== id && x.date === next.date && x.from === next.from)) fail(_t('ასეთი ცვლა ამ დღეს უკვე არის'));
       Object.assign(s, next, {
         memberIds: b.memberIds !== undefined ? cleanIds(doc, b.memberIds) : s.memberIds,
         notes: b.notes !== undefined ? str(b.notes, 200) : s.notes,
@@ -743,7 +745,36 @@
       }
       out[col] = [...map.values()].filter((x) => !(x.deletedAt && cutoff && x.deletedAt < cutoff));
     }
+    dedupeSlots(out, o.now);
     return out;
+  }
+
+  /**
+   * ერთი დღისა და დროის ორი ცვლა (ორმა ადამიანმა სინქრონიზაციამდე ცალ-ცალკე შეავსო პერიოდი, თითო ცვლა სხვადასხვა id-ით):
+   * რჩება ერთი — სადაც მეტი ადამიანი წერია, თანაბრობისას გვიან შეცვლილი, მერე id-ით (ყველა მოწყობილობაზე ერთი და იგივე);
+   * მეორეში ჩაწერილები მასში გადადის, თვითონ კი წაშლილად ინიშნება. აბრუნებს გაერთიანებულების რაოდენობას.
+   */
+  function dedupeSlots(doc, now) {
+    const groups = new Map();
+    for (const s of live(doc.slots)) {
+      const k = `${s.date}|${s.from}`;
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(s);
+    }
+    let n = 0;
+    for (const list of groups.values()) {
+      if (list.length < 2) continue;
+      list.sort((a, b) => b.memberIds.length - a.memberIds.length || (b.updatedAt || '').localeCompare(a.updatedAt || '') || a.id.localeCompare(b.id));
+      const keep = list[0];
+      const at = now || new Date().toISOString();
+      const ids = [...new Set(list.flatMap((s) => s.memberIds))].slice(0, MAX_PER_SLOT);
+      if (ids.length !== keep.memberIds.length) doc.slots[doc.slots.indexOf(keep)] = { ...keep, memberIds: ids, updatedAt: at };
+      for (const s of list.slice(1)) {
+        doc.slots[doc.slots.indexOf(s)] = { id: s.id, updatedAt: at, deletedAt: at };
+        n++;
+      }
+    }
+    return n;
   }
 
   /** ორი დოკუმენტი შინაარსით ერთნაირია? (rev-ის გარეშე) */

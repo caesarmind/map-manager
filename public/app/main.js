@@ -4,7 +4,7 @@
 /* ---------- notifications ---------- */
 function checkNotifications(force = false) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
-  const overdue = state.territories.filter((t) => t.status === 'overdue');
+  const overdue = seesTerrAlerts() ? state.territories.filter((t) => t.status === 'overdue') : [];
   if (!overdue.length) return;
   const key = `notified-${state.today}`;
   try {
@@ -34,6 +34,11 @@ const actions = {
   ...meetingActions,
   ...midweekActions,
   ...memberGroupActions,
+  ...focusActions,
+  'rem-goto': (v) => {
+    closeModal(true);
+    switchView(v);
+  },
   'goto-terr': (tab) => {
     leaveMapThen(() => {
       terrTab = tab || 'all';

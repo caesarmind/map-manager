@@ -84,7 +84,12 @@
           s.src = src;
           s.async = true;
           s.onload = resolve;
-          s.onerror = () => reject(new Error(_t('ვერ ჩაიტვირთა {src}', { src })));
+          s.onerror = () => {
+            // ჩავარდნა არ ინახება: უინტერნეტოდ გახსნილმა პროგრამამ ინტერნეტის დაბრუნებისას თავიდან უნდა სცადოს
+            scripts.delete(src);
+            s.remove();
+            reject(new Error(_t('ვერ ჩაიტვირთა {src}', { src })));
+          };
           document.head.appendChild(s);
         })
       );
@@ -93,6 +98,8 @@
   }
   // თუ ბიბლიოთეკა უკვე არის (ან ტესტში ჩანაცვლებულია), ხელახლა არ იტვირთება
   const loadGis = () => (window.google && window.google.accounts ? Promise.resolve() : loadScript('https://accounts.google.com/gsi/client'));
+  // ინტერნეტი დაბრუნდა — GIS წინასწარ იტვირთება, რომ შესვლის დაწკაპუნებაზე მზად იყოს
+  if (typeof window !== 'undefined') window.addEventListener('online', () => config() && loadGis().catch(() => {}));
   const loadPicker = () =>
     window.google && window.google.picker
       ? Promise.resolve()
@@ -629,6 +636,8 @@
     for (const x of await directLeft(permissionId)) {
       if (x.role !== 'owner') await gone404(drive('DELETE', `/files/${x.fileId}/permissions/${permissionId}`));
     }
+    // ანგარიშების ფაილები კრების საქაღალდის გარეთაა და ცალკე ეზიარება — მათზეც იხსნება
+    await reports.drop(permissionId);
   }
 
   /* ---------------- მფლობელობის გადაცემა ----------------
@@ -1011,6 +1020,15 @@
 
     packInfo: () => (packHeader ? { sig: packHeader.sig, modifiedTime: packHeader.modifiedTime } : null),
 
+    /** პაკეტის ახლანდელი ვერსია Drive-ზე (ერთი პატარა მოთხოვნა). თუ ბოლოს წაკითხულ სათავეს აღარ ემთხვევა —
+        სათავე ძველია: წაკითხული დიაპაზონები აღარ ვარგა (sync.js ჯგუფს თავიდან ჩამოტვირთავს). */
+    async packSig() {
+      const m = packHeader ? await fileMeta(packHeader.id) : null;
+      const sig = sigOf(m);
+      if (packHeader && sig !== packHeader.sig) packHeader = null;
+      return sig;
+    },
+
     /** ერთი სურათი პაკეტიდან — მხოლოდ მისი ბაიტები (Range). */
     async readImage(id) {
       if (!packHeader) await remote.imageIndex();
@@ -1198,8 +1216,22 @@
     async grant(ids, emails) {
       for (const id of ids.filter(Boolean)) {
         const r = await drive('GET', `/files/${id}/permissions`, { query: { fields: 'permissions(id,type,role,emailAddress)' } });
-        const have = new Set((r.permissions || []).filter((p) => p.type === 'user' && p.emailAddress).map((p) => canonOf(p.emailAddress)));
-        for (const e of emails) if (!have.has(canonOf(e))) await reports.share(id, e, 'writer', false);
+        const perms = (r.permissions || []).filter((p) => p.type === 'user' && p.emailAddress);
+        for (const e of emails) {
+          const p = perms.find((x) => canonOf(x.emailAddress) === canonOf(e));
+          if (!p) await reports.share(id, e, 'writer', false);
+          // ადრე მხოლოდ წაკითხვით მოწვეული (მაგ. ჯგუფის ზედამხედველი სარჩევზე) — როლით ჩაწერაც ეკუთვნის
+          else if (p.role === 'reader') await gone404(drive('PATCH', `/files/${id}/permissions/${p.id}`, { query: { fields: 'id,role' }, body: { role: 'writer' } }));
+        }
+      }
+    },
+
+    /** ერთი ადამიანის მოხსნა ანგარიშების ყველა ფაილიდან (სარჩევი და ჯგუფები), რომლებიც ამ აპს უჩანს. */
+    async drop(permissionId) {
+      for (const id of await reportIds()) {
+        const r = await gone404(drive('GET', `/files/${id}/permissions`, { query: { fields: 'permissions(id,role)' } }));
+        const p = r && (r.permissions || []).find((x) => x.id === permissionId);
+        if (p && p.role !== 'owner') await reports.revoke(id, permissionId);
       }
     },
 

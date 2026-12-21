@@ -200,8 +200,13 @@
       const emails = capHolders();
       const sig = `${emails.join(',')}|${ids.join(',')}`;
       if (sig !== rec.capSig) {
-        await Drive.reports.grant(ids, emails);
-        rec.capSig = sig;
+        // როლების სიაში დარჩენილი, მაგრამ კრებიდან უკვე ამოღებული (ან მნახველად გადაყვანილი) ადამიანი ფაილებს აღარ იღებს
+        const c = window.Ubnebi.domain.canonEmail;
+        const editors = new Set((emails.length ? await Drive.members() : []).filter((p) => p.role === 'writer' || p.role === 'owner').map((p) => c(p.emailAddress || '')));
+        const allowed = emails.filter((e) => editors.has(c(e)));
+        await Drive.reports.grant(ids, allowed);
+        // ვინც ჯერ კრებაში არ არის (მოწვევა ახლა იგზავნება), შემდეგ სინქრონიზაციაზე ისევ მოწმდება
+        rec.capSig = allowed.length === emails.length ? sig : null;
       }
     } catch (e) {
       /* შემდეგ სინქრონიზაციაზე */
@@ -299,14 +304,21 @@
     throw new Error(_t('ანგარიშები ვერ აიტვირთა: სხვა მოწყობილობა ერთდროულად წერს. სცადეთ თავიდან.'));
   }
 
+  /* სხვა სინქრონიზაცია მიდის (ფონური: მთავარი სინქრონიზაციის ან გვერდზე დაბრუნების შემდეგ) — ახალი გამოძახება
+     ელოდება და მერე თვითონ ეშვება. ადრე გამოტოვებული ითვლებოდა: ახლახან გაკეთებული ცვლილება Drive-ზე არ მიდიოდა,
+     სანამ სხვა რამე სინქრონიზაციას თავიდან არ გაუშვებდა. */
+  const waiters = [];
+  const idle = () => new Promise((r) => waiters.push(r));
+  const release = () => waiters.splice(0).forEach((r) => r());
+
   /**
    * სინქრონიზაცია Drive-თან. manual — მფლობელი ფაილებს ახლავე ქმნის (თუ ჯერ არ არის).
    * აბრუნებს { skipped } | { needPick: [ids] } | { noAccess } | { pulled, pushed }.
    */
   async function sync(manual) {
     await ready;
-    if (state.busy) return { skipped: true };
     if (!online()) return { skipped: true };
+    while (state.busy) await idle();
     state.busy = true;
     state.error = null;
     notify();
@@ -348,6 +360,7 @@
       throw e;
     } finally {
       state.busy = false;
+      release();
       notify();
     }
   }

@@ -354,3 +354,29 @@ test('მზა როლები პასუხისმგებლობი
   }
   assert.deepEqual(domain.PRESET_ROLES.find((p) => p.id === 'p-stand').caps, ['stand']);
 });
+
+test('„ჩემი საქმე“: არჩევანი ინახება ელფოსტით, უცნობი id-ები იყრება, უფლებებს არ ცვლის და ჟურნალში არ იწერება', () => {
+  const data = domain.normalize({ settings: {}, members: [], territories: [], assignments: [] });
+  domain.settings.update(data, { focus: { 'Ana.Beridze@gmail.com': ['secretary', 'midweek', 'nope'], bad: ['stand'], 'x@y.z': [] } }, { by: 'ana' });
+  assert.deepEqual(data.settings.focus, { 'ana.beridze@gmail.com': ['secretary', 'midweek'], _: ['stand'] }, 'ელფოსტის გარეშე (ლოკალური კრება, დემო) — ერთი საერთო გასაღები');
+  assert.deepEqual(domain.focusOf(data.settings, 'demo'), ['stand']);
+  assert.deepEqual(domain.focusOf(data.settings, 'anaberidze@gmail.com'), ['secretary', 'midweek'], 'Gmail-ის წერტილები');
+  assert.deepEqual(domain.focusOf(data.settings, 'sxva@gmail.com'), []);
+  assert.deepEqual(domain.focusCaps(['secretary', 'midweek']).sort(), ['members', 'midweek', 'reports']);
+  assert.equal(data.log.filter((l) => l.collection === 'settings').length, 0);
+  assert.ok(!domain.ROLE_KEYS.includes('focus'), 'სრული რედაქტორიც თვითონ ირჩევს');
+  // ჯგუფის ზედამხედველი: ჯგუფი id-ით, ანგარიშების გვერდი უჩანს
+  assert.deepEqual(domain.cleanSettings({ focus: { _: ['group:g2', 'group:', 'group:a b'] } }).focus, { _: ['group:g2'] });
+  assert.deepEqual(domain.focusGroups(['midweek', 'group:g2']), ['g2']);
+  assert.deepEqual(domain.focusCaps(['group:g2']), ['reports']);
+  for (const f of domain.FOCUS) assert.ok(f.caps.every((c) => domain.CAPS[c]), f.id);
+});
+
+test('რა უჩანს რედაქტორს: როლის უფლებები ზუსტად; სრული რედაქტორი და როლის გარეშე — ყველაფერი; მკაცრ რეჟიმში — არაფერი', () => {
+  const s = { roles: [{ id: 'p-secretary', name: 'მდივანი', caps: ['members', 'reports'] }], roleOf: { 'a@x.ge': 'p-secretary', 'b@x.ge': 'editor', 'c@x.ge': 'dispatcher' } };
+  assert.deepEqual(domain.viewCapsOf(s, 'a@x.ge'), ['members', 'reports'], 'განრიგები მენიუში არ უჩანს, თუმცა უფლება აქვს');
+  assert.equal(domain.viewCapsOf(s, 'b@x.ge'), null);
+  assert.deepEqual(domain.viewCapsOf(s, 'c@x.ge'), ['assign']);
+  assert.equal(domain.viewCapsOf(s, 'd@x.ge'), null);
+  assert.deepEqual(domain.viewCapsOf({ ...s, strictRoles: true }, 'd@x.ge'), []);
+});

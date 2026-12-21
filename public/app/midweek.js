@@ -49,19 +49,31 @@ function renderMidweek() {
   if (keep) {
     const again = $(`[data-mw="${keep.key}"]`, el);
     if (again) {
+      const saved = again.value;
       again.value = keep.value;
       again.focus();
       try { again.setSelectionRange(keep.from, keep.to); } catch (e) { /* */ }
+      // აკრეფილი ჯერ არ შენახულა, მნიშვნელობა კი ფოკუსამდე ჩაიწერა — გასვლისას change აღარ გაეშვება, თავად ვინახავთ
+      if (keep.value !== saved) {
+        const start = mwSel;
+        again.addEventListener('blur', () => mwQueued(() => mwInput(again, start)), { once: true });
+      }
     }
   }
 }
 
 const mwSave = (cfg, msg) => act(() => api('PUT', '/api/settings', { midweek: cfg }), msg);
+/* ცვლილებები რიგრიგობით ინახება: ყოველი შენახვა მთელ განრიგს წერს, ამიტომ შემდეგი წინას დასრულებას (და ახალ
+   state-ს) ელოდება — თორემ ძველი ასლიდან აწყობილი განრიგი წინა ველს გადაფარავდა */
+let mwQueue = Promise.resolve();
+const mwQueued = (fn) => (mwQueue = mwQueue.then(() => fn()).catch(() => {}));
+/** პერიოდი, რომელიც ცვლილების მომენტში იყო გახსნილი (რიგში ლოდინისას სხვა შეიძლება გაიხსნას). */
+const mwPeriodAt = (start) => Ubnebi.midweek.periodsOf(mwCfg()).find((x) => x.start === start) || null;
 
-function mwInput(input) {
+function mwInput(input, start) {
   if (!mwCanEdit()) return;
   const M = Ubnebi.midweek;
-  const p = mwPeriod();
+  const p = mwPeriodAt(start);
   const key = String(input.dataset.mw);
   const parts = key.split('|');
   const wi = +parts[0];
@@ -89,38 +101,39 @@ function mwInput(input) {
     const living = old.living.map((x, j) => (j === li ? updated : x));
     week = M.cleanWeek({ ...old, living });
   } else return;
+  if (JSON.stringify(week) === JSON.stringify(old)) return;
 
   return mwSave(M.put(mwCfg(), { ...p, weeks: p.weeks.map((w, n) => (n === wi ? week : w)) }));
 }
 
-function mwAddMinistry(weekIdx) {
+function mwAddMinistry(weekIdx, start) {
   if (!mwCanEdit()) return;
   const M = Ubnebi.midweek;
-  const p = mwPeriod();
+  const p = mwPeriodAt(start);
   if (!p || !p.weeks[weekIdx]) return;
   const week = M.addMinistry(p.weeks[weekIdx]);
   return mwSave(M.put(mwCfg(), { ...p, weeks: p.weeks.map((w, n) => (n === weekIdx ? week : w)) }));
 }
-function mwRemoveMinistry(weekIdx, partIdx) {
+function mwRemoveMinistry(weekIdx, partIdx, start) {
   if (!mwCanEdit()) return;
   const M = Ubnebi.midweek;
-  const p = mwPeriod();
+  const p = mwPeriodAt(start);
   if (!p || !p.weeks[weekIdx]) return;
   const week = M.removeMinistry(p.weeks[weekIdx], partIdx);
   return mwSave(M.put(mwCfg(), { ...p, weeks: p.weeks.map((w, n) => (n === weekIdx ? week : w)) }));
 }
-function mwAddLiving(weekIdx) {
+function mwAddLiving(weekIdx, start) {
   if (!mwCanEdit()) return;
   const M = Ubnebi.midweek;
-  const p = mwPeriod();
+  const p = mwPeriodAt(start);
   if (!p || !p.weeks[weekIdx]) return;
   const week = M.addLiving(p.weeks[weekIdx]);
   return mwSave(M.put(mwCfg(), { ...p, weeks: p.weeks.map((w, n) => (n === weekIdx ? week : w)) }));
 }
-function mwRemoveLiving(weekIdx, partIdx) {
+function mwRemoveLiving(weekIdx, partIdx, start) {
   if (!mwCanEdit()) return;
   const M = Ubnebi.midweek;
-  const p = mwPeriod();
+  const p = mwPeriodAt(start);
   if (!p || !p.weeks[weekIdx]) return;
   const week = M.removeLiving(p.weeks[weekIdx], partIdx);
   return mwSave(M.put(mwCfg(), { ...p, weeks: p.weeks.map((w, n) => (n === weekIdx ? week : w)) }));
@@ -180,17 +193,21 @@ document.addEventListener('change', (e) => {
     mwSel = t.value;
     return renderMidweek();
   }
-  if (t.dataset && t.dataset.mw) mwInput(t);
+  if (t.dataset && t.dataset.mw) {
+    const start = mwSel;
+    mwQueued(() => mwInput(t, start));
+  }
 });
 
 document.addEventListener('click', (e) => {
   const btn = e.target && e.target.closest && e.target.closest('[data-mwa]');
   if (!btn || !btn.closest('#view-midweek')) return;
   const [action, ...args] = btn.dataset.mwa.split('|');
-  if (action === 'addMin') mwAddMinistry(+args[0]);
-  else if (action === 'rmMin') mwRemoveMinistry(+args[0], +args[1]);
-  else if (action === 'addLiv') mwAddLiving(+args[0]);
-  else if (action === 'rmLiv') mwRemoveLiving(+args[0], +args[1]);
+  const start = mwSel;
+  if (action === 'addMin') mwQueued(() => mwAddMinistry(+args[0], start));
+  else if (action === 'rmMin') mwQueued(() => mwRemoveMinistry(+args[0], +args[1], start));
+  else if (action === 'addLiv') mwQueued(() => mwAddLiving(+args[0], start));
+  else if (action === 'rmLiv') mwQueued(() => mwRemoveLiving(+args[0], +args[1], start));
 });
 
 const midweekActions = {

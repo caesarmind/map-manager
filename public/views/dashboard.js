@@ -35,10 +35,13 @@ function dashboardStart(start) {
 Views.dashboard = (m) => `
     ${pageHead(
       m.hello ? esc(_t('სალამი, {name}!', { name: m.hello })) : _t('დაფა'),
-      `${m.congName ? esc(m.congName) + ' · ' : ''}${_t('{n} უბანი', { n: m.total })} · ${_t('{n} მაუწყებელი', { n: m.activeMembers })}`,
-      `<button class="btn" data-action="quick-assign">${ico('hand-out')}${_t('გაცემა')}</button>
+      `${m.congName ? esc(m.congName) + ' · ' : ''}${m.terr ? _t('{n} უბანი', { n: m.total }) + ' · ' : ''}${_t('{n} მაუწყებელი', { n: m.activeMembers })}`,
+      m.terr
+        ? `<button class="btn" data-action="quick-assign">${ico('hand-out')}${_t('გაცემა')}</button>
        <button class="btn primary" data-action="quick-return">${ico('return')}${_t('დაბრუნება')}</button>`
+        : ''
     )}
+    ${m.focus ? `<div class="focus-bar">${Views.focusSwitch(m.focus)}</div>` : ''}
     ${
       m.a2hs
         ? `<div class="notification notification--info a2hs">${ico('info')}<div class="notification__body"><b>${_t('დაამატეთ პროგრამა iPhone-ის მთავარ ეკრანზე')}</b><br>${_t('დააჭირეთ გაზიარების ღილაკს (კვადრატი ისრით ზემოთ) → „Add to Home Screen“ („მთავარ ეკრანზე დამატება“) → „Add“. პროგრამა აპლიკაციასავით გაიხსნება და iPhone მის მონაცემებს აღარ წაშლის.')}</div>
@@ -50,6 +53,12 @@ Views.dashboard = (m) => `
         ? `<div class="notification notification--warning">${ico('alert')}<div class="notification__body">${_t('კრების მფლობელს თქვენთვის როლი ჯერ არ მოუნიჭებია, ამიტომ ცვლილებებს ვერ შეიტანთ. სთხოვეთ, წევრების სიაში როლი მოგანიჭოთ ({email}).', { email: esc(m.noRole.email) })}</div></div>`
         : ''
     }
+    ${m.compact && m.blocks.length ? focusOverview(m.blocks) : ''}
+    ${!m.compact && m.blocks.length ? `<div class="dash-cols focus-blocks">${m.blocks.map(focusBlock).join('')}</div>` : ''}
+    ${m.terr ? dashboardTerr(m) : ''}`;
+
+/** უბნების ნაწილი: მთვლელები, ბოლო მოქმედებები, დაფარვა. */
+const dashboardTerr = (m) => `
     <div class="stats">
       ${stat(_t('სულ უბანი'), m.total, '', 'all')}
       ${stat(_t('გასაცემი'), m.counts.available, 'available', 'available')}
@@ -99,4 +108,54 @@ function dashboardCols(m) {
       <p class="dash-more"><a href="#" data-action="goto-view" data-id="stats">${_t('სტატისტიკა')} →</a></p>
     </section>
   </div>`;
+}
+
+/* ---------------- „ჩემი საქმე / მთელი კრება“ ---------------- */
+
+/** გადამრთველი. m = { mode: 'mine'|'all', names: [არჩეული პასუხისმგებლობები] } */
+Views.focusSwitch = (m) => `<div class="focus-switch" role="group" aria-label="${_t('რას ვხედავ')}">
+    <button type="button" class="focus-switch__btn${m.mode === 'mine' ? ' is-on' : ''}" data-action="focus-mode" data-id="mine" aria-pressed="${m.mode === 'mine'}">${ico('user')}${_t('ჩემი საქმე')}</button>
+    <button type="button" class="focus-switch__btn${m.mode === 'all' ? ' is-on' : ''}" data-action="focus-mode" data-id="all" aria-pressed="${m.mode === 'all'}">${ico('users')}${_t('მთელი კრება')}</button>
+  </div>
+  ${m.names.length ? `<button type="button" class="focus-mine" data-action="focus-pick" title="${_t('ჩემი საქმის შეცვლა')}">${esc(m.names.join(', '))}${ico('settings')}</button>` : ''}`;
+
+/** „რა არის ჩემი საქმე“. m = { items: [{ id, name, on }] } */
+Views.focusPick = (m) => `<form id="focusForm">
+    <p class="muted">${_t('მონიშნეთ, რაზე ხართ პასუხისმგებელი. „ჩემი საქმის“ ხედში მენიუ, დაფა და შეხსენებები მხოლოდ ამას აჩვენებს. უფლებები არ იცვლება: „მთელ კრებაზე“ გადართვით ისევ ყველაფერი ჩანს.')}</p>
+    <div class="focus-checks">${m.items.map((i) => `<label class="check"><input type="checkbox" name="focus" value="${i.id}"${i.on ? ' checked' : ''}> ${esc(i.name)}</label>`).join('')}</div>
+    ${
+      m.groups && m.groups.length
+        ? `<p class="focus-sub"><b>${_t('ჯგუფის ზედამხედველი')}</b> <span class="muted">${_t('— მონიშნეთ თქვენი ჯგუფი')}</span></p>
+    <div class="focus-checks">${m.groups.map((i) => `<label class="check"><input type="checkbox" name="focus" value="${esc(i.id)}"${i.on ? ' checked' : ''}> ${esc(i.name)}</label>`).join('')}</div>`
+        : ''
+    }
+    <div class="form-actions"><button type="button" class="btn" data-close>${_t('გაუქმება')}</button><button type="submit" class="btn primary">${_t('შენახვა')}</button></div>
+  </form>`;
+
+const focusPill = (b) => (b.tone ? `<span class="status-pill ${b.tone === 'warn' ? 'dueSoon' : 'available'}">${b.tone === 'warn' ? _t('ყურადღება') : _t('რიგზეა')}</span>` : '');
+
+/** ერთი პასუხისმგებლობის ბლოკი დაფაზე. */
+function focusBlock(b) {
+  return `<section class="home-section focus-block">
+    ${homeHead(esc(b.title), b.icon)}
+    <p class="focus-block__lead">${esc(b.lead)} ${focusPill(b)}</p>
+    ${
+      b.rows.length
+        ? `<ul class="link-block">${b.rows
+            .map((r) => `<li class="link-block__item"><div class="link-block__main"><b>${esc(r.title)}</b><div class="link-block__meta${r.warn ? ' focus-warn' : ''}">${esc(r.meta)}</div></div></li>`)
+            .join('')}</ul>`
+        : ''
+    }
+    <p class="dash-more"><a href="#" data-action="goto-view" data-id="${b.view}">${esc(b.more)} →</a></p>
+  </section>`;
+}
+
+/** „მთელი კრება“: თითო პასუხისმგებლობა ერთ სტრიქონად. */
+function focusOverview(blocks) {
+  return `<section class="home-section focus-overview">
+    ${homeHead(_t('კრების საქმეები'), 'list')}
+    <ul class="link-block">${blocks
+      .map((b) => `<li class="link-block__item"><div class="link-block__main"><a class="link-block__title" href="#" data-action="goto-view" data-id="${b.view}">${esc(b.title)}</a><div class="link-block__meta">${esc(b.lead)}</div></div><div class="link-block__side">${focusPill(b)}</div></li>`)
+      .join('')}</ul>
+  </section>`;
 }

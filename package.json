@@ -1,6 +1,6 @@
 {
   "name": "ubnebi",
-  "version": "1.31.1",
+  "version": "1.32.0",
   "description": "უბნების მენეჯერი — კრების უბნების განაწილება, რუკა და შეხსენებები",
   "main": "server.js",
   "private": true,

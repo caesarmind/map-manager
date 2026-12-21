@@ -48,6 +48,7 @@
   <script src="i18n/cleaning.js"></script>
   <script src="i18n/meetings.js"></script>
   <script src="i18n/midweek.js"></script>
+  <script src="i18n/focus.js"></script>
   <script src="i18n/common.js"></script>
   <script src="i18n/app.js"></script>
   <script src="i18n/views.js"></script>
@@ -76,6 +77,7 @@
   <div class="layout__content">
     <div class="nav-scrim" id="navScrim"></div>
     <nav class="side-nav" id="sideNav" aria-label="ძირითადი ნავიგაცია">
+      <div class="side-nav__focus" id="focusNav" hidden></div>
       <ul class="side-nav__items side-nav__main">
         <li><button type="button" class="side-nav__link tab active" data-view="dashboard"><svg class="ico"><use href="#i-grid"/></svg>დაფა <span class="badge" id="badgeOverdue" hidden></span></button></li>
         <li><button type="button" class="side-nav__link tab" data-view="territories"><svg class="ico"><use href="#i-shape"/></svg>უბნები</button></li>
@@ -189,6 +191,7 @@
   <script src="mapkit.js"></script>
   <script src="src/dates.js"></script>
   <script src="src/kml-parse.js"></script>
+  <script src="src/roles.js"></script>
   <script src="src/domain.js"></script>
   <script src="src/imagepack.js"></script>
   <script src="src/table-parse.js"></script>
@@ -234,6 +237,7 @@
   <script src="app/ui.js"></script>
   <script src="app/reminders.js"></script>
   <script src="app/roles.js"></script>
+  <script src="app/focus.js"></script>
   <script src="app/stand.js"></script>
   <script src="app/reports.js"></script>
   <script src="app/cleaning.js"></script>

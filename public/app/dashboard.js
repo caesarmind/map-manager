@@ -24,10 +24,16 @@ function needsA2hs() {
 function remindersModel() {
   const T = state.territories;
   const byDays = (a, b) => a.current.daysLeft - b.current.daysLeft;
+  // ვადაგადაცილებული უბნები მასაც მოსდის, ვინც მთელ კრებაზე აგებს პასუხს („ჩემი საქმის“ ხედშიც);
+  // ვადამოახლოებული და ქაღალდზე გადასატანი — მხოლოდ უბნებზე მომუშავეს
+  const terr = seesTerrAlerts();
+  const full = sees(...TERR_CAPS);
   return {
-    overdue: T.filter((t) => t.status === 'overdue').sort(byDays).map(reminderItem),
-    soon: T.filter((t) => t.status === 'dueSoon').sort(byDays).map(reminderItem),
-    paper: paperModel(),
+    terr,
+    tasks: focusAlerts(),
+    overdue: terr ? T.filter((t) => t.status === 'overdue').sort(byDays).map(reminderItem) : [],
+    soon: full ? T.filter((t) => t.status === 'dueSoon').sort(byDays).map(reminderItem) : [],
+    paper: full ? paperModel() : null,
   };
 }
 
@@ -102,7 +108,13 @@ function dashboardModel() {
   const count = (s) => T.filter((t) => t.status === s).length;
   const canT = can('territories');
   const canM = can('members');
+  const wide = focusWide() && !isViewer();
   return {
+    // უბნების ნაწილი და სხვა პასუხისმგებლობების ბლოკები; „მთელ კრებაზე“ ბლოკები ერთ სტრიქონადაა
+    terr: sees(...TERR_CAPS),
+    blocks: focusBlocks(),
+    compact: wide && focusMode() === 'all',
+    focus: wide ? focusSwitchModel() : null,
     congName: state.settings.congregationName,
     // „სალამი, ლევან!“ — თუ მფლობელმა ჩემი სახელი მიუთითა
     hello: SERVER_MODE ? null : Ubnebi.domain.firstName(state.settings, (window.Drive && Drive.state.email) || (window.LocalStore && LocalStore.meta.user)),

@@ -289,7 +289,8 @@ function renderMemberList() {
     (m) => !q || m.name.toLowerCase().includes(q) || String(m.phone || '').includes(q)
   );
   const groupName = new Map(memberGroups().map((g) => [g.id, g.name]));
-  $('#memberList').innerHTML = (q ? '' : Views.members.twice(twiceModel())) + Views.members.list({ members: list.map((m) => ({ ...m, groupName: groupName.get(m.groupId) || '' })), hasAny: state.members.length > 0 });
+  const overseer = new Map(memberGroups().map((g) => [g.id, g.overseerId ? (byId(state.members, g.overseerId) || {}).name || '' : '']));
+  $('#memberList').innerHTML = (q ? '' : Views.members.twice(twiceModel())) + Views.members.list({ members: list.map((m) => ({ ...m, groupName: groupName.get(m.groupId) || '', overseer: overseer.get(m.groupId) || '' })), hasAny: state.members.length > 0 });
 }
 
 function showMember(id) {

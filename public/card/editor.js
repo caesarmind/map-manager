@@ -646,6 +646,7 @@ ${qrSvg}
     if (loadingCard) return;
     if (isViewer()) return setSaveState(_t('მხოლოდ ნახვის უფლება — ცვლილებები არ ინახება'), 'dirty');
     dirty = true;
+    changeSeq++;
     setSaveState(_t('შეუნახავი ცვლილებები…'), 'dirty');
     clearTimeout(saveTimer);
     saveTimer = setTimeout(save, 900);
@@ -675,8 +676,17 @@ ${qrSvg}
     }
   }
 
-  async function save() {
-    if (!card || !territory || saving) return;
+  let changeSeq = 0; // ყოველ ცვლილებაზე იზრდება — შენახვისას შეტანილი ცვლილება რომ შეუნახავად არ ჩაითვალოს
+  let savePromise = null; // მიმდინარე შენახვა (უბნის გადართვა მას ელოდება)
+
+  function save() {
+    if (saving) return savePromise;
+    savePromise = saveNow().finally(() => (savePromise = null));
+    return savePromise;
+  }
+
+  async function saveNow() {
+    if (!card || !territory) return;
     clearTimeout(saveTimer);
     if (isDraft()) {
       persistDraft();
@@ -686,14 +696,21 @@ ${qrSvg}
     }
     saving = true;
     const body = cardBody();
+    // პასუხი იმ ბარათსა და უბანს ეკუთვნის, რომელიც შენახვის დაწყებისას იყო გახსნილი
+    const savedCard = card;
+    const savedTerritory = territory;
+    const seq = changeSeq;
     try {
-      const saved = await api('PUT', `/api/cards/${territory.id}`, body);
+      const saved = await api('PUT', `/api/cards/${savedTerritory.id}`, body);
       // ლოკალური ობიექტი რჩება (ინსტრუმენტები მასზე მუშაობს) — სერვერიდან მხოლოდ დროის ნიშნული
-      card.updatedAt = saved.updatedAt;
-      card.createdAt = saved.createdAt;
-      dirty = false;
-      showSaved();
-      territory.hasCard = true;
+      savedCard.updatedAt = saved.updatedAt;
+      savedCard.createdAt = saved.createdAt;
+      savedTerritory.hasCard = true;
+      // შენახვისას კიდევ რამე შეიცვალა — ის ჯერ შეუნახავია (finally თავიდან გაუშვებს)
+      if (card === savedCard && changeSeq === seq) {
+        dirty = false;
+        showSaved();
+      }
     } catch (e) {
       setSaveState(_t('ვერ შეინახა: {error}', { error: e.message }), 'error');
     } finally {
@@ -705,6 +722,7 @@ ${qrSvg}
   /* ---------- უბნის ჩატვირთვა ---------- */
   async function loadTerritory(id) {
     if (id === NEW_ID) return enterDraft();
+    if (savePromise) await savePromise; // მიმდინარე შენახვა ჯერ დასრულდეს
     if (dirty) await save();
     territory = byId(id);
     if (!territory) return;
@@ -729,6 +747,7 @@ ${qrSvg}
 
   /** შავი ბარათი — უბანი ჯერ არ არსებობს; მდგომარეობა ბრაუზერიდან აღდგება. */
   async function enterDraft() {
+    if (savePromise) await savePromise;
     if (dirty) await save();
     let saved = null;
     try {
@@ -975,6 +994,38 @@ ${qrSvg}
     });
   }
 
+  /* სხვა ჩანართმა მონაცემები შეცვალა (მაგ. მთავარ გვერდზე Drive-იდან სხვისი ცვლილება ჩამოვიდა): თუ გახსნილი ბარათი
+     შეიცვალა და აქ შეუნახავი არაფერია, ბარათი თავიდან იტვირთება — თორემ შემდეგი შენახვა ძველი ასლით სხვის ნამუშევარს
+     გადააწერდა. შეუნახავი ცვლილებისას ჩემი რჩება (ის ისედაც წამში ინახება). */
+  let externalBusy = false;
+  async function onExternalChange() {
+    if (externalBusy || !territory || isDraft()) return;
+    externalBusy = true;
+    try {
+      if (savePromise) await savePromise;
+      const id = territory.id;
+      if (dirty || saving) return;
+      let now = null;
+      try {
+        now = await api('GET', `/api/cards/${id}`);
+      } catch (e) {
+        /* ბარათი არ არის */
+      }
+      if (dirty || saving || !territory || territory.id !== id) return;
+      if (!now || now.updatedAt === card.updatedAt) return;
+      const fresh = await api('GET', '/api/data');
+      if (dirty || saving || !territory || territory.id !== id || !fresh.territories.some((t) => t.id === id)) return;
+      data = fresh;
+      fillSelect();
+      await loadTerritory(id);
+      toast(_t('ბარათი განახლდა'), 'info');
+    } catch (e) {
+      /* შემდეგ ცვლილებაზე */
+    } finally {
+      externalBusy = false;
+    }
+  }
+
   async function init() {
     bind();
     try {
@@ -984,6 +1035,7 @@ ${qrSvg}
       toast(_t('მონაცემები ვერ ჩაიტვირთა: {error}', { error: e.message }), 'error');
       return;
     }
+    if (!SERVER_MODE && window.LocalStore && LocalStore.onExternalChange) LocalStore.onExternalChange(onExternalChange);
     document.body.classList.toggle('viewer', isViewer());
     fillSelect();
     initMap();

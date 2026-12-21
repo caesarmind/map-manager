@@ -134,10 +134,18 @@ describe('მსახურების ანგარიშები Google D
     const before = await owner.eval(`({ roles: LocalStore.data.settings.roles || [], roleOf: LocalStore.data.settings.roleOf || {} })`);
     await owner.eval(`api('PUT', '/api/settings', { roles: [...(LocalStore.data.settings.roles || []), { id: 'p-secretary', name: 'მდივანი', caps: ['members', 'reports'] }] })
       .then(() => api('PUT', '/api/settings', { roleOf: { ...(LocalStore.data.settings.roleOf || {}), ${JSON.stringify(SEC)}: 'p-secretary' } })).then(() => refresh()).then(() => true)`);
+    // როლი სიაშია, მაგრამ ადამიანი კრებაში (ჯერ ან უკვე) არ არის: ფაილები არ ეზიარება
+    await repSync(owner);
+    for (const x of [indexFile(), groupFile('g1'), groupFile('g2'), groupFile('_none')]) {
+      assert.ok(![...x.permissions].some((p) => p.emailAddress === SEC), `კრების გარეთ მყოფს არ ეზიარება: ${x.name}`);
+    }
+    // კრებაში რედაქტორად დაემატა: შემდეგ სინქრონიზაციაზე ეზიარება
+    env.folder().permissions.push({ id: 'p-sec', type: 'user', role: 'writer', emailAddress: SEC, displayName: 'sec' });
     await repSync(owner);
     for (const x of [indexFile(), groupFile('g1'), groupFile('g2'), groupFile('_none')]) {
       assert.ok([...x.permissions].some((p) => p.emailAddress === SEC && p.role === 'writer'), `მდივანს ეზიარება: ${x.name}`);
     }
+    env.folder().permissions = [...env.folder().permissions].filter((p) => p.emailAddress !== SEC);
     assert.equal(env.folder().permissions.length, 0);
     // უკან: როლი და უფლებები იხსნება, რომ მომდევნო ტესტებს არ შეეშალოს
     for (const x of [indexFile(), groupFile('g1'), groupFile('g2'), groupFile('_none')]) x.permissions = [...x.permissions].filter((p) => p.emailAddress !== SEC);

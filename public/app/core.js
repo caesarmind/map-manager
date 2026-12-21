@@ -103,3 +103,19 @@ async function refresh() {
   renderSync();
   renderHandoverBar();
 }
+
+/* დღე შეიცვალა, პროგრამა კი ღია დარჩა (ტელეფონში რამდენიმე დღე): state.today და ვადების სტატუსები ძველია.
+   refresh() მხოლოდ ცვლილებაზე ეშვება, ამიტომ დაბრუნებისას და წუთში ერთხელ თარიღს ვამოწმებთ. */
+const todayNow = () => (SERVER_MODE || !window.Ubnebi || !Ubnebi.dates ? state.today : Ubnebi.dates.localDate());
+function refreshIfNewDay() {
+  if (!state || !state.today || state.today === todayNow()) return;
+  if (typeof userIsBusy === 'function' && userIsBusy()) return; // ღია ფორმას არ ვშლით — შემდეგ შემოწმებაზე
+  refresh().catch(() => {});
+}
+if (typeof document !== 'undefined' && !SERVER_MODE) {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') refreshIfNewDay();
+  });
+  window.addEventListener('focus', refreshIfNewDay);
+  setInterval(refreshIfNewDay, 60 * 1000);
+}

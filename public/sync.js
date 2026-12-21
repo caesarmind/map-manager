@@ -27,6 +27,7 @@
 
   const { domain } = window.Ubnebi;
   const IMAGE_PARALLEL = 3;
+  const IMAGE_CHUNK = 12; // ერთ ჯერზე ჩამოსატვირთი სურათები — მერე პაკეტის ვერსია მოწმდება
 
   class Conflict extends Error {
     constructor(message) {
@@ -88,17 +89,36 @@
     if (!missing.length) return 0;
     state.images = { done: 0, total: missing.length, failed: 0, direction: direction || 'down' };
     notify();
+    // პაკეტი ერთი ფაილია და სურათი მისგან ბაიტების დიაპაზონით იკითხება. თუ ჩამოტვირთვისას ვინმემ პაკეტი გადაწერა,
+    // ძველი დიაპაზონი სხვა ბაიტებს აბრუნებს. ამიტომ სურათები ჯგუფებად ჩამოდის და ჯგუფი ინახება მხოლოდ მაშინ,
+    // თუ პაკეტის ვერსია ჩამოტვირთვის შემდეგაც იგივეა; თუ შეიცვალა — სათავე თავიდან იკითხება და ჯგუფი მეორდება
+    const sigNow = async () => (remote.packSig ? remote.packSig() : null);
     try {
-      await parallel(missing, async (id) => {
-        try {
-          const blob = await remote.readImage(id);
-          await LocalStore.sync.images.put(id, blob);
-          state.images.done++;
-        } catch (e) {
-          state.images.failed++;
+      for (let at = 0; at < missing.length; at += IMAGE_CHUNK) {
+        const chunk = missing.slice(at, at + IMAGE_CHUNK);
+        let got = null;
+        for (let attempt = 0; attempt < 3 && !got; attempt++) {
+          if (attempt && remote.imageIndex) await remote.imageIndex();
+          const before = await sigNow();
+          const blobs = new Map();
+          await parallel(chunk, async (id) => {
+            try {
+              blobs.set(id, await remote.readImage(id));
+            } catch (e) {
+              /* ჩავარდნად ითვლება ქვემოთ */
+            }
+          });
+          if (!remote.packSig || (await sigNow()) === before) got = blobs;
+        }
+        for (const id of chunk) {
+          const blob = got && got.get(id);
+          if (blob) {
+            await LocalStore.sync.images.put(id, blob);
+            state.images.done++;
+          } else state.images.failed++;
         }
         notify();
-      });
+      }
       return state.images.failed;
     } finally {
       state.images = null;
@@ -271,7 +291,14 @@
         bodies[i] = await remote.revisionData(runs[i].id);
       }
     };
-    await Promise.all(Array.from({ length: Math.min(REV_PARALLEL, runs.length - 1) }, worker));
+    try {
+      await Promise.all(Array.from({ length: Math.min(REV_PARALLEL, runs.length - 1) }, worker));
+    } catch (e) {
+      // შუალედური ვერსია სიაშია, მაგრამ აღარ იკითხება (Drive-მა წაშალა): შემოწმება ვეღარ ხერხდება — ისე, როგორც
+      // ისტორიის გაქრობისას. დროებითი შეცდომა (ქსელი, 5xx) ზემოთ ადის: სინქრონიზაცია მოგვიანებით თავიდან ცდის
+      if (e && e.status === 404) return { r, rejected: [], unverified: true };
+      throw e;
+    }
     for (let i = runs.length - 1; i >= 0; i--) {
       if (!isCurOwner(runs[i])) continue;
       former = [...former, ...formerOf(i === runs.length - 1 ? head : domain.normalize(bodies[i]))];

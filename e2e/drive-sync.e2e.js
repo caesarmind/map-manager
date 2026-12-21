@@ -172,7 +172,8 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     ]) {
       await owner.fill('#drvInvite input[name=name]', email === EDITOR ? 'ლევან რედაქტორი' : 'გიორგი მნახველი');
       await owner.fill('#drvInvite input[name=email]', email);
-      await owner.eval(`(document.querySelector('#drvInvite select[name=role]').value = ${JSON.stringify(role)}, true)`);
+      // რედაქტორს როლი ფორმის ნაგულისხმევი არჩევანით ეწერება (ახალ კრებაზე მკაცრი რეჟიმია: როლის გარეშე ვერაფერს შეცვლიდა)
+      await owner.eval(`(document.querySelector('#drvInvite select[name=role]').value = ${JSON.stringify(role === 'writer' ? 'writer:editor' : role)}, true)`);
       const before = env.folder().permissions.length;
       await owner.clickEl('#drvInvite button[type=submit]');
       await owner.waitFor(`true`);
@@ -368,6 +369,14 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     // სხვაც იღებს აღდგენილს
     await syncRun(viewer, 'pull');
     assert.deepEqual(terrNumbers(await dataOf(viewer)), terrNumbers(savedVersion));
+    // ძველ ვერსიასთან ერთად როლების ძველი სიაც დაბრუნდა: UC8-ში მინიჭებული როლი მასში არ არის. ახალ კრებაზე მკაცრი
+    // რეჟიმია, ამიტომ ეს ადამიანი ვერაფერს ცვლის, სანამ მფლობელი როლს ხელახლა არ მიანიჭებს
+    assert.equal((await dataOf(viewer)).settings.strictRoles, true, 'ახალ კრებაზე მკაცრი რეჟიმი თავიდანვე ჩართულია');
+    assert.deepEqual(await viewer.eval(`LocalStore.capabilities()`), [], 'როლის გარეშე დარჩენილი რედაქტორი ვერაფერს ცვლის');
+    await apiCall(owner, 'PUT', '/api/settings', { roleOf: { ...(await owner.eval(`LocalStore.data.settings.roleOf`)), [VIEWER]: 'editor' } });
+    assert.equal((await syncRun(owner, 'push')).status, 'pushed');
+    await syncRun(viewer, 'pull');
+    assert.deepEqual(await viewer.eval(`LocalStore.capabilities()`), await viewer.eval(`Ubnebi.domain.EDITOR_CAPS`));
   });
 
   it('UC11b აღდგენა ძველი ასლიდან აპის „იმპორტით“: მფლობელი ტვირთავს ძველ db.json-ს და აქვეყნებს — ყველას უბრუნდება', async (t) => {
@@ -1162,6 +1171,12 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     if (skip) return t.skip(skip);
     // Drive-ში ხელით დამატებული რედაქტორი (აპის მოწვევის გარეშე) — როლი არ აქვს
     const MANUAL = 'manual@e2e.test';
+    // ახალ კრებაზე მკაცრი რეჟიმი თავიდანვე ჩართულია. ძველ კრებებზე გამორთულია — ჯერ ეს ქცევა მოწმდება, ამიტომ ირთვება
+    assert.equal((await env.readJson(env.byName('db.json')[0])).settings.strictRoles, true, 'ახალი კრება მკაცრი რეჟიმით იქმნება');
+    await openSettings(owner);
+    await owner.waitFor(`document.querySelector('#strictRoles') && document.querySelector('#strictRoles').checked`);
+    await owner.eval(`(document.querySelector('#strictRoles').click(), true)`);
+    await owner.waitFor(`state.settings.strictRoles === false && !LocalStore.meta.dirty && !Sync.state.busy`, { message: 'მკაცრი რეჟიმი გამოირთო' });
     env.folder().permissions.push({ id: 'p-manual', type: 'user', role: 'writer', emailAddress: MANUAL, displayName: 'manual' });
     await syncRun(owner, 'pull');
     await openSettings(owner);
@@ -1270,11 +1285,23 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     await owner.waitFor(`!LocalStore.meta.dirty && !Sync.state.busy`);
 
     // 2. სესიის ვადა გავიდა: ცვლილება ადგილზე რჩება, ბანერი შესვლას ითხოვს; შესვლის შემდეგ თავისით ქვეყნდება
-    await owner.eval(`(() => { Drive.state.tokenExp = Date.now() - 1000; Sync.configure(null); renderSync(); return true; })()`);
+    // შენახული ტოკენიც ვადაგასულია, როგორც სინამდვილეში: თორემ სხვა გვერდის ჩაწერაზე (Drive.adoptStored) ძველი ტოკენი
+    // მეხსიერებაში ბრუნდება და ბანერი ქრება. ფონური სამუშაო (დღის ასლი, სტენდი, ანგარიშები) წინა გამოქვეყნებიდან
+    // შეიძლება ჯერ მიდიოდეს: დაწკაპუნების გარეშე ტოკენს ვერ იღებს (__popupBlocked), თორემ სესიას ჩუმად აღადგენდა
+    await owner.eval(`(() => {
+      window.__popupBlocked = true;
+      const t = JSON.parse(localStorage.getItem('ubnebi.gtoken') || 'null');
+      if (t) localStorage.setItem('ubnebi.gtoken', JSON.stringify({ ...t, exp: Date.now() - 1000 }));
+      Drive.state.tokenExp = Date.now() - 1000;
+      Sync.configure(null);
+      renderSync();
+      return true;
+    })()`);
     await owner.eval(`api('POST', '/api/members', { name: 'ავტო ორი' }).then(() => true)`);
     await sleep(800);
     assert.equal(await remoteHas('ავტო ორი'), false, 'სესიის გარეშე ვერ გამოქვეყნდებოდა');
     await owner.waitFor(`!!document.querySelector('#bannerLogin') && document.querySelector('#syncBanner').textContent.includes('ჯერ მხოლოდ ამ მოწყობილობაზეა')`, { message: 'ბანერი: შესვლა და გამოქვეყნება' });
+    await owner.eval(`(window.__popupBlocked = false, true)`);
     await owner.clickEl('#bannerLogin');
     for (let i = 0; i < 80 && !(await remoteHas('ავტო ორი')); i++) await sleep(100);
     assert.ok(await remoteHas('ავტო ორი'), 'შესვლის შემდეგ თავისით გამოქვეყნდა');

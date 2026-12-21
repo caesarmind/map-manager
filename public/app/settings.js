@@ -73,11 +73,13 @@ function bindDrivePanel(box) {
   };
   const busy = async (btn, fn) => {
     if (btn) btn.disabled = true;
+    settingsBusy++;
     try {
       await fn();
     } catch (e) {
       toast(e.message, 'error');
     } finally {
+      settingsBusy--;
       if (btn) btn.disabled = false;
       renderSettings();
       renderSync();
@@ -110,6 +112,8 @@ function bindDrivePanel(box) {
     const name = e.target.name.value;
     busy($('button', e.target), async () => {
       await createOnDrive(name, !state.settings.congregationName);
+      // შექმნისას ჩართული მკაცრი რეჟიმი (და სახელი) პარამეტრების გვერდზე მაშინვე უნდა ჩანდეს
+      await refresh();
     });
   });
   on('#drvJoin', 'click', (e) =>
@@ -136,6 +140,14 @@ function bindDrivePanel(box) {
       Sync.configure(null);
       await Drive.disconnect();
     });
+  });
+  // მოწვევის ფორმა: „რამდენიმე პასუხისმგებლობა…“ ფანჯარას ხსნის; გაუქმებისას წინა არჩევანი ბრუნდება
+  let inviteRole = 'writer:editor';
+  on('#drvInvite select[name=role]', 'change', async (e) => {
+    const s = e.target;
+    if (s.value !== 'combo') return void (inviteRole = s.value);
+    if (await pickCombo(s, inviteRole.split(':')[1])) inviteRole = s.value;
+    else s.value = inviteRole;
   });
   on('#drvInvite', 'submit', (e) => {
     e.preventDefault();
@@ -186,6 +198,9 @@ function bindDrivePanel(box) {
       if (nf) {
         nf.name.value = snap.name;
         nf.email.value = snap.email;
+        // ჯერ შეუნახავი კომბინაცია ახალ სიაში არ არის — ემატება, რომ არჩევანი არ დაიკარგოს
+        const combo = Ubnebi.domain.comboRole(snap.role.split(':')[1]);
+        if (combo && ![...nf.role.options].some((o) => o.value === snap.role)) nf.role.insertBefore(new Option(combo.name, snap.role), [...nf.role.options].find((o) => o.value === 'combo'));
         nf.role.value = snap.role;
         nf.message.value = snap.message;
       }
@@ -201,7 +216,7 @@ const allRoles = () => Ubnebi.domain.allRoles(state.settings);
 /** არჩევისთვის: არსებული როლები + მზა როლები პასუხისმგებლობით, რომლებიც ჯერ არ შენახულა. */
 const rolesToPick = () => {
   const have = allRoles();
-  return [...have, ...Ubnebi.domain.PRESET_ROLES.filter((p) => !have.some((r) => r.id === p.id))];
+  return [...have, ...Ubnebi.domain.pickablePresets().filter((p) => !have.some((r) => r.id === p.id))];
 };
 /** როლი მხოლოდ სტენდის უფლებით (მაგ. „სტენდის პასუხისმგებელი“) — მას მთელი კრება არ სჭირდება. */
 function standOnlyRole(roleId) {
@@ -210,7 +225,8 @@ function standOnlyRole(roleId) {
 }
 /** მზა როლი პირველი გამოყენებისას კრების როლებში ინახება (შემდეგ მფლობელს მისი შეცვლა შეუძლია). */
 async function ensurePresetRole(roleId) {
-  const preset = Ubnebi.domain.PRESET_ROLES.find((p) => p.id === roleId);
+  // რამდენიმე პასუხისმგებლობის კომბინაციაც (c-…) ჩვეულებრივ როლად ინახება
+  const preset = Ubnebi.domain.PRESET_ROLES.find((p) => p.id === roleId) || Ubnebi.domain.comboRole(roleId);
   if (!preset || allRoles().some((r) => r.id === roleId)) return;
   const roles = [...(state.settings.roles || []), { id: preset.id, name: preset.name, caps: preset.caps }];
   await api('PUT', '/api/settings', { roles });
@@ -235,6 +251,47 @@ async function setPersonName(emails, name, publish = true) {
   await api('PUT', '/api/settings', { names });
   await refresh();
   if (publish && hasSync()) await runSync('push');
+}
+
+/**
+ * „რამდენიმე პასუხისმგებლობა…“: მზა როლების მონიშვნა. აბრუნებს როლის id-ს (ერთი — მზა როლი, რამდენიმე — კომბინაცია
+ * „c-…“) ან null-ს (გაუქმება, არაფერი მონიშნული). current — ახლანდელი როლი, მისი ნაწილები წინასწარ მონიშნულია.
+ */
+function comboDialog(current) {
+  const D = Ubnebi.domain;
+  const on = new Set(D.comboChecked(current));
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (v) => {
+      if (done) return;
+      done = true;
+      resolve(v);
+    };
+    const m = openModal({
+      title: _t('რამდენიმე პასუხისმგებლობა'),
+      body: Views.settings.comboBody({ presets: D.pickablePresets().map((p) => ({ id: p.id, name: p.name, on: on.has(p.id) })) }),
+      onClose: () => finish(null),
+    });
+    $('#comboNo', m).onclick = () => closeModal(false);
+    $('#comboForm', m).addEventListener('submit', (e) => {
+      e.preventDefault();
+      finish(D.comboId($$('input[name=preset]:checked', e.target).map((x) => x.value)));
+      closeModal(false);
+    });
+  });
+}
+/** არჩევანი „რამდენიმე პასუხისმგებლობა…“ სიაში: ფანჯარა, შემდეგ არჩეული როლი სიაში ჩნდება და ინიშნება. false — გაუქმდა. */
+async function pickCombo(select, current) {
+  const id = await comboDialog(current);
+  if (!id) return false;
+  const value = `writer:${id}`;
+  if (![...select.options].some((o) => o.value === value)) {
+    const role = rolesToPick().find((r) => r.id === id) || Ubnebi.domain.comboRole(id);
+    const o = new Option(role.name, value);
+    select.insertBefore(o, [...select.options].find((x) => x.value === 'combo'));
+  }
+  select.value = value;
+  return true;
 }
 
 function renameDialog(email, name) {
@@ -268,11 +325,15 @@ async function setAppRole(email, roleId, prevEmail) {
   // „რედაქტორიც“ ცალსახად იწერება: მკაცრ რეჟიმში როლის გარეშე არაფრის შეცვლა არ შეიძლება
   if (e && roleId) roleOf[e] = roleId;
   const changed = Object.keys(roleOf).length !== Object.keys(prev).length || Object.keys(roleOf).some((k) => roleOf[k] !== prev[k]);
-  if (changed) {
-    await api('PUT', '/api/settings', { roleOf });
+  // კომბინაცია, რომელიც აღარავის აქვს, როლების სიიდან ქრება (ხელით შექმნილი და მზა როლები რჩება)
+  const have = state.settings.roles || [];
+  const roles = Ubnebi.domain.pruneCombos(have, roleOf);
+  const pruned = roles.length !== have.length;
+  if (changed || pruned) {
+    await api('PUT', '/api/settings', pruned ? { roles, roleOf } : { roleOf });
     await refresh();
   }
-  if (hasSync() && (changed || LocalStore.meta.dirty)) {
+  if (hasSync() && (changed || pruned || LocalStore.meta.dirty)) {
     const r = await runSync('push');
     if (!r || (r.status !== 'pushed' && r.status !== 'nothing') || LocalStore.meta.dirty) return false;
   }
@@ -448,8 +509,16 @@ async function loadDriveMembers(box) {
   $$('select[data-perm]', el).forEach((s) =>
     s.addEventListener('change', async () => {
       try {
+        const D = Ubnebi.domain;
+        if (s.value === 'combo' && !(await pickCombo(s, D.roleIdOf(state.settings, s.dataset.email)))) {
+          loadDriveMembers(box);
+          return;
+        }
         const [driveRole, appRole] = s.value.split(':');
         const cur = list.find((p) => p.id === s.dataset.perm);
+        // როლით ჰქონდა ანგარიშები (მაგ. მდივანი)? თუ ახალი როლით აღარ ეკუთვნის, ფაილებზე წვდომაც იხსნება
+        const byRole = () => !!D.roleIdOf(state.settings, s.dataset.email) && D.capsOf(state.settings, s.dataset.email).includes('reports');
+        const hadReports = byRole();
         const restrictFirst = (!cur || cur.role !== 'writer') && driveRole === 'writer' && appRole && appRole !== 'editor';
         if (restrictFirst && !(await setAppRole(s.dataset.email, appRole))) {
           loadDriveMembers(box);
@@ -463,6 +532,9 @@ async function loadDriveMembers(box) {
           loadDriveMembers(box);
           return;
         }
+        // მნახველს აპის როლი აღარ აქვს: სიაში დარჩენილი ჩანაწერით ანგარიშების ფაილები მოგვიანებით ისევ გაეზიარებოდა
+        if (driveRole !== 'writer') await setAppRole(s.dataset.email, '');
+        if (hadReports && !(driveRole === 'writer' && byRole())) await Drive.reports.drop(s.dataset.perm);
         toast(_t('როლი შეიცვალა'));
       } catch (e) {
         toast(e.message, 'error');
@@ -491,7 +563,10 @@ async function loadDriveMembers(box) {
       const ok = await confirmDialog(_t('წვდომა მოეხსნება — ის ვეღარ ნახავს კრების მონაცემებს Drive-ზე. გავაგრძელოთ?'), { okLabel: _t('მოხსნა'), danger: true });
       if (!ok) return;
       try {
+        const gone = list.find((p) => p.id === b.dataset.revoke);
         await Drive.revoke(b.dataset.revoke);
+        // აპის როლიც იშლება (settings.roleOf), რომ როლით მიცემული უფლებები მოგვიანებით თავისით არ დაბრუნდეს
+        if (gone && gone.emailAddress) await setAppRole(gone.emailAddress, '');
         toast(_t('წვდომა მოიხსნა'));
         loadDriveMembers(box);
       } catch (e) {
@@ -617,8 +692,12 @@ function settingsOverviewModel() {
   return { sub: [s.congregationName, who].filter(Boolean).join(' · '), ...groups };
 }
 
+/* პარამეტრების ღილაკის მოქმედება მიმდინარეობს (შესვლა, მოწვევა, გამოქვეყნება): შუაში refresh() გვერდს თავიდან
+   არ ხატავს — თორემ ფორმა ცარიელდებოდა და გათიშული ღილაკი ისევ ირთვებოდა (ორჯერ დაჭერა, ორი მოწვევა). */
+let settingsBusy = 0;
 function renderSettings() {
   const root = $('#view-settings');
+  if (settingsBusy && root.childElementCount) return;
   const sub = settingsSub;
   root.innerHTML = Views.settings.page({
     sub,
@@ -761,11 +840,9 @@ async function wipeFromDevice() {
   if (window.Sync) Sync.configure(null);
   if (window.Drive) Drive.reset();
   await LocalStore.wipe();
-  welcome.list = null;
-  view = 'dashboard';
-  await refresh();
-  renderSync();
-  toast(_t('მონაცემები წაიშალა ამ მოწყობილობიდან'));
+  // გვერდი თავიდან იტვირთება: სტენდისა და ანგარიშების ასლი მეხსიერებაშიც არ უნდა დარჩეს (ძველი კრების ფაილის
+  // id-ით შემდეგი კრების მონაცემები ძველ ფაილში ჩაიწერებოდა)
+  location.reload();
 }
 
 /** ტექნიკური ინფორმაცია (პარამეტრები ან საწყისი ეკრანის ფანჯარა): ტექსტი, კოპირება, გაგზავნა, გასუფთავება. */

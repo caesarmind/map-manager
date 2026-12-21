@@ -10,9 +10,9 @@
  * ctx: { now(): ISO, today(): 'YYYY-MM-DD', user: string|null, uuid(): string }
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./dates'));
-  else (root.Ubnebi = root.Ubnebi || {}).domain = factory(root.Ubnebi.dates);
-})(typeof self !== 'undefined' ? self : this, function (dates) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./dates'), require('./roles'));
+  else (root.Ubnebi = root.Ubnebi || {}).domain = factory(root.Ubnebi.dates, root.Ubnebi.roles);
+})(typeof self !== 'undefined' ? self : this, function (dates, roles) {
   'use strict';
 
   // თარგმანი (public/i18n.js): ბრაუზერში self._t, Node-ში — ქართული ცვლადებით
@@ -45,92 +45,16 @@
     formerOwners: [],
     // ადამიანების სახელები, როგორც კრებაში იციან ({ email: 'სახელი გვარი' }) — მფლობელი უთითებს მოწვევისას
     names: {},
+    // „ჩემი საქმე“: ვინც ყველაფერს ხედავს (მფლობელი, სრული რედაქტორი), თავის პასუხისმგებლობებს ირჩევს — { ელფოსტა: [id] }.
+    // მხოლოდ ხედს ცვლის (მენიუ, დაფა, შეხსენებები), უფლებებს არა.
+    focus: {},
   };
 
   /* ---------------- როლები ----------------
-     Drive-ის დონეზე: მფლობელი / რედაქტორი (writer) / მნახველი (reader). რედაქტორის შიგნით აპი
-     უფლებებს როლით ზღუდავს — მაგ. მხოლოდ უბნების გაცემა/დაბრუნება. */
-  const CAPS = {
-    assign: _t('უბნების გაცემა, დაბრუნება, შეხსენება'),
-    history: _t('გაცემის ისტორიის შესწორება და წაშლა'),
-    members: _t('წევრების მართვა'),
-    groups: _t('სამქადაგებლო ჯგუფები'),
-    territories: _t('უბნების მართვა (დამატება, რედაქტირება, საზღვარი, სურათი)'),
-    cards: _t('უბნის ბარათები'),
-    map: _t('რუკის შენიშვნები და კრების ტერიტორია'),
-    settings: _t('პარამეტრები და იმპორტი'),
-    stand: _t('სტენდის ცხრილი'),
-    midweek: _t('შუა კვირის შეხვედრა'),
-    meetings: _t('კვირის შეხვედრის განრიგი'),
-    cleaning: _t('დარბაზის დალაგება'),
-    reports: _t('მსახურების ანგარიშები'),
-  };
-  const ALL_CAPS = Object.keys(CAPS);
-  /** რედაქტორის ჩვეულებრივი უფლებები. ანგარიშები მათში არ შედის: მფლობელი მათ ცალკე, როლში მონიშვნით აძლევს. */
-  const EDITOR_CAPS = ALL_CAPS.filter((c) => c !== 'reports');
-  /** ფართო უფლება ვიწროებს მოიცავს: ვინც წევრებს მართავს, ჯგუფებსაც და განრიგებსაც ცვლის; „პარამეტრები“ — განრიგებს. */
-  const CAP_IMPLIES = { members: ['groups', 'cleaning', 'meetings', 'midweek'], settings: ['cleaning', 'meetings', 'midweek'] };
-  function withImplied(caps) {
-    const all = new Set(caps.flatMap((c) => [c, ...(CAP_IMPLIES[c] || [])]));
-    return ALL_CAPS.filter((c) => all.has(c));
-  }
-  const BUILTIN_ROLES = [
-    { id: 'editor', name: _t('რედაქტორი — ყველაფერი'), caps: EDITOR_CAPS, builtin: true },
-    { id: 'dispatcher', name: _t('უბნების გამცემი — მხოლოდ გაცემა/დაბრუნება'), caps: ['assign'], builtin: true },
-  ];
-  const allRoles = (s) => [...BUILTIN_ROLES, ...((s && s.roles) || [])];
-  /** მზა როლები პასუხისმგებლობით. მოწვევისას ირჩევა და მაშინვე ჩვეულებრივ როლად (settings.roles) ინახება,
-   *  ამიტომ ძველი ვერსიის მოწყობილობაც სწორად კითხულობს. id-ები უცვლელია. */
-  const PRESET_ROLES = [
-    { id: 'p-territory', name: _t('უბნების მომსახურე'), caps: ['assign', 'history', 'territories', 'cards', 'map'] },
-    { id: 'p-stand', name: _t('სტენდის პასუხისმგებელი'), caps: ['stand'] },
-    { id: 'p-secretary', name: _t('მდივანი — მაუწყებლები და ანგარიშები'), caps: ['members', 'reports'] },
-    { id: 'p-groups', name: _t('სამქადაგებლო ჯგუფების პასუხისმგებელი'), caps: ['groups'] },
-    { id: 'p-meetings', name: _t('შეხვედრების განრიგის პასუხისმგებელი'), caps: ['meetings', 'midweek'] },
-    { id: 'p-cleaning', name: _t('დარბაზის დალაგების პასუხისმგებელი'), caps: ['cleaning'] },
-  ];
-  /** Gmail-ში წერტილები, +ნიშანი და googlemail.com ერთი და იგივე საფოსტო ყუთია. */
-  function canonEmail(email) {
-    const e = String(email || '').trim().toLowerCase();
-    const m = /^([^@]+)@(gmail|googlemail)\.com$/.exec(e);
-    return m ? `${m[1].split('+')[0].replace(/\./g, '')}@gmail.com` : e;
-  }
-  /** რედაქტორს მინიჭებული როლის id (ან null — სრული რედაქტორი). */
-  function roleIdOf(s, email) {
-    if (!email || !s || !s.roleOf) return null;
-    const raw = String(email).trim().toLowerCase();
-    if (s.roleOf[raw]) return s.roleOf[raw];
-    const c = canonEmail(raw);
-    for (const [k, id] of Object.entries(s.roleOf)) {
-      if (canonEmail(k) === c) return id;
-    }
-    return null;
-  }
-  /** მფლობელის მითითებული სახელი (ან null) — ელფოსტის Gmail-ის ვარიანტებითაც. */
-  function nameOf(s, email) {
-    if (!email || !s || !s.names) return null;
-    const raw = String(email).trim().toLowerCase();
-    if (s.names[raw]) return s.names[raw];
-    const c = canonEmail(raw);
-    for (const [k, n] of Object.entries(s.names)) {
-      if (canonEmail(k) === c) return n;
-    }
-    return null;
-  }
-  /** ჩვენებისთვის: სახელი, თუ მითითებულია, თორემ ელფოსტა. */
-  const displayName = (s, email) => nameOf(s, email) || String(email || '');
-  /** მისალმებისთვის: სახელის პირველი სიტყვა. */
-  const firstName = (s, email) => {
-    const n = nameOf(s, email);
-    return n ? n.split(/\s+/)[0] : null;
-  };
-  /** რედაქტორის უფლებები: მინიჭებული როლის; როლის გარეშე — ყველაფერი, მკაცრ რეჟიმში კი არაფერი. */
-  function capsOf(s, email) {
-    const id = roleIdOf(s, email);
-    const role = id && allRoles(s).find((r) => r.id === id);
-    if (role) return withImplied(role.caps.filter((c) => CAPS[c]));
-    return s && s.strictRoles ? [] : EDITOR_CAPS;
-  }
+     როლები, უფლებები, „ჩემი საქმე“ და ელფოსტის შედარება — src/roles.js. აქ მხოლოდ შენახვისას შემოწმება (cleanRoles)
+     და ვერსიების ისტორიით დაცვა (verifyStep) რჩება. */
+  const { CAPS, ALL_CAPS, EDITOR_CAPS, CAP_IMPLIES, withImplied, BUILTIN_ROLES, allRoles, PRESET_ROLES, comboId, comboParts, comboRole, comboChecked, pickablePresets, pruneCombos, FOCUS, focusKey, cleanFocus, focusOf, FOCUS_GROUP, focusGroups, focusCaps, viewCapsOf, canonEmail, roleIdOf, nameOf, displayName, firstName, capsOf } = roles;
+
   function cleanRoles(list) {
     if (!Array.isArray(list)) fail(400, _t('არასწორი როლები'));
     const seen = new Set(BUILTIN_ROLES.map((r) => r.id));
@@ -355,6 +279,7 @@
       s.midweek = cleanMidweek(s.midweek);
       if (!s.midweek) delete s.midweek;
     }
+    s.focus = cleanFocus(s.focus);
     return s;
   }
 
@@ -1360,12 +1285,14 @@
           .map((o) => ({ email: str(o.email).toLowerCase(), until: new Date(o.until).toISOString() }));
       }
       // „ქაღალდზე გადატანილია“ — ამ მომენტამდე უბნების მოძრაობა ქაღალდის ჩანაწერში უკვე გადატანილია
+      if (b.focus !== undefined) s.focus = cleanFocus(b.focus);
       if (b.paperMarkAt !== undefined) {
         const v = b.paperMarkAt === null || b.paperMarkAt === '' ? null : String(b.paperMarkAt);
         if (v && Number.isNaN(Date.parse(v))) fail(400, _t('არასწორი თარიღი'));
         s.paperMarkAt = v;
       }
-      const changes = diffFields(data.settings, s);
+      // „ჩემი საქმე“ პირადი ხედია — ჟურნალში არ იწერება
+      const changes = diffFields(data.settings, s).filter((c) => c.field !== 'focus');
       data.settings = s;
       if (changes.length === 1 && changes[0].field === 'paperMarkAt') {
         log(data, ctx, { action: 'paper', collection: 'settings', label: _t('უბნების მოძრაობა ქაღალდზე გადატანილად მოინიშნა'), changes });
@@ -1390,6 +1317,29 @@
       const p = normalize(prev);
       data.log = unionLog(p.log, data.log);
       data.wids = [...new Set([...p.wids, ...data.wids])].slice(0, WID_MAX);
+      // აღდგენილ ჩანაწერს ახალი დრო ეწერება: ძველი updatedAt-ით მას სხვა მოწყობილობის (ან Drive-ის) უფრო ახალი
+      // საფლავის ქვა სინქრონიზაციისას ისევ წაშლიდა, ხოლო ორმხრივი ცვლილებისას ძველი ასლი წააგებდა
+      const now = ctx.now();
+      const alive = new Set();
+      for (const col of COLLECTIONS) {
+        const before = toMap(p[col]);
+        data[col] = data[col].map((e) => (same(before.get(e.id), e) ? e : { ...e, updatedAt: now, updatedBy: ctx.user }));
+        for (const e of data[col]) alive.add(`${col}:${e.id}`);
+      }
+      // საფლავის ქვები: ორივე ასლის (ცოცხალი ჩანაწერების გარეშე) + რაც ახლა იყო და ასლში არ არის
+      const stones = new Map();
+      for (const t of [...p.tombstones, ...data.tombstones]) {
+        if (!isObj(t) || alive.has(tombKey(t))) continue;
+        const had = stones.get(tombKey(t));
+        if (!had || (t.deletedAt || '') > (had.deletedAt || '')) stones.set(tombKey(t), t);
+      }
+      for (const col of COLLECTIONS) {
+        for (const e of p[col]) {
+          const key = `${col}:${e.id}`;
+          if (!alive.has(key)) stones.set(key, { collection: col, id: e.id, deletedAt: now, deletedBy: ctx.user });
+        }
+      }
+      data.tombstones = [...stones.values()];
     }
     log(data, ctx, {
       action: 'import',
@@ -1423,6 +1373,7 @@
     midweek: _t('შუა კვირის შეხვედრის განრიგი'),
     roles: _t('როლები'),
     roleOf: _t('როლების მინიჭება'),
+    focus: _t('„ჩემი საქმის“ არჩევანი'),
     strictRoles: _t('მკაცრი რეჟიმი'),
     names: _t('სახელები'),
   };
@@ -1574,6 +1525,52 @@
     return { entity, fields };
   }
 
+  /* პარამეტრები, რომლებიც შიგნით ერწყმის (სხვაგვარად ორმხრივი ცვლილებისას remote მთლიანად ფარავდა local-ს) */
+  const DEEP_SETTINGS = new Set(['meetings', 'midweek', 'cleaning', 'groups', 'focus']);
+  /** სიის ელემენტების გასაღები ('id' — ჯგუფები, 'start' — პერიოდები), თუ სამივე სიაში ყველას აქვს და უნიკალურია. */
+  function listKey(lists) {
+    for (const k of ['id', 'start']) {
+      if (lists.every((list) => list.every((x) => isObj(x) && typeof x[k] === 'string') && new Set(list.map((x) => x[k])).size === list.length)) return k;
+    }
+    return null;
+  }
+  /**
+   * სამმხრივი შერწყმა სიღრმეში: ობიექტი — გასაღებებით, სია — ელემენტის id/start-ით, ან (ერთნაირი სიგრძის
+   * ობიექტების სია, მაგ. პერიოდის კვირები) ინდექსით. ერთი და იგივე ადგილი ორივემ სხვადასხვანაირად შეცვალა —
+   * remote რჩება და st.conflict ინიშნება.
+   */
+  function merge3(b, l, r, st) {
+    if (same(l, r) || same(b, l)) return r;
+    if (same(b, r)) return l;
+    if (isObj(l) && isObj(r)) {
+      const bb = isObj(b) ? b : {};
+      const out = {};
+      for (const k of new Set([...Object.keys(r), ...Object.keys(l)])) {
+        const v = merge3(bb[k], l[k], r[k], st);
+        if (v !== undefined) out[k] = v;
+      }
+      return out;
+    }
+    if (Array.isArray(l) && Array.isArray(r)) {
+      const ba = Array.isArray(b) ? b : [];
+      const key = listKey([ba, l, r]);
+      if (key) {
+        const B = new Map(ba.map((x) => [x[key], x]));
+        const L = new Map(l.map((x) => [x[key], x]));
+        const R = new Map(r.map((x) => [x[key], x]));
+        const out = [];
+        for (const id of new Set([...R.keys(), ...L.keys()])) {
+          const v = merge3(B.get(id), L.get(id), R.get(id), st);
+          if (v !== undefined && v !== null) out.push(v);
+        }
+        return out;
+      }
+      if (l.length === r.length && (!ba.length || ba.length === l.length) && [...ba, ...l, ...r].every(isObj)) return l.map((x, i) => merge3(ba[i], x, r[i], st));
+    }
+    st.conflict = true;
+    return r;
+  }
+
   function merge(base, local, remote, ctx) {
     ctx = makeCtx(ctx);
     base = normalize(base);
@@ -1676,7 +1673,14 @@
       const r = remote.settings[k];
       const cl = !same(b, l);
       const cr = !same(b, r);
-      if (cl && cr && !same(l, r)) {
+      if (cl && cr && !same(l, r) && DEEP_SETTINGS.has(k)) {
+        // განრიგები, ჯგუფები, „ჩემი საქმე“: ორივემ შეცვალა — შიგნით ერწყმის (სხვადასხვა კვირა, ჯგუფი, ადამიანი ორივე რჩება)
+        const st = { conflict: false };
+        s[k] = merge3(b, l, r, st);
+        report.fromLocal++;
+        report.fromRemote++;
+        if (st.conflict) report.conflicts.push({ collection: 'settings', id: k, label: describe('settings', k), resolution: 'remote', local: _t('შეცვლილი'), remote: _t('შეცვლილი') });
+      } else if (cl && cr && !same(l, r)) {
         s[k] = r;
         report.fromRemote++;
         report.conflicts.push({ collection: 'settings', id: k, label: describe('settings', k), resolution: 'remote', local: _t('შეცვლილი'), remote: _t('შეცვლილი') });
@@ -1718,7 +1722,14 @@
       report.dropped.push({ collection: 'assignments', id: a.id, label: describe('assignments', a), reason: _t('უბანი წაშლილია') });
       return false;
     });
-    for (const n of out.notes) if (n.territoryId && !terrIds.has(n.territoryId)) n.territoryId = null;
+    // ქვემოთ ჩანაწერი ადგილზე არ იცვლება: out-ში local/remote/base-ის ობიექტებია, remote კი მერე საერთო ასლად (base)
+    // ინახება — ადგილზე შეცვლა მას გააფუჭებდა. own() ჩანაწერს ასლით ცვლის და ასლს აბრუნებს
+    const own = (col, e) => {
+      const copy = { ...e };
+      out[col][out[col].indexOf(e)] = copy;
+      return copy;
+    };
+    out.notes = out.notes.map((n) => (n.territoryId && !terrIds.has(n.territoryId) ? { ...n, territoryId: null } : n));
     out.cards = out.cards.filter((c) => {
       if (terrIds.has(c.id)) return true;
       report.dropped.push({ collection: 'cards', id: c.id, label: describe('cards', c), reason: _t('უბანი წაშლილია') });
@@ -1735,7 +1746,8 @@
     for (const list of activeByTerr.values()) {
       if (list.length < 2) continue;
       list.sort((x, y) => (y.assignedAt + y.createdAt).localeCompare(x.assignedAt + x.createdAt));
-      for (const a of list.slice(1)) {
+      for (const orig of list.slice(1)) {
+        const a = own('assignments', orig);
         a.returnedAt = a.assignedAt > ctx.today() ? a.assignedAt : ctx.today();
         const note = _t('ავტომატურად დაბრუნებულია სინქრონიზაციისას — უბანი პარალელურად სხვაზეც გაიცა');
         a.notes = a.notes ? `${a.notes}; ${note}` : note;
@@ -1761,14 +1773,15 @@
 
     // უბნის ნომერი ორჯერ (ორივემ ერთი და იგივე ნომრით შექმნა) — უფრო ახალს ერქმევა „№ (2)“
     const byNumber = new Map();
-    for (const t of [...out.territories].sort((x, y) => stampOf(x).localeCompare(stampOf(y)))) {
-      const n = String(t.number).toLowerCase();
+    for (const orig of [...out.territories].sort((x, y) => stampOf(x).localeCompare(stampOf(y)))) {
+      const n = String(orig.number).toLowerCase();
       if (!byNumber.has(n)) {
-        byNumber.set(n, t);
+        byNumber.set(n, orig);
         continue;
       }
       let i = 2;
       while (byNumber.has(`${n} (${i})`)) i++;
+      const t = own('territories', orig);
       const before = t.number;
       t.number = `${t.number} (${i})`;
       byNumber.set(t.number.toLowerCase(), t);
@@ -1807,6 +1820,9 @@
   // „ჯგუფების“ უფლებით მაუწყებელზე იცვლება მხოლოდ ის, რომელ ჯგუფშია
   const GROUP_FIELDS = new Set(['groupId', 'updatedAt', 'updatedBy']);
   const groupChangeOk = (p, c) => !!p && !!c && [...new Set([...Object.keys(p), ...Object.keys(c)])].every((k) => same(p[k], c[k]) || GROUP_FIELDS.has(k));
+  // „წევრების“ უფლებით გაცემაში იცვლება მხოლოდ ჩაწერილი სახელი (წევრის წაშლისას)
+  const NAME_FIELDS = new Set(['memberName', 'updatedAt', 'updatedBy']);
+  const memberNameChangeOk = (p, c) => !!p && !!c && [...new Set([...Object.keys(p), ...Object.keys(c)])].every((k) => same(p[k], c[k]) || NAME_FIELDS.has(k));
   // პარამეტრის გასაღები → უფლება, რომლითაც ის „პარამეტრების“ უფლების გარეშეც იცვლება
   const SETTINGS_KEY_CAP = { paperMarkAt: 'assign', groups: 'groups', cleaning: 'cleaning', meetings: 'meetings', midweek: 'midweek' };
 
@@ -1867,6 +1883,15 @@
           continue;
         }
         if (allowed || (assignOnly && assignChangeOk(pe, ce)) || (lostOnly && cardLostChangeOk(pe, ce)) || (groupOnly && groupChangeOk(pe, ce))) continue;
+        // ქმედებები, რომლებიც სხვა კოლექციასაც ეხება, მაგრამ ავტორის უფლებაში შედის:
+        //  - ქაღალდიდან ისტორიის შემოტანა („ისტორიის“ უფლება) სიაში არმყოფ ადამიანს არააქტიურ წევრად ამატებს;
+        //  - წევრის წაშლა („წევრების“ უფლება) მის ძველ გაცემებში სახელს აფიქსირებს;
+        //  - წაშლილ წევრზე პარალელურად გაცემული უბანი („გაცემის“ უფლება) შერწყმისას წევრს აბრუნებს
+        if (col === 'members' && !pe && ce) {
+          if (caps.has('history') && ce.active === false && cur.assignments.some((a) => a.memberId === ce.id && a.source === 'paper')) continue;
+          if (caps.has('assign') && prev.tombstones.some((t) => t && t.collection === 'members' && t.id === ce.id) && cur.assignments.some((a) => a.memberId === ce.id && !a.returnedAt)) continue;
+        }
+        if (col === 'assignments' && caps.has('members') && memberNameChangeOk(pe, ce)) continue;
         back.set(id, pe);
         rejected.push({ collection: col, id, label: describe(col, ce || pe) });
       }
@@ -1915,6 +1940,18 @@
     EDITOR_CAPS,
     BUILTIN_ROLES,
     PRESET_ROLES,
+    comboId,
+    comboParts,
+    comboRole,
+    comboChecked,
+    pickablePresets,
+    pruneCombos,
+    FOCUS,
+    focusKey,
+    focusOf,
+    focusCaps,
+    focusGroups,
+    viewCapsOf,
     allRoles,
     canonEmail,
     roleIdOf,

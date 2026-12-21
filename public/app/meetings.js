@@ -45,6 +45,7 @@ function renderMeetings() {
   if (keep) {
     const again = $(`[data-mt="${keep.key}"]`, el);
     if (again) {
+      const saved = again.value;
       again.value = keep.value;
       again.focus();
       try {
@@ -52,17 +53,28 @@ function renderMeetings() {
       } catch (e) {
         /* */
       }
+      // აკრეფილი ჯერ არ შენახულა, მნიშვნელობა კი ფოკუსამდე ჩაიწერა — ველიდან გასვლისას ბრაუზერი change-ს აღარ
+      // გაუშვებს (მისთვის არაფერი შეცვლილა). ამიტომ გასვლისას თავად ვინახავთ
+      if (keep.value !== saved) {
+        const start = mtSel;
+        again.addEventListener('blur', () => mtQueued(() => mtInput(again, start)), { once: true });
+      }
     }
   }
 }
 
 const mtSave = (cfg, msg) => act(() => api('PUT', '/api/settings', { meetings: cfg }), msg);
+/* ველები რიგრიგობით ინახება: ყოველი შენახვა მთელ განრიგს წერს, ამიტომ მეორე ველი წინას დასრულებას (და ახალ
+   state-ს) ელოდება — თორემ ძველი ასლიდან აწყობილი განრიგი წინა ველს გადაფარავდა */
+let mtQueue = Promise.resolve();
+const mtQueued = (fn) => (mtQueue = mtQueue.then(() => fn()).catch(() => {}));
 
 /** ველის შეცვლა. მომხსენებლის შეცვლისას ლოცვა მას მიჰყვება, თუ ცარიელია ან წინა მომხსენებელი ეწერა. */
-function mtInput(input) {
+function mtInput(input, start) {
   if (!mtCanEdit()) return;
   const M = Ubnebi.meetings;
-  const p = mtPeriod();
+  // start — პერიოდი, რომელიც ველის შეცვლისას იყო გახსნილი (რიგში ლოდინისას სხვა პერიოდი შეიძლება გაიხსნას)
+  const p = M.periodsOf(mtCfg()).find((x) => x.start === start) || null;
   const [i, f] = String(input.dataset.mt).split('|');
   const old = p && p.weeks[+i];
   if (!old || !M.FIELDS.includes(f)) return;
@@ -125,7 +137,10 @@ document.addEventListener('change', (e) => {
     mtSel = t.value;
     return renderMeetings();
   }
-  if (t.dataset && t.dataset.mt) mtInput(t);
+  if (t.dataset && t.dataset.mt) {
+    const start = mtSel;
+    mtQueued(() => mtInput(t, start));
+  }
 });
 
 const meetingActions = {

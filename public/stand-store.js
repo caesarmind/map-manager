@@ -69,16 +69,26 @@
   const fileId = () => (solo() ? LocalStore.meta.stand.fileId : rec.fileId || LocalStore.standHint());
   const online = () => !LocalStore.demo && !!window.Drive && Drive.available() && Drive.signedIn() && (solo() || !!Drive.state.folder);
 
+  /* სხვა სინქრონიზაცია მიდის (ფონური: მთავარი სინქრონიზაციის ან გვერდზე დაბრუნების შემდეგ) — ახალი გამოძახება
+     ელოდება და მერე თვითონ ეშვება. ადრე გამოტოვებული ითვლებოდა: ახლახან გაკეთებული ცვლილება Drive-ზე არ მიდიოდა,
+     სანამ სხვა რამე სინქრონიზაციას თავიდან არ გაუშვებდა. */
+  const waiters = [];
+  const idle = () => new Promise((r) => waiters.push(r));
+  const release = () => waiters.splice(0).forEach((r) => r());
+
   /**
    * სინქრონიზაცია Drive-თან: ჩამოტვირთვა → შერწყმა → (თუ რამე შეიცვალა) ატვირთვა.
    * აბრუნებს { skipped } | { needPick } | { noAccess } | { pulled, pushed }.
    */
   async function sync() {
     await ready;
-    if (state.busy) return { skipped: true };
     if (!online()) return { skipped: true };
+    // ასლი თავიდან იკითხება: მოწყობილობა შეიძლება გასუფთავდა ან სხვა კრებაზე გადავიდა — მეხსიერებაში დარჩენილი
+    // ძველი ფაილის id-ით სხვა კრების ცხრილში არ უნდა ჩაიწეროს
+    await locked(load);
     const id = fileId();
     if (!id) return { skipped: true, noFile: true };
+    while (state.busy) await idle();
     state.busy = true;
     state.error = null;
     notify();
@@ -106,7 +116,7 @@
           const src = LocalStore.standSource();
           changedMirror = S.mirrorMembers(merged, src.members, src.name, src.groups);
         }
-        const push = rec.dirty || changedMirror || (!solo() && remote && !S.same(merged, remote));
+        const push = rec.dirty || changedMirror || (remote && !S.same(merged, remote));
         let sig = head.sig;
         if (push) {
           merged.rev = head.rev + 1;
@@ -137,6 +147,7 @@
       throw e;
     } finally {
       state.busy = false;
+      release();
       notify();
     }
   }

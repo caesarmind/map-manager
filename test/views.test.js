@@ -39,7 +39,8 @@ test('views იტვირთება Node-ში და აწყობს HT
   const order = ['common.js', ...files.filter((f) => f !== 'common.js')];
   vm.runInContext(order.map((f) => fs.readFileSync(path.join(DIR, f), 'utf8')).join('\n;\n') + '\n;this.Views = Views;', ctx);
   const html = ctx.Views.dashboard({
-    congName: 'ტესტი <b>', total: 2, activeMembers: 1,
+    congName: 'ტესტი <b>', total: 2, activeMembers: 1, terr: true, compact: false, focus: { mode: 'mine', names: ['მდივანი'] },
+    blocks: [{ id: 'midweek', title: 'შუა კვირა', icon: 'calendar', view: 'midweek', more: 'განრიგი', tone: 'warn', lead: 'ორი კვირა <i>', rows: [{ title: '4 იანვარი', meta: 'არ არის', warn: true }], alert: '' }],
     counts: { available: 1, assigned: 1, dueSoon: 0, overdue: 1 },
     start: null,
     recent: [{ kind: 'return', date: '2026-05-18', territory: { id: 't9', number: 9, name: 'პარკი' }, memberName: 'ლია <b>' }],
@@ -48,6 +49,12 @@ test('views იტვირთება Node-ში და აწყობს HT
   assert.match(html, /ტესტი &lt;b&gt;/);
   assert.doesNotMatch(html, /data-action="assign"/, 'გასაცემი სია დაფაზე აღარ არის — „უბნები → გასაცემი“ ჩანართშია');
   assert.match(html, /№9 · პარკი/);
+  assert.match(html, /data-action="focus-mode" data-id="all"/);
+  assert.match(html, /ორი კვირა &lt;i&gt;/);
+  assert.match(html, /data-action="goto-view" data-id="midweek"/);
+  // უბნებზე პასუხისმგებელი რომ არ არის: უბნების მთვლელები და გაცემის ღილაკები არ ჩანს
+  const lean = ctx.Views.dashboard({ congName: 'კ', total: 2, activeMembers: 1, terr: false, compact: true, focus: null, blocks: [] });
+  assert.doesNotMatch(lean, /quick-assign|class="stats"/);
   assert.match(html, /ლია &lt;b&gt;/);
   assert.match(html, /6 <span>\/ 9<\/span>/);
   assert.match(html, /width:67%/);

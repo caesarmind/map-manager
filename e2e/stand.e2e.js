@@ -396,6 +396,10 @@ describe('სტენდის ცხრილი Google Drive-ზე', { concu
     if (skip) return t.skip(skip);
     const NEW = 'next@e2e.test';
     const kit = () => [env.folder(), env.byName('db.json')[0], env.byName('images.pack')[0], standFile()];
+    // ახალ კრებაზე მკაცრი რეჟიმია: რედაქტორს როლი მოწვევამდე ეწერება, როგორც აპის მოწვევის ფორმა აკეთებს
+    await apiCall(owner, 'PUT', '/api/settings', { roleOf: { ...(await owner.eval(`LocalStore.data.settings.roleOf || {}`)), [NEW]: 'editor' } });
+    await owner.eval(`runSync('push').then(() => true)`);
+    await owner.waitFor(`!LocalStore.meta.dirty && !Sync.state.busy`, { message: 'როლი გამოქვეყნდა' });
     await owner.eval(`Drive.invite(${JSON.stringify(NEW)}, 'writer', '').then(() => true)`);
     next = await env.person(NEW);
     const doc = (f) => env.doc(f);

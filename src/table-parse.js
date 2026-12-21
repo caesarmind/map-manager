@@ -140,7 +140,8 @@
       const m = { row: i + (header ? 2 : 1), name: '', phone: '', email: '', notes: '', active: true, status: 'ok' };
       mapping.forEach((key, col) => {
         const v = r[col] || '';
-        if (key === 'name') m.name = v.replace(/\s+/g, ' ').trim();
+        // „სახელი“ და „გვარი“ ცალ-ცალკე სვეტებად — ერთიანდება სვეტების რიგით
+        if (key === 'name') m.name = `${m.name} ${v}`.replace(/\s+/g, ' ').trim();
         else if (key === 'phone') m.phone = normalizePhone(v);
         else if (key === 'email') m.email = v.trim();
         else if (key === 'notes') m.notes = m.notes ? `${m.notes} ${v.trim()}`.trim() : v.trim();

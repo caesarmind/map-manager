@@ -1,6 +1,18 @@
 'use strict';
 /* უბნების მენეჯერი — გარსი: render(), ხედების გადართვა, სათაურები, ქვედა ზოლი. */
 
+/** გვერდის თავში მიმაგრებული ზოლები (.demo-bar): მათი ჯამური სიმაღლე → --bar-h.
+ *  ზედა ზოლი და მენიუ ამდენით ქვევით იწყება, თორემ ზოლი ფარავს (ტექსტი ვიწრო ეკრანზე ორ ხაზად გადადის). */
+const topBarObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(syncTopBarHeight) : null;
+function syncTopBarHeight() {
+  const h = [...document.querySelectorAll('body > .demo-bar')].reduce((s, b) => s + (b.hidden ? 0 : b.offsetHeight), 0);
+  document.documentElement.style.setProperty('--bar-h', h + 'px');
+}
+function trackTopBar(bar) {
+  if (topBarObserver) topBarObserver.observe(bar);
+  syncTopBarHeight();
+}
+
 function render() {
   // სტენდის პასუხისმგებლის მოწყობილობა: მხოლოდ სტენდის გვერდი
   const solo = standMode();
@@ -12,6 +24,9 @@ function render() {
   const onStand = solo && view === 'stand';
   if (view === 'stand' && !standOn()) view = 'dashboard';
   if (view === 'reports' && !reportsOn()) view = 'dashboard';
+  // როლით შეზღუდულ რედაქტორს სხვისი გვერდი არ ეხსნება („ჩემი საქმის“ ხედი მხოლოდ მენიუს ამოკლებს)
+  if (!focusWide() && !viewShown(view)) view = 'dashboard';
+  focusWarmUp();
   document.body.classList.toggle('stand-mode', solo || repSolo);
   const navStand = $('#sideNav .nav-stand');
   if (navStand) navStand.hidden = !standOn();
@@ -28,12 +43,14 @@ function render() {
   document.title = name ? `${name} — ${_t('უბნების მენეჯერი')}` : _t('უბნების მენეჯერი');
   const foot = $('#footerText');
   if (foot) foot.innerHTML = Views.footerText({ name, app: APP, build: window.UBNEBI_VERSION });
-  const overdue = state.territories.filter((t) => t.status === 'overdue').length;
+  const terrAlerts = seesTerrAlerts();
+  const overdue = terrAlerts ? state.territories.filter((t) => t.status === 'overdue').length : 0;
   const badge = $('#badgeOverdue');
   badge.hidden = !overdue;
   badge.textContent = overdue;
   // ზარი: აქტიური შეხსენებები = ვადაგადაცილებული + ვადამოახლოებული + ქაღალდზე გადასატანი უბნები
-  const due = overdue + state.territories.filter((t) => t.status === 'dueSoon').length + paperCount();
+  // + სხვა პასუხისმგებლობების მოსაგვარებელი საქმეები (შეუვსებელი ცვლები, განრიგები, ჩაუბარებელი ანგარიშები)
+  const due = overdue + (sees(...TERR_CAPS) ? state.territories.filter((t) => t.status === 'dueSoon').length + paperCount() : 0) + focusAlerts().length;
   const bell = $('#bellBtn');
   $('#bellCount').hidden = !due;
   $('#bellCount').textContent = due > 99 ? '99+' : due;
@@ -43,6 +60,7 @@ function render() {
   // „კრების ტერიტორია“ მენიუში მხოლოდ მას უჩანს, ვისაც რუკის შეცვლა შეუძლია
   const congLink = $('#sideNav [data-action="cong-manage"]');
   if (congLink) congLink.closest('li').hidden = isViewer() || !can('map');
+  applyFocusNav();
   renderReminders();
 
   $$('.tab').forEach((b) => b.classList.toggle('active', b.dataset.view === view));

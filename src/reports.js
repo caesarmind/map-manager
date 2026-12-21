@@ -236,7 +236,7 @@
    * ერთი ჯგუფის თვე: აქტიური მაუწყებლები (და არააქტიურები, თუ ამ თვეს ჩანაწერი აქვთ), სახელით დალაგებული.
    * [{ member, entry (ან null), kind }]
    */
-  function groupMonth(doc, month) {
+  function groupMonth(doc, month, names) {
     const rows = [];
     for (const m of doc.members) {
       const e = entryOf(doc, month, m.id);
@@ -246,7 +246,9 @@
     const known = new Set(doc.members.map((m) => m.id));
     for (const e of doc.entries) {
       if (e.month !== month || known.has(e.memberId) || blank(e)) continue;
-      rows.push({ member: { id: e.memberId, name: _t('(სიაში აღარ არის)'), active: false, pioneer: false, gone: true }, entry: e, kind: e.kind });
+      // names (id → სახელი, სხვა ჯგუფების სიებიდან): სხვა ჯგუფში გადაყვანილი მაუწყებელი სახელით ჩანს
+      const elsewhere = names && names.get(e.memberId);
+      rows.push({ member: { id: e.memberId, name: elsewhere || _t('(სიაში აღარ არის)'), active: false, pioneer: false, gone: true, moved: !!elsewhere }, entry: e, kind: e.kind });
     }
     return rows.sort((a, b) => a.member.name.localeCompare(b.member.name));
   }
@@ -258,23 +260,37 @@
    */
   function summary(docs, month) {
     const out = { publishers: { count: 0, studies: 0 }, aux: { count: 0, hours: 0, studies: 0 }, pioneers: { count: 0, hours: 0, studies: 0 }, notShared: 0, missing: 0, total: 0 };
+    // მაუწყებელი ერთხელ ითვლება. სხვა ჯგუფში გადაყვანილს ძველი ჯგუფის ფაილში ამ თვის ჩანაწერი რჩება, ახალში კი
+    // ცარიელი სტრიქონი ჩნდება (ან იქაც შეავსეს): ითვლება ახლანდელი ჯგუფის ჩანაწერი, თუ ჩაბარებულია — თორემ ძველის
+    const byMember = new Map();
     for (const doc of docs) {
       for (const r of groupMonth(doc, month)) {
-        if (!r.member.gone) out.total++;
-        const e = r.entry;
-        if (!reported(e)) {
-          if (!r.member.gone) out.missing++;
+        const had = byMember.get(r.member.id);
+        if (!had) {
+          byMember.set(r.member.id, r);
           continue;
         }
-        if (!e.shared) {
-          out.notShared++;
-          continue;
-        }
-        const b = e.kind === 'rp' ? out.pioneers : e.kind === 'ap' ? out.aux : out.publishers;
-        b.count++;
-        b.studies += e.studies || 0;
-        if (b.hours !== undefined) b.hours += e.hours || 0;
+        const cur = !r.member.gone || had.member.gone ? r : had;
+        const other = cur === r ? had : r;
+        const entry = reported(cur.entry) ? cur.entry : reported(other.entry) ? other.entry : cur.entry || other.entry;
+        byMember.set(r.member.id, { member: cur.member, entry, kind: entry ? entry.kind : cur.kind });
       }
+    }
+    for (const r of byMember.values()) {
+      if (!r.member.gone) out.total++;
+      const e = r.entry;
+      if (!reported(e)) {
+        if (!r.member.gone) out.missing++;
+        continue;
+      }
+      if (!e.shared) {
+        out.notShared++;
+        continue;
+      }
+      const b = e.kind === 'rp' ? out.pioneers : e.kind === 'ap' ? out.aux : out.publishers;
+      b.count++;
+      b.studies += e.studies || 0;
+      if (b.hours !== undefined) b.hours += e.hours || 0;
     }
     return out;
   }
@@ -314,6 +330,55 @@
     ].join('\n');
   }
 
+  /* ---------------- ჩასმა Excel-იდან / ჯგუფის სიიდან ----------------
+     უჯრის ტექსტი → ველის მნიშვნელობა. გვერდი (public/app/reports.js) მხოლოდ სვეტებს ადგენს და სტრიქონს პოულობს. */
+  const PASTE_NUM = /^\d+([.,]\d+)?$/;
+  const PASTE_YES = ['დიახ', 'კი', 'ki', 'diax', 'yes', 'y', 'да', 'д', '1', '+', '✓', '✔', 'x', 'х', 'v'];
+  const PASTE_NO = ['არა', 'ara', 'no', 'n', 'нет', 'н', '0', '-', '—', '–'];
+  const pasteNorm = (s) =>
+    String(s == null ? '' : s)
+      .toLowerCase()
+      .replace(/[.,;:()"'«»„“]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  /** „იმსახურა“: 'yes' | 'no' | '' (ცარიელი) | undefined (ვერ გაიგო). 0 და 1 აქ „არა“ / „დიახ“ არის. */
+  function parseShared(t) {
+    const s = pasteNorm(t);
+    if (!s) return '';
+    if (PASTE_YES.includes(s)) return 'yes';
+    if (PASTE_NO.includes(s)) return 'no';
+    return undefined;
+  }
+  function parseKind(t) {
+    const s = pasteNorm(t);
+    if (!s) return undefined;
+    if (/დამხ|^დპ$|aux|^ap$|подсоб|^пп$/.test(s)) return 'ap';
+    if (/პიონ|^რპ$|^პ$|pioneer|^rp$|пионер|^п$/.test(s)) return 'rp';
+    if (/მაუწ|publisher|^p$|возв|^в$/.test(s)) return 'p';
+    return undefined;
+  }
+  /**
+   * ჩასმული სტრიქონი → ველების მნიშვნელობები. fields[j] — j-ური სვეტის ველი (null და 'name' გამოტოვებულია),
+   * kind — მაუწყებლის ახლანდელი სახე ('p' | 'ap' | 'rp'). ცარიელი უჯრა შეყვანილს არ შლის.
+   * „იმსახურა“-ს ადგილას რიცხვი საათებია (0 და 1-ის გარდა); მაუწყებელს საათები არ ეწერება, ესე იგი ამ თვეში დამხმარე პიონერია.
+   */
+  function pasteRow(fields, cells, kind) {
+    const values = {};
+    fields.forEach((f, j) => {
+      if (!f || f === 'name') return;
+      const cell = cells[j] == null ? '' : String(cells[j]);
+      if (!cell.trim()) return;
+      if (f === 'aux') {
+        if (parseShared(cell) === 'yes') values.kind = 'ap';
+      } else if (f === 'shared' && parseShared(cell) === undefined && PASTE_NUM.test(cell.trim())) {
+        values.shared = 'yes';
+        values.hours = cell.trim();
+        if (kind === 'p') values.kind = 'ap';
+      } else values[f] = cell;
+    });
+    return values;
+  }
+
   return {
     VERSION,
     NO_GROUP,
@@ -347,5 +412,9 @@
     defaultMonth,
     shiftMonth,
     summaryText,
+    pasteNorm,
+    parseShared,
+    parseKind,
+    pasteRow,
   };
 });

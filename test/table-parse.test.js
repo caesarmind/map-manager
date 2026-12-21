@@ -63,3 +63,11 @@ test('ტელეფონის ნორმალიზება', () => {
   assert.equal(tp.normalizePhone('0415 22 33 44'), '0415 22 33 44');
   assert.equal(tp.normalizePhone(''), '');
 });
+
+test('„სახელი“ და „გვარი“ ცალკე სვეტებად — ერთ სახელად ერთიანდება', () => {
+  const { rows } = tp.parse('სახელი\tგვარი\tტელეფონი\nგიორგი\tბერიძე\t599123456\nნინო\tბერიძე\t599000000');
+  const { header, mapping } = tp.guessMapping(rows);
+  assert.deepEqual(mapping, ['name', 'name', 'phone']);
+  const members = tp.toMembers(rows, mapping, header, []);
+  assert.deepEqual(members.map((m) => [m.name, m.status]), [['გიორგი ბერიძე', 'ok'], ['ნინო ბერიძე', 'ok']]);
+});

@@ -9,7 +9,7 @@ function assignForm(territoryId) {
   const members = [...state.members];
   if (!members.length) return toast(_t('ჯერ დაამატეთ კრების წევრები'), 'error');
   const ctx = detailCtx;
-  const today = state.today;
+  const today = todayNow();
   openModal({
     title: _t('უბნის გაცემა — {title}', { title: terrTitle(t) }),
     body: Views.assignments.assignForm({ cardLost: !!t.cardLostAt, members, today, dueAt: addMonths(today, state.settings.defaultMonths) }),
@@ -43,7 +43,7 @@ function returnForm(assignmentId) {
   const ctx = detailCtx;
   openModal({
     title: _t('უბნის დაბრუნება — №{number}', { number: a.territoryNumber }),
-    body: Views.assignments.returnForm({ a, today: state.today }),
+    body: Views.assignments.returnForm({ a, today: todayNow() }),
     onMount(el) {
       const form = $('#returnForm', el);
       form.addEventListener('submit', async (e) => {

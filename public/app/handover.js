@@ -66,7 +66,7 @@ function renderHandoverBar() {
   const h = handoverForMe();
   const old = $('#handoverBar');
   if (!h) {
-    if (old) old.hidden = true;
+    if (old) { old.hidden = true; syncTopBarHeight(); }
     return;
   }
   const bar = old || document.createElement('div');
@@ -78,6 +78,7 @@ function renderHandoverBar() {
   bar.hidden = false;
   bar.innerHTML = Views.settings.handoverBar(h);
   $('#handoverAccept', bar).addEventListener('click', (e) => acceptHandover(e.currentTarget));
+  trackTopBar(bar);
 }
 
 async function acceptHandover(btn) {

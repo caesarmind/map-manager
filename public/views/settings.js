@@ -4,7 +4,15 @@
 Views.settings = {
   /** როლის არჩევის <option>-ები (writer:<როლი>). roles = [{ id, name }], selected = 'writer:<id>' ან '' */
   roleOptions: (roles, selected) =>
-    roles.map((r) => `<option value="writer:${esc(r.id)}" ${selected === `writer:${r.id}` ? 'selected' : ''}>${esc(r.name)}</option>`).join(''),
+    roles.map((r) => `<option value="writer:${esc(r.id)}" ${selected === `writer:${r.id}` ? 'selected' : ''}>${esc(r.name)}</option>`).join('') +
+    `<option value="combo">${_t('რამდენიმე პასუხისმგებლობა…')}</option>`,
+
+  /** რამდენიმე პასუხისმგებლობის არჩევა. m = { presets: [{ id, name, on }] } */
+  comboBody: (m) => `<form id="comboForm" class="form">
+      <p class="hint">${_t('მონიშნეთ ყველა საქმე, რომელიც ამ ადამიანს აბარია — უფლებები გაერთიანდება.')}</p>
+      ${m.presets.map((p) => `<label class="check"><input type="checkbox" name="preset" value="${esc(p.id)}" ${p.on ? 'checked' : ''}> ${esc(p.name)}</label>`).join('')}
+      <div class="form-actions"><button class="btn" type="button" id="comboNo">${_t('გაუქმება')}</button><button class="btn primary" type="submit">${_t('არჩევა')}</button></div>
+    </form>`,
 
   /** Google Cloud-ის კონფიგურაციის ფორმა. c = { clientId, apiKey, appId, fromBuild (აწყობისას ჩაწერილი) } */
   driveConfig: (c) => `<details class="drive-cfg" ${c.clientId ? '' : 'open'}>
