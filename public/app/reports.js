@@ -500,19 +500,35 @@ function reportsSyncSoon(delay = 3000) {
   reportsTimer = setTimeout(() => reportsSync(false), delay);
 }
 
+/** მფლობელმა სარჩევი პირველად შექმნა — id კრების პარამეტრებში (სხვა მოწყობილობამ და ახალმა მფლობელმა რომ იპოვოს) */
+async function reportsKeepId() {
+  const id = ReportsStore.index.fileId;
+  if (reportsMode() || !id || LocalStore.reportsHint() === id || !Drive.state.folder || Drive.state.folder.role !== 'owner') return;
+  await api('PUT', '/api/settings', { reportsFileId: id });
+  await refresh();
+  scheduleAutoPush(500);
+}
+
+/** მდივანი მოიწვიეს: ანგარიშების ფაილები იქმნება (თუ ჯერ არ არის) და მას ეზიარება. შეცდომაზე შემდეგი სინქრონიზაცია ისევ ცდის. */
+async function reportsShareByRole() {
+  try {
+    await ReportsStore.refresh();
+    reportsView.loaded = true;
+    await ReportsStore.sync(true);
+    await reportsKeepId();
+    if (hasSync() && LocalStore.meta.dirty) await runSync('push');
+  } catch (e) {
+    toast(_t('ანგარიშები ვერ დასინქრონდა: {error}', { error: e.message }), 'error');
+  }
+}
+
 async function reportsSync(manual) {
   if (!reportsOn() || isDemo() || !reportsView.loaded) return null;
   let r = null;
   try {
     r = await ReportsStore.sync(manual);
     reportsLastSync = Date.now();
-    // მფლობელმა სარჩევი პირველად შექმნა — id კრების პარამეტრებში (სხვა მოწყობილობამ და ახალმა მფლობელმა რომ იპოვოს)
-    const id = ReportsStore.index.fileId;
-    if (!reportsMode() && id && LocalStore.reportsHint() !== id && Drive.state.folder && Drive.state.folder.role === 'owner') {
-      await api('PUT', '/api/settings', { reportsFileId: id });
-      await refresh();
-      scheduleAutoPush(500);
-    }
+    await reportsKeepId();
     if (manual && r.skipped) toast(ReportsStore.info.online ? _t('ანგარიშები Drive-ზე ჯერ არ არის') : _t('ჯერ შედით Google-ით'), 'info');
     else if (manual && r.pushed) toast(_t('ანგარიშები გაიგზავნა'));
     else if (manual && !r.needPick && !r.noAccess) toast(r.pulled ? _t('ანგარიშები განახლდა') : _t('უკვე უახლესი ანგარიშები გაქვთ'));

@@ -187,10 +187,6 @@ I18N.add({
   'კრების მენეჯერი': { ru: 'Менеджер собрания', en: 'Congregation Manager' },
   'შესული ხართ როგორც {email}': { ru: 'Вы вошли как {email}', en: 'Signed in as {email}' },
   'სხვა ანგარიში': { ru: 'Другой аккаунт', en: 'Switch account' },
-  'სტენდის პასუხისმგებელს მხოლოდ სტენდის ცხრილი ეზიარება, უბნები და მაუწყებლების მონაცემები არა. დააჭირეთ „მოწვევა“.': {
-    ru: 'Ответственному за стенд открывается только график стенда, без участков и данных возвещателей. Нажмите «Пригласить».',
-    en: 'The stand coordinator gets only the stand schedule, not territories or publisher data. Click “Invite”.',
-  },
   'თქვენ მოგიწვიეს კრებაში {name}. შედით Google-ით იმ ანგარიშით, რომელზეც მოწვევა მოვიდა.': {
     ru: 'Вас пригласили в собрание {name}. Войдите через Google с тем аккаунтом, на который пришло приглашение.',
     en: 'You’ve been invited to the {name} congregation. Sign in with Google using the account the invitation was sent to.',
@@ -550,7 +546,7 @@ I18N.add({
   'როლებს მხოლოდ კრების მფლობელი ცვლის.': { ru: 'Роли меняет только владелец собрания.', en: 'Only the congregation owner can change roles.' },
   'როლს კრების ყველა მოწყობილობა ამოწმებს: თუ რედაქტორი თავისი როლის გარეთ რამეს შეცვლის, ცვლილება არ მიიღება. მაინც, რედაქტორად მხოლოდ სანდო ძმები მოიწვიეთ; ვისაც მხოლოდ ნახვა სჭირდება, მიანიჭეთ „მნახველი“.': { ru: 'Роль проверяет каждое устройство собрания: если редактор изменит что-то за пределами своей роли, изменение не будет принято. Всё же приглашайте редакторами только надёжных братьев; кому нужен только просмотр, назначьте «Наблюдатель».', en: 'Every device in the congregation checks the role: if an editor changes something outside their role, the change is not accepted. Still, invite only trusted brothers as editors; give “Viewer” to anyone who only needs to look.' },
   'როლების მორგება': { ru: 'Свои роли', en: 'Custom roles' },
-  'ჩვეულებრივ საკმარისია მზა როლი ან „რამდენიმე პასუხისმგებლობა…“, რომელიც მოწვევისას ირჩევა. აქ საკუთარი როლი იქმნება უფლებების მონიშვნით.': { ru: 'Обычно хватает готовой роли или «Несколько обязанностей…», которые выбираются при приглашении. Здесь создаётся своя роль с отмеченными правами.', en: 'A ready-made role or “Several responsibilities…”, chosen when inviting, is usually enough. Here you create your own role by ticking permissions.' },
+  'ჩვეულებრივ საკმარისია პასუხისმგებლობების მონიშვნა მოწვევისას. აქ საკუთარი როლი იქმნება უფლებების მონიშვნით.': { ru: 'Обычно достаточно отметить обязанности при приглашении. Здесь создаётся своя роль с отмеченными правами.', en: 'Ticking responsibilities when inviting is usually enough. Here you create your own role by ticking permissions.' },
   'სახელი პროგრამაში არ არის ჩაწერილი — სხვებთან ელფოსტა ჩანს': { ru: 'Имя в программе не указано — у других виден адрес почты', en: 'No name set in the app — others see the email address' },
   'ვის აქვს წვდომა, მოწვევა': { ru: 'У кого есть доступ, приглашение', en: 'Who has access, inviting' },
   'მკაცრი რეჟიმი ჩართულია': { ru: 'Строгий режим включён', en: 'Strict mode is on' },
@@ -573,7 +569,32 @@ I18N.add({
     en: 'The congregation will be disconnected on this device; the data stays here locally and untouched on Drive. You can rejoin at any time.',
   },
   'მოხსნა': { ru: 'Отключить', en: 'Disconnect' },
-  'მოწვევა გაიგზავნა: {email}': { ru: 'Приглашение отправлено: {email}', en: 'Invitation sent: {email}' },
+  'მოწვევა გაიგზავნა': { ru: 'Приглашение отправлено', en: 'Invitation sent' },
+  'პასუხისმგებლობების მიხედვით': { ru: 'По обязанностям', en: 'By responsibility' },
+  'რა აბარია': { ru: 'Что поручено', en: 'Responsibilities' },
+  'მონიშნეთ ერთი პასუხისმგებლობა მაინც': { ru: 'Отметьте хотя бы одну обязанность', en: 'Tick at least one responsibility' },
+  'გაეზიარება მხოლოდ სტენდის ცხრილი.': { ru: 'Будет доступен только график стенда.', en: 'Only the stand schedule will be shared.' },
+  'გაეზიარება კრების საქაღალდე; პროგრამაში მხოლოდ თავის გვერდებს დაინახავს.': {
+    ru: 'Будет доступна папка собрания; в программе человек увидит только свои страницы.',
+    en: 'The congregation folder will be shared; in the app they will see only their own pages.',
+  },
+  'მოწვევის ბმული': { ru: 'Ссылка-приглашение', en: 'Invitation link' },
+  '{name}: წვდომა მიეცა მისამართს {email}. Google მას წერილს გაუგზავნის.': {
+    ru: '{name}: доступ выдан адресу {email}. Google отправит письмо.',
+    en: '{name}: access was given to {email}. Google will send them an email.',
+  },
+  'წერილი შეიძლება დაიგვიანოს ან „სპამში“ მოხვდეს, ამიტომ ეს ბმულიც გაუგზავნეთ. უნდა შევიდეს ზუსტად ამ Gmail-ით:': {
+    ru: 'Письмо может задержаться или попасть в спам, поэтому отправьте и эту ссылку. Войти нужно именно с этим Gmail:',
+    en: 'The email may be late or land in spam, so send this link too. They must sign in with exactly this Gmail:',
+  },
+  'მას მხოლოდ სტენდის ცხრილი ეზიარება, ამიტომ კრების წევრების სიაში არ ჩანს. წვდომას ნახავთ და მოხსნით აქ: „სტენდი“ → „პარამეტრები“.': {
+    ru: 'Ему доступен только график стенда, поэтому в списке участников собрания его нет. Посмотреть или снять доступ: «Стенд» → «Настройки».',
+    en: 'Only the stand schedule is shared with them, so they are not in the congregation access list. View or remove access under “Stand” → “Settings”.',
+  },
+  '{email} უკვე კრების წევრია. როლი ზემოთ, წევრების სიაში შეუცვალეთ.': {
+    ru: '{email} уже имеет доступ к собранию. Измените роль выше, в списке участников.',
+    en: '{email} already has access to the congregation. Change their role in the list above.',
+  },
   'როლები': { ru: 'Роли', en: 'Roles' },
   'რედაქტორს (Drive-ზე „რედაქტირების“ უფლებით) აპში შეგიძლიათ როლით შეუზღუდოთ, რისი გაკეთება შეუძლია — მაგ. მხოლოდ უბნების გაცემა/დაბრუნება. როლი ვინმეს წევრების სიაში ან მოწვევისას მიანიჭეთ. მნახველს არაფრის შეცვლა არ შეუძლია.': {
     ru: 'Редактору (с правом «редактирования» на Drive) можно ограничить в программе, что он может делать, — например, только выдавать и принимать участки. Роль назначается в списке участников или при приглашении. Наблюдатель ничего изменить не может.',

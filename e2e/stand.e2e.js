@@ -193,32 +193,32 @@ describe('სტენდის ცხრილი Google Drive-ზე', { concu
 
   it('S2 მოწვევა მხოლოდ ფაილზე: საქაღალდეზე უფლება არ ემატება, ბმული ფაილის id-ით', async (t) => {
     if (skip) return t.skip(skip);
-    // პარამეტრებიდან როლით „სტენდის პასუხისმგებელი“: საქაღალდე არ ეზიარება, სტენდის გვერდზე გადადის, ელფოსტა ჩაწერილია
+    // პარამეტრებიდან როლით „სტენდის პასუხისმგებელი“: საქაღალდე არ ეზიარება, უფლება პირდაპირ stand.json-ზე ეძლევა და ბმული იქვე ჩანს
     await owner.eval(`(openSettingsAt('access'), true)`);
     await owner.waitFor(`document.querySelector('#drvInvite')`, { message: 'კრების მოწვევის ფორმა' });
     await owner.eval(`(() => {
       const f = document.querySelector('#drvInvite');
       f.name.value = 'სტენდის ძმა';
       f.email.value = ${JSON.stringify(STAND)};
-      f.role.value = 'writer:p-stand';
+      f.querySelector('input[name=duty][value=p-stand]').click();
       f.querySelector('button[type=submit]').click();
       return true;
     })()`);
-    await owner.waitFor(`view === 'stand' && document.querySelector('#standInviteForm') && document.querySelector('#standInviteForm input[name=email]').value === ${JSON.stringify(STAND)}`, { message: 'სტენდის მოწვევა, ელფოსტა ჩაწერილია' });
-    assert.equal(env.folder().permissions.length, 0, 'პარამეტრების მოწვევამ საქაღალდე არ გააზიარა');
+    await owner.waitFor(`document.querySelector('#inviteDoneLink')`, { message: 'მოწვევა გაიგზავნა, ბმული ჩანს' });
+    const shown = await owner.eval(`document.querySelector('#inviteDoneLink').value`);
     assert.equal(await owner.eval(`LocalStore.data.settings.names[${JSON.stringify(STAND)}]`), 'სტენდის ძმა');
-    await owner.clickEl('#standInviteForm button[type=submit]');
-    await until(() => standFile().permissions.length === 1, 'უფლება ფაილზე');
     assert.deepEqual(
       Array.from(standFile().permissions, (p) => `${p.emailAddress}:${p.role}`),
       [`${STAND}:writer`]
     );
     assert.equal(env.folder().permissions.length, 0, 'საქაღალდეზე უფლება არ დამატებულა');
     assert.equal(env.byName('db.json')[0].permissions.length, 0);
+    await owner.eval(`(closeModal(false), switchView('stand'), standActions['stand-tab']('set'), true)`);
     await owner.waitFor(`[...document.querySelectorAll('#standAccess .link-block__item')].some((li) => li.textContent.includes(${JSON.stringify(STAND)}))`, { message: 'მოწვეული სიაშია' });
     link = await owner.eval(`document.querySelector('#standLink').value`);
+    assert.equal(shown, link, 'პარამეტრებიდანაც სტენდის ბმული გაიცა, არა კრების');
     assert.match(link, new RegExp(`[?&]stand=${standFile().id}(&|$)`));
-    assert.ok(env.FD.log.some((l) => l.includes('email → ' + STAND) && l.includes('stand=')), 'წერილში ბმულია');
+    assert.ok(env.FD.log.some((l) => l.includes('email → ' + STAND) && l.includes('stand=') && !l.includes('join=')), 'წერილში ბმულია');
   });
 
   it('S3 პასუხისმგებელი ბმულით შედის: ჩანს მხოლოდ „სტენდი“, Drive უბნებს არ აძლევს', async (t) => {

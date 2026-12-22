@@ -7,6 +7,15 @@ Views.settings = {
     roles.map((r) => `<option value="writer:${esc(r.id)}" ${selected === `writer:${r.id}` ? 'selected' : ''}>${esc(r.name)}</option>`).join('') +
     `<option value="combo">${_t('რამდენიმე პასუხისმგებლობა…')}</option>`,
 
+  /** მოწვევის შემდეგ: ვის გაეგზავნა და ბმული ხელით გასაგზავნად. m = { name, email, link, stand } */
+  inviteDone: (m) => `<div class="form">
+      <p>${_t('{name}: წვდომა მიეცა მისამართს {email}. Google მას წერილს გაუგზავნის.', { name: `<b>${esc(m.name)}</b>`, email: `<b>${esc(m.email)}</b>` })}</p>
+      <p>${_t('წერილი შეიძლება დაიგვიანოს ან „სპამში“ მოხვდეს, ამიტომ ეს ბმულიც გაუგზავნეთ. უნდა შევიდეს ზუსტად ამ Gmail-ით:')}</p>
+      <div class="stand-link"><input readonly id="inviteDoneLink" aria-label="${_t('მოწვევის ბმული')}" value="${esc(m.link)}"><button type="button" class="btn primary" id="inviteCopy">${ico('copy')}${_t('ბმულის კოპირება')}</button></div>
+      ${m.stand ? `<p class="hint">${_t('მას მხოლოდ სტენდის ცხრილი ეზიარება, ამიტომ კრების წევრების სიაში არ ჩანს. წვდომას ნახავთ და მოხსნით აქ: „სტენდი“ → „პარამეტრები“.')}</p>` : ''}
+      <div class="form-actions"><button type="button" class="btn" data-close>${_t('დახურვა')}</button></div>
+    </div>`,
+
   /** რამდენიმე პასუხისმგებლობის არჩევა. m = { presets: [{ id, name, on }] } */
   comboBody: (m) => `<form id="comboForm" class="form">
       <p class="hint">${_t('მონიშნეთ ყველა საქმე, რომელიც ამ ადამიანს აბარია — უფლებები გაერთიანდება.')}</p>
@@ -123,7 +132,13 @@ Views.settings = {
           <p class="hint">${_t('ასე გამოჩნდება პროგრამაში ყველასთან — წევრების სიაში, ცვლილებების ავტორად და მისალმებაში. შეგიძლიათ აირჩიოთ წევრების სიიდან.')}</p>
           <div class="row2">
             <label>Gmail<input name="email" type="email" required placeholder="name@gmail.com"></label>
-            <label>${_t('როლი')}<select name="role">${S.roleOptions(m.roles, 'writer:editor')}<option value="reader">${_t('მნახველი — მხოლოდ ნახვა')}</option></select></label>
+            <label>${_t('როლი')}<select name="role"><option value="duties" selected>${_t('პასუხისმგებლობების მიხედვით')}</option>${(m.inviteRoles || []).map((r) => `<option value="writer:${esc(r.id)}">${esc(r.name)}</option>`).join('')}<option value="reader">${_t('მნახველი — მხოლოდ ნახვა')}</option></select></label>
+          </div>
+          <div id="inviteDuties" role="group" aria-label="${_t('რა აბარია')}">
+            <b>${_t('რა აბარია')}</b>
+            <p class="hint">${_t('მონიშნეთ ყველა საქმე, რომელიც ამ ადამიანს აბარია — უფლებები გაერთიანდება.')}</p>
+            <div class="check-list">${(m.duties || []).map((p) => `<label class="check"><input type="checkbox" name="duty" value="${esc(p.id)}"> ${esc(p.name)}</label>`).join('')}</div>
+            <p class="hint" id="inviteScope" aria-live="polite"></p>
           </div>
           <label>${_t('შეტყობინება წერილში')}<textarea name="message" rows="3">${esc(_t('გიწვევთ კრების უბნების პროგრამაში. გახსენით ეს ბმული და შედით Google-ით: {link}', { link: m.inviteLink }))}</textarea></label>
           <button class="btn primary" type="submit">${_t('მოწვევის გაგზავნა')}</button>
@@ -158,7 +173,7 @@ Views.settings = {
     </div>
     <div class="notification notification--info">${ico('info')}<div class="notification__body">${_t('როლს კრების ყველა მოწყობილობა ამოწმებს: თუ რედაქტორი თავისი როლის გარეთ რამეს შეცვლის, ცვლილება არ მიიღება. მაინც, რედაქტორად მხოლოდ სანდო ძმები მოიწვიეთ; ვისაც მხოლოდ ნახვა სჭირდება, მიანიჭეთ „მნახველი“.')}</div></div>
     <h3>${_t('როლების მორგება')}</h3>
-    <p class="hint">${_t('ჩვეულებრივ საკმარისია მზა როლი ან „რამდენიმე პასუხისმგებლობა…“, რომელიც მოწვევისას ირჩევა. აქ საკუთარი როლი იქმნება უფლებების მონიშვნით.')}</p>
+    <p class="hint">${_t('ჩვეულებრივ საკმარისია პასუხისმგებლობების მონიშვნა მოწვევისას. აქ საკუთარი როლი იქმნება უფლებების მონიშვნით.')}</p>
     <p class="hint">${_t('„წევრების მართვა“ ჯგუფებსა და სამივე განრიგსაც მოიცავს, „პარამეტრები და იმპორტი“ კი განრიგებს. ამიტომ ეს მოსანიშნები მათთან ერთად თავისით ინიშნება. ვინც მხოლოდ დალაგების გრაფიკს ან განრიგს ადგენს, მონიშნეთ მხოლოდ ის ერთი.')}</p>
     <p class="hint">${_t('„მსახურების ანგარიშები“ არცერთ ჩაშენებულ როლში არ შედის და როლის გარეშე რედაქტორსაც არ უჩანს. ვისაც უნდა უჩანდეს, ცალკე როლში მოუნიშნეთ.')}</p>
     <div class="roles-list">

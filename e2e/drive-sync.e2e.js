@@ -176,8 +176,9 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
       await owner.eval(`(document.querySelector('#drvInvite select[name=role]').value = ${JSON.stringify(role === 'writer' ? 'writer:editor' : role)}, true)`);
       const before = env.folder().permissions.length;
       await owner.clickEl('#drvInvite button[type=submit]');
-      await owner.waitFor(`true`);
-      for (let i = 0; i < 50 && env.folder().permissions.length === before; i++) await sleep(100);
+      await owner.waitFor(`document.querySelector('#inviteDoneLink')`, { message: 'მოწვევა გაიგზავნა, ბმული ჩანს' });
+      await owner.eval(`(closeModal(false), true)`);
+      assert.equal(env.folder().permissions.length, before + 1);
     }
     const perms = Array.from(env.folder().permissions, (p) => `${p.emailAddress}:${p.role}`).sort();
     assert.deepEqual(perms, [`${EDITOR}:writer`, `${VIEWER}:reader`]);
@@ -769,8 +770,11 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     await owner.fill('#drvInvite input[name=name]', 'სტუმარი ტესტი');
     await owner.fill('#drvInvite input[name=email]', GUEST);
     const before = env.folder().permissions.length;
+    await owner.eval(`(document.querySelector('#drvInvite select[name=role]').value = 'writer:editor', true)`);
     await owner.clickEl('#drvInvite button[type=submit]');
-    for (let i = 0; i < 50 && env.folder().permissions.length === before; i++) await sleep(100);
+    await owner.waitFor(`document.querySelector('#inviteDoneLink')`, { message: 'მოწვევა გაიგზავნა, ბმული ჩანს' });
+    await owner.eval(`(closeModal(false), true)`);
+    assert.equal(env.folder().permissions.length, before + 1);
 
     const g = await env.person(GUEST);
     await g.goto(`${env.base}/${url.search}`);
@@ -984,6 +988,8 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     await owner.eval(`(document.querySelector('#drvInvite button[type=submit]').click(), true)`);
     for (let i = 0; i < 60 && env.folder().permissions.length === permsBefore; i++) await sleep(100);
     await owner.waitFor(`!Sync.state.busy && !document.querySelector('#drvInvite button[type=submit]').disabled`);
+    await owner.waitFor(`document.querySelector('#inviteDoneLink')`, { message: 'მოწვევა გაიგზავნა, ბმული ჩანს' });
+    await owner.eval(`(closeModal(false), true)`);
     assert.ok(env.folder().permissions.some((p) => p.emailAddress === REAL && p.role === 'writer'), 'Drive-ზე მოწვეულია ნამდვილი მისამართით');
     // მოწვევის შემდეგ როლი ნამდვილ მისამართზე მეორე გამოქვეყნებით გადაიწერება — ველოდებით Drive-ზე
     let remote;
@@ -1253,8 +1259,11 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     const before = env.folder().permissions.length;
     await owner.fill('#drvInvite input[name=name]', 'სტუმარი ტესტი');
     await owner.fill('#drvInvite input[name=email]', REAL);
+    await owner.eval(`(document.querySelector('#drvInvite select[name=role]').value = 'writer:editor', true)`);
     await owner.clickEl('#drvInvite button[type=submit]');
-    for (let i = 0; i < 50 && env.folder().permissions.length === before; i++) await sleep(100);
+    await owner.waitFor(`document.querySelector('#inviteDoneLink')`, { message: 'მოწვევა გაიგზავნა, ბმული ჩანს' });
+    await owner.eval(`(closeModal(false), true)`);
+    assert.equal(env.folder().permissions.length, before + 1);
 
     const g = await env.person(REAL);
     await g.goto(`${env.base}/${url.search}`);

@@ -19,6 +19,23 @@ function inviteLink(f, appUrl) {
   return `${appUrl}?${q}`;
 }
 
+/** წერილის ტექსტში მოწვევის ბმულის შეცვლა (კრების ↔ სტენდის ცხრილის). */
+const withInviteLink = (text, link) => String(text || '').replace(/https?:\/\/\S+[?&](?:join|stand)=\S+/, () => link);
+
+/** მოწვევა გაიგზავნა: ბმული აქვეა, რომ წერილის მოუსვლელობა არავის აბრკოლებდეს. m = { name, email, link, stand } */
+function inviteDone(m) {
+  const el = openModal({ title: _t('მოწვევა გაიგზავნა'), body: Views.settings.inviteDone(m) });
+  $('#inviteCopy', el).onclick = async () => {
+    const input = $('#inviteDoneLink', el);
+    try {
+      await navigator.clipboard.writeText(input.value);
+      toast(_t('ბმული დაკოპირდა'));
+    } catch (e) {
+      input.select(); // ბრაუზერმა კოპირება არ დაუშვა — ბმული მონიშნულია, ხელით კოპირდება
+    }
+  };
+}
+
 /** Views.settings.drivePanel-ის model: Drive-ის მდგომარეობა, სინქრონიზაციის ინფორმაცია, უფლებები. */
 function drivePanelModel() {
   if (isDemo()) return { step: 'demo' };
@@ -44,7 +61,9 @@ function drivePanelModel() {
     dirty: !!LocalStore.meta.dirty,
     pending: pendingCount,
     filesMissing: Drive.filesMissing(),
-    roles: owner ? rolesToPick() : [],
+    // მოწვევის ფორმა: მზა როლები ჩექბოქსებია, დანარჩენი (სრული რედაქტორი, გამცემი, საკუთარი როლები) — სიაში
+    duties: owner ? dutiesToPick() : [],
+    inviteRoles: owner ? allRoles().filter((r) => !Ubnebi.domain.comboParts(r.id)) : [],
     inviteLink: owner ? inviteLink(f, location.origin + location.pathname) : '',
     // მოწვევისას სახელის შესავსებად — პროგრამის წევრების სია
     memberNames: owner ? [...new Set(state.members.map((x) => x.name).filter(Boolean))].sort((a, b) => a.localeCompare(b)) : [],
@@ -143,34 +162,29 @@ function bindDrivePanel(box) {
       await Drive.disconnect();
     });
   });
-  // მოწვევის ფორმა: „რამდენიმე პასუხისმგებლობა…“ ფანჯარას ხსნის; გაუქმებისას წინა არჩევანი ბრუნდება
-  let inviteRole = 'writer:editor';
-  on('#drvInvite select[name=role]', 'change', async (e) => {
-    const s = e.target;
-    if (s.value !== 'combo') return void (inviteRole = s.value);
-    if (await pickCombo(s, inviteRole.split(':')[1])) inviteRole = s.value;
-    else s.value = inviteRole;
-  });
+  on('#drvInvite', 'change', (e) => inviteScopePaint(e.currentTarget));
   on('#drvInvite', 'submit', (e) => {
     e.preventDefault();
     const f = e.target;
-    const snap = { name: f.name.value, email: f.email.value, role: f.role.value, message: f.message.value };
+    const snap = { name: f.name.value, email: f.email.value, role: f.role.value, duties: inviteDuties(f), message: f.message.value };
     let sent = false;
     busy($('button[type=submit]', f), async () => {
-      const [driveRole, appRole] = f.role.value.split(':');
+      const [driveRole, appRole] = inviteRoleOf(f).split(':');
+      if (driveRole === 'writer' && !appRole) throw new Error(_t('მონიშნეთ ერთი პასუხისმგებლობა მაინც'));
       const typed = String(f.email.value || '').trim().toLowerCase();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(typed)) throw new Error(_t('არასწორი ელფოსტა'));
       const fullName = String(f.name.value || '').trim();
       if (!fullName) throw new Error(_t('მიუთითეთ სახელი და გვარი'));
-      // მხოლოდ სტენდის როლი: კრების საქაღალდე არ ეზიარება — მოწვევა სტენდის გვერდიდან, მხოლოდ stand.json-ზე
+      // მხოლოდ სტენდის როლი: კრების საქაღალდე არ ეზიარება — უფლება მხოლოდ stand.json-ზე, ბმულიც ცხრილისაა
       if (driveRole === 'writer' && standOnlyRole(appRole)) {
-        await setPersonName(typed, fullName, true);
+        const canon = Ubnebi.domain.canonEmail;
+        if ((await Drive.members()).some((p) => canon(p.emailAddress || '') === canon(typed)))
+          throw new Error(_t('{email} უკვე კრების წევრია. როლი ზემოთ, წევრების სიაში შეუცვალეთ.', { email: typed }));
+        const r = await standSendInvite(typed, (link) => withInviteLink(f.message.value, link));
         sent = true;
-        standView.inviteEmail = typed;
-        standView.inviteScrolledTo = '';
-        if (typeof closeModal === 'function') closeModal(false);
-        switchView('stand');
-        toast(_t('სტენდის პასუხისმგებელს მხოლოდ სტენდის ცხრილი ეზიარება, უბნები და მაუწყებლების მონაცემები არა. დააჭირეთ „მოწვევა“.'), 'info');
+        // მოწვევა უკვე გაგზავნილია: სახელის შენახვის შეცდომამ ბმული არ უნდა დამალოს
+        await setPersonName([...new Set([typed, r.email])], fullName, true).catch((err) => toast(err.message, 'error'));
+        inviteDone({ name: fullName, email: r.email, link: r.link, stand: true });
         return;
       }
       // სახელი ჯერ ლოკალურად იწერება — როლთან ერთად ქვეყნდება (მნახველისთვის — ქვემოთ)
@@ -193,17 +207,18 @@ function bindDrivePanel(box) {
         await setPersonName([typed, actual], fullName, driveRole !== 'writer');
         if (driveRole === 'writer') await setAppRole(actual, appRole, typed);
       }
-      toast(_t('მოწვევა გაიგზავნა: {email}', { email: `${fullName} (${actual || typed})` }));
+      // მდივანს ანგარიშების ფაილები ცალკე ეზიარება — ახლავე, რომ შემოსვლისას უკვე დახვდეს
+      if (driveRole === 'writer' && Ubnebi.domain.capsOf(state.settings, actual || typed).includes('reports')) await reportsShareByRole();
+      inviteDone({ name: fullName, email: actual || typed, link: inviteLink(Drive.state.folder, location.origin + location.pathname) });
     }).then(() => {
       if (sent) return;
       const nf = $('#drvInvite');
       if (nf) {
         nf.name.value = snap.name;
         nf.email.value = snap.email;
-        // ჯერ შეუნახავი კომბინაცია ახალ სიაში არ არის — ემატება, რომ არჩევანი არ დაიკარგოს
-        const combo = Ubnebi.domain.comboRole(snap.role.split(':')[1]);
-        if (combo && ![...nf.role.options].some((o) => o.value === snap.role)) nf.role.insertBefore(new Option(combo.name, snap.role), [...nf.role.options].find((o) => o.value === 'combo'));
         nf.role.value = snap.role;
+        $$('input[name=duty]', nf).forEach((x) => (x.checked = snap.duties.includes(x.value)));
+        inviteScopePaint(nf);
         nf.message.value = snap.message;
       }
     });
@@ -220,6 +235,26 @@ const rolesToPick = () => {
   const have = allRoles();
   return [...have, ...Ubnebi.domain.pickablePresets().filter((p) => !have.some((r) => r.id === p.id))];
 };
+/** პასუხისმგებლობები ჩექბოქსებისთვის; თუ მზა როლს კრებაში სახელი შეუცვალეს — ის სახელი. */
+const dutiesToPick = () => Ubnebi.domain.pickablePresets().map((p) => ({ id: p.id, name: (allRoles().find((r) => r.id === p.id) || p).name }));
+const inviteDuties = (f) => $$('input[name=duty]:checked', f).map((x) => x.value);
+/** მოწვევის ფორმის არჩევანი: 'reader' ან 'writer:<როლი>' (არაფერია მონიშნული — 'writer:'). */
+const inviteRoleOf = (f) => (f.role.value === 'duties' ? `writer:${Ubnebi.domain.comboId(inviteDuties(f)) || ''}` : f.role.value);
+/** ჩექბოქსები მხოლოდ „პასუხისმგებლობების მიხედვით“ არჩევისას ჩანს; ქვემოთ წერია, რა გაეზიარება Drive-ზე. */
+function inviteScopePaint(f) {
+  const byDuty = f.role.value === 'duties';
+  $('#inviteDuties', f).hidden = !byDuty;
+  const id = byDuty ? inviteRoleOf(f).split(':')[1] : '';
+  // წერილის ველში ყოველთვის ის ბმულია, რომელიც ამ ადამიანს ეკუთვნის — იქიდან ხელითაც აკოპირებენ
+  const standId = standOnlyRole(id) && StandStore.info.fileId;
+  const link = standId ? standLink(standId, state.settings.congregationName) : inviteLink(Drive.state.folder, location.origin + location.pathname);
+  f.message.value = withInviteLink(f.message.value, link);
+  $('#inviteScope', f).textContent = !id
+    ? ''
+    : standOnlyRole(id)
+      ? _t('გაეზიარება მხოლოდ სტენდის ცხრილი.')
+      : _t('გაეზიარება კრების საქაღალდე; პროგრამაში მხოლოდ თავის გვერდებს დაინახავს.');
+}
 /** როლი მხოლოდ სტენდის უფლებით (მაგ. „სტენდის პასუხისმგებელი“) — მას მთელი კრება არ სჭირდება. */
 function standOnlyRole(roleId) {
   const r = rolesToPick().find((x) => x.id === roleId);
