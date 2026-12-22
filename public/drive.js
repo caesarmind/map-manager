@@ -597,6 +597,12 @@
   }
 
   /* ---------------- გაზიარება ---------------- */
+  /** ჩემი permission id: ფაილების უფლებებში Drive ადამიანს ამით აღნიშნავს. */
+  async function myId() {
+    const r = await drive('GET', '/about', { query: { fields: 'user(permissionId)' } });
+    return (r.user && r.user.permissionId) || '';
+  }
+
   async function members() {
     if (!state.folder) return [];
     const r = await drive('GET', `/files/${state.folder.id}/permissions`, { query: { fields: 'permissions(id,type,role,emailAddress,displayName)' } });
@@ -1460,6 +1466,7 @@
     joinByLink,
     pickFiles,
     members,
+    myId,
     invite,
     changeRole,
     revoke,

@@ -1,6 +1,16 @@
 'use strict';
 /* უბნების მენეჯერი — იერსახე: „ცხრილები“ (დამტკიცებული განრიგები) და დამტკიცების ზოლი ოთხ გვერდზე. წესები: views/common.js. */
 
+/** ახალი წვდომის ზოლი. rows = [{ action, id, text, label, later }] */
+Views.offers = (rows) =>
+  rows
+    .map(
+      (r) => `<div class="notification notification--info stand-notice no-print">${ico('info')}<span>${esc(r.text)}</span><span class="offer-bar__btns"><button class="btn sm primary" data-action="${r.action}"${r.id ? ` data-id="${esc(r.id)}"` : ''}>${esc(r.label)}</button>${
+        r.later ? `<button class="btn sm" data-action="offer-later" data-id="${esc(r.id)}">${_t('მოგვიანებით')}</button>` : ''
+      }</span></div>`
+    )
+    .join('');
+
 Views.schedules = {
   /**
    * გვერდი. m = { sub, tabs: [{ kind, title, icon, on }], periods: [{ key, label, selected }], approved: ტექსტი,

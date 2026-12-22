@@ -209,7 +209,7 @@
     adopt: (doc) =>
       ready.then(() =>
         locked(async () => {
-          rec = { ...REC0, doc: S.normalize({ ...doc, rev: 0 }), dirty: true, of: owner() };
+          rec = { ...REC0, doc: S.normalize({ ...doc, offers: null, rev: 0 }), dirty: true, of: owner() };
           await save();
           notify();
         })

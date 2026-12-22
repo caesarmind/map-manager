@@ -15,6 +15,7 @@ const FILES = [
   'src/roles.js',
   'src/domain.js',
   'src/imagepack.js',
+  'src/offers.js',
   'src/stand.js',
   'src/reports.js',
   'public/store.js',

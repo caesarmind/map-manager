@@ -2,10 +2,11 @@
  * უბნების მენეჯერი — მსახურების ანგარიშები (წმინდა ფუნქციები; Node-შიც და ბრაუზერშიც: window.Ubnebi.reports).
  *
  * ანგარიშები კრების მთავარი ფაილისგან (db.json) ცალკეა. Drive-ზე, კრების საქაღალდეში:
- *   reports.json         — სარჩევი: { v, rev, kind: 'index', congregationName, groups: [{ id, name, fileId }] }
+ *   reports.json         — სარჩევი: { v, rev, kind: 'index', congregationName, groups: [{ id, name, fileId }], offers (src/offers.js) }
  *   reports-<ჯგუფი>.json — თითო სამქადაგებლო ჯგუფს თავისი ფაილი:
  *     { v, rev, kind: 'group', groupId, groupName, congregationName,
- *       members: [{ id, name, active, pioneer }]                                   ← სარკე db.json-იდან (მხოლოდ ამ ჯგუფის)
+ *       members: [{ id, name, active, pioneer, gender ('m' | 'f', თუ წერია) }]    ← სარკე db.json-იდან (მხოლოდ ამ ჯგუფის)
+ *       overseerId — ჯგუფის ზედამხედველი (სიაში პირველია)                          ← სარკე
  *       gone: [{ id, name }]                                                       ← ვინც ჯგუფში აღარ არის, მაგრამ ანგარიში აქვს (სახელისთვის)
  *       entries: [{ id: '<თვე>|<მაუწყებელი>', month: 'YYYY-MM', memberId,
  *                   shared (true | false | null — ჯერ არ ჩაუბარებია), kind ('p' მაუწყებელი | 'ap' დამხმარე პიონერი | 'rp' პიონერი),
@@ -25,9 +26,9 @@
  * ჩანაწერი არ იშლება: გასუფთავებული ჩანაწერი ველებით null რჩება (შერწყმისას რომ ძველი არ დაბრუნდეს).
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else (root.Ubnebi = root.Ubnebi || {}).reports = factory();
-})(typeof self !== 'undefined' ? self : this, function () {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./offers'));
+  else (root.Ubnebi = root.Ubnebi || {}).reports = factory(root.Ubnebi.offers);
+})(typeof self !== 'undefined' ? self : this, function (offers) {
   'use strict';
   const _t = (s, v) => (typeof self !== 'undefined' && self._t ? self._t(s, v) : v ? s.replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m)) : s);
 
@@ -63,13 +64,13 @@
 
   /** full — ყველა ჯგუფზე მოწვეულების Drive-ის permission id-ები (null — ძველი სარჩევი: ყველა მოწვეული ასეთად ითვლება) */
   const emptyIndex = () => ({ v: VERSION, rev: 0, kind: 'index', congregationName: '', groups: [], full: null });
-  const emptyGroup = (groupId, groupName) => ({ v: VERSION, rev: 0, kind: 'group', groupId: groupId || NO_GROUP, groupName: groupName || '', congregationName: '', members: [], gone: [], entries: [], sent: [] });
+  const emptyGroup = (groupId, groupName) => ({ v: VERSION, rev: 0, kind: 'group', groupId: groupId || NO_GROUP, groupName: groupName || '', overseerId: '', congregationName: '', members: [], gone: [], entries: [], sent: [] });
 
   function cleanMember(m) {
     if (!isObj(m) || !safeId(m.id)) return null;
     const name = str(m.name, 120);
     if (!name) return null;
-    return { id: m.id, name, active: m.active !== false, pioneer: m.pioneer === true };
+    return { id: m.id, name, active: m.active !== false, pioneer: m.pioneer === true, ...(m.gender === 'm' || m.gender === 'f' ? { gender: m.gender } : {}) };
   }
 
   function cleanGone(m) {
@@ -120,6 +121,8 @@
     d.congregationName = str(x.congregationName, 120);
     d.groups = uniq((Array.isArray(x.groups) ? x.groups : []).map(cleanIndexGroup), (g) => g.id);
     d.full = Array.isArray(x.full) ? [...new Set(x.full.filter((v) => typeof v === 'string' && /^\S{1,200}$/.test(v)))].sort() : null;
+    const o = offers.clean(x.offers);
+    if (o) d.offers = o;
     return d;
   }
 
@@ -137,6 +140,7 @@
     const d = emptyGroup(safeId(x.groupId) ? x.groupId : NO_GROUP, str(x.groupName, 60));
     d.rev = Number(x.rev) > 0 ? Math.floor(Number(x.rev)) : 0;
     d.congregationName = str(x.congregationName, 120);
+    d.overseerId = safeId(x.overseerId) ? x.overseerId : '';
     d.members = uniq((Array.isArray(x.members) ? x.members : []).map(cleanMember), (m) => m.id);
     // ერთ თვეზე ერთ მაუწყებელს ერთი ჩანაწერი: დუბლიკატიდან ბოლოს შეცვლილი რჩება
     const map = new Map();
@@ -358,7 +362,7 @@
   /* ---------------- სარკე (მთავარი პროგრამა) ---------------- */
   /** ჯგუფების სია ფაილებისთვის: კრების ჯგუფები + „ჯგუფის გარეშე“, თუ ასეთი მაუწყებელი არის. */
   function groupsFor(members, groups) {
-    const list = (Array.isArray(groups) ? groups : []).filter((g) => isObj(g) && safeId(g.id) && g.id !== NO_GROUP).map((g) => ({ id: g.id, name: str(g.name, 60) || g.id }));
+    const list = (Array.isArray(groups) ? groups : []).filter((g) => isObj(g) && safeId(g.id) && g.id !== NO_GROUP).map((g) => ({ id: g.id, name: str(g.name, 60) || g.id, ...(safeId(g.overseerId) ? { overseerId: g.overseerId } : {}) }));
     const known = new Set(list.map((g) => g.id));
     if ((members || []).some((m) => isObj(m) && !known.has(m.groupId))) list.push({ id: NO_GROUP, name: _t('ჯგუფის გარეშე') });
     return list;
@@ -376,13 +380,15 @@
     const prev = [...doc.members].sort((a, b) => a.id.localeCompare(b.id));
     const name = str(congregationName, 120);
     const gname = str(group.name, 60);
+    const overseerId = safeId(group.overseerId) ? group.overseerId : '';
     // ჯგუფიდან წასულის (წაშლილი ან სხვა ჯგუფში გადაყვანილი) სახელი მის ანგარიშებთან რჩება
     const gone = goneFor({ members: next, entries: doc.entries, sent: doc.sent }, [...prev, ...(doc.gone || [])]);
-    if (JSON.stringify(prev) === JSON.stringify(next) && JSON.stringify(gone) === JSON.stringify(doc.gone || []) && doc.congregationName === name && doc.groupName === gname && doc.groupId === group.id) return false;
+    if (JSON.stringify(prev) === JSON.stringify(next) && JSON.stringify(gone) === JSON.stringify(doc.gone || []) && doc.congregationName === name && doc.groupName === gname && doc.groupId === group.id && (doc.overseerId || '') === overseerId) return false;
     doc.members = next;
     doc.gone = gone;
     doc.congregationName = name;
     doc.groupName = gname;
+    doc.overseerId = overseerId;
     doc.groupId = group.id;
     return true;
   }
@@ -398,6 +404,7 @@
     const out = emptyGroup(fromLocal ? L.groupId : R.groupId, fromLocal ? L.groupName : R.groupName || L.groupName);
     out.rev = Math.max(L.rev, R.rev);
     out.members = fromLocal ? L.members : R.members;
+    out.overseerId = fromLocal ? L.overseerId : R.overseerId;
     out.congregationName = fromLocal ? L.congregationName : R.congregationName || L.congregationName;
     const map = new Map(R.entries.map((e) => [e.id, e]));
     for (const e of L.entries) {
@@ -447,10 +454,11 @@
 
   /* ---------------- თვის სია და ჯამები ---------------- */
   /**
-   * ერთი ჯგუფის თვე: აქტიური მაუწყებლები (და არააქტიურები, თუ ამ თვეს ჩანაწერი აქვთ), სახელით დალაგებული.
+   * ერთი ჯგუფის თვე: აქტიური მაუწყებლები (და არააქტიურები, თუ ამ თვეს ჩანაწერი აქვთ).
+   * რიგი: ზედამხედველი, ძმები, დები, მერე ვისაც სქესი არ უწერია; შიგნით ანბანით. byName — მთელი სია ანბანით.
    * [{ member, entry (ან null), kind }]
    */
-  function groupMonth(doc, month, names) {
+  function groupMonth(doc, month, names, byName) {
     const rows = [];
     for (const m of doc.members) {
       const e = entryOf(doc, month, m.id);
@@ -465,7 +473,8 @@
       const left = (doc.gone || []).find((m) => m.id === e.memberId);
       rows.push({ member: { id: e.memberId, name: elsewhere || (left && left.name) || _t('(სიაში აღარ არის)'), active: false, pioneer: false, gone: true, moved: !!elsewhere }, entry: e, kind: e.kind });
     }
-    return rows.sort((a, b) => a.member.name.localeCompare(b.member.name));
+    const rank = (m) => (byName ? 0 : m.id === doc.overseerId && !m.gone ? 0 : m.gender === 'm' ? 1 : m.gender === 'f' ? 2 : 3);
+    return rows.sort((a, b) => rank(a.member) - rank(b.member) || a.member.name.localeCompare(b.member.name));
   }
 
   /**

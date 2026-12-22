@@ -206,7 +206,7 @@ function standModel() {
     id: apprNow.item ? `stand|${apprNow.item.id}` : '',
     by: apprNow.item ? [fmtWhen(apprNow.item.at, true), apprNow.item.by ? personName(apprNow.item.by) : ''].filter(Boolean).join(' · ') : '',
   };
-  appr.seeId = solo ? '' : appr.id;
+  appr.seeId = appr.id; // „ცხრილები“ სტენდის პასუხისმგებელსაც უჩანს
   const m = {
     title: _t('სტენდის ცხრილი'),
     sub: doc.congregationName || (solo ? LocalStore.meta.stand.name : state.settings.congregationName) || '',
@@ -853,16 +853,18 @@ async function standLoadPeople() {
 }
 
 /** უფლება მხოლოდ stand.json-ზე და Google-ის წერილი; ფაილი, თუ ჯერ არ არის, ახლა იქმნება. text(link) — წერილის ტექსტი.
- *  აბრუნებს { email, link }. */
+ *  აბრუნებს { email, link, offered (პროგრამაში უკვე მყოფს ბმულის გარეშეც გამოუჩნდება) }. */
 async function standSendInvite(email, text) {
   await StandStore.ready;
   await standEnsureFile();
   const id = StandStore.info.fileId;
   if (!id) throw new Error(_t('მოსაწვევად ცხრილი ჯერ Drive-ზე უნდა შეინახოს.'));
   const link = standLink(id, state.settings.congregationName);
+  const had = await offerCarriers(email);
   const perm = await Drive.stand.invite(id, email, text(link));
   standView.people = null;
-  return { email: String((perm && perm.emailAddress) || email).trim().toLowerCase(), link };
+  const offered = await offerSend(had, { to: perm && perm.id, kind: 'stand', ids: [id] });
+  return { email: String((perm && perm.emailAddress) || email).trim().toLowerCase(), link, offered };
 }
 
 async function standInvite(form) {
@@ -963,6 +965,7 @@ const standActions = {
     if (!(await confirmDialog(_t('ამ ადამიანს სტენდის ცხრილზე წვდომა მოეხსნება. გავაგრძელო?'), { okLabel: _t('მოხსნა'), danger: true }))) return;
     try {
       await Drive.stand.revoke(StandStore.info.fileId, pid);
+      await offerDrop(pid);
       toast(_t('წვდომა მოიხსნა'));
     } catch (e) {
       toast(e.message, 'error');
@@ -994,6 +997,6 @@ const standActions = {
 /** გვერდზე დაბრუნებისას (სხვა ჩანართიდან, ტელეფონის გაღვიძებისას) — უახლესი ცხრილი. */
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || !standOn() || !standView.loaded) return;
-  if (view === 'stand' && Date.now() - standLastSync > 30000) standSync(false);
+  if ((view === 'stand' || standMode()) && Date.now() - standLastSync > 30000) standSync(false);
 });
 if (window.StandStore) StandStore.onChange(() => standRepaint());

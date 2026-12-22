@@ -106,6 +106,7 @@
     const next = R.normalizeIndex({
       congregationName: src.name,
       full: rec.index.doc.full,
+      offers: rec.index.doc.offers,
       groups: Object.entries(rec.groups)
         .filter(([, g]) => g.fileId)
         .map(([gid, g]) => ({ id: gid, name: g.doc.groupName, fileId: g.fileId })),
@@ -326,6 +327,7 @@
         // ვინ არის ყველა ჯგუფზე მოწვეული — Drive-იდან, თუ სია ამ მოწყობილობაზე არ შეცვლილა (setFull). dirty აქ არ გამოდგება:
         // ახალ მოწყობილობაზე სარჩევი წაკითხვამდეც „შეცვლილია“ და ცარიელი სია საერთოს გადაფარავდა
         if (remote && !rec.index.fullEdit) rec.index.doc.full = remote.full;
+        if (remote) rec.index.doc.offers = window.Ubnebi.offers.later(rec.index.doc.offers, remote.offers) || undefined;
         mirror();
         if (remote ? !R.sameIndex(rec.index.doc, remote) : rec.index.dirty) return { ...clone(rec.index.doc), rev: head.rev + 1 };
         Object.assign(rec.index, { sig: head.sig, dirty: false, fullEdit: false });
@@ -484,6 +486,19 @@
           rec.index.doc.full = next;
           rec.index.dirty = true;
           rec.index.fullEdit = true;
+          await save();
+          notify();
+        })
+      );
+    },
+    /** ახალი წვდომის სია სარჩევში (src/offers.js): change(ძველი) → ახალი. */
+    setOffers(change) {
+      return ready.then(() =>
+        locked(async () => {
+          await load();
+          mirror();
+          rec.index.doc.offers = change(rec.index.doc.offers) || undefined;
+          rec.index.dirty = true;
           await save();
           notify();
         })

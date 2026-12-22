@@ -21,6 +21,19 @@ function groupDoc(id) {
   return d;
 }
 
+test('groupMonth: ზედამხედველი, მერე ძმები, დები და ვისაც სქესი არ უწერია; სურვილისამებრ ანბანით', () => {
+  const g = { id: 'g1', name: 'ჯგუფი 1', overseerId: 'c' };
+  const list = [['a', 'ანა', 'f'], ['b', 'ბექა', 'm'], ['c', 'ჯაბა', 'm'], ['d', 'აკო', ''], ['e', 'ავთო', 'm']].map(([id, name, gender]) => ({ id, name, gender, active: true, groupId: 'g1' }));
+  const all = R.groupsFor(list, [g]);
+  const d = R.emptyGroup('g1', 'ჯგუფი 1');
+  assert.equal(R.mirrorGroup(d, list, all[0], 'კრება', all), true);
+  assert.equal(R.mirrorGroup(d, list, all[0], 'კრება', all), false, 'მეორედ აღარაფერი იცვლება');
+  const back = R.mergeGroup(R.emptyGroup('g1', ''), JSON.parse(JSON.stringify(d)), { membersFrom: 'remote' }); // ზედამხედველის მოწყობილობა ფაილიდან იგებს
+  assert.deepEqual(R.groupMonth(back, '2026-12').map((r) => r.member.id), ['c', 'e', 'b', 'a', 'd']);
+  assert.deepEqual(R.groupMonth(back, '2026-12', null, true).map((r) => r.member.name), ['ავთო', 'აკო', 'ანა', 'ბექა', 'ჯაბა']);
+  assert.equal(R.mirrorGroup(d, list, R.groupsFor(list, [{ ...g, overseerId: 'b' }])[0], 'კრება', all), true, 'ზედამხედველი შეიცვალა');
+});
+
 test('groupsFor: ჯგუფის გარეშე მაუწყებლებს (და არარსებული ჯგუფის წევრებს) ცალკე ფაილი აქვთ', () => {
   const all = R.groupsFor(members, groups);
   assert.deepEqual(all.map((g) => g.id), ['g1', R.NO_GROUP]);

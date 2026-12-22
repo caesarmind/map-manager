@@ -834,7 +834,7 @@
     reportsHint: () => (data && data.settings.reportsFileId) || null,
     // ქაღალდის ისტორიიდან შემოტანილი სახელი (ვინც ოდესღაც უბანი წაიღო) ანგარიშებში მაუწყებლად არ ითვლება, სანამ ჯგუფს არ მიეკუთვნება
     reportsSource: () => ({
-      members: (data ? data.members : []).filter((m) => m.groupId || !domain.paperOnly(m)).map((m) => ({ id: m.id, name: m.name, active: m.active, pioneer: m.pioneer, groupId: m.groupId })),
+      members: (data ? data.members : []).filter((m) => m.groupId || !domain.paperOnly(m)).map((m) => ({ id: m.id, name: m.name, active: m.active, pioneer: m.pioneer, gender: m.gender, groupId: m.groupId })),
       groups: (data && data.settings.groups) || [],
       name: data ? data.settings.congregationName : '',
     }),

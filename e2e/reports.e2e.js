@@ -432,6 +432,36 @@ describe('მსახურების ანგარიშები Google D
     assert.deepEqual(await ov.eval(`ReportsStore.groups().map((g) => g.id)`), ['g1']);
   });
 
+  it('R9a რიგი: ზედამხედველი თავში, მერე ძმები და დები; ანბანი მენიუდან', async (t) => {
+    if (skip) return t.skip(skip);
+    const names = (p) => p.eval(`reportsModel().groups.find((g) => g.id === 'g1').rows.map((r) => r.name)`);
+    assert.deepEqual(await names(overseer), ['გელა კაპანაძე', 'ნინო ბერიძე']);
+    await owner.eval(`(async () => {
+      const id = (n) => state.members.find((m) => m.name === n).id;
+      await api('PUT', '/api/members/' + id('ნინო ბერიძე'), { gender: 'f' });
+      await api('POST', '/api/members', { name: 'ჰამლეტ ძმაძე', gender: 'm', groupId: 'g1' });
+      await api('POST', '/api/members', { name: 'შალვა ზედამხედველი', gender: 'm', groupId: 'g1' });
+      await refresh();
+      await api('PUT', '/api/settings', { groups: state.settings.groups.map((g) => (g.id === 'g1' ? { ...g, overseerId: id('შალვა ზედამხედველი') } : g)) });
+      await refresh();
+      await ReportsStore.refresh();
+      return true;
+    })()`);
+    await repSync(owner);
+    await repSync(overseer);
+    const want = ['შალვა ზედამხედველი', 'ჰამლეტ ძმაძე', 'ნინო ბერიძე', 'გელა კაპანაძე']; // გელა სხვა ჯგუფშია გადასული: ბოლოშია
+    assert.deepEqual(await names(owner), want);
+    assert.deepEqual(await names(overseer), want, 'ზედამხედველის მოწყობილობაზეც');
+    assert.match(await overseer.eval(`document.querySelector('.rep-table tbody tr').textContent`), /შალვა.*ზედამხედველი/);
+    await overseer.eval(`(actions['rep-order'](), true)`);
+    assert.deepEqual(await names(overseer), ['გელა კაპანაძე', 'ნინო ბერიძე', 'შალვა ზედამხედველი', 'ჰამლეტ ძმაძე']);
+    await overseer.eval(`(actions['rep-order'](), true)`);
+    // დანარჩენი ტესტებისთვის ჯგუფი ისევ ორკაციანია
+    await owner.eval(`(async () => { await api('PUT', '/api/settings', { groups: state.settings.groups.map(({ overseerId, ...g }) => g) }); for (const n of ['შალვა ზედამხედველი', 'ჰამლეტ ძმაძე']) await api('DELETE', '/api/members/' + state.members.find((m) => m.name === n).id); await refresh(); await ReportsStore.refresh(); return true; })()`);
+    await repSync(owner);
+    await repSync(overseer);
+  });
+
   it('R9b გაგზავნა: მდივანს მანამდე არაფერი უჩანს; გაგზავნილი იკეტება; შესწორება თავიდან გაგზავნის შემდეგ ჩანს', async (t) => {
     if (skip) return t.skip(skip);
     const o = overseer;

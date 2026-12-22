@@ -46,7 +46,8 @@ function schedSheet(kind, x) {
 
 /** გახსნილი ცხრილი: { kind, items, item } ან null, თუ დამტკიცებული არაფერია. */
 function schedCurrent() {
-  const kinds = Object.keys(SCHED).filter((k) => schedItems(k).length);
+  // სტენდის პასუხისმგებლის მოწყობილობაზე კრების დანარჩენი მონაცემები არ არის
+  const kinds = (standMode() ? ['stand'] : Object.keys(SCHED)).filter((k) => schedItems(k).length);
   if (!kinds.length) return null;
   if (!kinds.includes(schedView.kind)) Object.assign(schedView, { kind: kinds[0], key: '' });
   const items = schedItems(schedView.kind);
@@ -61,7 +62,7 @@ function renderSchedules() {
   if (!el) return;
   const cur = schedCurrent();
   const page = Views.schedules.page({
-    sub: state.settings.congregationName || '',
+    sub: (standMode() && StandStore.doc.congregationName) || state.settings.congregationName || '',
     tabs: cur ? cur.kinds.map((k) => ({ kind: k, title: SCHED[k].title(), on: k === cur.kind })) : [],
     periods: cur ? [...cur.items].reverse().map((x) => ({ key: x.key, label: schedLabel(cur.kind, x), selected: x.key === cur.item.key })) : [],
     approved: cur ? `${_t('დამტკიცებულია')}: ${schedWho(cur.item)}` : '',

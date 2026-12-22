@@ -25,10 +25,19 @@ function toast(msg, type = 'ok') {
   el.innerHTML = Views.toast(icon);
   el.lastChild.textContent = msg;
   el.className = `show ${type}`;
-  el.onclick = () => (el.className = ''); // დაჭერა შეტყობინებას ხურავს და უკან მდგომ ღილაკს აღარ ხვდება
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (el.className = ''), 3500);
+  const hide = () => (el.className = '');
+  const wait = (ms) => {
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hide, ms);
+  };
+  el.onclick = hide; // დაჭერა შეტყობინებას ხურავს და უკან მდგომ ღილაკს აღარ ხვდება
+  // მაუსი ზედ უდგას — კითხულობს: არ ქრება, სანამ არ გადაიტანს
+  el.onpointerenter = (e) => e.pointerType === 'mouse' && clearTimeout(toastTimer);
+  el.onpointerleave = (e) => e.pointerType === 'mouse' && wait(2500);
+  wait(toastTime(msg, type));
 }
+/** რამდენ ხანს ჩანს შეტყობინება: რაც უფრო გრძელია, მით დიდხანს; შეცდომა და გაფრთხილება მინიმუმ 10 წამი. */
+const toastTime = (msg, type) => Math.min(16000, Math.max(type === 'error' || type === 'warning' ? 10000 : 6000, 3000 + String(msg).length * 80));
 
 /** side — ფართო ეკრანზე ფანჯარა მარჯვენა პანელია და გვერდი მის გვერდით ისევ მუშაობს (უბნები, საგუშაგო განრიგი).
     focus: false — პირველი ველი არ ირჩევა (ტელეფონზე კლავიატურა სიას დაფარავდა). */

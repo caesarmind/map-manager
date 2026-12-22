@@ -197,17 +197,21 @@ function bindDrivePanel(box) {
         const links = [];
         const emails = new Set([typed]);
         let mailed = false;
+        let offered = false;
         if (gid) {
           const r = await reportsSendInvite(typed, gid, text);
           sent = true;
           emails.add(r.email);
           mailed = r.mailed;
+          offered = r.offered;
           links.push({ label: _t('ანგარიშები: {groups}', { groups: r.group }), link: r.link });
         }
         if (standOnlyRole(appRole)) {
           try {
             const r = await standSendInvite(typed, text);
             sent = mailed = true;
+            // ორი ახალი ერთად: მეორე პირველის გახსნის მერე ისედაც გამოჩნდება, მაგრამ პირველს ბმული სჭირდება
+            offered = r.offered && (!gid || offered);
             emails.add(r.email);
             links.push({ label: _t('სტენდის ცხრილი'), link: r.link });
           } catch (err) {
@@ -217,14 +221,18 @@ function bindDrivePanel(box) {
         }
         // მოწვევა უკვე გაგზავნილია: სახელის შენახვის შეცდომამ ბმული არ უნდა დამალოს
         await setPersonName([...emails], fullName, true).catch((err) => toast(err.message, 'error'));
-        inviteDone({ name: fullName, email: [...emails].pop(), links, mailed, separate: true });
+        inviteDone({ name: fullName, email: [...emails].pop(), links, mailed, offered, separate: true });
         return;
       }
       // სახელი ჯერ ლოკალურად იწერება — როლთან ერთად ქვეყნდება (მნახველისთვის — ქვემოთ)
       const hadName = Ubnebi.domain.nameOf(state.settings, typed);
       await setPersonName(typed, fullName, false);
+      // სტენდი ან ანგარიშები უკვე ჰქონდა: კრება იმავე პროგრამაში შევთავაზოთ
+      const had = driveRole === 'writer' ? await offerCarriers(typed) : { stand: false, reports: false };
+      let role = appRole;
+      if (had.stand && Ubnebi.domain.comboParts(role) && !roleCaps(role).includes('stand')) role = Ubnebi.domain.comboId([...Ubnebi.domain.comboParts(role), 'p-stand']); // სტენდი არ უნდა დაკარგოს
       // ჯერ როლი იწერება და ქვეყნდება, რომ ჩავარდნისას მოწვეული სრული რედაქტორი არ აღმოჩნდეს
-      if (driveRole === 'writer' && !(await setAppRole(typed, appRole))) return;
+      if (driveRole === 'writer' && !(await setAppRole(typed, role))) return;
       if (driveRole !== 'writer' && hasSync()) await runSync('push');
       let perm;
       try {
@@ -238,11 +246,15 @@ function bindDrivePanel(box) {
       const actual = String((perm && perm.emailAddress) || typed).trim().toLowerCase();
       if (actual && actual !== typed) {
         await setPersonName([typed, actual], fullName, driveRole !== 'writer');
-        if (driveRole === 'writer') await setAppRole(actual, appRole, typed);
+        if (driveRole === 'writer') await setAppRole(actual, role, typed);
       }
       // მდივანს ანგარიშების ფაილები ცალკე ეზიარება — ახლავე, რომ შემოსვლისას უკვე დახვდეს
       if (driveRole === 'writer' && Ubnebi.domain.capsOf(state.settings, actual || typed).includes('reports')) await reportsShareByRole();
-      inviteDone({ name: fullName, email: actual || typed, links: [{ label: '', link: inviteLink(Drive.state.folder, location.origin + location.pathname) }], mailed: true });
+      // ჯგუფის ანგარიშები კრების სხვა საქმესთან ერთად ერთ მოწყობილობაზე ჯერ არ მუშაობს — ამას მფლობელს ვეუბნებით
+      const loses = had.reports && !roleCaps(role).includes('reports');
+      const cong = Drive.state.folder;
+      const offered = !loses && (await offerSend(had, { to: perm && perm.id, kind: 'folder', ids: [cong.id, cong.dbId, cong.packId, state.settings.standFileId].filter(Boolean), label: (allRoles().find((r) => r.id === role) || {}).name }));
+      inviteDone({ offered, loses, name: fullName, email: actual || typed, links: [{ label: '', link: inviteLink(Drive.state.folder, location.origin + location.pathname) }], mailed: true });
     }).then(() => {
       if (sent) return;
       const nf = $('#drvInvite');
@@ -302,6 +314,7 @@ function inviteScopePaint(f) {
       ? _t('გაეზიარება მხოლოდ სტენდის ცხრილი.')
       : _t('გაეზიარება კრების საქაღალდე; პროგრამაში მხოლოდ თავის გვერდებს დაინახავს.');
 }
+const roleCaps = (roleId) => (rolesToPick().find((r) => r.id === roleId) || Ubnebi.domain.comboRole(roleId) || {}).caps || [];
 /** როლი მხოლოდ სტენდის უფლებით (მაგ. „სტენდის პასუხისმგებელი“) — მას მთელი კრება არ სჭირდება. */
 function standOnlyRole(roleId) {
   const r = rolesToPick().find((x) => x.id === roleId);
@@ -683,6 +696,7 @@ async function loadDriveMembers(box) {
       try {
         const gone = list.find((p) => p.id === b.dataset.revoke);
         await Drive.revoke(b.dataset.revoke);
+        await offerDrop(b.dataset.revoke);
         // აპის როლიც იშლება (settings.roleOf), რომ როლით მიცემული უფლებები მოგვიანებით თავისით არ დაბრუნდეს
         if (gone && gone.emailAddress) await setAppRole(gone.emailAddress, '');
         toast(_t('წვდომა მოიხსნა'));
@@ -789,6 +803,7 @@ async function loadSeparate(box, folder) {
             reportsSyncSoon(0);
           }
         }
+        await offerDrop(p.id);
         toast(_t('წვდომა მოიხსნა'));
       } catch (e) {
         toast(e.message, 'error');

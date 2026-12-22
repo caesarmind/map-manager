@@ -19,9 +19,10 @@ function render() {
   // ანგარიშების პასუხისმგებლის მოწყობილობა: მხოლოდ ანგარიშების გვერდი
   const repSolo = reportsMode();
   // ერთ ადამიანს ორივე შეიძლება ჰქონდეს: მაშინ მენიუში ორივე გვერდია და მათ შორის გადადის
-  const soloViews = [solo && 'stand', repSolo && 'reports'].filter(Boolean);
+  // სტენდის პასუხისმგებელს „ცხრილებიც“ უჩანს: იქ მისი დამტკიცებული ცხრილია
+  const soloViews = [solo && 'stand', repSolo && 'reports', solo && 'schedules'].filter(Boolean);
   if (soloViews.length && !soloViews.includes(view)) view = soloViews[0];
-  const onStand = solo && view === 'stand';
+  const onStand = solo && (view === 'stand' || view === 'schedules');
   if (view === 'stand' && !standOn()) view = 'dashboard';
   if (view === 'reports' && !reportsOn()) view = 'dashboard';
   // როლით შეზღუდულ რედაქტორს სხვისი გვერდი არ ეხსნება („ჩემი საქმის“ ხედი მხოლოდ მენიუს ამოკლებს)
@@ -34,6 +35,7 @@ function render() {
   }
   focusWarmUp();
   document.body.classList.toggle('stand-mode', solo || repSolo);
+  document.body.classList.toggle('stand-solo', solo);
   const navStand = $('#sideNav .nav-stand');
   if (navStand) navStand.hidden = !standOn();
   const navRep = $('#sideNav .nav-reports');
@@ -95,6 +97,7 @@ function render() {
     schedules: renderSchedules,
   };
   renderers[view]();
+  renderOffers();
   if (view !== 'map' && map) refreshMapLayers();
   renderWelcome();
 }

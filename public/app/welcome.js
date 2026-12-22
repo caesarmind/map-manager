@@ -276,18 +276,7 @@ function bindWelcome(el) {
         else welcome.noAccess = { name: inv.name, reports: true };
       });
     }
-    welcomeStep(_t('კრებას ვუერთდებით…'), async () => {
-      if (standMode()) await LocalStore.sync.setStand(null); // მთელ კრებაში მოწვევა სტენდის რეჟიმს ცვლის
-      if (reportsMode()) await LocalStore.sync.setReports(null); // და ანგარიშების რეჟიმსაც
-      const folder = await joinOrExplain(() => Drive.joinByLink(inv.id, inv.files), inv.name);
-      if (!folder) return;
-      clearInvite();
-      Sync.configure(Drive.remote);
-      welcome.busy = _t('{name} — ჩამოდის მონაცემები…', { name: folder.name });
-      renderWelcome();
-      await runSync('pull');
-      view = 'dashboard';
-    });
+    welcomeStep(_t('კრებას ვუერთდებით…'), () => joinCongregation(inv, clearInvite));
   });
   on('#wcIgnore', 'click', () => {
     clearInvite();
@@ -315,6 +304,28 @@ function bindWelcome(el) {
       view = 'dashboard';
     });
   });
+}
+
+/** კრებაში შესვლა მოწვევით (ბმული ან ზოლი „ახალი წვდომა“). აბრუნებს, გამოვიდა თუ არა. */
+async function joinCongregation(inv, joined) {
+  const folder = await joinOrExplain(() => Drive.joinByLink(inv.id, inv.files), inv.name);
+  if ((standMode() || reportsMode()) && (!folder || Drive.filesMissing())) {
+    // ფანჯარა დახურა ან ყველაფერი არ მონიშნა: ნახევრად გახსნილი კრება არ რჩება, სტენდი და ანგარიშები კი ისევ მუშაობს
+    await Drive.disconnect();
+    welcome.noAccess = { name: inv.name || '' };
+    return false;
+  }
+  if (!folder) return false;
+  // მთელ კრებაში მოწვევა სტენდის და ანგარიშების რეჟიმს ცვლის — მხოლოდ მაშინ, როცა კრება მართლა გაიხსნა
+  if (standMode()) await LocalStore.sync.setStand(null);
+  if (reportsMode()) await LocalStore.sync.setReports(null);
+  if (joined) joined();
+  Sync.configure(Drive.remote);
+  welcome.busy = _t('{name} — ჩამოდის მონაცემები…', { name: folder.name });
+  renderWelcome();
+  await runSync('pull');
+  view = 'dashboard';
+  return true;
 }
 
 /**

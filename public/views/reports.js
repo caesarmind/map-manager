@@ -129,7 +129,7 @@ Views.reports = {
   },
 
   phoneRow: (g, r) => {
-    const more = [r.kind === 'p' ? '' : esc(r.kindLabel), r.studies ? _t('{n} შესწავლა', { n: r.studies }) : '', esc(r.note)].filter(Boolean).join(' · ');
+    const more = [r.overseer ? _t('ზედამხედველი') : '', r.kind === 'p' ? '' : esc(r.kindLabel), r.studies ? _t('{n} შესწავლა', { n: r.studies }) : '', esc(r.note)].filter(Boolean).join(' · ');
     const text = `${esc(r.name)}${more ? `<small>${more}</small>` : ''}`;
     if (!g.canEdit) return `<div class="rep-row${r.gone ? ' muted' : ''}"><div class="rep-open">${text}</div><span class="rep-value">${Views.reports.value(r)}</span></div>`;
     return `<div class="rep-row${r.gone ? ' muted' : ''}"><button class="rep-open" data-action="rep-person" data-id="${esc(`${g.id}|${r.id}`)}">${text}${r.shared && !r.studies ? `<small class="rep-add">+ ${_t('შესწავლა')}</small>` : ''}</button>${Views.reports.doneField(g.id, r)}</div>`;
@@ -233,7 +233,7 @@ Views.reports = {
 
   /** ჯგუფის ცხრილი: სახელი | დიახ/არა ან საათები | შესწავლა | შენიშვნა | ⋯ (პიონერობა ამ თვეში, გასუფთავება) */
   table: (g) => {
-    const name = (r) => `<th scope="row" class="rep-name">${esc(r.name)}${r.kind === 'p' ? '' : `<small>${esc(r.kindLabel)}</small>`}</th>`;
+    const name = (r) => `<th scope="row" class="rep-name">${esc(r.name)}${r.overseer || r.kind !== 'p' ? `<small>${[r.overseer ? _t('ზედამხედველი') : '', r.kind === 'p' ? '' : esc(r.kindLabel)].filter(Boolean).join(' · ')}</small>` : ''}</th>`;
     const row = (r) =>
       g.canEdit
         ? `<tr${r.gone ? ' class="muted"' : ''}>${name(r)}<td>${Views.reports.doneField(g.id, r)}</td>

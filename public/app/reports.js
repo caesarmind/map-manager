@@ -24,6 +24,15 @@ const reportsLink = (id, files, name, only) => {
 };
 const reportsCanEdit = () => reportsOn() && !ReportsStore.state.noAccess;
 const repGroupName = (g) => groupLabel(g.id, g.doc.groupName || (g.id === Ubnebi.reports.NO_GROUP ? _t('ჯგუფის გარეშე') : g.id));
+/** სია ანბანით არის არჩეული? ნაგულისხმევად ზედამხედველი თავშია, მერე ძმები და დები. ამ მოწყობილობაზე ახსოვს. */
+const REP_ORDER_KEY = 'ubnebi.repOrder';
+function repByName() {
+  try {
+    return localStorage.getItem(REP_ORDER_KEY) === 'name';
+  } catch (e) {
+    return false;
+  }
+}
 /** ჯგუფები, რომლებიც ამ ხედში ჩანს („ჩემი საქმე“ — მხოლოდ ჩემი ჯგუფი). */
 function reportsShown(groups) {
   const only = focusReportGroups();
@@ -141,11 +150,12 @@ function reportsModel() {
     const waits = !hidden && state === 'draft' && !fills;
     const rows = hidden
       ? []
-      : R.groupMonth(doc, month, names).map((r) => {
+      : R.groupMonth(doc, month, names, repByName()).map((r) => {
           const e = r.entry;
           return {
             id: r.member.id,
             name: r.member.name,
+            overseer: !r.member.gone && r.member.id === doc.overseerId,
             gone: !!r.member.gone,
             filled: !!e,
             shared: e ? e.shared : null,
@@ -229,6 +239,7 @@ function reportsModel() {
       ? [
           // ტელეფონზე ცხრილი არ ეტევა: იქ თითო მაუწყებელი ცალკე ივსება
           canSheet && !phone && { action: 'rep-sheet', icon: 'grid', label: _t('ცხრილად შევსება (Excel)') },
+          list.length && { action: 'rep-order', icon: 'users', label: repByName() ? _t('ძმები თავში') : _t('ანბანით დალაგება') },
           list.length && { action: 'rep-copy', icon: 'copy', label: _t('ჯამის კოპირება') },
           list.length && { action: 'rep-print', icon: 'print', label: _t('ბეჭდვა') },
           access && { action: 'rep-access', icon: 'user', label: _t('ვინ ავსებს ანგარიშებს') },
@@ -611,7 +622,7 @@ async function reportsSetFull(pid, on) {
 
 /**
  * უფლება სარჩევზე და ჯგუფ(ებ)ის ფაილებზე + Google-ის წერილი. gid '' — ყველა ჯგუფი. text(link) — წერილის ტექსტი.
- * აბრუნებს { email, link, group, mailed } — უკვე მოწვეულს წერილი მეორედ არ მიდის.
+ * აბრუნებს { email, link, group, offered, mailed } — უკვე მოწვეულს წერილი მეორედ არ მიდის.
  */
 async function reportsSendInvite(email, gid, text) {
   await ReportsStore.refresh();
@@ -630,18 +641,23 @@ async function reportsSendInvite(email, gid, text) {
   // უკვე მოწვეულს მხოლოდ ის ფაილები ემატება, რომლებიც არ აქვს
   const canon = Ubnebi.domain.canonEmail;
   const had = (reportsView.people || []).find((p) => canon(p.email) === canon(email));
+  const carriers = await offerCarriers(email);
   for (const fid of fids) if (!had || !had.fileIds.includes(fid)) await Drive.reports.share(fid, email, 'writer', false);
   const wide = !gid || (had && had.all);
   // ვისაც ჯგუფი უკვე ჰქონდა, ბმულში ყველა მისი ჯგუფია: ახალი ბმული ძველ ჯგუფს ვერ დააკარგვინებს
   const link = wide ? reportsLinkFor('') : reportsLinkFor(null, [...new Set([...(had ? had.fileIds : []), ...fids])]);
   const perm = had ? null : await Drive.reports.share(fileId, email, 'reader', true, text(link));
   if (!gid || !had || !had.all) await reportsSetFull(had ? had.id : perm && perm.id, !gid);
+  const ids = wide ? fileIds : [...new Set([...(had ? had.fileIds : []), ...fids])];
+  const group = gid ? repGroupName(file()) : _t('ყველა ჯგუფი');
+  const offered = await offerSend(carriers, { to: had ? had.id : perm && perm.id, kind: 'reports', ids: [fileId, ...ids], only: !wide, label: wide ? '' : group });
   reportsSyncSoon(0);
   reportsView.people = null;
   return {
     email: String((perm && perm.emailAddress) || (had && had.email) || email).trim().toLowerCase(),
     link,
-    group: gid ? repGroupName(file()) : _t('ყველა ჯგუფი'),
+    group,
+    offered,
     mailed: !had,
   };
 }
@@ -674,6 +690,7 @@ async function reportsRevoke(pid) {
     if (p) await Drive.reports.revoke(fid, p.id);
   }
   await reportsSetFull(pid, false);
+  await offerDrop(pid);
   reportsSyncSoon(0);
 }
 
@@ -770,7 +787,7 @@ function reportsSheetForm() {
   const load = () => {
     all = [];
     for (const g of groupsNow()) {
-      for (const r of R.groupMonth(g.doc, month)) {
+      for (const r of R.groupMonth(g.doc, month, null, repByName())) {
         const e = r.entry;
         const values = {
           group: repGroupName(g),
@@ -1163,6 +1180,15 @@ const reportsActions = {
     reportsRepaint(false);
   },
   'rep-leave': () => reportsLeave(),
+  'rep-order': () => {
+    try {
+      if (repByName()) localStorage.removeItem(REP_ORDER_KEY);
+      else localStorage.setItem(REP_ORDER_KEY, 'name');
+    } catch (e) {
+      /* რიგი ნაგულისხმევი რჩება */
+    }
+    renderReports();
+  },
 };
 
 /** ველების შენახვა — ერთი მსმენელი მთელ გვერდზე. */
@@ -1173,6 +1199,6 @@ document.addEventListener('change', (e) => {
 /** გვერდზე დაბრუნებისას — უახლესი ანგარიშები. */
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || !reportsOn() || !reportsView.loaded) return;
-  if (view === 'reports' && Date.now() - reportsLastSync > 30000) reportsSync(false);
+  if ((view === 'reports' || reportsMode()) && Date.now() - reportsLastSync > 30000) reportsSync(false);
 });
 if (window.ReportsStore) ReportsStore.onChange(() => reportsRepaint(false));

@@ -178,7 +178,8 @@ Views.stand = {
       auto: () => `<p>${left}</p>${btn('stand-auto', '', 'sparkles', _t('ავტომატური განაწილება'))}`,
       approve: () => `<p>${left}<br>${_t('სხვებს დამტკიცების შემდეგ გამოუჩნდება.')}</p>${ok}`,
       changed: () => `<p>${f.short ? `${left}<br>` : ''}${_t('შეიცვალა დამტკიცების შემდეგ. სხვებს ჯერ ძველი უჩანთ.')}</p>${ok}`,
-      next: () => `<p>${ico('check-circle')} ${_t('დამტკიცებულია')}${f.short ? `<br>${left}` : ''}</p>${btn('stand-month', '1', 'chevron-right', _t('შემდეგი პერიოდი'), '')}`,
+      next: () =>
+        `<p>${ico('check-circle')} ${_t('დამტკიცებულია')}${f.short ? `<br>${left}` : ''}</p><div class="sp-foot__row sp-foot__row--wrap">${f.seeId ? btn('sched-open', esc(f.seeId), 'doc', _t('ცხრილის ნახვა'), '') : ''}${btn('stand-month', '1', 'chevron-right', _t('შემდეგი პერიოდი'), '')}</div>`,
     }[f.kind];
     return `<div class="sp-foot no-print">${body()}</div>`;
   },

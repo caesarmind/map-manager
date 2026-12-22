@@ -11,14 +11,15 @@
  *     pattern: [{ id, weekday (1 = ორშ … 7 = კვ), from, to, len (ერთი ცვლა, წუთი), who ('all' | 'pioneers'), count, updatedAt, deletedAt? }]
  *     slots:   [{ id, date, from, to, who, count, memberIds, notes, updatedAt, deletedAt? }]
  *     approved: [{ id, from, to, at, by, members: [{ id, name, gender }], slots, updatedAt, deletedAt? }] }   ← დამტკიცებული ცხრილები
+ *     offers — ახალი წვდომა იმათთვის, ვისაც ეს ფაილი უკვე აქვს (src/offers.js)
  *
  * სარკეს წერს მხოლოდ მთავარი პროგრამა; stand.json-იდან db.json-ში არაფერი ბრუნდება.
  * წაშლილი ჩანაწერი რჩება deletedAt-ით (შერწყმისას რომ არ გაცოცხლდეს) და TOMB_DAYS დღის შემდეგ ქრება.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./dates'));
-  else (root.Ubnebi = root.Ubnebi || {}).stand = factory(root.Ubnebi.dates);
-})(typeof self !== 'undefined' ? self : this, function (dates) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./dates'), require('./offers'));
+  else (root.Ubnebi = root.Ubnebi || {}).stand = factory(root.Ubnebi.dates, root.Ubnebi.offers);
+})(typeof self !== 'undefined' ? self : this, function (dates, offers) {
   'use strict';
 
   const _t = (s, v) => (typeof self !== 'undefined' && self._t ? self._t(s, v) : v ? s.replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m)) : s);
@@ -171,6 +172,8 @@
         .map((r) => cleanRecord(col, r))
         .filter((r) => r && !seen.has(r.id) && seen.add(r.id));
     }
+    const o = offers.clean(x.offers);
+    if (o) d.offers = o;
     return d;
   }
 
@@ -931,6 +934,8 @@
     out.groups = fromLocal ? L.groups : R.groups;
     out.congregationName = fromLocal ? L.congregationName : R.congregationName || L.congregationName;
     out.rules = L.rules.updatedAt > R.rules.updatedAt ? L.rules : R.rules;
+    const news = offers.later(L.offers, R.offers);
+    if (news) out.offers = news;
     const B = new Map(o.base ? normalize(o.base).slots.map((x) => [x.id, x]) : []);
     const sameIds = (a, b) => a.length === b.length && a.every((id) => b.includes(id));
     const bothIds = (x, r) => {

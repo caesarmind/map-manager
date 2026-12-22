@@ -235,7 +235,7 @@ describe('სტენდის ცხრილი Google Drive-ზე', { concu
 
     assert.deepEqual(await resp.eval(`LocalStore.capabilities()`), ['stand']);
     const tabs = await resp.eval(`[...document.querySelectorAll('#sideNav .tab')].filter((b) => b.offsetParent !== null).map((b) => b.dataset.view)`);
-    assert.deepEqual(tabs, ['stand'], 'მენიუში მხოლოდ სტენდია');
+    assert.deepEqual(tabs.sort(), ['schedules', 'stand'], 'მენიუში მხოლოდ სტენდი და დამტკიცებული ცხრილებია');
     assert.equal(await resp.eval(`document.querySelector('#syncBar').hidden`), true);
     assert.equal(await resp.eval(`document.querySelector('#congName').textContent`), 'სტენდის კრება — სტენდი');
     const d = await resp.eval(`JSON.parse(JSON.stringify(LocalStore.data))`);
@@ -293,6 +293,24 @@ describe('სტენდის ცხრილი Google Drive-ზე', { concu
     assert.equal(live(doc.slots).filter((s) => s.memberIds.length === 2).length, 1);
     await owner.eval(`(switchView('stand'), (standView.tab = 'list'), (standView.past = true), renderStand(), true)`);
     assert.equal(await owner.eval(`document.querySelectorAll('#view-stand .stand-name').length`), 2);
+  });
+
+  it('S4b დამტკიცებული ცხრილი პასუხისმგებელსაც უჩანს: „ცხრილები“ მენიუშია, მხოლოდ სტენდით', async (t) => {
+    if (skip) return t.skip(skip);
+    const shown = (p, sel) => p.eval(`(() => { const b = document.querySelector(${JSON.stringify(sel)}); return !!b && getComputedStyle(b.closest('li')).display !== 'none' && !b.closest('li').hidden; })()`);
+    await resp.eval(`((standView.tab = 'list'), renderStand(), true)`);
+    assert.equal(await shown(resp, '#sideNav [data-view="schedules"]'), true, 'მენიუში ჩანს');
+    assert.equal(await shown(resp, '#sideNav [data-view="territories"]'), false);
+    // „დღეს“ თვის დასაწყისია, რომ ქვემოთ „დამტკიცებულია“ და ბმული გამოჩნდეს თვის ბოლოსაც
+    await resp.eval(`((window.realToday = Ubnebi.dates.localDate), (Ubnebi.dates.localDate = () => window.realToday().slice(0, 8) + '01'), schedApprove('stand'))`);
+    await resp.waitFor(`document.querySelector('.sd-next [data-action="sched-open"]')`, { message: 'დამტკიცების მერე ცხრილის ბმული ჩანს' });
+    assert.ok((await resp.eval(`document.querySelectorAll('#view-stand .sd-shift').length`)) > 0, 'სამუშაო ცხრილიც რჩება');
+    await resp.clickEl('.sd-next [data-action="sched-open"]');
+    await resp.waitFor(`view === 'schedules' && /ნინო/.test(document.querySelector('#schedPaper').textContent)`, { message: 'დამტკიცებული ცხრილი გაიხსნა' });
+    assert.deepEqual(await resp.eval(`[...document.querySelectorAll('[data-action="sched-tab"]')].map((b) => b.dataset.id)`), ['stand']);
+    await resp.eval(`((Ubnebi.dates.localDate = window.realToday), StandStore.mutate((d) => { for (const x of Ubnebi.stand.approvedList(d)) Ubnebi.stand.unapprove(d, x.id); }).then(() => ((standView.tab = 'send'), switchView('stand'), true)))`);
+    await syncStand(resp);
+    await syncStand(owner);
   });
 
   it('S5 მაუწყებლის ტელეფონი მთავარ პროგრამაში იცვლება — ცხრილშიც ახლდება; უკან არაფერი ბრუნდება', async (t) => {
@@ -370,7 +388,7 @@ describe('სტენდის ცხრილი Google Drive-ზე', { concu
     await resp.waitFor(`LocalStore.meta.reports && LocalStore.meta.stand && reportsView.loaded && view === 'reports' && document.querySelector('#welcome').hidden && document.querySelector('#view-reports .rep-group')`, { message: 'ანგარიშები გაიხსნა, სტენდი დარჩა' });
     assert.deepEqual(await resp.eval(`LocalStore.capabilities()`), ['stand', 'reports']);
     const tabs = () => resp.eval(`[...document.querySelectorAll('#sideNav .tab')].filter((b) => b.offsetParent !== null).map((b) => b.dataset.view)`);
-    assert.deepEqual(await tabs(), ['stand', 'reports'], 'მენიუში ორივეა და სხვა არაფერი');
+    assert.deepEqual((await tabs()).sort(), ['reports', 'schedules', 'stand'], 'მენიუში ორივეა და სხვა არაფერი');
     assert.equal(await resp.eval(`document.querySelector('#congName').textContent`), 'სტენდის კრება — ანგარიშები');
 
     await resp.clickEl('#sideNav .tab[data-view="stand"]');
@@ -382,7 +400,7 @@ describe('სტენდის ცხრილი Google Drive-ზე', { concu
     // გადატვირთვის შემდეგაც ორივეა
     await resp.goto(env.base + '/');
     await resp.waitFor(`window.LocalStore && LocalStore.meta.stand && LocalStore.meta.reports && standView.loaded && document.querySelector('.sd-tabs')`, { message: 'გადატვირთვის შემდეგ' });
-    assert.deepEqual(await tabs(), ['stand', 'reports']);
+    assert.deepEqual((await tabs()).sort(), ['reports', 'schedules', 'stand']);
 
     // ანგარიშების მოხსნა სტენდს არ ეხება და Google-იდან არ გამოდის
     await resp.eval(`(switchView('reports'), true)`);
@@ -392,7 +410,7 @@ describe('სტენდის ცხრილი Google Drive-ზე', { concu
     await okConfirm(resp);
     await resp.waitFor(`!LocalStore.meta.reports && view === 'stand' && document.querySelector('.sd-tabs')`, { message: 'მხოლოდ სტენდი დარჩა' });
     assert.equal(await resp.eval(`Drive.signedIn()`), true);
-    assert.deepEqual(await tabs(), ['stand']);
+    assert.deepEqual((await tabs()).sort(), ['schedules', 'stand']);
     await owner.eval(`(switchView('stand'), true)`);
   });
 

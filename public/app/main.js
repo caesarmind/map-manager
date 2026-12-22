@@ -35,6 +35,7 @@ const actions = {
   ...meetingActions,
   ...midweekActions,
   ...scheduleActions,
+  ...offerActions,
   ...memberGroupActions,
   ...focusActions,
   'rem-goto': (v) => {

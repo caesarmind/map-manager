@@ -402,6 +402,7 @@ I18N.add({
   'ცხრილი ჯერ დამტკიცებული არ არის. გაგზავნამდე სჯობს დაამტკიცოთ.': { ru: 'График ещё не утверждён. Лучше утвердить его до отправки.', en: 'The schedule is not approved yet. It is better to approve it before sending.' },
   'ცხრილი დამტკიცების შემდეგ შეიცვალა. გაგზავნამდე სჯობს თავიდან დაამტკიცოთ.': { ru: 'График изменился после утверждения. Лучше утвердить его заново до отправки.', en: 'The schedule changed after approval. It is better to approve it again before sending.' },
   'ანბანით': { ru: 'По алфавиту', en: 'Alphabetically' },
+  'ცხრილის ნახვა': { ru: 'Открыть график', en: 'View schedule' },
   'ვისაც მეტი ცვლა აქვს': { ru: 'У кого больше смен', en: 'Most shifts first' },
   'მთელი ცხრილის ტექსტი': { ru: 'Текст всего графика', en: 'Text of the whole schedule' },
 });

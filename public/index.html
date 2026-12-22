@@ -88,7 +88,7 @@
         <li><button type="button" class="side-nav__link tab" data-view="territories"><svg class="ico"><use href="#i-shape"/></svg>უბნები</button></li>
         <li><button type="button" class="side-nav__link tab" data-view="members"><svg class="ico"><use href="#i-users"/></svg>მაუწყებლები</button></li>
         <li><button type="button" class="side-nav__link tab" data-view="journal"><svg class="ico"><use href="#i-calendar"/></svg>ჟურნალი</button></li>
-        <li><button type="button" class="side-nav__link tab" data-view="schedules"><svg class="ico"><use href="#i-doc"/></svg>ცხრილები</button></li>
+        <li class="nav-schedules"><button type="button" class="side-nav__link tab" data-view="schedules"><svg class="ico"><use href="#i-doc"/></svg>ცხრილები</button></li>
         <li class="nav-stand" hidden><button type="button" class="side-nav__link tab" data-view="stand"><svg class="ico"><use href="#i-stand"/></svg>სტენდი</button></li>
         <li class="nav-reports" hidden><button type="button" class="side-nav__link tab" data-view="reports"><svg class="ico"><use href="#i-clock"/></svg>ანგარიშები</button></li>
       </ul>
@@ -134,6 +134,7 @@
 
     <div class="layout__main">
       <div id="syncBanner" class="sync-banner notification notification--warning" hidden></div>
+      <div id="offerBar" class="offer-bar" role="status" hidden></div>
       <main>
         <section id="view-dashboard" class="view"><p class="empty">იტვირთება…</p></section>
         <section id="view-territories" class="view" hidden></section>
@@ -203,6 +204,7 @@
   <script src="src/imagepack.js"></script>
   <script src="src/table-parse.js"></script>
   <script src="src/paper-import.js"></script>
+  <script src="src/offers.js"></script>
   <script src="src/stand.js"></script>
   <script src="src/reports.js"></script>
   <script src="src/cleaning.js"></script>
@@ -258,6 +260,7 @@
   <script src="app/paper-image.js"></script>
   <script src="app/schedules.js"></script>
   <script src="app/welcome.js"></script>
+  <script src="app/offers.js"></script>
   <script src="app/shell.js"></script>
   <script src="app/search.js"></script>
   <script src="app/dashboard.js"></script>

@@ -201,6 +201,78 @@ describe('მოწვევა პასუხისმგებლობის
     assert.equal(has('reports.json', 'mix@e2e.test'), null);
   });
 
+  /* ---------- პროგრამაში უკვე მყოფი: ახალი წვდომა ბმულის გარეშე ---------- */
+  const people = {};
+  const bar = (p) => p.eval(`document.querySelector('#offerBar').hidden ? '' : document.querySelector('#offerBar').textContent.replace(/\s+/g, ' ').trim()`);
+  const doneText = () => owner.eval(`document.querySelector('#inviteDoneLink').closest('.form').textContent`);
+  async function openOffer(p, ready) {
+    await p.clickEl('#offerBar [data-action="offer-open"]');
+    await p.waitFor(ready, { message: 'ახალი წვდომა გაიხსნა' });
+    assert.equal(await bar(p), '', 'ზოლი გაქრა');
+  }
+
+  it('სტენდის პასუხისმგებელს ჯგუფიც მიეცა: პროგრამაშივე გამოუჩნდა და გახსნა', async (t) => {
+    if (skip) return t.skip(skip);
+    const p = (people.stand = await env.person(STAND));
+    const standLinkNow = await owner.eval(`standLink(StandStore.info.fileId, state.settings.congregationName)`);
+    await openLink(p, standLinkNow, `LocalStore.meta.stand && standView.loaded && document.querySelector('#welcome').hidden`);
+    assert.equal(await bar(p), '');
+    await inviteSeparate('ძმა სტენდი', STAND, [], 'g1');
+    assert.match(await doneText(), /ბმული არ სჭირდება/);
+    assert.ok(!JSON.stringify((await env.readJson(env.byName('stand.json')[0])).offers).includes('@e2e.test,'), 'ფაილში სხვისი ელფოსტა არ წერია');
+    await p.eval(`standSync(true).then(() => true)`);
+    await p.waitFor(`/ახალი წვდომა: ანგარიშები: ჯგუფი 1/.test(document.querySelector('#offerBar').textContent)`, { message: 'ზოლი გამოჩნდა' });
+    // „მოგვიანებით“ მხოლოდ ახლა მალავს
+    await p.clickEl('#offerBar [data-action="offer-later"]');
+    assert.equal(await bar(p), '');
+    await p.goto(env.base + '/');
+    await p.waitFor(`window.LocalStore && LocalStore.meta.stand && /ახალი წვდომა/.test(document.querySelector('#offerBar').textContent)`, { message: 'შემდეგ გახსნაზე ისევ ჩანს' });
+    if (!(await p.eval(`Drive.signedIn()`))) await p.eval(`Drive.signIn('').then(() => true)`);
+    await openOffer(p, `LocalStore.meta.reports && LocalStore.meta.stand && view === 'reports' && reportsView.loaded && document.querySelector('#welcome').hidden && document.querySelector('.rep-group')`);
+    assert.deepEqual(await p.eval(`ReportsStore.groups().map((g) => g.id)`), ['g1']);
+  });
+
+  it('ჯგუფის ზედამხედველს სტენდიც მიეცა: სარჩევიდან იგებს', async (t) => {
+    if (skip) return t.skip(skip);
+    const p = await env.person(OV);
+    await openLink(p, (await owner.eval(`reportsLinkFor('g2')`)), `LocalStore.meta.reports && reportsView.loaded && document.querySelector('#welcome').hidden`);
+    await inviteSeparate('ძმა ზედამხედველი', OV, ['p-stand'], '');
+    assert.match(await doneText(), /ბმული არ სჭირდება/);
+    await p.eval(`reportsSync(true).then(() => true)`);
+    await p.waitFor(`/ახალი წვდომა: სტენდის ცხრილი/.test(document.querySelector('#offerBar').textContent)`, { message: 'ზოლი გამოჩნდა' });
+    await openOffer(p, `LocalStore.meta.stand && LocalStore.meta.reports && view === 'stand' && document.querySelector('#welcome').hidden`);
+    await owner.eval(`(async () => { const pid = 'u-${OV}'; await Drive.stand.revoke(StandStore.info.fileId, pid); await offerDrop(pid); return true; })()`);
+    assert.equal((await env.readJson(env.byName('reports.json')[0])).offers.list.some((x) => x.to === 'u-' + OV), false, 'მოხსნისას შეთავაზებაც ქრება');
+  });
+
+  it('სტენდის პასუხისმგებელს კრების საქმეც მიეცა: კრება იქვე იხსნება და სტენდი არ იკარგება', async (t) => {
+    if (skip) return t.skip(skip);
+    const ONE = 'standonly@e2e.test';
+    const [standOnly] = await inviteSeparate('ძმა მხოლოდ', ONE, ['p-stand'], '');
+    const p = await env.person(ONE);
+    await openLink(p, standOnly, `LocalStore.meta.stand && standView.loaded && document.querySelector('#welcome').hidden`);
+    await invite('p-cleaning', ONE);
+    assert.match(await doneText(), /ბმული არ სჭირდება/);
+    await p.eval(`standSync(true).then(() => true)`);
+    await p.waitFor(`/ახალი წვდომა: მოწვევის კრება/.test(document.querySelector('#offerBar').textContent)`, { message: 'ზოლი გამოჩნდა' });
+    // Google-ის ფანჯარა დახურა: სტენდი რჩება, ნახევრად გახსნილი კრება — არა, ზოლი ისევ ჩანს
+    await p.clickEl('#offerBar [data-action="offer-open"]');
+    await p.waitFor(`window.__pickerOpened > 0 && document.querySelector('#welcome').hidden && /მონიშნეთ ყველა/.test(document.querySelector('#toast').textContent)`, { message: 'უარი' });
+    assert.deepEqual(await p.eval(`[!!LocalStore.meta.stand, Drive.state.folder, view]`), [true, null, 'stand']);
+    assert.match(await bar(p), /ახალი წვდომა/);
+    await p.eval(`(window.__picks = [${JSON.stringify([env.doc(env.folder()), env.doc(env.byName('db.json')[0]), env.doc(env.byName('images.pack')[0])])}], true)`);
+    await openOffer(p, `Drive.state.folder && !LocalStore.meta.stand && LocalStore.meta.lastPullAt && !Sync.state.busy && document.querySelector('#welcome').hidden`);
+    const nav = await p.eval(`[...document.querySelectorAll('#sideNav .tab[data-view]')].filter((b) => !b.closest('li').hidden).map((b) => b.dataset.view)`);
+    assert.deepEqual(nav.filter((v) => DUTY.includes(v)).sort(), ['cleaning', 'stand']);
+    // კრების წევრს როლი სიაში ეცვლება: გვერდები სინქრონიზაციით მოდის და პროგრამა ამას ეუბნება
+    await owner.eval(`(closeModal(false), setAppRole('${ONE}', 'p-midweek')).then(() => true)`);
+    await p.eval(`runSync('pull').then(() => true)`);
+    await p.waitFor(`/პასუხისმგებლობა შეიცვალა/.test(document.querySelector('#offerBar').textContent)`, { message: 'როლის შეცვლა ჩანს' });
+    await p.clickEl('#offerBar [data-action="offer-role"]');
+    assert.equal(await bar(p), '');
+    assert.deepEqual(p.consoleErrors.filter((e) => !/Failed to load resource|ERR_|net::|BlockedByClient|status of (4|5)\d\d/.test(e)), []);
+  });
+
   it('სიიდან მოხსნა: ყველა ცალკე ფაილზე წვდომა ქრება, სხვებს რჩება', async (t) => {
     if (skip) return t.skip(skip);
     await owner.eval(`(closeModal(false), openSettingsAt('access'), true)`);
