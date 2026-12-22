@@ -567,8 +567,13 @@
   function groupBoard(groups, members) {
     const act = members || [];
     const ids = new Set((groups || []).map((g) => g.id));
-    const out = (groups || []).map((g) => ({ id: g.id, name: g.name, times: g.meetings || [], members: act.filter((m) => m.groupId === g.id).sort(bySurname) }));
-    const loose = act.filter((m) => !ids.has(m.groupId)).sort(bySurname);
+    // ჯერ ზედამხედველი, მერე ძმები, დები და ბოლოს ვისაც არ უწერია (როგორც ანგარიშებში); შიგნით — გვარით
+    const order = (overseerId) => {
+      const rank = (m) => (overseerId && m.id === overseerId ? 0 : m.gender === 'm' ? 1 : m.gender === 'f' ? 2 : 3);
+      return (a, b) => rank(a) - rank(b) || bySurname(a, b);
+    };
+    const out = (groups || []).map((g) => ({ id: g.id, name: g.name, times: g.meetings || [], members: act.filter((m) => m.groupId === g.id).sort(order(g.overseerId)) }));
+    const loose = act.filter((m) => !ids.has(m.groupId)).sort(order(''));
     if (loose.length) out.push({ id: '', name: _t('ჯგუფის გარეშე'), times: [], members: loose });
     return out;
   }
@@ -1022,9 +1027,10 @@
     return `${base}: ${s.memberIds.length ? names(doc, s.memberIds).join(', ') : '—'}`;
   }
 
-  function monthText(doc, year, month) {
+  function monthText(doc, year, month, keys) {
     const head = _t('სტენდის ცხრილი — {period}', { period: rangeTitle(year, month) });
-    const list = monthSlots(doc, year, month);
+    const only = keys ? new Set(keys) : null;
+    const list = monthSlots(doc, year, month).filter((s) => !only || only.has(partKey(s)));
     if (!list.length) return `${head}\n${_t('ამ პერიოდში ცვლები არ არის.')}`;
     return [doc.congregationName ? `${head} · ${doc.congregationName}` : head, '', ...list.map((s) => slotLine(doc, s, true))].join('\n');
   }

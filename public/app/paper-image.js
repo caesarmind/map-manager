@@ -6,14 +6,14 @@
 const PAPER_IMAGE_SCALE = 2.5; // ~240 dpi: სახელები ტელეფონზე გადიდებისასაც მკაფიოა
 const PAPER_IMAGE_MAX = 16e6; // iPhone უფრო დიდ canvas-ს ვერ ქმნის (პიქსელი)
 
-/** html → { blob, width, height } */
-async function paperImage(html, fit = fitPaper(html)) {
+/** html → { blob, width, height }. trim — ფურცლის ქვედა ცარიელი ნაწილის გარეშე (ეკრანის სურათივით, გასაგზავნად) */
+async function paperImage(html, fit = fitPaper(html), trim = false) {
   if (document.fonts && document.fonts.ready) await document.fonts.ready;
   const box = document.createElement('div');
   box.className = 'paper-measure';
   const w = fit.landscape ? PAPER.h : PAPER.w;
   const h = fit.landscape ? PAPER.w : PAPER.h;
-  box.innerHTML = `<div class="paper-sheet${fit.wrap ? ' paper-wrap' : ''}" style="--paper-pt:${fit.pt}pt;--paper-stretch:${fit.stretch || 1};width:${w}mm;min-height:${h}mm;padding:${PAPER.margin}mm">${html}</div>`;
+  box.innerHTML = `<div class="paper-sheet${fit.wrap ? ' paper-wrap' : ''}" style="--paper-pt:${fit.pt}pt;--paper-stretch:${fit.stretch || 1};width:${w}mm;${trim ? '' : `min-height:${h}mm;`}padding:${PAPER.margin}mm">${html}</div>`;
   document.body.appendChild(box);
   try {
     const sheet = box.firstElementChild;

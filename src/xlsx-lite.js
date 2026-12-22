@@ -7,7 +7,10 @@
  * უჯრა = ტექსტი ან { v: ტექსტი, s: სტილი }. სტილები: plain, head (ნაცრისფერი სათაური), m / f / x (სახელი ლურჯი, წითელი ან ნაცრისფერი წერტილით), na (ნაცრისფერი უჯრა),
  * green (მწვანე სათაური), title (მსხვილი, ჩარჩოს გარეშე), time (ცენტრში), vhead (ვერტიკალური სათაური), dark (მუქი ნაცრისფერი),
  * note (ტექსტი ჩარჩოს გარეშე, ზემოთ), intro (დახრილი, ცენტრში), ctitle (მსხვილი, ცენტრში), center (ცენტრში, ჩარჩოს გარეშე), num (მსხვილი ციფრი).
- * ფაილი ZIP-ია შეკუმშვის გარეშე; უჯრები inlineStr-ია, ამიტომ sharedStrings არ სჭირდება.
+ * ფაილი ZIP-ია შეკუმშვის გარეშე; უბრალო ტექსტი უჯრაშივე წერია (inlineStr), წერტილიანი სახელები კი sharedStrings.xml-ში, როგორც თავად
+ * Excel წერს: ფერს უჯრაში ჩაწერილ ტექსტზე ზოგი პროგრამა არ კითხულობს.
+ *
+ * html(sheet) → იგივე ფურცელი HTML ცხრილად, ფერებით — ბუფერისთვის (Excel-ში ჩასმისას წერტილები და ჩარჩოები რჩება).
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -66,7 +69,15 @@
     `<cellXfs count="15"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>${xf(0, 0, 1)}${xf(1, 2, 1, 'center')}${xf(0, 0, 1)}${xf(1, 3, 1, 'center')}${xf(2, 0, 0)}${xf(0, 0, 1, 'center')}${xf(0, 4, 1, 'center', 'up')}${xf(1, 5, 1, 'center')}${xf(0, 0, 0, 'left', 'top')}${xf(3, 0, 0, 'center')}${xf(2, 0, 0, 'center')}${xf(0, 0, 0, 'center')}${xf(1, 0, 1, 'center')}${xf(0, 2, 1)}</cellXfs>` +
     '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
 
-  function sheetXml(sheet) {
+  /** წერტილიანი სახელი sharedStrings-ში: აბრუნებს ნომერს, ერთნაირი სახელი ერთხელ იწერება. shared — Map(xml → ნომერი) */
+  function sharedDot(shared, style, text) {
+    const run = (color, s) => `<r><rPr><sz val="11"/>${color ? `<color rgb="FF${color}"/>` : ''}<rFont val="Calibri"/></rPr><t xml:space="preserve">${s}</t></r>`;
+    const xml = `<si>${run(DOT[style], '● ')}${run('', esc(text))}</si>`;
+    if (!shared.has(xml)) shared.set(xml, shared.size);
+    return shared.get(xml);
+  }
+
+  function sheetXml(sheet, shared) {
     const rows = sheet.rows || [];
     const heights = sheet.heights || {};
     const cols = (sheet.cols || []).map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${Number(w) || 10}" customWidth="1"/>`).join('');
@@ -79,10 +90,8 @@
             const s = STYLE[o.s] || 0;
             const text = String(o.v == null ? '' : o.v);
             if (!text) return s ? `<c r="${ref(c, r)}" s="${s}"/>` : '';
-            const t = `<t xml:space="preserve">${esc(text)}</t>`;
-            const run = (color, body) => `<r><rPr><sz val="11"/>${color ? `<color rgb="FF${color}"/>` : ''}<rFont val="Calibri"/></rPr>${body}</r>`;
-            const is = DOT[o.s] ? run(DOT[o.s], '<t xml:space="preserve">● </t>') + run('', t) : t;
-            return `<c r="${ref(c, r)}" s="${s}" t="inlineStr"><is>${is}</is></c>`;
+            if (DOT[o.s]) return `<c r="${ref(c, r)}" s="${s}" t="s"><v>${sharedDot(shared, o.s, text)}</v></c>`;
+            return `<c r="${ref(c, r)}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${esc(text)}</t></is></c>`;
           })
           .join('');
         const ht = Number(heights[r]) > 0 ? ` ht="${Number(heights[r])}" customHeight="1"` : '';
@@ -157,6 +166,8 @@
   function build(sheets) {
     const list = Array.isArray(sheets) && sheets.length ? sheets : [{ name: 'Sheet1', rows: [] }];
     const names = sheetNames(list);
+    const shared = new Map();
+    const pages = list.map((s) => sheetXml(s, shared));
     const files = [
       {
         name: '[Content_Types].xml',
@@ -164,6 +175,7 @@
           `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>` +
           '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
           '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+          (shared.size ? '<Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>' : '') +
           list.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('') +
           '</Types>',
       },
@@ -177,13 +189,55 @@
         text:
           `${XML}<Relationships xmlns="${PKG}">` +
           list.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${REL}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('') +
-          `<Relationship Id="rId${list.length + 1}" Type="${REL}/styles" Target="styles.xml"/></Relationships>`,
+          `<Relationship Id="rId${list.length + 1}" Type="${REL}/styles" Target="styles.xml"/>` +
+          (shared.size ? `<Relationship Id="rId${list.length + 2}" Type="${REL}/sharedStrings" Target="sharedStrings.xml"/>` : '') +
+          '</Relationships>',
       },
       { name: 'xl/styles.xml', text: stylesXml() },
-      ...list.map((s, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, text: sheetXml(s) })),
+      ...(shared.size ? [{ name: 'xl/sharedStrings.xml', text: `${XML}<sst xmlns="${NS}" uniqueCount="${shared.size}">${[...shared.keys()].join('')}</sst>` }] : []),
+      ...pages.map((text, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, text })),
     ];
     return zip(files);
   }
 
-  return { build, colName, ref, crc32, MIME: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
+  /* ---------------- ბუფერისთვის ---------------- */
+  const LINE = 'border:.5pt solid #777777;white-space:nowrap;';
+  const CSS = {
+    plain: LINE,
+    m: LINE,
+    f: LINE,
+    x: LINE,
+    time: `${LINE}text-align:center;`,
+    head: `${LINE}background:#e7e7e7;font-weight:bold;text-align:center;`,
+    na: `${LINE}background:#e7e7e7;`,
+    title: 'font-size:14pt;font-weight:bold;',
+  };
+  /** 'B2:D3' → { r, c, rows, cols } */
+  function mergeBox(m) {
+    const x = /^([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(m);
+    if (!x) return null;
+    const col = (s) => [...s].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+    return { r: x[2] - 1, c: col(x[1]), rows: x[4] - x[2] + 1, cols: col(x[3]) - col(x[1]) + 1 };
+  }
+  /** სტილები მხოლოდ ისაა, რაც სტენდის ფურცელს სჭირდება (CSS); სხვა უჯრა უბრალო ტექსტად გადადის. */
+  function html(sheet) {
+    const rows = sheet.rows || [];
+    const width = Math.max(0, ...rows.map((r) => (r || []).length));
+    const boxes = (sheet.merges || []).map(mergeBox).filter(Boolean);
+    const cell = (r, c) => {
+      const box = boxes.find((b) => r >= b.r && r < b.r + b.rows && c >= b.c && c < b.c + b.cols);
+      if (box && (box.r !== r || box.c !== c)) return '';
+      const raw = (rows[r] || [])[c];
+      const o = raw && typeof raw === 'object' ? raw : { v: raw };
+      const text = esc(o.v);
+      const span = box ? `${box.cols > 1 ? ` colspan="${box.cols}"` : ''}${box.rows > 1 ? ` rowspan="${box.rows}"` : ''}` : '';
+      // „@“ — ტექსტი: დრო თარიღად ან რიცხვად არ გადაკეთდეს
+      return `<td${span} style="${CSS[o.s] || ''}mso-number-format:'\\@';">${text && DOT[o.s] ? `<font color="#${DOT[o.s]}">●</font> ` : ''}${text}</td>`;
+    };
+    const cols = (sheet.cols || []).map((w) => `<col width="${Math.round((Number(w) || 10) * 8)}">`).join('');
+    const body = rows.map((_, r) => `<tr>${Array.from({ length: width }, (_x, c) => cell(r, c)).join('')}</tr>`).join('');
+    return `<meta charset="utf-8"><table style="border-collapse:collapse;font-family:Calibri,sans-serif;font-size:11pt;">${cols}${body}</table>`;
+  }
+
+  return { build, html, colName, ref, crc32, MIME: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
 });

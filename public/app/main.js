@@ -252,6 +252,7 @@ async function init() {
     if (editing && editing.layer && editing.kind === 'cong') editing.layer.setStyle({ color: congColor(), fillColor: congColor() });
   });
   bindMapToolbar();
+  const slow = setTimeout(showSlowStart, 6000);
   try {
     if (!SERVER_MODE) {
       captureInviteLink();
@@ -274,8 +275,11 @@ async function init() {
       });
     }
     await refresh();
+    clearTimeout(slow);
+    startBack();
     checkNotifications();
   } catch (e) {
+    clearTimeout(slow);
     $('#view-dashboard').innerHTML = Views.loadError({ title: SERVER_MODE ? _t('სერვერთან კავშირი ვერ მოხერხდა') : _t('მონაცემები ვერ ჩაიტვირთა'), error: e.message });
     return;
   }
@@ -295,6 +299,14 @@ async function init() {
     if (hasSync()) runSync('pull');
   }
   registerServiceWorker();
+}
+
+/** მონაცემები დიდხანს არ იხსნება (მაგ. სხვა, გაყინული ფანჯარა იკავებს) — ცარიელი „იტვირთება“-ს ნაცვლად ახსნა და ღილაკი. */
+function showSlowStart() {
+  if (window.Diag) Diag.log('start', 'data did not open in 6 s');
+  const el = $('#view-dashboard');
+  el.innerHTML = Views.slowStart();
+  $('#slowRetry', el).onclick = () => location.reload();
 }
 
 /** გვერდითი ნავიგაცია: ≥900px ჰამბურგერი კეცავს (localStorage "nav"), მობილურზე უჯრად იშლება სკრიმით. */

@@ -59,7 +59,7 @@
       await save();
     }
   }
-  const save = () => LocalStore.kv.put(KEY, { ...rec, of: rec.of || owner() });
+  const save = () => LocalStore.kv.put(KEY, { ...rec, of: rec.of || owner() }, 'ubnebi-reports');
   /** ჩაწერა ბლოკში, უახლეს ასლზე. Drive-ის პასუხის ლოდინისას rec შეიძლება მთლიანად შეიცვალოს (ცვლილება ამ ან სხვა
       ჩანართში), ამიტომ სინქრონიზაცია ლოდინის შემდეგ ჩანაწერს ყოველთვის აქედან იღებს და ძველ ობიექტში არ წერს. */
   const commit = (fn) =>

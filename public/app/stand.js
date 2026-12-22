@@ -247,7 +247,6 @@ function standModel() {
     people,
     access,
     account: solo ? { email: Drive.state.email || LocalStore.meta.user || '', signedIn, langSelect: I18N.langSelect('standLang') } : null,
-    share: !!navigator.share,
   };
   m.list = standList(m, range);
   m.menu = standMenuItems(m);
@@ -557,19 +556,18 @@ function saveFile(bytes, name, type) {
 const saveXlsx = (sheets, name) => saveFile(Ubnebi.xlsx.build(sheets), `${name}.xlsx`, Ubnebi.xlsx.MIME);
 
 /** ნაგულისხმევად იბეჭდება ის, რასაც ყველასთვის კიდებენ; პიონერების ცვლები ცალკე იბეჭდება. */
-function standPrintParts() {
-  const parts = Ubnebi.stand.parts(StandStore.doc, standRange());
+function standPrintParts(doc = StandStore.doc, range = standRange()) {
+  const parts = Ubnebi.stand.parts(doc, range);
   const anyAll = parts.some((x) => x.who === 'all');
   return parts.map((x) => ({ ...x, checked: !anyAll || x.who === 'all' }));
 }
 
-const standPaper = (keys) => {
+const standPaper = (keys, doc = StandStore.doc, range = standRange()) => {
   const S = Ubnebi.stand;
-  const doc = StandStore.doc;
   return Views.stand.paper({
     title: _t('სტენდის განრიგი'),
-    sub: `${S.rangeTitle(standRange())}${doc.congregationName ? ` · ${doc.congregationName}` : ''}`,
-    cols: standCols(doc, S.columns(doc, standRange(), null, keys), null),
+    sub: `${S.rangeTitle(range)}${doc.congregationName ? ` · ${doc.congregationName}` : ''}`,
+    cols: standCols(doc, S.columns(doc, range, null, keys), null),
   });
 };
 
@@ -587,34 +585,69 @@ function standFitCheck(m) {
   el.textContent = fit.fits ? '' : _t('ეს ცხრილი ერთ A4 ფურცელზე არ ეტევა (დაახლოებით {n} გვერდი). შეამცირეთ პერიოდი ან ნაწილებად დაბეჭდეთ.', { n: fit.pages });
 }
 
-/** ბეჭდვის ფანჯარა: რომელი დღეები და ვისი ცვლები დაიბეჭდოს, წინასწარი ნახვით; იქვე Excel. */
-function standPrintForm() {
+/** რომელი დღეები და ვისი ცვლები გვინდა, წინასწარი ნახვით. share: false — ბეჭდვა და Excel; true — ერთ სურათად გაზიარება.
+ *  doc და range — დამტკიცებული ასლისთვის („ცხრილები“); თავისით ის იხსნება, რაც გვერდზეა. */
+function standPrintForm({ doc = StandStore.doc, range = standRange(), share = false } = {}) {
   const S = Ubnebi.stand;
-  const doc = StandStore.doc;
-  const range = standRange();
-  const parts = standPrintParts();
+  const parts = standPrintParts(doc, range);
   if (!parts.length) return toast(_t('ამ პერიოდში ცვლები არ არის.'), 'info');
   openModal({
-    title: _t('ბეჭდვა — {period}', { period: S.rangeTitle(range) }),
+    title: share ? _t('გაზიარება — {period}', { period: S.rangeTitle(range) }) : _t('ბეჭდვა — {period}', { period: S.rangeTitle(range) }),
     wide: true,
-    body: Views.stand.printForm({ parts: parts.map((x) => ({ key: x.key, label: `${S.dayName(x.weekday)} · ${standWho(x.who)}`, checked: x.checked })) }),
+    body: Views.stand.printForm({ share, canShare: canShareImage(), canCopy: canCopyImage(), parts: parts.map((x) => ({ key: x.key, label: `${S.dayName(x.weekday)} · ${standWho(x.who)}`, checked: x.checked })) }),
     onMount: (modal) => {
       const form = $('#standPrintForm', modal);
       const keys = () => new FormData(form).getAll('part');
       let fit = null;
-      const show = () => (fit = paperPreview($('#standPreview', modal), standPaper(keys()), $('#standFit', modal)));
+      let image = null;
+      const show = () => {
+        const html = standPaper(keys(), doc, range);
+        fit = paperPreview($('#standPreview', modal), html, share ? null : $('#standFit', modal));
+        if (!share) return;
+        $('#standPreview .paper-sheet', modal).style.minHeight = '';
+        // სურათი წინასწარ მზადდება: ტელეფონი გაზიარებას მხოლოდ დაჭერისთანავე უშვებს
+        image = keys().length ? paperImage(html, fit, true).then((x) => x.blob) : null;
+        if (image) image.catch(() => {});
+      };
       show();
       form.addEventListener('change', show);
-      form.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const k = keys();
-        if (!k.length) return toast(_t('არაფერია არჩეული.'), 'info');
-        printHtml(standPaper(k), fit);
+      const name = `${_t('სტენდი')} ${S.rangeKey(range)}`;
+      /** ღილაკი მხოლოდ მაშინ მუშაობს, როცა რამე არჩეულია */
+      const on = (id, fn) => {
+        const b = $(id, modal);
+        if (b)
+          b.addEventListener('click', async () => {
+            const k = keys();
+            if (!k.length) return toast(_t('არაფერია არჩეული.'), 'info');
+            try {
+              await fn(k);
+            } catch (e) {
+              toast(e.message, 'error');
+            }
+          });
+      };
+      form.addEventListener('submit', (e) => e.preventDefault());
+      on('#standPrintGo', (k) => printHtml(standPaper(k, doc, range), fit));
+      on('#standXlsx', (k) => saveXlsx([S.monthSheet(doc, range, null, k)], name));
+      on('#standCopyTable', (k) => standCopyTable(doc, range, k, _t('დაკოპირდა. Excel-ში ჩასვით Ctrl+V-ით, ფერები გადაჰყვება.')));
+      on('#standShareGo', async () => {
+        if ((await shareImage(await image, `${name}.png`, `${_t('სტენდი')} · ${S.rangeTitle(range)}`)) === 'shared') closeModal(false);
       });
-      $('#standXlsx', modal).addEventListener('click', () => {
-        const k = keys();
-        if (!k.length) return toast(_t('არაფერია არჩეული.'), 'info');
-        saveXlsx([S.monthSheet(doc, range, null, k)], `${_t('სტენდი')} ${S.rangeKey(range)}`);
+      on('#standImageSave', async () => saveFile(await image, `${name}.png`, 'image/png'));
+      on('#standImageCopy', async () => {
+        if (await copyImageFile(image)) toast(_t('სურათი დაკოპირდა — ჩასვით WhatsApp-ში ან Viber-ში (Ctrl+V ან „ჩასმა“)'));
+        else toast(_t('სურათი ვერ დაკოპირდა. შეინახეთ და ისე გაგზავნეთ.'), 'error');
+      });
+      on('#standShareText', async (k) => {
+        const text = S.monthText(doc, range, null, k);
+        if (navigator.share) {
+          try {
+            return await navigator.share({ text });
+          } catch (e) {
+            if (e.name === 'AbortError') return;
+          }
+        }
+        await standCopy(text, _t('ცხრილის ტექსტი დაკოპირდა'));
       });
     },
   });
@@ -764,7 +797,7 @@ function standMenuItems(m) {
     edit && m.shortCount && kind !== 'auto' && { action: 'stand-auto', icon: 'sparkles', label: _t('ავტომატური განაწილება') },
     phone && m.slotCount && { action: 'stand-counts', icon: 'users', label: _t('ვის რამდენი ცვლა აქვს') },
     phone && m.slotCount && { action: 'stand-print', icon: 'print', label: _t('ბეჭდვა და Excel') },
-    m.slotCount && m.share && { action: 'stand-share-month', icon: 'send', label: _t('ცხრილის გაზიარება') },
+    m.slotCount && { action: 'stand-share-month', icon: 'send', label: _t('ცხრილის გაზიარება') },
     m.slotCount && { action: 'stand-copy-month', icon: 'copy', label: _t('ტექსტის კოპირება') },
     // შეუვსებელი ადგილებით დამტკიცებაც შეიძლება: მთავარი ღილაკი ამ დროს „განაწილებაა“
     ['none', 'changed'].includes(m.appr.state) && kind === 'auto' && { action: 'appr-put', id: 'stand', icon: 'check', label: _t('დამტკიცება') },
@@ -834,6 +867,22 @@ async function standCopy(text, done) {
   } catch (e) {
     openModal({ title: _t('ტექსტი'), body: `<textarea class="copy-area" rows="12" readonly>${esc(text)}</textarea>` });
   }
+}
+
+/** ცხრილი ბუფერში ორი სახით: Excel, Word და წერილი ფერებიან ცხრილს იღებს, WhatsApp და Viber — ტექსტს. */
+async function standCopyTable(doc, range, keys, done) {
+  const S = Ubnebi.stand;
+  const text = S.monthText(doc, range, null, keys);
+  if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+    const html = Ubnebi.xlsx.html(S.monthSheet(doc, range, null, keys));
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([text], { type: 'text/plain' }) })]);
+      return toast(done);
+    } catch (e) {
+      /* ბრაუზერმა ცხრილი არ მიიღო — ტექსტი მაინც დაკოპირდება */
+    }
+  }
+  return standCopy(text, _t('ცხრილის ტექსტი დაკოპირდა'));
 }
 
 /* ---------------- წვდომა (მფლობელი) ---------------- */
@@ -950,15 +999,8 @@ const standActions = {
   'stand-pattern-edit': (id) => standPatternForm(id),
   'stand-pattern-del': (id) => standDo((doc) => Ubnebi.stand.pattern.remove(doc, id)),
   'stand-print': () => standPrintForm(),
-  'stand-copy-month': () => standCopy(Ubnebi.stand.monthText(StandStore.doc, standRange()), _t('ცხრილის ტექსტი დაკოპირდა')),
-  'stand-share-month': async () => {
-    const text = Ubnebi.stand.monthText(StandStore.doc, standRange());
-    try {
-      await navigator.share({ text });
-    } catch (e) {
-      if (e.name !== 'AbortError') standCopy(text, _t('ცხრილის ტექსტი დაკოპირდა'));
-    }
-  },
+  'stand-copy-month': () => standCopyTable(StandStore.doc, standRange(), undefined, _t('ცხრილის ტექსტი დაკოპირდა')),
+  'stand-share-month': () => standPrintForm({ share: true }),
   'stand-copy-member': (id) => standCopy(Ubnebi.stand.memberText(StandStore.doc, id, standRange()), _t('ტექსტი დაკოპირდა')),
   'stand-copy-link': () => standCopy($('#standLink').value, _t('ბმული დაკოპირდა')),
   'stand-revoke': async (pid) => {

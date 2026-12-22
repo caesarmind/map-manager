@@ -30,6 +30,7 @@ Views.lightbox = (m) => `<div class="lb-bar">
 Views.footerText = (m) => `${_t('კრების მენეჯერი')}${m.name ? ' · ' + esc(m.name) : ''}${appVersionHtml(m.app, m.build)}`;
 
 /** მონაცემები ვერ ჩაიტვირთა (პირველი ჩატვირთვა). m = { title, error } */
+Views.slowStart = () => `<p class="empty">${_t('მონაცემები ჯერ არ იხსნება. შეიძლება პროგრამა სხვა ფანჯარაშიც ღიაა: დახურეთ ის, ან სცადეთ თავიდან.')}</p><p style="text-align:center"><button type="button" class="btn" id="slowRetry">${_t('თავიდან ცდა')}</button></p>`;
 Views.loadError = (m) => `<p class="empty">${m.title}: ${esc(m.error)}</p>`;
 
 /** ენის არჩევის ფანჯრის შიგთავსი (Hub-ის ბარათები: ზემოთ ენის სახელი ინგლისურად, ქვემოთ — თავისივე ენაზე). m = { langs: {ka:'ქართული',…}, current } */

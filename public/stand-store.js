@@ -40,7 +40,7 @@
       await save();
     }
   }
-  const save = () => LocalStore.kv.put(KEY, { ...rec, of: rec.of || owner() });
+  const save = () => LocalStore.kv.put(KEY, { ...rec, of: rec.of || owner() }, 'ubnebi-stand');
   const ready = LocalStore.ready.then(load);
 
   /** მთავარ პროგრამაში მაუწყებლების სია კრების მონაცემებიდან მოდის. აბრუნებს, შეიცვალა თუ არა. */

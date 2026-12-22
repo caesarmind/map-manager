@@ -97,7 +97,7 @@ Views.stand = {
         m.people.length
           ? `<div class="sd-bar"><input id="standFindPerson" type="search" placeholder="${_t('ძებნა სახელით…')}" aria-label="${_t('ძებნა სახელით…')}" value="${esc(s.q)}">
         <select id="standSort" aria-label="${_t('დალაგება')}"><option value="">${_t('ანბანით')}</option><option value="n"${s.sort === 'n' ? ' selected' : ''}>${_t('ვისაც მეტი ცვლა აქვს')}</option></select>
-        <span class="sd-acts"><button class="btn" data-action="stand-copy-month">${ico('copy')}${_t('მთელი ცხრილის ტექსტი')}</button></span></div>
+        <span class="sd-acts"><button class="btn" data-action="stand-share-month">${ico('image')}${_t('სურათად გაზიარება')}</button><button class="btn" data-action="stand-copy-month">${ico('copy')}${_t('მთელი ცხრილის ტექსტი')}</button></span></div>
       <div class="sd-send" id="standPeople">${m.people
         .map(
           (p) => `<div class="sd-person" data-name="${esc(p.name.toLowerCase())}"><div class="sd-person__main">${Views.stand.name({ name: p.name, gender: p.gender })}
@@ -288,18 +288,30 @@ Views.stand = {
         : `<p class="stand-paper__sub">${_t('არაფერია არჩეული.')}</p>`
     }</div>`,
 
-  /** ბეჭდვამდე: რა დაიბეჭდოს და როგორ გამოიყურება. f = { parts: [{ key, label, checked }], preview (HTML) } */
+  /** ბეჭდვამდე ან გაზიარებამდე: რომელი დღეები გვინდა და როგორ გამოიყურება. f = { parts: [{ key, label, checked }], share, canShare, canCopy } */
   printForm: (f) => `<form id="standPrintForm" class="form">
-      <fieldset><legend>${_t('რა დაიბეჭდოს')}</legend>
+      <fieldset><legend>${f.share ? _t('რა გავაზიაროთ') : _t('რა დაიბეჭდოს')}</legend>
         <div class="stand-parts">${f.parts.map((x) => `<label class="check"><input type="checkbox" name="part" value="${esc(x.key)}"${x.checked ? ' checked' : ''}> ${esc(x.label)}</label>`).join('')}</div>
       </fieldset>
-      <p class="hint">${_t('მაგალითად, პიონერების ცვლები ცალკე ფურცლად დაბეჭდეთ: მონიშნეთ მხოლოდ ისინი და დააჭირეთ „ბეჭდვა“.')}</p>
-      <p class="hint" id="standFit"></p>
+      ${
+        f.share
+          ? `<p class="hint">${_t('მონიშნული დღეები ერთ სურათად გაიგზავნება.')}</p>`
+          : `<p class="hint">${_t('მაგალითად, პიონერების ცვლები ცალკე ფურცლად დაბეჭდეთ: მონიშნეთ მხოლოდ ისინი და დააჭირეთ „ბეჭდვა“.')}</p>
+      <p class="hint" id="standFit"></p>`
+      }
       <div class="stand-preview" id="standPreview"></div>
       <div class="form-actions">
         <button type="button" class="btn" data-close>${_t('დახურვა')}</button>
+        ${
+          f.share
+            ? `<button type="button" class="btn" id="standShareText">${ico('message')}${_t('ტექსტად')}</button>
+        ${f.canCopy ? `<button type="button" class="btn" id="standImageCopy">${ico('copy')}${_t('სურათის კოპირება')}</button>` : ''}
+        <button type="button" class="btn${f.canShare ? '' : ' primary'}" id="standImageSave">${ico('download')}${_t('სურათის შენახვა')}</button>
+        ${f.canShare ? `<button type="button" class="btn primary" id="standShareGo">${ico('send')}${_t('გაზიარება')}</button>` : ''}`
+            : `<button type="button" class="btn" id="standCopyTable">${ico('copy')}${_t('კოპირება Excel-ისთვის')}</button>
         <button type="button" class="btn" id="standXlsx">${ico('download')}${_t('Excel ფაილი')}</button>
-        <button type="submit" class="btn primary">${ico('print')}${_t('ბეჭდვა')}</button>
+        <button type="button" class="btn primary" id="standPrintGo">${ico('print')}${_t('ბეჭდვა')}</button>`
+        }
       </div>
     </form>`,
 

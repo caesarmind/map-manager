@@ -115,10 +115,48 @@ describe('სტენდის ცხრილი Google Drive-ზე', { concu
       return made;
     })()`);
     assert.ok(xlsx[0] > 3000 && /spreadsheetml/.test(xlsx[1]) && /\.xlsx$/.test(xlsx[2]), `Excel ფაილი: ${xlsx}`);
+    // „კოპირება Excel-ისთვის“: ბუფერში ფერებიანი ცხრილიც იწერება და ტექსტიც
+    await owner.eval(`StandStore.mutate((d) => { const s = d.slots.find((x) => !x.deletedAt); Ubnebi.stand.slots.update(d, s.id, { memberIds: [d.members.find((m) => m.gender === 'm').id] }); }).then(() => (standPrintForm(), true))`);
+    const copied = await owner.eval(`(async () => {
+      let item = null;
+      const w = navigator.clipboard.write;
+      navigator.clipboard.write = async (x) => { item = x[0]; };
+      document.querySelector('#standCopyTable').click();
+      await new Promise((r) => setTimeout(r, 200));
+      navigator.clipboard.write = w;
+      return [await (await item.getType('text/html')).text(), await (await item.getType('text/plain')).text()];
+    })()`);
+    assert.match(copied[0], /<font color="#5F8BC3">●<\/font> /);
+    assert.match(copied[1], /^სტენდის ცხრილი — /);
     // არაფერი მონიშნული — ქაღალდი ცარიელია
     await owner.eval(`((c) => ((c.checked = false), c.dispatchEvent(new Event('change', { bubbles: true })), true))(document.querySelector('#standPrintForm [name=part]'))`);
     await owner.waitFor(`!document.querySelector('#standPrintForm .stand-daycard')`, { message: 'წინასწარი ნახვა განახლდა' });
     await owner.eval(`(closeModal(false), true)`);
+
+    // გაზიარება: იგივე არჩევა, ოღონდ შედეგი სურათია (ქვედა ცარიელი ადგილის გარეშე) — მხოლოდ მონიშნული დღეები
+    await owner.eval(`(document.querySelector('#view-stand .sd-menu').open = true)`);
+    await owner.clickEl('#view-stand [data-action="stand-share-month"]');
+    await owner.waitFor(`document.querySelector('#standPrintForm #standImageSave') && document.querySelector('#standPreview .stand-daycard')`, { message: 'გაზიარების ფანჯარა' });
+    const shared = await owner.eval(`(async () => {
+      const out = { files: [], saved: '' };
+      navigator.canShare = () => true;
+      navigator.share = async (x) => { out.files.push(...x.files.map((f) => [f.name, f.type, f.size])); out.title = x.title; };
+      closeModal(false);
+      standPrintForm({ share: true });
+      const b = await createImageBitmap(await paperImage(standPaper(['6|all']), undefined, true).then((r) => r.blob));
+      out.ratio = b.height / b.width;
+      document.querySelector('#standShareGo').click();
+      for (let i = 0; i < 50 && !out.files.length; i++) await new Promise((r) => setTimeout(r, 100));
+      await new Promise((r) => setTimeout(r, 50));
+      out.closed = !document.querySelector('#standPrintForm');
+      return out;
+    })()`);
+    assert.equal(shared.files.length, 1);
+    assert.match(shared.files[0][0], /^სტენდი .*\.png$/);
+    assert.equal(shared.files[0][1], 'image/png');
+    assert.ok(shared.files[0][2] > 5000 && shared.ratio < 1.41, JSON.stringify(shared));
+    assert.equal(shared.closed, true);
+    await owner.eval(`StandStore.mutate((d) => Ubnebi.stand.clearAssigned(d, standView.year, standView.month)).then(() => (renderStand(), true))`);
 
     await owner.clickEl('.sd-tabs [data-id="set"]');
     // კვირის განრიგის რედაქტირება: ფორმა შევსებულია, უკვე შექმნილი ცვლები არ იცვლება

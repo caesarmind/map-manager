@@ -68,6 +68,7 @@ const SHELL = [
   'app/welcome.js',
   'app/offers.js',
   'app/shell.js',
+  'app/back.js',
   'app/search.js',
   'app/dashboard.js',
   'app/territories.js',

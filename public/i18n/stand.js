@@ -405,4 +405,13 @@ I18N.add({
   'ცხრილის ნახვა': { ru: 'Открыть график', en: 'View schedule' },
   'ვისაც მეტი ცვლა აქვს': { ru: 'У кого больше смен', en: 'Most shifts first' },
   'მთელი ცხრილის ტექსტი': { ru: 'Текст всего графика', en: 'Text of the whole schedule' },
+  'სურათად გაზიარება': { ru: 'Отправить картинкой', en: 'Share as a picture' },
+  'გაზიარება — {period}': { ru: 'Поделиться — {period}', en: 'Share — {period}' },
+  'რა გავაზიაროთ': { ru: 'Что отправить', en: 'What to share' },
+  'მონიშნული დღეები ერთ სურათად გაიგზავნება.': { ru: 'Отмеченные дни отправятся одной картинкой.', en: 'The ticked days are sent as one picture.' },
+  'ტექსტად': { ru: 'Текстом', en: 'As text' },
+  'სურათის შენახვა': { ru: 'Сохранить картинку', en: 'Save picture' },
+  'სურათი ვერ დაკოპირდა. შეინახეთ და ისე გაგზავნეთ.': { ru: 'Не удалось скопировать картинку. Сохраните её и отправьте файлом.', en: 'The picture could not be copied. Save it and send the file.' },
+  'კოპირება Excel-ისთვის': { ru: 'Копировать для Excel', en: 'Copy for Excel' },
+  'დაკოპირდა. Excel-ში ჩასვით Ctrl+V-ით, ფერები გადაჰყვება.': { ru: 'Скопировано. Вставьте в Excel через Ctrl+V, цвета сохранятся.', en: 'Copied. Paste into Excel with Ctrl+V; the colours come along.' },
 });

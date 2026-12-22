@@ -381,14 +381,20 @@ test('Excel-ის ფურცელი: სვეტებად კვირ�
   assert.equal(sheet.cols.length, 8);
   assert.equal(sheet.landscape, false);
   assert.equal(stand.monthSheet(doc, 2026, 12, ['7|all']).rows[2][0].v, '6 დეკემბერი (კვირა)');
+  // ტექსტიც მხოლოდ არჩეულ დღეებს შეიცავს
+  assert.doesNotMatch(stand.monthText(doc, 2026, 12, ['7|all']), /ხუთშ|გელა/);
+  assert.match(stand.monthText(doc, 2026, 12, ['4|all']), /გელა კაპანაძე/);
 });
 
-test('ჯგუფების დაფა: სვეტი თითო ჯგუფზე, გვარით დალაგებული, ჯგუფის გარეშე დარჩენილები ბოლოს', () => {
+test('ჯგუფების დაფა: ზედამხედველი, ძმები, დები (შიგნით გვარით); ჯგუფის გარეშე დარჩენილები ბოლოს', () => {
   const people = [...PEOPLE, { id: 'm8', name: 'ზურა აბაშიძე', active: true }, { id: 'm9', name: 'ძველი ჯგუფელი', active: true, groupId: 'gone' }];
   const board = stand.groupBoard(GROUPS, people);
   assert.deepEqual(board.map((g) => g.id), ['g1', 'g2', '']);
-  // სტენდზე არმდგომიც (m3) ჩანს — ჯგუფი სტენდს არ ეხება; გვარით: ბერიძე, გოგია, ლომიძე
-  assert.deepEqual(board[0].members.map((m) => m.name), ['ნინო ბერიძე', 'შოთა გოგია', 'მაია ლომიძე']);
+  // სტენდზე არმდგომიც (m3) ჩანს — ჯგუფი სტენდს არ ეხება; ჯერ ძმა, მერე დები გვარით
+  assert.deepEqual(board[0].members.map((m) => m.name), ['შოთა გოგია', 'ნინო ბერიძე', 'მაია ლომიძე']);
+  // ზედამხედველი პირველია; ვისაც ძმა/და არ უწერია — ბოლოში
+  const more = [...PEOPLE, { id: 'x1', name: 'უცნობი აბაშიძე', active: true, groupId: 'g2' }];
+  assert.deepEqual(stand.groupBoard([{ ...GROUPS[1], overseerId: 'm5' }], more)[0].members.map((m) => m.id), ['m5', 'm2', 'm6', 'm4', 'x1']);
   assert.deepEqual(board[2].members.map((m) => m.id).sort(), ['m8', 'm9']);
   assert.equal(stand.groupHead(board[0]), 'ჯგუფი 1 · ხუთშაბათი 10:00');
   assert.equal(stand.groupBoard(GROUPS, PEOPLE).length, 2);
@@ -397,7 +403,7 @@ test('ჯგუფების დაფა: სვეტი თითო ჯგ
   assert.deepEqual(sheet.rows[1].map((c) => c.s), ['green', 'green', 'head']);
   assert.equal(sheet.rows[1][0].v, `ჯგუფი 1\nხუთშაბათი 10:00\nზედამხ. ${people.find((m) => m.id === 'm1').name}`);
   assert.equal(sheet.rows.length, 2 + 4);
-  assert.equal(sheet.rows[2][0].v, 'ნინო ბერიძე');
+  assert.deepEqual(sheet.rows.slice(2, 5).map((r) => r[0].v), ['ნინო ბერიძე', 'შოთა გოგია', 'მაია ლომიძე'], 'Excel-შიც ზედამხედველი პირველია');
   assert.equal(sheet.rows[5][0].v, '');
 });
 

@@ -84,6 +84,27 @@
 
   const kvGet = (key) => tx('kv', 'readonly', (s) => s.get(key));
   const kvPut = (key, value) => tx('kv', 'readwrite', (s) => s.put(value, key));
+  /** ჩაწერა name ბლოკის შიგნიდან. თუ ბლოკი ამასობაში სხვა გვერდმა ჩამოგვართვა (იხ. lock), არაფერი იწერება. */
+  async function putLocked(name, parts) {
+    const d = await openDb();
+    return new Promise((resolve, reject) => {
+      const t = d.transaction('kv', 'readwrite');
+      const st = t.objectStore('kv');
+      const put = () => Object.entries(parts).forEach(([k, v]) => st.put(v, k));
+      let lost = false;
+      if (fences[name] === undefined) put();
+      else {
+        st.get(`fence:${name}`).onsuccess = (e) => {
+          lost = (e.target.result || null) !== fences[name];
+          if (lost) t.abort();
+          else put();
+        };
+      }
+      t.oncomplete = () => resolve();
+      t.onerror = () => reject(t.error);
+      t.onabort = () => reject(lost ? new Error(_t('მონაცემები სხვა ფანჯარაში შეიცვალა. სცადეთ კიდევ ერთხელ.')) : t.error || new Error(_t('IndexedDB ტრანზაქცია გაუქმდა')));
+    });
+  }
   const imgGet = (id) => tx('images', 'readonly', (s) => s.get(id));
   const imgPut = (id, blob) => tx('images', 'readwrite', (s) => s.put(blob, id));
   const imgDel = (id) => tx('images', 'readwrite', (s) => s.delete(id));
@@ -118,9 +139,72 @@
   const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('ubnebi-store') : null;
   const newStamp = () => (self.crypto && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
   const queues = {};
+  /* ტელეფონი აპიდან გასვლისას გვერდს ყინავს. თუ ის ამ დროს რამეს წერდა, ბლოკი მას რჩება და ახლად გახსნილი გვერდი
+     სამუდამოდ „იტვირთება“. ამიტომ მოლოდინისას მფლობელს ვეკითხებით, ცოცხალია თუ არა; თუ ორჯერ ზედიზედ არ პასუხობს,
+     ბლოკს ვართმევთ. fence — ნიშანი, რომელიც მხოლოდ ჩამორთმევისას იცვლება: გაყინული გვერდი რომ გაიღვიძებს და
+     დაწყებულ ჩაწერას გააგრძელებს, putLocked მას აღარ გაატარებს. */
+  const LOCK_WAIT = 1200;
+  const LOCK_ASK = 1500;
+  const holding = new Set();
+  const stealing = new Set();
+  const fences = {};
+  const answers = new Set();
+  const lockChannel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('ubnebi-lock') : null;
+  if (lockChannel) {
+    lockChannel.onmessage = ({ data: m }) => {
+      if (m.ask && holding.has(m.ask)) lockChannel.postMessage({ alive: m.ask });
+      if (m.alive) answers.forEach((fn) => fn(m.alive));
+    };
+  }
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+  /** ბლოკის მფლობელი პასუხობს? (ამ გვერდისა — ყოველთვის) ორჯერ ვეკითხებით; დატვირთული გვერდის დაგვიანებული პასუხიც ითვლება. */
+  async function holderAlive(name) {
+    const mine = () => !lockChannel || holding.has(name) || stealing.has(name);
+    let alive = false;
+    const heard = (n) => { if (n === name) alive = true; };
+    answers.add(heard);
+    for (let i = 0; i < 2 && !alive && !mine(); i++) {
+      lockChannel.postMessage({ ask: name });
+      await pause(LOCK_ASK);
+    }
+    answers.delete(heard);
+    return alive || mine();
+  }
+  function requestLock(name, fn) {
+    const wait = new AbortController();
+    let got = false;
+    const run = async (stolen) => {
+      got = true;
+      holding.add(name);
+      try {
+        if (stolen) await kvPut(`fence:${name}`, newStamp());
+        fences[name] = (await kvGet(`fence:${name}`)) || null;
+        return await fn();
+      } finally {
+        holding.delete(name);
+        if (stolen) stealing.delete(name);
+      }
+    };
+    (async () => {
+      await pause(LOCK_WAIT);
+      while (!got) {
+        if (!(await holderAlive(name)) && !got) {
+          stealing.add(name);
+          wait.abort();
+          return;
+        }
+        await pause(LOCK_WAIT);
+      }
+    })();
+    return navigator.locks.request(name, { signal: wait.signal }, () => run(false)).catch((e) => {
+      if (got || !wait.signal.aborted) throw e;
+      if (window.Diag) Diag.log('lock', `${name}: the page holding it does not answer — taken over`);
+      return navigator.locks.request(name, { steal: true }, () => run(true));
+    });
+  }
   /** lock(name)(fn): ერთი სახელით ერთ ჯერზე ერთი fn სრულდება. */
   const lock = (name) => (fn) => {
-    if (navigator.locks) return navigator.locks.request(name, () => fn());
+    if (navigator.locks) return requestLock(name, fn);
     const run = (queues[name] || Promise.resolve()).then(() => fn());
     queues[name] = run.catch(() => {});
     return run;
@@ -147,16 +231,7 @@
   async function commit(parts) {
     if (!DEMO) ensurePersisted();
     stamp = newStamp();
-    const d = await openDb();
-    await new Promise((resolve, reject) => {
-      const t = d.transaction('kv', 'readwrite');
-      const st = t.objectStore('kv');
-      for (const [k, v] of Object.entries(parts)) st.put(v, k);
-      st.put(stamp, 'stamp');
-      t.oncomplete = () => resolve();
-      t.onerror = () => reject(t.error);
-      t.onabort = () => reject(t.error || new Error(_t('IndexedDB ტრანზაქცია გაუქმდა')));
-    });
+    await putLocked('ubnebi-store', { ...parts, stamp });
     if (channel) channel.postMessage(stamp);
   }
 
@@ -828,7 +903,7 @@
     capabilities,
     can,
     /** სტენდის ცხრილისთვის (stand-store.js): იგივე ბაზის kv, ფაილის id პარამეტრებიდან, წევრების სარკის წყარო. */
-    kv: { get: (k) => ready.then(() => kvGet(k)), put: (k, v) => ready.then(() => kvPut(k, v)) },
+    kv: { get: (k) => ready.then(() => kvGet(k)), put: (k, v, lockName) => ready.then(() => putLocked(lockName, { [k]: v })) },
     standHint: () => (data && data.settings.standFileId) || null,
     /** ანგარიშებისთვის (reports-store.js): სარჩევის id და მაუწყებლების სარკის წყარო. */
     reportsHint: () => (data && data.settings.reportsFileId) || null,

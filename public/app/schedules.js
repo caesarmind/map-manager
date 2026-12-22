@@ -206,6 +206,12 @@ let schedBusy = false;
 async function schedImage(share) {
   const cur = schedCurrent();
   if (!cur || schedBusy) return;
+  // სტენდზე ჯერ ირჩევენ, რომელი დღეები გაიგზავნოს ერთად
+  if (cur.kind === 'stand') {
+    const doc = schedStandDoc(cur.item);
+    const range = { from: cur.item.from, to: cur.item.to };
+    if (Ubnebi.stand.parts(doc, range).length > 1) return standPrintForm({ doc, range, share: true });
+  }
   schedBusy = true;
   try {
     const { blob } = await paperImage(schedView.html, schedView.fit);
