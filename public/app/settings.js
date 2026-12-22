@@ -19,21 +19,30 @@ function inviteLink(f, appUrl) {
   return `${appUrl}?${q}`;
 }
 
-/** წერილის ტექსტში მოწვევის ბმულის შეცვლა (კრების ↔ სტენდის ცხრილის). */
-const withInviteLink = (text, link) => String(text || '').replace(/https?:\/\/\S+[?&](?:join|stand)=\S+/, () => link);
+/** ბმულის ადგილი წერილში, სანამ ფაილი Drive-ზე არ არის (გაგზავნისას იქმნება). */
+const INVITE_LINK_LATER = _t('[ბმული გაგზავნისას ჩაიწერება]');
+/** წერილის ტექსტში მოწვევის ბმულის შეცვლა (კრების ↔ სტენდის ცხრილის ↔ ჯგუფის ანგარიშების). */
+const withInviteLink = (text, link) => {
+  const s = String(text || '');
+  if (s.includes(INVITE_LINK_LATER)) return s.replace(INVITE_LINK_LATER, () => link);
+  return s.replace(/https?:\/\/\S+[?&](?:join|stand|reports)=\S+/, () => link);
+};
 
-/** მოწვევა გაიგზავნა: ბმული აქვეა, რომ წერილის მოუსვლელობა არავის აბრკოლებდეს. m = { name, email, link, stand } */
+/** მოწვევა გაიგზავნა: ბმული აქვეა, რომ წერილის მოუსვლელობა არავის აბრკოლებდეს.
+ *  m = { name, email, links: [{ label, link }], mailed (Google-ის წერილი მიდის), separate (მხოლოდ ცალკე ფაილები) } */
 function inviteDone(m) {
   const el = openModal({ title: _t('მოწვევა გაიგზავნა'), body: Views.settings.inviteDone(m) });
-  $('#inviteCopy', el).onclick = async () => {
-    const input = $('#inviteDoneLink', el);
-    try {
-      await navigator.clipboard.writeText(input.value);
-      toast(_t('ბმული დაკოპირდა'));
-    } catch (e) {
-      input.select(); // ბრაუზერმა კოპირება არ დაუშვა — ბმული მონიშნულია, ხელით კოპირდება
-    }
-  };
+  $$('[data-invite-copy]', el).forEach((b) => {
+    b.onclick = async () => {
+      const input = $('input', b.parentElement);
+      try {
+        await navigator.clipboard.writeText(input.value);
+        toast(_t('ბმული დაკოპირდა'));
+      } catch (e) {
+        input.select(); // ბრაუზერმა კოპირება არ დაუშვა — ბმული მონიშნულია, ხელით კოპირდება
+      }
+    };
+  });
 }
 
 /** Views.settings.drivePanel-ის model: Drive-ის მდგომარეობა, სინქრონიზაციის ინფორმაცია, უფლებები. */
@@ -63,6 +72,7 @@ function drivePanelModel() {
     filesMissing: Drive.filesMissing(),
     // მოწვევის ფორმა: მზა როლები ჩექბოქსებია, დანარჩენი (სრული რედაქტორი, გამცემი, საკუთარი როლები) — სიაში
     duties: owner ? dutiesToPick() : [],
+    groups: owner ? (state.settings.groups || []).map((g) => ({ id: g.id, name: groupLabel(g.id, g.name) })) : [],
     inviteRoles: owner ? allRoles().filter((r) => !Ubnebi.domain.comboParts(r.id)) : [],
     inviteLink: owner ? inviteLink(f, location.origin + location.pathname) : '',
     // მოწვევისას სახელის შესავსებად — პროგრამის წევრების სია
@@ -166,25 +176,48 @@ function bindDrivePanel(box) {
   on('#drvInvite', 'submit', (e) => {
     e.preventDefault();
     const f = e.target;
-    const snap = { name: f.name.value, email: f.email.value, role: f.role.value, duties: inviteDuties(f), message: f.message.value };
+    const snap = { name: f.name.value, email: f.email.value, role: f.role.value, duties: inviteDuties(f), overseer: f.overseer.checked, group: f.group.value, message: f.message.value };
     let sent = false;
     busy($('button[type=submit]', f), async () => {
       const [driveRole, appRole] = inviteRoleOf(f).split(':');
-      if (driveRole === 'writer' && !appRole) throw new Error(_t('მონიშნეთ ერთი პასუხისმგებლობა მაინც'));
+      const gid = inviteGroupOf(f);
+      if (driveRole === 'writer' && !appRole && !gid) throw new Error(_t('მონიშნეთ ერთი პასუხისმგებლობა მაინც'));
+      if (gid && appRole && !standOnlyRole(appRole)) throw new Error(overseerAlone());
       const typed = String(f.email.value || '').trim().toLowerCase();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(typed)) throw new Error(_t('არასწორი ელფოსტა'));
       const fullName = String(f.name.value || '').trim();
       if (!fullName) throw new Error(_t('მიუთითეთ სახელი და გვარი'));
-      // მხოლოდ სტენდის როლი: კრების საქაღალდე არ ეზიარება — უფლება მხოლოდ stand.json-ზე, ბმულიც ცხრილისაა
-      if (driveRole === 'writer' && standOnlyRole(appRole)) {
+      // სტენდის პასუხისმგებელი და ჯგუფის ზედამხედველი: კრების საქაღალდე არ ეზიარება — უფლება მხოლოდ stand.json-ზე
+      // ან თავისი ჯგუფის ანგარიშებზე, ბმულიც იმისია
+      if (gid || (driveRole === 'writer' && standOnlyRole(appRole))) {
         const canon = Ubnebi.domain.canonEmail;
         if ((await Drive.members()).some((p) => canon(p.emailAddress || '') === canon(typed)))
           throw new Error(_t('{email} უკვე კრების წევრია. როლი ზემოთ, წევრების სიაში შეუცვალეთ.', { email: typed }));
-        const r = await standSendInvite(typed, (link) => withInviteLink(f.message.value, link));
-        sent = true;
+        const text = (link) => withInviteLink(snap.message, link);
+        const links = [];
+        const emails = new Set([typed]);
+        let mailed = false;
+        if (gid) {
+          const r = await reportsSendInvite(typed, gid, text);
+          sent = true;
+          emails.add(r.email);
+          mailed = r.mailed;
+          links.push({ label: _t('ანგარიშები: {groups}', { groups: r.group }), link: r.link });
+        }
+        if (standOnlyRole(appRole)) {
+          try {
+            const r = await standSendInvite(typed, text);
+            sent = mailed = true;
+            emails.add(r.email);
+            links.push({ label: _t('სტენდის ცხრილი'), link: r.link });
+          } catch (err) {
+            if (!sent) throw err;
+            toast(_t('სტენდის ცხრილი ვერ გაუზიარდა: {error}', { error: err.message }), 'error'); // ანგარიშები უკვე გაზიარებულია
+          }
+        }
         // მოწვევა უკვე გაგზავნილია: სახელის შენახვის შეცდომამ ბმული არ უნდა დამალოს
-        await setPersonName([...new Set([typed, r.email])], fullName, true).catch((err) => toast(err.message, 'error'));
-        inviteDone({ name: fullName, email: r.email, link: r.link, stand: true });
+        await setPersonName([...emails], fullName, true).catch((err) => toast(err.message, 'error'));
+        inviteDone({ name: fullName, email: [...emails].pop(), links, mailed, separate: true });
         return;
       }
       // სახელი ჯერ ლოკალურად იწერება — როლთან ერთად ქვეყნდება (მნახველისთვის — ქვემოთ)
@@ -209,7 +242,7 @@ function bindDrivePanel(box) {
       }
       // მდივანს ანგარიშების ფაილები ცალკე ეზიარება — ახლავე, რომ შემოსვლისას უკვე დახვდეს
       if (driveRole === 'writer' && Ubnebi.domain.capsOf(state.settings, actual || typed).includes('reports')) await reportsShareByRole();
-      inviteDone({ name: fullName, email: actual || typed, link: inviteLink(Drive.state.folder, location.origin + location.pathname) });
+      inviteDone({ name: fullName, email: actual || typed, links: [{ label: '', link: inviteLink(Drive.state.folder, location.origin + location.pathname) }], mailed: true });
     }).then(() => {
       if (sent) return;
       const nf = $('#drvInvite');
@@ -218,6 +251,8 @@ function bindDrivePanel(box) {
         nf.email.value = snap.email;
         nf.role.value = snap.role;
         $$('input[name=duty]', nf).forEach((x) => (x.checked = snap.duties.includes(x.value)));
+        nf.overseer.checked = snap.overseer;
+        if (snap.group) nf.group.value = snap.group;
         inviteScopePaint(nf);
         nf.message.value = snap.message;
       }
@@ -240,16 +275,28 @@ const dutiesToPick = () => Ubnebi.domain.pickablePresets().map((p) => ({ id: p.i
 const inviteDuties = (f) => $$('input[name=duty]:checked', f).map((x) => x.value);
 /** მოწვევის ფორმის არჩევანი: 'reader' ან 'writer:<როლი>' (არაფერია მონიშნული — 'writer:'). */
 const inviteRoleOf = (f) => (f.role.value === 'duties' ? `writer:${Ubnebi.domain.comboId(inviteDuties(f)) || ''}` : f.role.value);
+/** არჩეული ჯგუფი, თუ „ჯგუფის ზედამხედველია“ მონიშნული; სხვაგვარად ''. */
+const inviteGroupOf = (f) => (f.role.value === 'duties' && f.overseer.checked ? f.group.value : '');
+const overseerAlone = () => _t('ჯგუფის ზედამხედველი მხოლოდ თავისი ჯგუფის ანგარიშებს ხედავს, ამიტომ კრების სხვა საქმეებთან ერთად ჯერ ვერ მოინიშნება. ერთად მხოლოდ სტენდი შეიძლება.');
 /** ჩექბოქსები მხოლოდ „პასუხისმგებლობების მიხედვით“ არჩევისას ჩანს; ქვემოთ წერია, რა გაეზიარება Drive-ზე. */
 function inviteScopePaint(f) {
   const byDuty = f.role.value === 'duties';
   $('#inviteDuties', f).hidden = !byDuty;
   const id = byDuty ? inviteRoleOf(f).split(':')[1] : '';
+  const gid = inviteGroupOf(f);
+  $('#inviteGroupBox', f).hidden = !f.overseer.checked;
   // წერილის ველში ყოველთვის ის ბმულია, რომელიც ამ ადამიანს ეკუთვნის — იქიდან ხელითაც აკოპირებენ
-  const standId = standOnlyRole(id) && StandStore.info.fileId;
-  const link = standId ? standLink(standId, state.settings.congregationName) : inviteLink(Drive.state.folder, location.origin + location.pathname);
+  let link = inviteLink(Drive.state.folder, location.origin + location.pathname);
+  if (standOnlyRole(id)) link = StandStore.info.fileId ? standLink(StandStore.info.fileId, state.settings.congregationName) : INVITE_LINK_LATER;
+  else if (gid && !id) link = ReportsStore.info.fileId && ReportsStore.groups().some((g) => g.id === gid && g.fileId) ? reportsLinkFor(gid) : INVITE_LINK_LATER;
   f.message.value = withInviteLink(f.message.value, link);
-  $('#inviteScope', f).textContent = !id
+  $('#inviteScope', f).textContent = gid
+    ? !id
+      ? _t('გაეზიარება მხოლოდ ამ ჯგუფის ანგარიშები.')
+      : standOnlyRole(id)
+        ? _t('გაეზიარება სტენდის ცხრილი და მხოლოდ ამ ჯგუფის ანგარიშები. თითოეულს თავისი ბმული აქვს.')
+        : overseerAlone()
+    : !id
     ? ''
     : standOnlyRole(id)
       ? _t('გაეზიარება მხოლოდ სტენდის ცხრილი.')
@@ -546,6 +593,7 @@ async function loadDriveMembers(box) {
   }
   if (!el.isConnected || !Drive.state.folder) return; // სანამ სია ჩამოვიდა, კრება შეიძლება გაითიშა
   const owner = Drive.state.folder.role === 'owner';
+  if (owner) loadSeparate(box, list);
   const me = Drive.state.email;
   const roles = owner ? rolesToPick() : allRoles();
   const strict = !!state.settings.strictRoles;
@@ -642,6 +690,111 @@ async function loadDriveMembers(box) {
       } catch (e) {
         toast(e.message, 'error');
       }
+    })
+  );
+}
+
+/**
+ * ვისაც მხოლოდ ცალკე ფაილი აქვს გაზიარებული (სტენდის ცხრილი, ანგარიშები): კრების საქაღალდის წევრებში ისინი არ ჩანან,
+ * ამიტომ სია თვითონ ფაილებიდან იკრიბება. folder — კრების საქაღალდის წევრები (Drive.members).
+ */
+async function separatePeople(folder) {
+  await Promise.all([StandStore.ready, ReportsStore.ready]);
+  const canon = Ubnebi.domain.canonEmail;
+  const s = state.settings;
+  const standId = StandStore.info.fileId;
+  const repId = ReportsStore.info.fileId;
+  const inFolder = new Map(folder.map((p) => [p.id, p]));
+  const rows = new Map();
+  const row = (p) => {
+    if (!rows.has(p.id)) rows.set(p.id, { id: p.id, email: p.emailAddress || '', google: p.displayName || '', member: inFolder.has(p.id), stand: '', reports: null });
+    return rows.get(p.id);
+  };
+  const errors = [];
+  let full = [];
+  const loads = [];
+  if (standId)
+    loads.push(
+      Drive.stand.people(standId).then((list) => list.forEach((p) => (row(p).stand = standLink(standId, s.congregationName))))
+    );
+  if (repId)
+    loads.push(
+      (async () => {
+        const index = Ubnebi.reports.normalizeIndex(await Drive.reports.fetch(repId));
+        const [listed, ...perGroup] = await Promise.all([repId, ...index.groups.map((g) => g.fileId)].map((id) => Drive.reports.people(id)));
+        full = index.full || [];
+        for (const p of listed) {
+          // მდივანს ანგარიშები როლით აქვს: ის ზემოთ, წევრების სიაშია
+          const byRole = inFolder.has(p.id) && Object.keys(s.roleOf || {}).some((e) => canon(e) === canon(p.emailAddress || '')) && Ubnebi.domain.capsOf(s, p.emailAddress).includes('reports');
+          if (byRole) continue;
+          const mine = index.groups.filter((g, i) => perGroup[i].some((x) => x.id === p.id));
+          const all = index.full ? full.includes(p.id) : mine.length > 1 && mine.length === index.groups.length;
+          const fileIds = mine.map((g) => g.fileId);
+          row(p).reports = {
+            fileIds: [repId, ...fileIds],
+            names: all ? _t('ყველა ჯგუფი') : mine.map((g) => groupLabel(g.id, g.name)).join(', ') || '—',
+            link: reportsLink(repId, fileIds, s.congregationName, !all),
+          };
+        }
+      })()
+    );
+  for (const r of await Promise.allSettled(loads)) if (r.status === 'rejected') errors.push(r.reason.message);
+  return {
+    standId,
+    full,
+    error: errors.join('; '),
+    rows: [...rows.values()].map((r) => {
+      const given = Ubnebi.domain.nameOf(s, r.email) || '';
+      return { ...r, given, name: given || r.google || r.email };
+    }),
+  };
+}
+
+async function loadSeparate(box, folder) {
+  const el = $('#drvSeparate', box);
+  if (!el) return;
+  const m = await separatePeople(folder);
+  if (!el.isConnected || !Drive.state.folder) return;
+  el.innerHTML = Views.settings.separate(m);
+  const reload = () => el.isConnected && loadSeparate(box, folder);
+  $$('button[data-copy-link]', el).forEach((b) => b.addEventListener('click', () => reportsCopy(b.dataset.copyLink, _t('ბმული დაკოპირდა'))));
+  $$('button[data-rename]', el).forEach((b) =>
+    b.addEventListener('click', async () => {
+      const n = await renameDialog(b.dataset.rename, b.dataset.name);
+      if (n === null) return;
+      try {
+        await setPersonName(b.dataset.rename, n);
+        toast(_t('სახელი შეინახა'));
+      } catch (e) {
+        toast(e.message, 'error');
+      }
+      reload();
+    })
+  );
+  $$('button[data-separate-revoke]', el).forEach((b) =>
+    b.addEventListener('click', async () => {
+      const p = m.rows.find((x) => x.id === b.dataset.separateRevoke);
+      const what = [p.stand && _t('სტენდის ცხრილი'), p.reports && _t('ანგარიშები: {groups}', { groups: p.reports.names })].filter(Boolean).join('; ');
+      if (!(await confirmDialog(_t('{name}: წვდომა მოეხსნება ({what}). გავაგრძელოთ?', { name: p.name, what }), { okLabel: _t('მოხსნა'), danger: true }))) return;
+      b.disabled = true;
+      try {
+        if (p.stand) await Drive.stand.revoke(m.standId, p.id);
+        if (p.reports) {
+          for (const id of p.reports.fileIds) await Drive.reports.revoke(id, p.id);
+          // „ყველა ჯგუფზე მოწვეულთა“ სიაშიც აღარ რჩება, თორემ ახალი ჯგუფის ფაილი ისევ მიეცემოდა
+          if (m.full.includes(p.id)) {
+            await ReportsStore.refresh();
+            reportsView.loaded = true;
+            await ReportsStore.setFull(m.full.filter((x) => x !== p.id));
+            reportsSyncSoon(0);
+          }
+        }
+        toast(_t('წვდომა მოიხსნა'));
+      } catch (e) {
+        toast(e.message, 'error');
+      }
+      standView.people = reportsView.people = null;
+      reload();
     })
   );
 }

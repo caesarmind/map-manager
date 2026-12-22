@@ -587,10 +587,6 @@ I18N.add({
     ru: 'Письмо может задержаться или попасть в спам, поэтому отправьте и эту ссылку. Войти нужно именно с этим Gmail:',
     en: 'The email may be late or land in spam, so send this link too. They must sign in with exactly this Gmail:',
   },
-  'მას მხოლოდ სტენდის ცხრილი ეზიარება, ამიტომ კრების წევრების სიაში არ ჩანს. წვდომას ნახავთ და მოხსნით აქ: „სტენდი“ → „პარამეტრები“.': {
-    ru: 'Ему доступен только график стенда, поэтому в списке участников собрания его нет. Посмотреть или снять доступ: «Стенд» → «Настройки».',
-    en: 'Only the stand schedule is shared with them, so they are not in the congregation access list. View or remove access under “Stand” → “Settings”.',
-  },
   '{email} უკვე კრების წევრია. როლი ზემოთ, წევრების სიაში შეუცვალეთ.': {
     ru: '{email} уже имеет доступ к собранию. Измените роль выше, в списке участников.',
     en: '{email} already has access to the congregation. Change their role in the list above.',
@@ -1331,4 +1327,21 @@ I18N.add({
   'ხარვეზი ჩაიწერა': { ru: 'Замечание записано', en: 'Issue recorded' },
   'ხარვეზი მოგვარდა, ნიშანი მოიხსნა': { ru: 'Замечание решено, метка снята', en: 'Issue resolved, label removed' },
   'ფორმაში შეუნახავი ტექსტია. გადასასვლელად კიდევ ერთხელ დააჭირეთ.': { ru: 'В форме есть несохранённый текст. Чтобы перейти, нажмите ещё раз.', en: 'The form has unsaved text. Click again to leave it.' },
+  /* წვდომა: ცალკე ფაილებზე მოწვეულები, ჯგუფის ზედამხედველის მოწვევა */
+  '[ბმული გაგზავნისას ჩაიწერება]': { ru: '[ссылка появится при отправке]', en: '[the link is added when you send]' },
+  'ანგარიშები: {groups}': { ru: 'Отчёты: {groups}', en: 'Reports: {groups}' },
+  'სტენდის ცხრილი ვერ გაუზიარდა: {error}': { ru: 'Не удалось открыть доступ к графику стенда: {error}', en: 'The stand schedule could not be shared: {error}' },
+  'ჯგუფის ზედამხედველი მხოლოდ თავისი ჯგუფის ანგარიშებს ხედავს, ამიტომ კრების სხვა საქმეებთან ერთად ჯერ ვერ მოინიშნება. ერთად მხოლოდ სტენდი შეიძლება.': { ru: 'Надзиратель группы видит только отчёты своей группы, поэтому вместе с другими обязанностями в собрании его пока отметить нельзя. Можно только вместе со стендом.', en: 'A group overseer sees only their own group’s reports, so this can’t be combined with other congregation responsibilities yet. Only the stand can be ticked with it.' },
+  'გაეზიარება მხოლოდ ამ ჯგუფის ანგარიშები.': { ru: 'Будут доступны только отчёты этой группы.', en: 'Only this group’s reports will be shared.' },
+  'გაეზიარება სტენდის ცხრილი და მხოლოდ ამ ჯგუფის ანგარიშები. თითოეულს თავისი ბმული აქვს.': { ru: 'Будут доступны график стенда и отчёты только этой группы. У каждого своя ссылка.', en: 'The stand schedule and only this group’s reports will be shared. Each has its own link.' },
+  '{name}: წვდომა მოეხსნება ({what}). გავაგრძელოთ?': { ru: '{name}: доступ будет закрыт ({what}). Продолжить?', en: '{name} will lose access ({what}). Continue?' },
+  '{name}: წვდომა მიეცა მისამართს {email}. ანგარიშებზე ის უკვე მოწვეული იყო, ამიტომ წერილი მეორედ არ მიდის.': { ru: '{name}: доступ открыт для {email}. К отчётам этот человек уже был приглашён, поэтому второе письмо не отправляется.', en: '{name}: access was given to {email}. They were already invited to the reports, so no second email is sent.' },
+  'გაუგზავნეთ ეს ბმული. უნდა შევიდეს ზუსტად ამ Gmail-ით:': { ru: 'Отправьте эту ссылку. Войти нужно именно с этим Gmail:', en: 'Send them this link. They must sign in with exactly this Gmail:' },
+  'ორივე ბმული ერთმანეთის მიყოლებით, ერთსა და იმავე ბრაუზერში უნდა გახსნას.': { ru: 'Обе ссылки нужно открыть одну за другой в одном и том же браузере.', en: 'Both links should be opened one after the other in the same browser.' },
+  'კრების დანარჩენი მონაცემები მას არ უჩანს. წვდომას ამავე გვერდზე ნახავთ და მოხსნით, წევრების სიის ქვემოთ.': { ru: 'Остальные данные собрания этому человеку не видны. Доступ можно посмотреть и закрыть на этой же странице, под списком участников.', en: 'They can’t see the rest of the congregation’s data. You can view and remove this access on this page, below the member list.' },
+  'ჯგუფის ზედამხედველი — მხოლოდ თავისი ჯგუფის ანგარიშები': { ru: 'Надзиратель группы — только отчёты своей группы', en: 'Group overseer — only their own group’s reports' },
+  'ზედამხედველის მოსაწვევად ჯერ სამქადაგებლო ჯგუფი დაამატეთ.': { ru: 'Чтобы пригласить надзирателя, сначала добавьте группу служения.', en: 'To invite an overseer, add a field service group first.' },
+  'მხოლოდ სტენდი ან ანგარიშები': { ru: 'Только стенд или отчёты', en: 'Stand or reports only' },
+  'ამ ადამიანებს კრების დანარჩენი მონაცემები არ უჩანს.': { ru: 'Остальные данные собрания этим людям не видны.', en: 'These people can’t see the rest of the congregation’s data.' },
+  'კრების წევრიცაა': { ru: 'также участник собрания', en: 'also a congregation member' },
 });

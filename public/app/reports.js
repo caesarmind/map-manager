@@ -609,30 +609,52 @@ async function reportsSetFull(pid, on) {
   await ReportsStore.setFull(on ? [...cur, pid] : cur.filter((x) => x !== pid));
 }
 
+/**
+ * უფლება სარჩევზე და ჯგუფ(ებ)ის ფაილებზე + Google-ის წერილი. gid '' — ყველა ჯგუფი. text(link) — წერილის ტექსტი.
+ * აბრუნებს { email, link, group, mailed } — უკვე მოწვეულს წერილი მეორედ არ მიდის.
+ */
+async function reportsSendInvite(email, gid, text) {
+  await ReportsStore.refresh();
+  reportsView.loaded = true;
+  const file = () => ReportsStore.groups().find((g) => g.id === gid && g.fileId);
+  // ფაილები, თუ ჯერ არ არის, ახლა იქმნება; ახალ მოწყობილობაზე კი სარჩევი იკითხება
+  if (!ReportsStore.info.fileId || !ReportsStore.index.sig || (gid && !file())) {
+    await ReportsStore.sync(true);
+    await reportsKeepId();
+  }
+  const { fileId, fileIds } = ReportsStore.info;
+  if (!fileId) throw new Error(_t('მოსაწვევად ანგარიშები ჯერ Drive-ზე უნდა შეინახოს.'));
+  const fids = gid ? [file()].filter(Boolean).map((g) => g.fileId) : fileIds;
+  if (!fids.length) throw new Error(_t('ჯგუფი ვერ მოიძებნა'));
+  if (reportsView.people === null) await reportsLoadPeople();
+  // უკვე მოწვეულს მხოლოდ ის ფაილები ემატება, რომლებიც არ აქვს
+  const canon = Ubnebi.domain.canonEmail;
+  const had = (reportsView.people || []).find((p) => canon(p.email) === canon(email));
+  for (const fid of fids) if (!had || !had.fileIds.includes(fid)) await Drive.reports.share(fid, email, 'writer', false);
+  const wide = !gid || (had && had.all);
+  // ვისაც ჯგუფი უკვე ჰქონდა, ბმულში ყველა მისი ჯგუფია: ახალი ბმული ძველ ჯგუფს ვერ დააკარგვინებს
+  const link = wide ? reportsLinkFor('') : reportsLinkFor(null, [...new Set([...(had ? had.fileIds : []), ...fids])]);
+  const perm = had ? null : await Drive.reports.share(fileId, email, 'reader', true, text(link));
+  if (!gid || !had || !had.all) await reportsSetFull(had ? had.id : perm && perm.id, !gid);
+  reportsSyncSoon(0);
+  reportsView.people = null;
+  return {
+    email: String((perm && perm.emailAddress) || (had && had.email) || email).trim().toLowerCase(),
+    link,
+    group: gid ? repGroupName(file()) : _t('ყველა ჯგუფი'),
+    mailed: !had,
+  };
+}
+
 async function reportsInvite(form) {
-  const info = ReportsStore.info;
   const fd = new FormData(form);
   const email = String(fd.get('email') || '').trim();
   const gid = String(fd.get('group') || '');
   const btn = $('button[type=submit]', form);
   btn.disabled = true;
   try {
-    if (reportsView.people === null) await reportsLoadPeople();
-    const fids = gid ? ReportsStore.groups().filter((g) => g.id === gid && g.fileId).map((g) => g.fileId) : info.fileIds;
-    if (!fids.length) throw new Error(_t('ჯგუფი ვერ მოიძებნა'));
-    // უკვე მოწვეულს მხოლოდ ის ფაილები ემატება, რომლებიც არ აქვს (წერილი მეორედ არ მიდის)
-    const had = (reportsView.people || []).find((p) => p.email.toLowerCase() === email.toLowerCase());
-    for (const fid of fids) if (!had || !had.fileIds.includes(fid)) await Drive.reports.share(fid, email, 'writer', false);
-    let pid = had && had.id;
-    if (!had) {
-      const link = reportsLinkFor(gid);
-      const perm = await Drive.reports.share(info.fileId, email, 'reader', true, _t('მოგიწვიეთ მსახურების ანგარიშების შესავსებად. გახსენით ეს ბმული: {link}', { link }));
-      pid = perm && perm.id;
-    }
-    if (!gid || !had || !had.all) await reportsSetFull(pid, !gid);
-    reportsSyncSoon(0);
+    await reportsSendInvite(email, gid, (link) => _t('მოგიწვიეთ მსახურების ანგარიშების შესავსებად. გახსენით ეს ბმული: {link}', { link }));
     toast(_t('{email} მოწვეულია. გაუგზავნეთ ბმულიც.', { email }));
-    reportsView.people = null;
     form.elements.email.value = '';
     btn.disabled = false;
     reportsAccessPaint();

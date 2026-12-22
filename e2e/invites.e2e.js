@@ -83,6 +83,7 @@ describe('მოწვევა პასუხისმგებლობის
       const perm = [...env.folder().permissions].find((p) => p.emailAddress === email);
       assert.equal(perm && perm.role, role === 'reader' ? 'reader' : 'writer', 'საქაღალდეზე უფლება მიეცა');
       assert.ok(env.FD.log.some((l) => l.includes('email → ' + email) && l.includes(link)), 'წერილში იგივე ბმულია');
+      await owner.waitFor(`document.querySelector('#drvMembers') && document.querySelector('#drvMembers').textContent.includes(${JSON.stringify(`ძმა ${role}`)}) && document.querySelector('#drvMembers').textContent.includes(${JSON.stringify(email)})`, { message: `${role}: სიაში ჩანს` });
       const reports = env.files().filter((f) => /^reports.*\.json$/.test(f.name));
       const shared = reports.filter((f) => [...f.permissions].some((p) => p.emailAddress === email && p.role === 'writer'));
       if (role === 'p-secretary') assert.ok(reports.length >= 2 && shared.length === reports.length, 'მდივანს ანგარიშების ყველა ფაილი მაშინვე ეზიარება');
@@ -113,6 +114,107 @@ describe('მოწვევა პასუხისმგებლობის
     });
   }
 
+  /* ---------- ცალკე ფაილები: სტენდი, ჯგუფის ზედამხედველი ---------- */
+  const STAND = 'stand@e2e.test';
+  const OV = 'overseer@e2e.test';
+  const BOTH = 'both@e2e.test';
+  const has = (name, email) => [...env.byName(name)[0].permissions].filter((p) => p.emailAddress === email).map((p) => p.role)[0] || null;
+  /** ფორმა: duties — მოსანიშნები, gid — ჯგუფი ზედამხედველისთვის; აბრუნებს ბმულებს */
+  async function inviteSeparate(name, email, duties, gid) {
+    await owner.eval(`(closeModal(false), openSettingsAt('access'), true)`);
+    await owner.waitFor(`document.querySelector('#drvInvite') && !Sync.state.busy`);
+    await owner.eval(`(() => {
+      const f = document.querySelector('#drvInvite');
+      f.name.value = ${JSON.stringify(name)};
+      f.email.value = ${JSON.stringify(email)};
+      ${JSON.stringify(duties)}.forEach((id) => f.querySelector('input[name=duty][value=' + id + ']').click());
+      if (${JSON.stringify(gid)}) { f.overseer.click(); f.group.value = ${JSON.stringify(gid)}; f.group.dispatchEvent(new Event('change', { bubbles: true })); }
+      f.querySelector('button[type=submit]').click();
+      return true;
+    })()`);
+    await owner.waitFor(`document.querySelector('#inviteDoneLink')`, { message: `${email}: მოწვევა გაიგზავნა` });
+    return owner.eval(`[...document.querySelectorAll('.stand-link input')].filter((i) => i.closest('.modal, #modal, dialog') || i.id === 'inviteDoneLink').map((i) => i.value)`);
+  }
+  const separate = (email) => owner.eval(`(() => { const tr = [...document.querySelectorAll('#drvSeparate tr')].find((x) => x.textContent.includes(${JSON.stringify(email)})); return tr ? { text: tr.textContent.replace(/\\s+/g, ' '), links: [...tr.querySelectorAll('[data-copy-link]')].map((b) => b.dataset.copyLink) } : null; })()`);
+  const seen = (email) => owner.waitFor(`[...document.querySelectorAll('#drvSeparate tr')].some((x) => x.textContent.includes(${JSON.stringify(email)}))`, { message: `${email}: სიაში ჩანს` });
+  async function openLink(p, link, ready) {
+    await p.goto(link);
+    await p.waitFor(`window.LocalStore && (document.querySelector('#wcLogin') || document.querySelector('#wcAccept'))`);
+    if (await p.eval(`!!document.querySelector('#wcLogin')`)) await p.clickEl('#wcLogin');
+    await p.waitFor(`document.querySelector('#wcAccept')`);
+    await p.clickEl('#wcAccept');
+    await p.waitFor(ready, { message: 'ბმული გაიხსნა' });
+  }
+
+  it('სტენდის პასუხისმგებელი სიაში ჩანს სახელით და თავისი ბმულით', async (t) => {
+    if (skip) return t.skip(skip);
+    const [link] = await inviteSeparate('ძმა სტენდი', STAND, ['p-stand'], '');
+    await seen(STAND);
+    const row = await separate(STAND);
+    assert.match(row.text, /ძმა სტენდი.*სტენდის ცხრილი/);
+    assert.deepEqual(row.links, [link], 'სიიდან იგივე ბმული კოპირდება');
+    assert.equal(await owner.eval(`document.querySelector('#drvMembers').textContent.includes(${JSON.stringify(STAND)})`), false);
+    assert.equal(await owner.eval(`document.querySelector('#drvSeparate').textContent.includes('p-secretary@')`), false, 'მდივანი წევრების სიაშია, აქ არ მეორდება');
+  });
+
+  it('ჯგუფის ზედამხედველი: უფლება მხოლოდ თავის ჯგუფზე, სიაში ჯგუფი წერია, ბმული მხოლოდ მას ხსნის', async (t) => {
+    if (skip) return t.skip(skip);
+    await owner.eval(`(async () => { await api('PUT', '/api/settings', { groups: [...state.settings.groups, { id: 'g2', name: 'ჯგუფი 2' }] }); await refresh(); await runSync('push'); return true; })()`);
+    const links = await inviteSeparate('ძმა ზედამხედველი', OV, [], 'g2'); // g2-ის ფაილი მოწვევისას იქმნება
+    assert.equal(links.length, 1);
+    assert.equal(new URL(links[0]).searchParams.get('f'), env.byName('reports-g2.json')[0].id);
+    assert.deepEqual([has('reports.json', OV), has('reports-g2.json', OV), has('reports-g1.json', OV), has('stand.json', OV)], ['reader', 'writer', null, null]);
+    assert.equal([...env.folder().permissions].some((p) => p.emailAddress === OV), false, 'კრების საქაღალდე არ ეზიარება');
+    assert.equal(env.FD.log.filter((l) => l.includes('email → ' + OV) && l.includes(links[0])).length, 1, 'ერთი წერილი სწორი ბმულით');
+    await seen(OV);
+    const row = await separate(OV);
+    assert.match(row.text, /ძმა ზედამხედველი.*ანგარიშები: ჯგუფი 2/);
+    assert.doesNotMatch(row.text, /ჯგუფი 1|ყველა ჯგუფი/);
+    assert.deepEqual(row.links, links);
+    const p = await env.person(OV);
+    await openLink(p, links[0], `LocalStore.meta.reports && reportsView.loaded && view === 'reports' && document.querySelector('#welcome').hidden`);
+    assert.deepEqual(await p.eval(`ReportsStore.groups().map((g) => g.id)`), ['g2']);
+  });
+
+  it('ზედამხედველი და სტენდი ერთად: ორი ბმული, ერთ მოწყობილობაზე ორივე იხსნება', async (t) => {
+    if (skip) return t.skip(skip);
+    const links = await inviteSeparate('ძმა ორივე', BOTH, ['p-stand'], 'g1');
+    assert.equal(links.length, 2);
+    assert.match(links[0], /[?]reports=/);
+    assert.match(links[1], /[?]stand=/);
+    assert.deepEqual([has('stand.json', BOTH), has('reports-g1.json', BOTH), has('reports-g2.json', BOTH)], ['writer', 'writer', null]);
+    await seen(BOTH);
+    assert.equal((await separate(BOTH)).links.length, 2);
+    const p = await env.person(BOTH);
+    await openLink(p, links[0], `LocalStore.meta.reports && document.querySelector('#welcome').hidden`);
+    await openLink(p, links[1], `LocalStore.meta.stand && LocalStore.meta.reports && document.querySelector('#welcome').hidden`);
+  });
+
+  it('ზედამხედველი კრების სხვა საქმესთან ერთად არ იგზავნება და ახსნა ჩანს', async (t) => {
+    if (skip) return t.skip(skip);
+    const before = env.folder().permissions.length;
+    await owner.eval(`(closeModal(false), openSettingsAt('access'), true)`);
+    await owner.waitFor(`document.querySelector('#drvInvite')`);
+    await owner.eval(`(() => { const f = document.querySelector('#drvInvite'); f.name.value = 'ძმა'; f.email.value = 'mix@e2e.test'; f.querySelector('input[name=duty][value=p-cleaning]').click(); f.overseer.click(); f.querySelector('button[type=submit]').click(); return true; })()`);
+    await owner.waitFor(`/ერთად მხოლოდ სტენდი/.test(document.querySelector('#toast').textContent) && /ერთად მხოლოდ სტენდი/.test(document.querySelector('#inviteScope').textContent)`, { message: 'ახსნა ჩანს' });
+    assert.equal(env.folder().permissions.length, before);
+    assert.equal(has('reports.json', 'mix@e2e.test'), null);
+  });
+
+  it('სიიდან მოხსნა: ყველა ცალკე ფაილზე წვდომა ქრება, სხვებს რჩება', async (t) => {
+    if (skip) return t.skip(skip);
+    await owner.eval(`(closeModal(false), openSettingsAt('access'), true)`);
+    await seen(BOTH);
+    await owner.eval(`([...document.querySelectorAll('#drvSeparate tr')].find((x) => x.textContent.includes(${JSON.stringify(BOTH)})).querySelector('[data-separate-revoke]').click(), true)`);
+    await owner.waitFor(`[...document.querySelectorAll('button.danger')].some((b) => b.textContent.trim() === 'მოხსნა')`);
+    await owner.eval(`([...document.querySelectorAll('button.danger')].find((b) => b.textContent.trim() === 'მოხსნა').click(), true)`);
+    await owner.waitFor(`document.querySelector('#drvSeparate table') && !document.querySelector('#drvSeparate').textContent.includes(${JSON.stringify(BOTH)})`, { message: 'სიიდან გაქრა' });
+    assert.deepEqual([has('stand.json', BOTH), has('reports.json', BOTH), has('reports-g1.json', BOTH)], [null, null, null]);
+    assert.equal(has('stand.json', STAND), 'writer');
+    assert.equal(has('reports-g2.json', OV), 'writer');
+    await owner.eval(`(closeModal(false), true)`);
+  });
+
   it('ჩექბოქსები: არაფერი მონიშნული — არ იგზავნება; ქვემოთ წერია, რა გაეზიარება', async (t) => {
     if (skip) return t.skip(skip);
     const before = env.folder().permissions.length;
@@ -140,6 +242,6 @@ describe('მოწვევა პასუხისმგებლობის
     await owner.waitFor(`document.querySelector('#drvInvite')`);
     await owner.eval(`(() => { const f = document.querySelector('#drvInvite'); f.name.value = 'ძმა'; f.email.value = 'p-cleaning@e2e.test'; f.querySelector('input[name=duty][value=p-stand]').click(); f.querySelector('button[type=submit]').click(); return true; })()`);
     await owner.waitFor(`/უკვე კრების წევრია/.test(document.querySelector('#toast').textContent)`, { message: 'ახსნა ჩანს' });
-    assert.equal([...env.byName('stand.json')[0].permissions].length, 0);
+    assert.equal(has('stand.json', 'p-cleaning@e2e.test'), null);
   });
 });

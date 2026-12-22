@@ -273,6 +273,9 @@ select { -webkit-appearance: none; appearance: none; padding-right: 2rem; backgr
 .check-list { display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--border-subtle); padding: .5rem .75rem; margin-bottom: .25rem; }
 .check-list .check { padding: .25rem 0; }
 .check-list .check input { flex: none; }
+/* „წევრები და წვდომა“: ცალკე ფაილებზე მოწვეული — რა აქვს და მისი ბმული */
+.separate-access { display: grid; gap: .5rem; }
+.separate-access > div { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; }
 
 /* ---------- ბარათი (panel) ---------- */
 .panel { background: var(--bg-card); border: 1px solid var(--border-card); border-radius: var(--radius-sm); padding: 1rem; margin-bottom: 1rem; }

@@ -7,12 +7,13 @@ Views.settings = {
     roles.map((r) => `<option value="writer:${esc(r.id)}" ${selected === `writer:${r.id}` ? 'selected' : ''}>${esc(r.name)}</option>`).join('') +
     `<option value="combo">${_t('რამდენიმე პასუხისმგებლობა…')}</option>`,
 
-  /** მოწვევის შემდეგ: ვის გაეგზავნა და ბმული ხელით გასაგზავნად. m = { name, email, link, stand } */
+  /** მოწვევის შემდეგ: ვის გაეგზავნა და ბმული ხელით გასაგზავნად. m = { name, email, links: [{ label, link }], mailed, separate } */
   inviteDone: (m) => `<div class="form">
-      <p>${_t('{name}: წვდომა მიეცა მისამართს {email}. Google მას წერილს გაუგზავნის.', { name: `<b>${esc(m.name)}</b>`, email: `<b>${esc(m.email)}</b>` })}</p>
-      <p>${_t('წერილი შეიძლება დაიგვიანოს ან „სპამში“ მოხვდეს, ამიტომ ეს ბმულიც გაუგზავნეთ. უნდა შევიდეს ზუსტად ამ Gmail-ით:')}</p>
-      <div class="stand-link"><input readonly id="inviteDoneLink" aria-label="${_t('მოწვევის ბმული')}" value="${esc(m.link)}"><button type="button" class="btn primary" id="inviteCopy">${ico('copy')}${_t('ბმულის კოპირება')}</button></div>
-      ${m.stand ? `<p class="hint">${_t('მას მხოლოდ სტენდის ცხრილი ეზიარება, ამიტომ კრების წევრების სიაში არ ჩანს. წვდომას ნახავთ და მოხსნით აქ: „სტენდი“ → „პარამეტრები“.')}</p>` : ''}
+      <p>${(m.mailed ? _t('{name}: წვდომა მიეცა მისამართს {email}. Google მას წერილს გაუგზავნის.', { name: `<b>${esc(m.name)}</b>`, email: `<b>${esc(m.email)}</b>` }) : _t('{name}: წვდომა მიეცა მისამართს {email}. ანგარიშებზე ის უკვე მოწვეული იყო, ამიტომ წერილი მეორედ არ მიდის.', { name: `<b>${esc(m.name)}</b>`, email: `<b>${esc(m.email)}</b>` }))}</p>
+      <p>${m.mailed ? _t('წერილი შეიძლება დაიგვიანოს ან „სპამში“ მოხვდეს, ამიტომ ეს ბმულიც გაუგზავნეთ. უნდა შევიდეს ზუსტად ამ Gmail-ით:') : _t('გაუგზავნეთ ეს ბმული. უნდა შევიდეს ზუსტად ამ Gmail-ით:')}</p>
+      ${m.links.map((x, i) => `${x.label ? `<b>${esc(x.label)}</b>` : ''}<div class="stand-link"><input readonly ${i ? '' : 'id="inviteDoneLink"'} aria-label="${esc(x.label || _t('მოწვევის ბმული'))}" value="${esc(x.link)}"><button type="button" class="btn ${i ? '' : 'primary'}" data-invite-copy>${ico('copy')}${_t('ბმულის კოპირება')}</button></div>`).join('')}
+      ${m.links.length > 1 ? `<p class="hint">${_t('ორივე ბმული ერთმანეთის მიყოლებით, ერთსა და იმავე ბრაუზერში უნდა გახსნას.')}</p>` : ''}
+      ${m.separate ? `<p class="hint">${_t('კრების დანარჩენი მონაცემები მას არ უჩანს. წვდომას ამავე გვერდზე ნახავთ და მოხსნით, წევრების სიის ქვემოთ.')}</p>` : ''}
       <div class="form-actions"><button type="button" class="btn" data-close>${_t('დახურვა')}</button></div>
     </div>`,
 
@@ -123,6 +124,7 @@ Views.settings = {
       ${m.step === 'demo' ? '' : `<div class="btn-row"><button class="btn primary" type="button" data-sub="drive" data-anchor="drivePanel">${ico('cloud')}${_t('კრება Google Drive-ზე')}</button></div>`}`;
     return `${head}
       <div id="drvMembers"><p class="hint">${_t('წევრების სია იტვირთება…')}</p></div>
+      ${m.owner ? '<div id="drvSeparate"></div>' : ''}
       ${
         m.owner
           ? `<h3>${_t('მოწვევა')}</h3>
@@ -137,7 +139,10 @@ Views.settings = {
           <div id="inviteDuties" role="group" aria-label="${_t('რა აბარია')}">
             <b>${_t('რა აბარია')}</b>
             <p class="hint">${_t('მონიშნეთ ყველა საქმე, რომელიც ამ ადამიანს აბარია — უფლებები გაერთიანდება.')}</p>
-            <div class="check-list">${(m.duties || []).map((p) => `<label class="check"><input type="checkbox" name="duty" value="${esc(p.id)}"> ${esc(p.name)}</label>`).join('')}</div>
+            <div class="check-list">${(m.duties || []).map((p) => `<label class="check"><input type="checkbox" name="duty" value="${esc(p.id)}"> ${esc(p.name)}</label>`).join('')}
+              <label class="check"><input type="checkbox" name="overseer" ${(m.groups || []).length ? '' : 'disabled'}> ${_t('ჯგუფის ზედამხედველი — მხოლოდ თავისი ჯგუფის ანგარიშები')}</label></div>
+            <label id="inviteGroupBox" hidden>${_t('რომელი ჯგუფი')}<select name="group">${(m.groups || []).map((g) => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('')}</select></label>
+            ${(m.groups || []).length ? '' : `<p class="hint">${_t('ზედამხედველის მოსაწვევად ჯერ სამქადაგებლო ჯგუფი დაამატეთ.')}</p>`}
             <p class="hint" id="inviteScope" aria-live="polite"></p>
           </div>
           <label>${_t('შეტყობინება წერილში')}<textarea name="message" rows="3">${esc(_t('გიწვევთ კრების უბნების პროგრამაში. გახსენით ეს ბმული და შედით Google-ით: {link}', { link: m.inviteLink }))}</textarea></label>
@@ -233,6 +238,26 @@ Views.settings = {
         return `<tr><td>${esc(p.name)}${p.isMe ? ` <span class="muted">(${_t('თქვენ')})</span>` : ''}${rename}<div class="small muted">${esc(p.email)}</div>${noName}${warn}</td><td class="nowrap">${control}</td></tr>`;
       })
       .join('')}</tbody></table></div>`,
+
+  /**
+   * ვისაც მხოლოდ ცალკე ფაილი აქვს გაზიარებული. m = { rows: [p], error };
+   * p = { id, email, name, given, member (კრების საქაღალდეშიც არის), stand (ბმული ან ''), reports: { names, link } | null }
+   */
+  separate: (m) => {
+    if (!m.rows.length && !m.error) return '';
+    const copy = (link, label) => `<button class="btn sm" data-copy-link="${esc(link)}" title="${esc(label)}">${ico('copy')}${_t('ბმული')}</button>`;
+    return `<h3>${_t('მხოლოდ სტენდი ან ანგარიშები')}</h3>
+      <p class="hint">${_t('ამ ადამიანებს კრების დანარჩენი მონაცემები არ უჩანს.')}</p>
+      ${m.error ? `<p class="hint">${esc(_t('სია ვერ ჩამოვიდა: {error}', { error: m.error }))}</p>` : ''}
+      <div class="table-wrap"><table class="table"><tbody>${m.rows
+        .map(
+          (p) => `<tr><td>${esc(p.name)} <button class="btn sm rename-btn" data-rename="${esc(p.email)}" data-name="${esc(p.given)}" title="${_t('სახელის შეცვლა')}">${ico('edit', '', _t('სახელის შეცვლა'))}</button>
+            <div class="small muted">${esc(p.email)}${p.member ? ` · ${_t('კრების წევრიცაა')}` : ''}</div></td>
+          <td><div class="separate-access">${p.stand ? `<div><span>${_t('სტენდის ცხრილი')}</span>${copy(p.stand, _t('სტენდის ცხრილი'))}</div>` : ''}${p.reports ? `<div><span>${esc(_t('ანგარიშები: {groups}', { groups: p.reports.names }))}</span>${copy(p.reports.link, _t('ანგარიშები'))}</div>` : ''}</div></td>
+          <td class="nowrap"><button class="btn sm danger" data-separate-revoke="${esc(p.id)}" title="${_t('წვდომის მოხსნა')}">${ico('trash', '', _t('წვდომის მოხსნა'))}</button></td></tr>`
+        )
+        .join('')}</tbody></table></div>`;
+  },
 
   /** მიმდინარე შეთავაზება წევრების სიის თავზე. h = settings.handover */
   handoverNotice: (h, owner) => `<div class="notification notification--info" id="handoverNotice">${ico('info')}<div class="notification__body">
