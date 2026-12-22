@@ -241,8 +241,17 @@
         else R.setEntry(g.doc, month, m.id, { shared: i % 6 !== 4, studies: i % 4 === 1 ? 1 : 0 });
       }
     }
+    // ორ ჯგუფს უკვე გაუგზავნია, მეორემ მერე გაასწორა — ჩანს, რას ხედავს მდივანი
+    if (month < R.SEND_FROM) return;
+    const list = Object.values(groups).filter((g) => g.doc.groupId !== R.NO_GROUP);
+    for (const g of list.slice(2, 4)) R.send(g.doc, month, { by: 'ov' });
+    const last = list[3];
+    const e = last && last.doc.entries.find((x) => x.month === month && x.hours);
+    if (!e) return;
+    R.setEntry(last.doc, month, e.memberId, { hours: e.hours + 5 });
+    R.send(last.doc, month, { by: 'ov' });
   }
 
   // VERSION: შეცვლისას ადრე გახსნილი დემოც თავიდან იქმნება (store.js)
-  root.UbnebiDemo = { seed, PEOPLE, VERSION: 5, stand, reports };
+  root.UbnebiDemo = { seed, PEOPLE, VERSION: 6, stand, reports };
 })(typeof self !== 'undefined' ? self : this);

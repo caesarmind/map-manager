@@ -1,72 +1,153 @@
 'use strict';
 /* უბნების მენეჯერი — უბნები: სია, დეტალები, ფორმა. იერსახე: views/territories.js. */
 
-/** სტატუსების სახელები იერსახისთვის: { available, assigned, dueSoon, overdue } */
-const terrStatusLabels = () => Object.fromEntries(Object.entries(STATUS).map(([k, v]) => [k, v.label]));
+/** ვიწრო ეკრანი: ბარათების ნაცვლად ორი მოკლე სია (Views.territories.phone) და ქვემოდან ამოსული ფანჯრები */
+const terrNarrow = matchMedia('(max-width: 640px)');
+terrNarrow.addEventListener('change', () => view === 'territories' && renderTerritories());
 
 /* ---------- territories ---------- */
+/** უბანი და მისი ფორმები გვერდით პანელში იხსნება: ფართო ეკრანი და უბნების გვერდი. სხვაგან ჩვეულებრივი ფანჯარაა. */
+const terrPanelOn = () => view === 'territories' && !terrNarrow.matches;
+/** რომელი სიაა ღია, როცა terrTab ორივეს ეხება („ყველა“, „ხარვეზი აქვს“, „ბარათი დაკარგულია“): 'free' | 'given' */
+let terrSide = 'free';
+/** ცხრილის რიგი { k, d }; null — სიის თავისი რიგი */
+let terrSort = null;
+let terrSel = null; // პანელში გახსნილი უბანი — ცხრილში მონიშნულია
+const markTerrRow = () => $$('#terrList tr[data-id]').forEach((r) => r.classList.toggle('on', r.dataset.id === terrSel));
+
 function renderTerritories() {
-  $('#view-territories').innerHTML = Views.territories.page({
-    count: state.territories.length,
-    search: terrSearch,
-    view: terrView,
-  });
+  $('#view-territories').innerHTML = Views.territories.page({ wide: !terrNarrow.matches, count: state.territories.length, search: terrSearch, menu: terrPageMenu() });
   $('#terrSearch').addEventListener('input', (e) => {
     terrSearch = e.target.value;
     renderTerrList();
   });
-  $('#terrViewGrid').addEventListener('click', () => setTerrView('grid'));
-  $('#terrViewList').addEventListener('click', () => setTerrView('list'));
   renderTerrList();
+  // გვერდი განახლდა (მაგ. სხვამ დააბრუნა) — ღია პანელმაც ახალი უნდა აჩვენოს
+  if (terrSel && $('#modal-root .overlay--side .tp-view')) {
+    if (byId(state.territories, terrSel)) showTerritory(terrSel);
+    else closeModal(true);
+  }
 }
+
+const terrMatches = (t, q) => [t.number, t.name, t.description, t.current && t.current.memberName].some((v) => String(v || '').toLowerCase().includes(q));
+const TERR_KEYS = {
+  num: (t) => String(t.number),
+  who: (t) => (t.current ? t.current.memberName : t.lastMemberName) || '',
+  from: (t) => (t.current ? t.current.assignedAt : ''),
+  due: (t) => (t.current ? t.current.dueAt : ''),
+  back: (t) => t.lastReturnedAt || '',
+};
 
 function renderTerrList() {
   const T = state.territories;
-  const counts = {
-    available: T.filter((t) => !isAssigned(t)).length,
-    assigned: T.filter(isAssigned).length,
-    overdue: T.filter((t) => t.status === 'overdue').length,
-    all: T.length,
-    lost: T.filter((t) => t.cardLostAt).length,
-  };
-  $('#terrLost').innerHTML = terrTab === 'lost' && counts.lost ? Views.territories.lostBar(counts.lost) : '';
-  $('#terrTabs').innerHTML = Views.territories.tabs({ active: terrTab, counts });
-  $$('#terrTabs .subtab').forEach((b) =>
-    b.addEventListener('click', () => {
-      terrTab = b.dataset.tab;
-      renderTerrList();
-    })
-  );
-
   const q = terrSearch.trim().toLowerCase();
-  let list = T.filter((t) => {
-    if (terrTab === 'all') return true;
-    if (terrTab === 'available') return !isAssigned(t);
-    if (terrTab === 'assigned') return isAssigned(t);
-    if (terrTab === 'lost') return !!t.cardLostAt;
-    return t.status === 'overdue';
+  if (terrTab === 'available') terrSide = 'free';
+  else if (['assigned', 'overdue', 'dueSoon'].includes(terrTab)) terrSide = 'given';
+  const mine = T.filter((t) => isAssigned(t) === (terrSide === 'given'));
+  const test = { all: () => true, overdue: (t) => t.status === 'overdue', dueSoon: (t) => t.status === 'dueSoon', issue: (t) => !!t.issue, lost: (t) => !!t.cardLostAt };
+  const chips = Object.keys(test).map((id) => ({ id, n: mine.filter(test[id]).length })).filter((c) => c.n);
+  // ფილტრი დაცარიელდა (მაგ. ბოლო ვადაგადაცილებული დაბრუნდა) — მთელი სია ჩანს
+  const active = chips.some((c) => c.id === terrTab) ? terrTab : 'all';
+  // ძებნა ორივე სიაში ეძებს. გასაცემი: ყველაზე დიდხანს გაუცემელი ზემოთ; გაცემული: ვისაც ვადა ყველაზე ადრე უწევს
+  const kind = q ? 'found' : terrSide;
+  const own = { free: { k: 'back', d: 1 }, given: { k: 'due', d: 1 }, found: { k: 'num', d: 1 } }[kind];
+  const sort = terrSort && !(q && !['num', 'who'].includes(terrSort.k)) && !terrNarrow.matches ? terrSort : own;
+  const key = TERR_KEYS[sort.k];
+  const items = (q ? T.filter((t) => terrMatches(t, q)) : mine.filter(test[active])).sort((a, b) => sort.d * key(a).localeCompare(key(b), undefined, { numeric: true }));
+  $('#terrTabs').innerHTML = Views.territories.tabs({ side: q ? '' : terrSide, free: T.filter((t) => !isAssigned(t)).length, given: T.filter(isAssigned).length });
+  $('#terrChips').innerHTML = Views.territories.chips({ found: q ? items.length : null, active, chips });
+  $('#terrLost').innerHTML = !q && active === 'lost' ? Views.territories.lostBar(T.filter((t) => t.cardLostAt).length) : '';
+  $('#terrList').innerHTML = Views.territories.list({ items, total: T.length, table: terrNarrow.matches ? null : { kind, sort } });
+  terrShownSort = sort;
+  markTerrRow();
+}
+let terrShownSort = null;
+
+/**
+ * უბნის ფანჯარა ან ფორმა: უბნების გვერდზე ფართო ეკრანზე გვერდითი პანელია, სხვაგან ჩვეულებრივი ფანჯარა.
+ * back — „გაუქმება“ უკან, უბნის ფანჯარაში აბრუნებს.
+ */
+function terrModal(id, { back = false, onMount, onClose, ...opts }) {
+  const side = terrPanelOn();
+  const el = openModal({
+    ...opts,
+    side,
+    onMount(m) {
+      if (back) $$('.modal-body [data-close]', m).forEach((b) => b.addEventListener('click', () => showTerritory(id)));
+      if (onMount) onMount(m);
+    },
+    onClose() {
+      terrSel = null;
+      markTerrRow();
+      if (onClose) onClose();
+    },
   });
-  // „გასაცემი“: ზემოთ ყველაზე დიდხანს გაუცემელი — ჯერ არასდროს გაცემული, მერე უძველესი დაბრუნებით (თანაბარზე ნომრის რიგი რჩება)
-  if (terrTab === 'available') list = [...list].sort((a, b) => (a.lastReturnedAt || '').localeCompare(b.lastReturnedAt || ''));
-  if (q) {
-    list = list.filter((t) =>
-      [t.number, t.name, t.description, t.current && t.current.memberName].some((v) =>
-        String(v || '')
-          .toLowerCase()
-          .includes(q)
-      )
-    );
-  }
-  $('#terrList').innerHTML = Views.territories.list({ view: terrView, items: list, total: T.length, labels: terrStatusLabels() });
+  terrSel = side ? id : null;
+  markTerrRow();
+  return el;
+}
+/** საიდან გაიხსნა ფორმა. პანელში სხვა უბანი თუ იყო ღია, მას აღარ ვუბრუნდებით. */
+const terrCtx = (id) => (detailCtx && detailCtx.type === 'territory' && detailCtx.id !== id ? null : detailCtx);
+
+/** „⋯“ ფანჯარა: ჯერ მენიუ იხურება, მერე სრულდება მოქმედება (main.js-ის საერთო დამმუშავებელი) */
+function terrMenuModal(title, items) {
+  openModal({ title, body: Views.territories.menu(items), onMount: (el) => el.addEventListener('click', (e) => e.target.closest('.sp-row') && closeModal(false)) });
 }
 
-function setTerrView(v) {
-  terrView = v;
-  localStorage.setItem('terrView', v);
-  $('#terrViewGrid').setAttribute('aria-pressed', String(v === 'grid'));
-  $('#terrViewList').setAttribute('aria-pressed', String(v === 'list'));
-  renderTerrList();
+const terrPageMenu = () => [
+  ...(terrNarrow.matches && can('territories') ? [{ action: 'terr-add', icon: 'plus', label: _t('უბნის დამატება') }] : []),
+  { href: 'print.html', icon: 'print', label: _t('ბარათების ბეჭდვა') },
+  ...(can('cards') ? [{ href: 'card.html?new=1', icon: 'card', label: _t('ახალი ბარათი') }] : []),
+];
+
+const canMark = () => can('territories') || can('assign');
+function terrMenu(t) {
+  const id = t.id;
+  return [
+    (t.imageUrl || t.geometry || t.mapLink) && { action: 'terr-share', id, icon: 'send', label: _t('რუკის გაზიარება') },
+    t.geometry && { action: 'terr-map', id, icon: 'map', label: _t('რუკაზე ნახვა') },
+    // საზღვრის ხაზვა ტელეფონზე მხოლოდ რუკის გვერდიდანაა
+    !terrNarrow.matches && can('territories') && { action: 'terr-geom', id, icon: 'pen-tool', label: t.geometry ? _t('საზღვრის რედაქტირება') : _t('საზღვრის დახაზვა') },
+    can('cards') && { href: `card.html?t=${id}`, icon: 'card', label: _t('ბარათის რედაქტორი') },
+    t.current && can('history') && { action: 'asg-edit', id: t.current.id, icon: 'calendar', label: _t('გაცემის ჩანაწერის შესწორება') },
+    canMark() && { action: 'terr-card-lost', id, icon: t.cardLostAt ? 'check' : 'alert', label: t.cardLostAt ? _t('ბარათი გვაქვს') : _t('ბარათი დაკარგულია') },
+    can('territories') && { action: 'terr-edit', id, icon: 'edit', label: _t('რედაქტირება') },
+    can('territories') && { action: 'terr-delete', id, icon: 'trash', label: _t('უბნის წაშლა'), danger: true },
+  ].filter(Boolean);
 }
+
+const terrActions = {
+  'terr-tab': (id) => {
+    terrTab = id === 'given' ? 'assigned' : 'available';
+    terrSearch = '';
+    terrSort = null;
+    renderTerritories();
+  },
+  'terr-filter': (id) => {
+    terrTab = id === 'all' ? (terrSide === 'given' ? 'assigned' : 'available') : id;
+    renderTerrList();
+  },
+  'terr-sort': (k) => {
+    terrSort = { k, d: terrShownSort && terrShownSort.k === k ? -terrShownSort.d : 1 };
+    renderTerrList();
+    const b = $(`#terrList [data-action="terr-sort"][data-id="${k}"]`);
+    if (b) b.focus();
+  },
+  'terr-menu': () => terrMenuModal(_t('მოქმედებები'), terrPageMenu()),
+  'terr-more': (id) => {
+    const t = byId(state.territories, id);
+    if (t) terrMenuModal(terrTitle(t), terrMenu(t));
+  },
+  'terr-remind': (id) => {
+    const t = byId(state.territories, id);
+    if (!t || !t.current) return;
+    terrModal(id, {
+      title: _t('შეხსენება — {title}', { title: terrTitle(t) }),
+      body: Views.territories.remind({ t, s: sendModel(t) }),
+      onMount: (el) => el.addEventListener('click', (e) => e.target.closest('[data-action="reminded"]') && closeModal(false)),
+    });
+  },
+};
 
 function showTerritory(id) {
   const t = byId(state.territories, id);
@@ -76,11 +157,21 @@ function showTerritory(id) {
   const history = state.assignments
     .filter((a) => a.territoryId === id)
     .sort((a, b) => b.assignedAt.localeCompare(a.assignedAt));
+  if (terrNarrow.matches || terrPanelOn()) {
+    terrModal(id, {
+      title: terrTitle(t),
+      extra: !terrNarrow.matches ? Views.territories.dropMenu(terrMenu(t), 'icon-btn tp-more') : `<button class="icon-btn tp-more" data-action="terr-more" data-id="${id}">${ico('more', '', _t('მოქმედებები'))}</button>`,
+      body: Views.territories.panel({ t, notes: terrNotesModel(id), history, canAssign: can('assign'), canHistory: can('history'), canMark: canMark() }),
+    });
+    detailCtx = { type: 'territory', id }; // წინა ფანჯრის დახურვას შეიძლება თავისი უბანი დაებრუნებინა
+    return;
+  }
   openModal({
     title: terrTitle(t),
     wide: true,
     body: Views.territories.detail({
       t,
+      canMark: canMark(),
       statusLabel: STATUS[t.status].label,
       send: t.current ? sendModel(t) : null,
       notes: terrNotesModel(id),
@@ -132,13 +223,50 @@ function territoryForm(t) {
 async function toggleCardLost(id) {
   const t = byId(state.territories, id);
   if (!t) return;
-  if (!can('territories') && !can('assign')) return toast(_t('თქვენს როლს ეს არ შეუძლია'), 'error');
+  if (!canMark()) return toast(_t('თქვენს როლს ეს არ შეუძლია'), 'error');
   const lost = !t.cardLostAt;
   const ctx = detailCtx;
   const ok = await act(async () => {
     await api('PUT', `/api/territories/${id}/card-lost`, { lost });
     closeModal(false);
   }, lost ? _t('მოინიშნა: ბარათი დაკარგულია') : _t('ნიშანი მოიხსნა: ბარათი გვაქვს'));
+  if (ok) reopenDetail(ctx);
+}
+
+/** „ხარვეზი აქვს“: რა ხარვეზია — ჩაწერა ან შესწორება. გაცემულ უბანზეც იწერება. */
+function terrIssueForm(id) {
+  const t = byId(state.territories, id);
+  if (!t) return;
+  if (!canMark()) return toast(_t('თქვენს როლს ეს არ შეუძლია'), 'error');
+  const ctx = terrCtx(id);
+  terrModal(id, {
+    title: _t('ხარვეზი — {title}', { title: terrTitle(t) }),
+    body: Views.territories.issueForm(t),
+    back: true,
+    onMount(el) {
+      const form = $('#terrIssueForm', el);
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const text = form.text.value.trim();
+        if (!text) return form.text.focus();
+        const ok = await act(async () => {
+          await api('PUT', `/api/territories/${id}/issue`, { text });
+          closeModal(false);
+        }, _t('ხარვეზი ჩაიწერა'));
+        if (ok) reopenDetail(ctx);
+      });
+    },
+  });
+}
+
+/** ხარვეზი მოგვარდა — ნიშანი იხსნება, რა ეწერა, ჟურნალში რჩება. */
+async function resolveTerrIssue(id) {
+  if (!canMark()) return toast(_t('თქვენს როლს ეს არ შეუძლია'), 'error');
+  const ctx = terrCtx(id);
+  const ok = await act(async () => {
+    await api('PUT', `/api/territories/${id}/issue`, { text: '' });
+    closeModal(false);
+  }, _t('ხარვეზი მოგვარდა, ნიშანი მოიხსნა'));
   if (ok) reopenDetail(ctx);
 }
 
@@ -150,7 +278,7 @@ async function deleteTerritory(id) {
     okLabel: _t('წაშლა'),
     danger: true,
   });
-  if (!ok) return;
+  if (!ok) return reopenDetail(detailCtx);
   detailCtx = null;
   await act(() => api('DELETE', `/api/territories/${id}`), _t('უბანი წაიშალა'));
 }

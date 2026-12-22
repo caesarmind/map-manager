@@ -1,0 +1,191 @@
+'use strict';
+
+/* =========================================================
+   „ცხრილები“: განრიგის დამტკიცება → ყველა მოწვეული (მნახველიც) ხედავს „ცხრილებსა“ და დაფაზე; მერე შეცვლილი განრიგი
+   განახლებამდე არ ჩანს; სურათი, Excel. stand.json კრებასთან ერთად იქმნება და მოწვევის ბმულშია; მნახველი მას არ წერს.
+   ========================================================= */
+const { describe, it, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { startDrive } = require('./drive-env');
+
+const OWNER = 'sched-owner@e2e.test';
+const VIEWER = 'sched-viewer@e2e.test';
+let env = null;
+let skip = false;
+let owner;
+let viewer;
+const run = (name, fn) => it(name, async (t) => (skip ? t.skip(skip) : fn()));
+
+before(async () => {
+  env = await startDrive();
+  if (env.skip) {
+    skip = env.skip;
+    env = null;
+  }
+});
+after(async () => {
+  if (env) await env.stop();
+});
+
+const text = (p, sel) => p.eval(`(document.querySelector(${JSON.stringify(sel)}) || {}).textContent || ''`);
+const go = (p, v) => p.eval(`(view === '${v}' ? render() : switchView('${v}'), true)`);
+const push = (p) => p.eval(`runSync('push').then((r) => r && r.status)`);
+const pull = (p) => p.eval(`runSync('pull').then((r) => r && r.status)`);
+/** დამტკიცების მდგომარეობა განრიგის გვერდზე: 'none' | 'changed' | 'ok'. */
+const okSel = (v, k) => `#view-${v} [data-appr="${k}"]`;
+const bar = (p, v) => p.eval(`(document.querySelector('#view-${v} [data-appr]') || { dataset: {} }).dataset.appr || null`);
+/** განრიგი დღევანდელი დღიდან — ტესტი თარიღზე არ არის დამოკიდებული. */
+const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+
+describe('დამტკიცებული ცხრილები', { concurrency: false }, () => {
+  run('კრების შექმნისას stand.json მაშინვე ჩნდება და მოწვევის ბმულშია', async () => {
+    owner = await env.person(OWNER);
+    await owner.eval(`(async () => {
+      const m = await LocalStore.request('POST', '/api/members', { name: 'გელა ზედამხედველი', gender: 'm' });
+      await LocalStore.request('PUT', '/api/settings', { groups: [{ id: 'ga', name: 'ჯგუფი ა', meetings: [], overseerId: m.id }] });
+      await refresh();
+      openSettingsAt('drive');
+      return true;
+    })()`);
+    await owner.waitFor(`document.querySelector('#drvLogin')`);
+    await owner.clickEl('#drvLogin');
+    await owner.waitFor(`document.querySelector('#drvCreate')`);
+    await owner.fill('#drvCreate input[name=name]', 'ცხრილების კრება');
+    await owner.clickEl('#drvCreate button[type=submit]');
+    await owner.waitFor(`Drive.state.folder && LocalStore.meta.lastPushAt && !Sync.state.busy && !StandStore.state.busy && state.settings.standFileId`, { message: 'კრება და სტენდის ფაილი' });
+    assert.equal(env.byName('stand.json').length, 1);
+    const link = await owner.eval(`inviteLink(Drive.state.folder, 'https://x/')`);
+    assert.equal(new URL(link).searchParams.get('f').split(',')[2], env.byName('stand.json')[0].id);
+    await push(owner);
+    assert.equal((await env.readJson(env.byName('db.json')[0])).settings.standFileId, env.byName('stand.json')[0].id);
+  });
+
+  run('ოთხივე გვერდზე „დამტკიცება“ → „ცხრილები“ და დაფა', async () => {
+    await owner.eval(`(async () => {
+      const week = (n) => Ubnebi.meetings.cleanWeek({ chairman: n, talk: 'იმედი' });
+      await api('PUT', '/api/settings', {
+        meetings: { periods: [{ start: '${today()}', weeks: [week('გელა ზედამხედველი'), week('დათო')] }] },
+        midweek: { periods: [{ start: '${today()}', weeks: [Ubnebi.midweek.cleanWeek({ chairman: 'შოთა' })] }] },
+        cleaning: Ubnebi.cleaning.pin({ weekdays: [1, 2, 3, 4, 5, 6, 7], start: '${today()}', cycles: 2, mode: 'week' }, cleanGroups()),
+      });
+      await refresh();
+      return true;
+    })()`);
+    await go(owner, 'schedules');
+    assert.match(await text(owner, '#view-schedules'), /დამტკიცებული ცხრილი ჯერ არ არის/);
+    for (const v of ['midweek', 'meetings', 'cleaning']) {
+      await go(owner, v);
+      await owner.waitFor(`document.querySelector('#view-${v} [data-action="appr-put"]')`, { message: `${v}: ღილაკი` });
+      assert.equal(await bar(owner, v), 'none');
+      await owner.clickEl(`#view-${v} [data-action="appr-put"]`);
+      await owner.waitFor(`document.querySelector('${okSel(v, 'ok')}')`, { message: `${v} დამტკიცდა` });
+    }
+    await go(owner, 'stand');
+    await owner.waitFor(`standView.loaded && document.querySelector('#view-stand .sd-tabs')`);
+    await owner.eval(`standDo((d) => { const s = Ubnebi.stand.slots.create(d, { date: '${today()}', from: '10:00', to: '11:00', count: 1, who: 'all' }); Ubnebi.stand.slots.update(d, s.id, { memberIds: [d.members[0].id] }); }).then((r) => r.ok)`);
+    await owner.waitFor(`document.querySelector('#view-stand [data-action="appr-put"]')`, { message: 'სტენდის ღილაკი' });
+    await owner.clickEl('#view-stand [data-action="appr-put"]');
+    await owner.waitFor(`document.querySelector('#view-stand .sd-next--next')`, { message: 'სტენდი დამტკიცდა' });
+
+    await go(owner, 'schedules');
+    assert.equal(await owner.eval(`document.querySelectorAll('#view-schedules .subtab').length`), 4);
+    await go(owner, 'dashboard');
+    assert.equal(await owner.eval(`document.querySelectorAll('.sched-home .link-block__item').length`), 4);
+    await owner.eval(`standSync(false).then(() => true)`);
+    await push(owner);
+  });
+
+  run('სურათი: ფურცელი PNG-დ იქცევა, ტექსტი და ხაზები ადგილზეა; Excel ასლიდან იწყობა', async () => {
+    for (const kind of ['midweek', 'meetings', 'cleaning', 'stand']) {
+      await owner.eval(`(scheduleActions['sched-open']('${kind}'), true)`);
+      const r = await owner.eval(`(async () => {
+        const { blob, width, height } = await paperImage(schedView.html, schedView.fit);
+        const b = await createImageBitmap(blob);
+        const c = document.createElement('canvas'); c.width = b.width; c.height = b.height;
+        const g = c.getContext('2d'); g.drawImage(b, 0, 0);
+        const d = g.getImageData(0, 0, c.width, c.height).data;
+        let dark = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] < 240) dark++;
+        const cur = schedCurrent();
+        return { type: blob.type, width, height, dark, xlsx: Ubnebi.xlsx.build([schedSheet(cur.kind, cur.item)]).length };
+      })()`);
+      assert.equal(r.type, 'image/png');
+      assert.ok(Math.min(r.width, r.height) > 1500, `${kind}: ${r.width}×${r.height}`);
+      assert.ok(r.dark > 3000, `${kind}: ტექსტი ჩანს (${r.dark})`);
+      assert.ok(r.xlsx > 500);
+    }
+  });
+
+  run('მნახველი ბმულით: ცხრილებს ხედავს, შესადგენ გვერდებს — ვერა, stand.json-ს არ წერს', async () => {
+    env.folder().permissions.push({ id: 'pv', type: 'user', role: 'reader', emailAddress: VIEWER });
+    viewer = await env.person(VIEWER);
+    const kit = [env.folder(), env.byName('db.json')[0], env.byName('images.pack')[0], env.byName('stand.json')[0]];
+    await viewer.eval(`(window.__picks = ${JSON.stringify([kit.map((f) => env.doc(f))])}, true)`);
+    await viewer.clickEl('#wcLogin');
+    await viewer.waitFor(`Drive.signedIn()`);
+    await viewer.eval(`Drive.joinByLink('${env.folder().id}', ${JSON.stringify(kit.slice(1).map((f) => f.id))}).then(() => true)`);
+    const rev = env.byName('stand.json')[0].appProperties.rev;
+    await viewer.eval(`(Sync.configure(Drive.remote), true)`);
+    await pull(viewer);
+    await viewer.waitFor(`LocalStore.meta.role === 'viewer' && StandStore.info.syncedAt && !StandStore.state.busy`, { message: 'მნახველმა წაიკითხა' });
+    assert.equal(await viewer.eval(`StandStore.state.needPick`), false);
+    await go(viewer, 'schedules');
+    assert.equal(await viewer.eval(`document.querySelectorAll('#view-schedules .subtab').length`), 4);
+    assert.equal(await viewer.eval(`document.querySelectorAll('[data-action="appr-del"]').length`), 0);
+    await viewer.eval(`(scheduleActions['sched-open']('stand'), true)`);
+    assert.match(await text(viewer, '#schedPaper'), /გელა ზედამხედველი/);
+    for (const v of ['midweek', 'meetings', 'cleaning', 'stand']) assert.equal(await viewer.eval(`document.querySelector('#sideNav [data-view="${v}"]').closest('li').hidden`), true, v);
+    assert.equal(await viewer.eval(`document.querySelector('#sideNav [data-view="schedules"]').closest('li').hidden`), false);
+    await go(viewer, 'dashboard');
+    assert.equal(await viewer.eval(`document.querySelectorAll('.sched-home .link-block__item').length`), 4);
+    assert.equal(env.byName('stand.json')[0].appProperties.rev, rev, 'მნახველი ფაილს არ ცვლის');
+  });
+
+  run('დამტკიცების შემდეგ შეცვლილი განრიგი მნახველთან განახლებამდე არ ჩანს; გაუქმებით ცხრილი ქრება', async () => {
+    const change = (n) => `(async () => { const c = JSON.parse(JSON.stringify(state.settings.meetings)); c.periods[0].weeks[0].chairman = '${n}'; await api('PUT', '/api/settings', { meetings: c }); await refresh(); return true; })()`;
+    await owner.eval(change('ახალი თავმჯდომარე'));
+    await go(owner, 'meetings');
+    assert.equal(await bar(owner, 'meetings'), 'changed');
+    await push(owner);
+    await pull(viewer);
+    await viewer.eval(`(scheduleActions['sched-open']('meetings'), true)`);
+    assert.match(await text(viewer, '#schedPaper'), /გელა ზედამხედველი/);
+    assert.doesNotMatch(await text(viewer, '#schedPaper'), /ახალი თავმჯდომარე/);
+
+    await owner.clickEl('#view-meetings [data-action="appr-put"]');
+    await owner.waitFor(`document.querySelector('${okSel('meetings', 'ok')}')`, { message: 'განახლდა' });
+    await push(owner);
+    await pull(viewer);
+    await viewer.waitFor(`/ახალი თავმჯდომარე/.test(document.querySelector('#schedPaper').textContent)`, { message: 'მნახველთან განახლდა' });
+
+    await owner.eval(`(document.querySelector('#view-meetings details.send-menu').open = true)`);
+    await owner.clickEl('#view-meetings [data-action="appr-del"]');
+    await owner.waitFor(`document.querySelector('#modal-root .btn.danger')`);
+    await owner.clickEl('#modal-root .btn.danger');
+    await owner.waitFor(`document.querySelector('${okSel('meetings', 'none')}')`, { message: 'გაუქმდა' });
+    assert.equal(await owner.eval(`state.settings.meetings.periods.length`), 1, 'განრიგი რჩება');
+    await push(owner);
+    await pull(viewer);
+    await go(viewer, 'schedules');
+    assert.equal(await viewer.eval(`document.querySelectorAll('#view-schedules .subtab').length`), 3);
+  });
+
+  run('სტენდის ფაილი არ მონიშნა: „ცხრილებში“ მონიშვნის ღილაკია და იქიდან იხსნება', async () => {
+    const late = 'sched-late@e2e.test';
+    env.folder().permissions.push({ id: 'pl', type: 'user', role: 'reader', emailAddress: late });
+    const p = await env.person(late);
+    const f = (n) => env.byName(n)[0];
+    await p.eval(`(window.__picks = ${JSON.stringify([[env.folder(), f('db.json'), f('images.pack')].map((x) => env.doc(x))])}, true)`);
+    await p.clickEl('#wcLogin');
+    await p.waitFor(`Drive.signedIn()`);
+    await p.eval(`Drive.joinByLink('${env.folder().id}', ${JSON.stringify([f('db.json').id, f('images.pack').id])}).then(() => (Sync.configure(Drive.remote), true))`);
+    // ყალბი Drive მოუნიშნავ ფაილსაც აჩვენებს; ნამდვილი (drive.file) — მხოლოდ მონიშვნის შემდეგ
+    await p.eval(`(() => { const s = Drive.stand; const head = s.head; let picked = false; s.head = (id) => (picked ? head(id) : Promise.resolve(null)); s.pick = () => Promise.resolve((picked = true)); return true; })()`);
+    await pull(p);
+    await p.waitFor(`!StandStore.state.busy && StandStore.state.needPick`, { message: 'მოუნიშნავი ფაილი' });
+    await go(p, 'schedules');
+    assert.equal(await p.eval(`document.querySelectorAll('#view-schedules .subtab').length`), 2);
+    await p.clickEl('[data-action="sched-pick"]');
+    await p.waitFor(`!StandStore.state.needPick && StandStore.info.syncedAt`, { message: 'მონიშვნის შემდეგ წაიკითხა' });
+    await p.waitFor(`document.querySelectorAll('#view-schedules .subtab').length === 3`, { message: 'სტენდიც ჩანს' });
+  });
+});

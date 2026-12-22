@@ -335,6 +335,11 @@ async function createOnDrive(name, setName) {
   if (stand) await StandStore.adopt(stand);
   if (reports) await ReportsStore.adopt(reports);
   Sync.configure(Drive.remote);
+  // სტენდის ფაილი თავიდანვე იქმნება, რომ პირველივე მოწვევის ბმულში იყოს; თუ ვერ შეიქმნა, სინქრონიზაციის მერე სცდის
+  if (window.StandStore) {
+    await StandStore.refresh();
+    await Promise.resolve(standEnsureFile()).catch(() => {});
+  }
   toast(_t('კრება შეიქმნა Drive-ზე — ქვეყნდება…'));
   return runSync('push');
 }

@@ -380,3 +380,29 @@ test('რა უჩანს რედაქტორს: როლის უფ
   assert.equal(domain.viewCapsOf(s, 'd@x.ge'), null);
   assert.deepEqual(domain.viewCapsOf({ ...s, strictRoles: true }, 'd@x.ge'), []);
 });
+
+test('ხარვეზი აქვს: ტექსტი და თარიღი, შესწორება, მოგვარება, ჟურნალი; გაცემასა და დაბრუნებას არ უშლის', () => {
+  const d = domain.empty();
+  const c = ctx();
+  const t = domain.territories.create(d, { number: '1' }, c);
+  const m = domain.members.create(d, { name: 'ნინო' }, c);
+  domain.territories.setIssue(d, t.id, '  კორპუსი აკლია ', c);
+  assert.equal(t.issue.text, 'კორპუსი აკლია');
+  assert.match(t.issue.at, /^\d{4}-\d{2}-\d{2}$/);
+  t.issue.at = '2026-01-02';
+  const logs = d.log.length;
+  domain.territories.setIssue(d, t.id, 'კორპუსი აკლია', c);
+  assert.equal(d.log.length, logs, 'უცვლელზე ჟურნალში არაფერი იწერება');
+  const a = domain.assignments.create(d, { territoryId: t.id, memberId: m.id }, c);
+  assert.equal(domain.snapshot(d).territories[0].issue.text, 'კორპუსი აკლია', 'გაცემულზეც რჩება');
+  domain.territories.setIssue(d, t.id, 'ორი კორპუსი აკლია', c);
+  assert.deepEqual(t.issue, { text: 'ორი კორპუსი აკლია', at: '2026-01-02' }, 'შესწორებისას თარიღი რჩება');
+  domain.assignments.returnTerritory(d, a.id, {}, c);
+  assert.ok(t.issue, 'დაბრუნება ნიშანს არ ხსნის');
+  domain.territories.update(d, t.id, { number: '1', name: 'ახალი' }, c);
+  assert.ok(t.issue, 'უბნის რედაქტირება ნიშანს არ ხსნის');
+  domain.territories.setIssue(d, t.id, '', c);
+  assert.equal(t.issue, null);
+  assert.deepEqual(d.log[d.log.length - 1].changes, [{ field: 'issue', from: 'ორი კორპუსი აკლია', to: '' }]);
+  assert.equal(domain.normalize({ territories: [{ ...t, issue: 'ტექსტი' }] }).territories[0].issue, null, 'გაფუჭებული ველი');
+});

@@ -188,3 +188,13 @@ test('weekSpan: ორშაბათიდან კვირამდე, თ�
   assert.deepEqual(M.weekSpan('2026-12-28'), { from: '2026-12-28', to: '2027-01-03', label: '28.12–03.01' });
   assert.equal(M.weekSpan('2027-01-17').label, '11–17.01');
 });
+
+test('ველის წაკითხვა და შეცვლა, და ამ კვირაში კიდევ სად არის ეს ადამიანი', () => {
+  const w = M.cleanWeek({ chairman: 'ა', ministry: [{ min: 3, a: 'ბ', b: 'ა' }, { min: 4 }], living: [{ assignee: 'ა' }] });
+  assert.equal(M.valOf(w, 'ministry.0.b'), 'ა');
+  assert.equal(M.valOf(w, 'ministry.5.b'), '', 'წაშლილი სტრიქონი');
+  const x = M.setVal(M.setVal(w, 'ministry.1.min', 9), 'living.0.assignee', 'გ');
+  assert.deepEqual([x.ministry[1].min, x.living[0].assignee, w.ministry[1].min, w.living[0].assignee], [9, 'გ', 4, 'ა'], 'ძველი კვირა არ იცვლება');
+  assert.deepEqual(M.othersOf(w, 'ა', ['chairman']), ['ministry.0.b', 'living.0.assignee']);
+  assert.deepEqual(M.othersOf(w, 'ბ', ['ministry.0.a', 'ministry.0.b']), []);
+});

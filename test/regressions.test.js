@@ -280,16 +280,64 @@ test('ჩასმა: „იმსახურა“-ს სვეტში 0 �
   assert.equal(R.parseShared('0'), 'no');
   assert.equal(R.parseShared('დიახ'), 'yes');
   assert.equal(R.parseShared('12'), undefined);
-  // 0 / 1: უჯრა ისე რჩება, სვეტის გამრჩევი (parseShared) აქცევს; საათები და სახე არ იცვლება
-  assert.deepEqual(R.pasteRow(fields, ['ნინო', '1', ''], 'p'), { shared: '1' });
-  assert.deepEqual(R.pasteRow(fields, ['ნინო', '0', '2'], 'p'), { shared: '0', studies: '2' });
+  // „იმსახურა“ და „საათები“ ერთ უჯრად იყრება (done); სახე 0 / 1-ზე არ იცვლება
+  assert.deepEqual(R.pasteRow(fields, ['ნინო', '1', ''], 'p'), { done: 'დიახ' });
+  assert.deepEqual(R.pasteRow(fields, ['ნინო', '0', '2'], 'p'), { studies: '2', done: 'არა' });
   // სხვა რიცხვი საათებია: მაუწყებელი ამ თვეში დამხმარე პიონერია, პიონერის სახე არ იცვლება
-  assert.deepEqual(R.pasteRow(fields, ['ნინო', '12', ''], 'p'), { shared: 'yes', hours: '12', kind: 'ap' });
-  assert.deepEqual(R.pasteRow(fields, ['ნინო', '50', ''], 'rp'), { shared: 'yes', hours: '50' });
+  assert.deepEqual(R.pasteRow(fields, ['ნინო', '12', ''], 'p'), { done: '12', kind: 'ap' });
+  assert.deepEqual(R.pasteRow(fields, ['ნინო', '50', ''], 'rp'), { done: '50' });
   // ცარიელი უჯრა შეყვანილს არ შლის; „დამხმარე“ სვეტი მხოლოდ „დიახ“-ზე მოქმედებს
   assert.deepEqual(R.pasteRow(fields, ['ნინო', '', ''], 'p'), {});
   assert.deepEqual(R.pasteRow(['name', 'aux'], ['ნინო', '+'], 'p'), { kind: 'ap' });
   assert.deepEqual(R.pasteRow(['name', 'aux'], ['ნინო', '-'], 'p'), {});
+  const two = ['name', 'shared', 'hours'];
+  assert.deepEqual(R.pasteRow(two, ['ნინო', 'დიახ', '30'], 'rp'), { done: '30' });
+  assert.deepEqual(R.pasteRow(two, ['ნინო', 'დიახ', '0'], 'p'), { done: 'დიახ' });
+  assert.deepEqual(R.pasteRow(two, ['ნინო', '', '0'], 'p'), {}, 'საათების 0 ჯერ არაფერს ნიშნავს');
+  assert.deepEqual(R.pasteRow(two, ['ნინო', 'არა', ''], 'p'), { done: 'არა' });
+});
+
+test('ცხრილის შენახვა: მხოლოდ შეცვლილი უჯრა იწერება, დამთხვევა კი ბრუნდება', () => {
+  const doc = R.emptyGroup('g1', 'ჯგუფი 1');
+  doc.members = [{ id: 'm1', name: 'ნინო', pioneer: true }];
+  const M = '2026-11';
+  const row = (x) => ({ shared: true, hours: 50, kind: 'rp', studies: '2', note: '', ...x });
+  const now = () => (({ shared, hours, studies, note }) => [shared, hours, studies, note])(R.entryOf(doc, M, 'm1'));
+  R.setEntry(doc, M, 'm1', { hours: 60, studies: 2 }); // სხვამ 50 → 60
+  assert.deepEqual(R.saveRow(doc, M, 'm1', row(), row({ note: 'ა' })), { saved: true });
+  assert.deepEqual(now(), [true, 60, 2, 'ა']);
+  assert.deepEqual(R.saveRow(doc, M, 'm1', row(), row({ hours: 55 })), { clash: ['done'] });
+  assert.equal(now()[1], 60);
+  assert.deepEqual(R.saveRow(doc, M, 'm1', row(), row({ hours: 60 })), { saved: true }, 'ორივემ ერთი და იგივე ჩაწერა');
+  // სხვამ გაასუფთავა, მე კი შევცვალე
+  R.clearEntry(doc, M, 'm1');
+  assert.deepEqual(R.saveRow(doc, M, 'm1', row({ hours: 60 }), row({ hours: 61 })), { clash: ['done'] });
+  // ცარიელიდან ჩაწერა და ისევ გასუფთავება
+  const none = { shared: null, hours: null, kind: 'rp', studies: '', note: '' };
+  R.saveRow(doc, M, 'm1', none, row());
+  assert.deepEqual(now(), [true, 50, 2, '']);
+  R.saveRow(doc, M, 'm1', row(), none);
+  assert.deepEqual(now(), [null, null, null, '']);
+});
+
+test('ერთი უჯრა „იმსახურა / საათები“: მაუწყებელს დიახ/არა, პიონერს საათები', () => {
+  const d = (t, k) => R.parseDone(t, k);
+  assert.deepEqual(d('დიახ', 'p'), { shared: true, hours: null, kind: 'p' });
+  assert.deepEqual(d('ა', 'p'), { shared: false, hours: null, kind: 'p' });
+  assert.deepEqual(d('', 'rp'), { shared: null, hours: null, kind: 'rp' });
+  assert.deepEqual(d('30', 'p'), { shared: true, hours: 30, kind: 'ap' });
+  assert.deepEqual(d('1', 'p'), { shared: true, hours: null, kind: 'p' });
+  assert.deepEqual(d('1', 'rp'), { shared: true, hours: 1, kind: 'rp' });
+  assert.deepEqual(d('0', 'rp'), { shared: false, hours: null, kind: 'rp' });
+  assert.equal(d('აბრაკადაბრა', 'p'), undefined);
+  // რაც ჩანს, იმავედ იკითხება
+  for (const [t, k] of [['დიახ', 'p'], ['არა', 'ap'], ['52', 'rp'], ['', 'p'], ['დიახ', 'rp']]) assert.equal(R.doneText(d(t, k)), t);
+  const doc = R.emptyGroup('g1', 'ჯგუფი 1');
+  doc.members = [{ id: 'm1', name: 'ნინო' }];
+  assert.equal(R.setEntry(doc, '2026-11', 'm1', { done: '30' }).kind, 'ap');
+  const e = R.setEntry(doc, '2026-11', 'm1', { kind: 'p' });
+  assert.deepEqual([e.kind, e.shared, e.hours], ['p', true, null]);
+  assert.throws(() => R.setEntry(doc, '2026-11', 'm1', { done: 'xyz' }), /საათები/);
 });
 
 /* ---------------- რამდენიმე პასუხისმგებლობა ერთ ადამიანზე ---------------- */
@@ -451,4 +499,112 @@ test('QR: Yandex-ის ბმულში მონიშნულ წერტ
   assert.deepEqual(domain.mapLinkPoint('https://yandex.ru/maps/?ll=41.80,42.40&pt=41.87,42.51&z=16'), want);
   assert.deepEqual(domain.mapLinkPoint('https://yandex.ru/maps/?pt=41.87,42.51&ll=41.80,42.40'), want);
   assert.deepEqual(domain.mapLinkPoint('https://yandex.ru/maps/?ll=41.80%2C42.40&whatshere%5Bpoint%5D=41.87%2C42.51&z=16'), want);
+});
+
+/* ---------------- ანგარიშები: გაგზავნა მდივანთან ---------------- */
+
+test('გაგზავნა: მდივანს გაგზავნილი უჩანს, გასწორება — მხოლოდ თავიდან გაგზავნის შემდეგ', () => {
+  const M = R.SEND_FROM;
+  const T = (h) => ({ now: `2027-01-02T${h}:00:00.000Z` });
+  const doc = R.emptyGroup('g1', 'ჯგუფი 1');
+  doc.members = [{ id: 'm1', name: 'ნინო', active: true, pioneer: true }, { id: 'm2', name: 'გელა', active: true, pioneer: false }];
+  const seen = () => R.summary([R.sentDoc(doc, M)].filter(Boolean), M);
+  R.setEntry(doc, M, 'm1', { hours: 48 }, T('01'));
+  assert.equal(R.sendState(doc, M), 'draft');
+  assert.equal(R.sentDoc(doc, M), null);
+  assert.equal(seen().total, 0, 'გაუგზავნელი ჯამში არ შედის');
+
+  R.send(doc, M, { by: 'ov', ...T('02') });
+  assert.equal(R.sendState(doc, M), 'sent');
+  assert.throws(() => R.checkOpen(doc, M), /გაგზავნილია/);
+  assert.deepEqual([seen().pioneers.hours, seen().missing], [48, 1]);
+
+  R.startEdit(doc, M, T('03'));
+  assert.equal(R.sendState(doc, M), 'edit');
+  R.setEntry(doc, M, 'm1', { hours: 50 }, T('04'));
+  R.setEntry(doc, M, 'm2', { shared: true }, T('04'));
+  assert.equal(seen().pioneers.hours, 48, 'მდივანს ჯერ წინა უჩანს');
+  R.send(doc, M, { by: 'ov', ...T('05') });
+  assert.equal(seen().pioneers.hours, 50);
+  assert.deepEqual(R.sentChanges(doc, M).map((c) => [c.name, c.part, R.doneText(c.a), R.doneText(c.b)]), [['ნინო', 'done', '48', '50'], ['გელა', 'done', '', 'დიახ']]);
+
+  // კიდევ ერთი შესწორება, სანამ მდივანმა წინა ნახა: შედარება ისევ 48-თანაა
+  R.startEdit(doc, M, T('06'));
+  R.setEntry(doc, M, 'm1', { hours: 51 }, T('06'));
+  R.send(doc, M, { by: 'ov', ...T('07') });
+  assert.equal(R.sentChanges(doc, M)[0].a.hours, 48);
+  R.markSeen(doc, M);
+  assert.deepEqual(R.sentChanges(doc, M), []);
+
+  // გაუქმება აბრუნებს გაგზავნილს
+  R.startEdit(doc, M, T('08'));
+  R.setEntry(doc, M, 'm1', { hours: 10 }, T('08'));
+  R.clearEntry(doc, M, 'm2', T('08'));
+  R.cancelEdit(doc, M, T('09'));
+  assert.equal(R.sendState(doc, M), 'sent');
+  assert.equal(R.entryOf(doc, M, 'm1').hours, 51);
+
+  // ძველმა ვერსიამ გაგზავნილში ჩაწერა — ჩუმად არ იკარგება
+  R.setEntry(doc, M, 'm1', { hours: 60 }, T('10'));
+  assert.equal(R.sendState(doc, M), 'edit');
+  assert.equal(seen().pioneers.hours, 51);
+  assert.equal(R.sendState(doc, '2026-11'), 'old');
+  assert.equal(R.sentDoc(doc, '2026-11'), doc);
+});
+
+test('გაგზავნა: შერწყმა — ბოლო გაგზავნა რჩება, „ვნახე“ და „გასწორება“ ერთიანდება, ძველი ვერსია ვერ შლის', () => {
+  const M = R.SEND_FROM;
+  const T = (h) => ({ now: `2027-01-02T${h}:00:00.000Z` });
+  const clone = (x) => R.normalizeGroup(JSON.parse(JSON.stringify(x)));
+  const doc = R.emptyGroup('g1', 'ჯგუფი 1');
+  doc.members = [{ id: 'm1', name: 'ნინო', active: true, pioneer: true }];
+  R.setEntry(doc, M, 'm1', { hours: 48 }, T('01'));
+  R.send(doc, M, { by: 'ov', ...T('02') });
+  R.setEntry(doc, M, 'm1', { hours: 50 }, T('03'));
+  R.send(doc, M, { by: 'ov', ...T('04') });
+  assert.ok(R.sameGroup(doc, clone(doc)), 'ნორმალიზება არაფერს კარგავს');
+  const sec = clone(doc);
+  const ov = clone(doc);
+  R.markSeen(sec, M);
+  R.startEdit(ov, M, T('05'));
+  for (const m of [R.mergeGroup(sec, ov), R.mergeGroup(ov, sec)]) {
+    assert.equal(R.sentOf(m, M).base, null);
+    assert.equal(R.sentOf(m, M).editing, true);
+  }
+  // ზედამხედველმა ამასობაში თავიდან გაგზავნა: მდივნის ძველი „ვნახე“ ახალს არ მალავს
+  R.setEntry(ov, M, 'm1', { hours: 55 }, T('06'));
+  R.send(ov, M, { by: 'ov', ...T('07') });
+  assert.equal(R.sentOf(R.mergeGroup(sec, ov), M).entries[0].hours, 55);
+  assert.equal(R.sentChanges(R.mergeGroup(sec, ov), M).length, 1);
+  // ძველი ვერსია sent-ს ფაილში არ ინახავს
+  const old = clone(doc);
+  delete old.sent;
+  assert.equal(R.mergeGroup(ov, old).sent.length, 1);
+});
+
+test('გაგზავნა: მდივნის შესწორება ზედამხედველს ეცნობება და ორივე ერთად არ ასწორებს', () => {
+  const M = R.SEND_FROM;
+  const T = (h) => ({ now: `2027-01-02T${h}:00:00.000Z` });
+  const clone = (x) => R.normalizeGroup(JSON.parse(JSON.stringify(x)));
+  const doc = R.emptyGroup('g1', 'ჯგუფი 1');
+  doc.members = [{ id: 'm1', name: 'ნინო', active: true, pioneer: true }];
+  R.setEntry(doc, M, 'm1', { hours: 48 }, T('01'));
+  R.send(doc, M, { by: 'ov', ...T('02') });
+  R.startEdit(doc, M, { by: 'sec', ...T('03') });
+  assert.equal(R.editedByOther(clone(doc), M, 'ov'), 'sec');
+  assert.throws(() => R.checkOpen(doc, M, 'ov'), /მდივანი/);
+  assert.ok(R.checkOpen(doc, M, 'sec'));
+  R.setEntry(doc, M, 'm1', { hours: 50 }, T('04'));
+  R.send(doc, M, { by: 'sec', ...T('05') });
+  assert.equal(R.editedByOther(doc, M, 'ov'), '');
+  assert.deepEqual(R.sentChanges(doc, M), [], 'მდივანს თავისი არ ეცნობება');
+  assert.deepEqual(R.sentChanges(clone(doc), M, 'ov').map((c) => [c.a.hours, c.b.hours]), [[48, 50]]);
+  const ov = clone(doc);
+  R.markSeen(ov, M, 'ov');
+  assert.deepEqual(R.sentChanges(R.mergeGroup(doc, ov), M, 'ov'), []);
+  // ზედამხედველმა მერე თვითონ გაასწორა — სიახლე ახლა მდივანს უჩანს
+  R.startEdit(doc, M, { by: 'ov', ...T('06') });
+  R.setEntry(doc, M, 'm1', { hours: 52 }, T('07'));
+  R.send(doc, M, { by: 'ov', ...T('08') });
+  assert.deepEqual([R.sentChanges(doc, M, 'ov').length, R.sentChanges(doc, M)[0].a.hours], [0, 50]);
 });

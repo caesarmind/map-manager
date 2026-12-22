@@ -26,6 +26,12 @@ function render() {
   if (view === 'reports' && !reportsOn()) view = 'dashboard';
   // როლით შეზღუდულ რედაქტორს სხვისი გვერდი არ ეხსნება („ჩემი საქმის“ ხედი მხოლოდ მენიუს ამოკლებს)
   if (!focusWide() && !viewShown(view)) view = 'dashboard';
+  // გვერდითი პანელი სხვა გვერდს არ მიჰყვება
+  const sidePanel = $('#modal-root .overlay--side');
+  if (sidePanel && sidePanel.dataset.view !== view) {
+    modalOnClose = null;
+    closeModal(true);
+  }
   focusWarmUp();
   document.body.classList.toggle('stand-mode', solo || repSolo);
   const navStand = $('#sideNav .nav-stand');
@@ -86,6 +92,7 @@ function render() {
     cleaning: renderCleaning,
     meetings: renderMeetings,
     midweek: renderMidweek,
+    schedules: renderSchedules,
   };
   renderers[view]();
   if (view !== 'map' && map) refreshMapLayers();

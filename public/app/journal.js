@@ -48,6 +48,7 @@ const FIELD_LABEL = {
   image: _t('სურათი'),
   geometry: _t('საზღვარი'),
   cardLostAt: _t('ბარათი დაკარგულია'),
+  issue: _t('ხარვეზი'),
   assignedAt: _t('გაცემა'),
   dueAt: _t('ვადა'),
   returnedAt: _t('დაბრუნება'),

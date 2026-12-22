@@ -19,6 +19,9 @@
   const locked = LocalStore.lock('ubnebi-stand');
 
   const solo = () => !!LocalStore.meta.stand;
+  /** ვისაც სტენდის უფლება არ აქვს (მნახველი, სხვა საქმის პასუხისმგებელი), ფაილს მხოლოდ კითხულობს — დამტკიცებული
+   *  ცხრილების სანახავად. Drive-ზე მისგან არაფერი იწერება. */
+  const readOnly = () => !solo() && !LocalStore.can('stand');
   const folderId = () => (window.Drive && Drive.state.folder ? Drive.state.folder.id : null);
   /** ამ მოწყობილობის ასლი რომელ ფაილს/კრებას ეკუთვნის */
   const owner = () => (solo() ? `file:${LocalStore.meta.stand.fileId}` : LocalStore.meta.dataOf || folderId() || null);
@@ -42,7 +45,7 @@
 
   /** მთავარ პროგრამაში მაუწყებლების სია კრების მონაცემებიდან მოდის. აბრუნებს, შეიცვალა თუ არა. */
   function mirror() {
-    if (solo()) return false;
+    if (solo() || readOnly()) return false;
     const src = LocalStore.standSource();
     return S.mirrorMembers(rec.doc, src.members, src.name, src.groups);
   }
@@ -103,23 +106,28 @@
           return solo() ? { noAccess: true } : { needPick: true };
         }
         state.needPick = state.noAccess = false;
-        const remote = head.sig !== rec.sig || !rec.sig ? S.normalize(await Drive.stand.fetch(id)) : null;
+        const ro = readOnly();
+        // უფლება მოეხსნა და გაუგზავნელი ცვლილება დარჩა — ის უკვე ვერ აიტვირთება, ფაილი თავიდან იკითხება
+        const remote = head.sig !== rec.sig || !rec.sig || (ro && rec.dirty) ? S.normalize(await Drive.stand.fetch(id)) : null;
         // აქედან ატვირთვამდე ლოდინი არ არის: start აჩვენებს, რა ვერსიიდან აიგო merged
         const start = JSON.stringify(rec.doc);
         let merged = S.normalize(JSON.parse(start));
         let pulled = false;
-        if (remote) {
+        if (ro) {
+          if (remote) merged = remote;
+          pulled = !!remote && !S.same(remote, rec.doc);
+        } else if (remote) {
           const full = [];
           merged = S.merge(merged, remote, { membersFrom: solo() ? 'remote' : 'local', now: new Date().toISOString(), base: rec.base, report: full });
           crowded.push(...full);
           pulled = !S.same(merged, rec.doc);
         }
         let changedMirror = false;
-        if (!solo()) {
+        if (!solo() && !ro) {
           const src = LocalStore.standSource();
           changedMirror = S.mirrorMembers(merged, src.members, src.name, src.groups);
         }
-        const push = rec.dirty || changedMirror || (remote && !S.same(merged, remote));
+        const push = !ro && (rec.dirty || changedMirror || (remote && !S.same(merged, remote)));
         let sig = head.sig;
         if (push) {
           merged.rev = head.rev + 1;
@@ -135,7 +143,7 @@
           await load();
           const during = JSON.stringify(rec.doc) !== start;
           rec.doc = during ? S.merge(rec.doc, merged, { membersFrom: 'remote', base: JSON.parse(start) }) : merged;
-          rec.dirty = during && !S.same(rec.doc, merged);
+          rec.dirty = !ro && during && !S.same(rec.doc, merged);
           rec.base = { slots: merged.slots };
           rec.fileId = id;
           rec.sig = sig;

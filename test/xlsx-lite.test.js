@@ -61,16 +61,16 @@ test('უჯრები: ტექსტი ეკრანირდება, 
   const sheet = files['xl/worksheets/sheet1.xml'];
   assert.match(sheet, /<col min="2" max="2" width="22" customWidth="1"\/>/);
   assert.match(sheet, /<c r="A1" s="2" t="inlineStr"><is><t xml:space="preserve">სათაური<\/t><\/is><\/c><c r="B1" s="2"\/>/);
-  assert.match(sheet, /<row r="2"><c r="B2" s="4" t="inlineStr"><is><t xml:space="preserve">ნინო &lt;ბერიძე&gt; &amp; &quot;co&quot;<\/t>/);
+  assert.match(sheet, /<row r="2"><c r="B2" s="3" t="inlineStr"><is><r><rPr><sz val="11"\/><color rgb="FFEB5F6C"\/><rFont val="Calibri"\/><\/rPr><t xml:space="preserve">● <\/t><\/r><r><rPr><sz val="11"\/><rFont val="Calibri"\/><\/rPr><t xml:space="preserve">ნინო &lt;ბერიძე&gt; &amp; &quot;co&quot;<\/t>/);
   assert.equal(sheet.includes('<row r="3">'), false);
   assert.match(sheet, /<row r="4"><c r="A4" s="0" t="inlineStr">/);
   assert.match(sheet, /<mergeCells count="1"><mergeCell ref="A1:B1"\/><\/mergeCells>/);
   assert.match(sheet, /orientation="landscape"/);
   // სტილების რაოდენობა ემთხვევა გამოცხადებულს
   const styles = files['xl/styles.xml'];
-  assert.equal((styles.match(/<xf /g) || []).length, 1 + 16);
-  assert.match(styles, /<fonts count="6">.*FF2A4970.*FF9D1421/);
-  assert.equal((styles.match(/<fill>/g) || []).length, 8);
+  assert.equal((styles.match(/<xf /g) || []).length, 1 + 15);
+  assert.match(styles, /<fonts count="4">/);
+  assert.equal((styles.match(/<fill>/g) || []).length, 6);
 });
 
 test('ფურცლის სახელები: აკრძალული ნიშნები, სიგრძე, გამეორება; ცარიელი სია — ერთი ფურცელი', () => {
@@ -85,7 +85,16 @@ test('სტრიქონის სიმაღლე და ერთ გვ�
   const sheet = files['xl/worksheets/sheet1.xml'];
   assert.match(sheet, /<sheetPr><pageSetUpPr fitToPage="1"\/><\/sheetPr><sheetData>|<sheetPr><pageSetUpPr fitToPage="1"\/><\/sheetPr>/);
   assert.match(sheet, /<row r="2" ht="8" customHeight="1"><\/row>/);
-  assert.match(sheet, /<row r="3" ht="46" customHeight="1"><c r="A3" s="8"/);
+  assert.match(sheet, /<row r="3" ht="46" customHeight="1"><c r="A3" s="7"/);
   assert.match(sheet, /fitToHeight="1"/);
   assert.match(files['xl/styles.xml'], /textRotation="90"/);
+});
+
+test('titleRows: ზედა სტრიქონები ყოველ დაბეჭდილ გვერდზე და ეკრანზე ადგილზე; სხვა ფურცელს არ ეხება', () => {
+  const f = unzip(xlsx.build([{ name: 'ა', rows: [['1']] }, { name: "ბ'გ", rows: [['x'], ['y']], cols: [10], titleRows: 2 }]));
+  assert.match(f['xl/workbook.xml'], /<\/sheets><definedNames><definedName name="_xlnm\.Print_Titles" localSheetId="1">'ბ''გ'!\$1:\$2<\/definedName><\/definedNames><\/workbook>/);
+  assert.match(f['xl/worksheets/sheet2.xml'], /<sheetPr><pageSetUpPr fitToPage="1"\/><\/sheetPr><sheetViews>.*ySplit="2" topLeftCell="A3".*<\/sheetViews><cols>/);
+  assert.match(f['xl/worksheets/sheet2.xml'], /paperSize="9".*fitToWidth="1" fitToHeight="0"/);
+  assert.doesNotMatch(f['xl/worksheets/sheet1.xml'], /sheetViews|fitToPage/);
+  assert.doesNotMatch(unzip(xlsx.build([{ name: 'ა', rows: [] }]))['xl/workbook.xml'], /definedNames/);
 });

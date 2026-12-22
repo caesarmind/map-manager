@@ -144,12 +144,17 @@ test('სხვისი უარყოფილი ცვლილება, �
   assert.equal(s3.data.territories.find((x) => x.id === t1.id).name, t1.name);
 });
 
-test('გამცემი უბანზე მხოლოდ ნიშანს „ბარათი დაკარგულია“ ცვლის; სხვა ველი მასთან ერთად უარყოფილია', () => {
+test('გამცემი უბანზე მხოლოდ ნიშნებს „ბარათი დაკარგულია“ და „ხარვეზი აქვს“ ცვლის; სხვა ველი მასთან ერთად უარყოფილია', () => {
   const { d, t1 } = trusted();
   let cur = clone(d);
   domain.territories.setCardLost(cur, t1.id, true, at(T(2), 'disp@x'));
   let res = domain.verifyStep(d, cur, DISP);
   assert.equal(res.data.territories.find((x) => x.id === t1.id).cardLostAt, '2026-09-02');
+  assert.deepEqual(res.rejected, []);
+  cur = clone(d);
+  domain.territories.setIssue(cur, t1.id, 'აკლია კორპუსი', at(T(2), 'disp@x'));
+  res = domain.verifyStep(d, cur, DISP);
+  assert.equal(res.data.territories.find((x) => x.id === t1.id).issue.text, 'აკლია კორპუსი');
   assert.deepEqual(res.rejected, []);
   // ნიშანთან ერთად სახელის შეცვლა — მთლიანად ბრუნდება
   cur = clone(d);

@@ -553,9 +553,9 @@
   }
 
   /**
-   * მოწვევის პირადი ბმულით შეერთება (?join=<საქაღალდე>&f=<db>,<pack>).
+   * მოწვევის პირადი ბმულით შეერთება (?join=<საქაღალდე>&f=<db>,<pack>,<stand>).
    * თუ ეს საქაღალდე აპს უკვე ხელმისაწვდომია (მაგ. სხვა მოწყობილობაზე არჩეული) — პირდაპირ;
-   * თუ არა — Picker მხოლოდ ამ სამ ელემენტს აჩვენებს, ადამიანი სამივეს ნიშნავს და „Select“.
+   * თუ არა — Picker მხოლოდ ამ ელემენტებს აჩვენებს, ადამიანი ყველას ნიშნავს და „Select“.
    */
   async function joinByLink(folderId, fileIds) {
     try {
@@ -565,7 +565,7 @@
       /* ჯერ არ ჩანს — Picker-ით */
     }
     const ids = [folderId, ...(fileIds || [])].filter(Boolean);
-    const docs = await pick('ids', { ids, multi: true, title: _t('კრების მოწვევა: მონიშნეთ სამივე (საქაღალდე, db.json, images.pack) და დააჭირეთ „Select“') });
+    const docs = await pick('ids', { ids, multi: true, title: _t('კრების მოწვევა: მონიშნეთ ყველა (საქაღალდე და ფაილები) და დააჭირეთ „Select“') });
     if (!docs) return null;
     await connect(folderId);
     const next = { ...state.folder };

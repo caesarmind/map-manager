@@ -30,7 +30,6 @@ function personName(email) {
 }
 let terrTab = 'available';
 let terrSearch = '';
-let terrView = localStorage.getItem('terrView') === 'list' ? 'list' : 'grid';
 let memberSearch = '';
 let detailCtx = null; // { type: 'territory' | 'member', id }
 let modalOnClose = null;

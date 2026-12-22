@@ -3,10 +3,14 @@
 
 Views.stand = {
   /**
-   * გვერდი. m = { title, sub, monthLabel, canEdit, status: { kind, text }, notice, days, slotCount, emptyCount,
-   *   shortCount, pattern, rules, people, access, account, share, printTitle }
+   * გვერდი ფართო ეკრანზე: ჩანართები „ცხრილი“, „გაგზავნა“, „პარამეტრები“; ერთი მთავარი ღილაკი (next), დანარჩენი „⋯“ მენიუშია.
+   * m = { title, sub, monthLabel, periodLabel, canEdit, status: { kind, text }, notice, slotCount, menu (standMenuItems), send,
+   *   pattern, rules, people, access, account, list } — list: იხ. phone
    */
-  page: (m) => `
+  page: (m) => {
+    const p = m.list;
+    const tab = (id, label) => `<button role="tab" aria-selected="${p.tab === id}" data-action="stand-tab" data-id="${id}">${label}</button>`;
+    return `<div class="sd">
     ${pageHead(
       esc(m.title),
       esc(m.sub),
@@ -14,43 +18,228 @@ Views.stand = {
        ${m.status.canSync ? `<button class="btn" data-action="stand-sync" title="${_t('ცხრილის სინქრონიზაცია Google Drive-თან')}">${ico('refresh')}<span class="sr-only">${_t('სინქრონიზაცია')}</span></button>` : ''}`
     )}
     ${Views.stand.notice(m.notice)}
-    <div class="toolbar stand-bar no-print">
-      <div class="stand-month">
-        <button class="icon-btn" data-action="stand-month" data-id="-1" title="${_t('წინა პერიოდი')}">${ico('chevron-left', '', _t('წინა პერიოდი'))}</button>
-        <b class="stand-month__label">${esc(m.monthLabel)}</b>
-        <button class="icon-btn" data-action="stand-month" data-id="1" title="${_t('შემდეგი პერიოდი')}">${ico('chevron-right', '', _t('შემდეგი პერიოდი'))}</button>
-      </div>
+    <div class="sd-tabs no-print" role="tablist">${tab('list', _t('ცხრილი'))}${tab('send', _t('გაგზავნა'))}${tab('set', _t('პარამეტრები'))}</div>
+    ${p.tab === 'set' ? Views.stand.settings(m) : Views.stand.periodBar(m) + (p.tab === 'send' ? Views.stand.send(m) : Views.stand.next(m) + Views.stand.week(m))}
+    </div>`;
+  },
+
+  /** პერიოდი და მის გვერდით ის, რაც ყოველთვის საჭიროა */
+  periodBar: (m) => {
+    const print = m.slotCount ? `<button class="btn" data-action="stand-print" title="${_t('ჯერ ირჩევთ, რა დაიბეჭდოს, და ხედავთ, როგორ გამოვა')}">${ico('print')}${_t('ბეჭდვა და Excel')}</button>` : '';
+    const menu = m.menu.length
+      ? `<details class="send-menu sd-menu"><summary class="btn" title="${_t('მოქმედებები')}">${ico('more', '', _t('მოქმედებები'))}</summary>
+        <div class="send-menu__list" role="menu">${m.menu.map((x) => `<a role="menuitem" href="#"${x.danger ? ' class="sp-danger"' : ''} data-action="${x.action}"${x.id ? ` data-id="${esc(x.id)}"` : ''}>${ico(x.icon)}${esc(x.label)}</a>`).join('')}</div></details>`
+      : '';
+    return `<div class="sd-bar no-print">
+      <button class="icon-btn" data-action="stand-month" data-id="-1" title="${_t('წინა პერიოდი')}">${ico('chevron-left', '', _t('წინა პერიოდი'))}</button>
+      <b class="stand-month__label">${esc(m.monthLabel)}</b>
+      <button class="icon-btn" data-action="stand-month" data-id="1" title="${_t('შემდეგი პერიოდი')}">${ico('chevron-right', '', _t('შემდეგი პერიოდი'))}</button>
+      ${m.canEdit ? `<button class="link-btn" data-action="stand-tab" data-id="set">${esc(m.periodLabel)} · ${_t('შეცვლა')}</button>` : `<span class="muted small">${esc(m.periodLabel)}</span>`}
+      <span class="sd-acts">${print}${menu}</span>
+    </div>`;
+  },
+
+  /** რა მდგომარეობაა და რა არის შემდეგი ნაბიჯი — ერთი ლურჯი ღილაკით. foot: იხ. phoneFoot */
+  next: (m) => {
+    const f = m.list.foot;
+    if (!f.kind) return '';
+    const btn = (action, id, icon, label, cls = '') => `<button class="btn${cls}" data-action="${action}"${id ? ` data-id="${id}"` : ''}>${ico(icon)}${label}</button>`;
+    const box = (text, small, btns) => `<div class="sd-next sd-next--${f.kind} no-print"><p>${text}${small ? `<small>${small}</small>` : ''}</p>${btns}</div>`;
+    const see = `<button class="link-btn" data-action="stand-only">${m.list.only ? _t('ყველას ჩვენება') : _t('მხოლოდ ესენი')}</button>`;
+    const left = f.short ? `<b>${_t('{n} ცვლა შეუვსებელია', { n: f.short })}</b> · ${see}` : `<b>${_t('ყველა ცვლა შევსებულია.')}</b>`;
+    const ok = () => (f.again ? btn('stand-refill', '', 'refresh', _t('თავიდან')) : '') + btn('appr-put', 'stand', 'check', _t('დამტკიცება'), ' primary');
+    return {
+      pattern: () => box(`<b>${_t('ჯერ შეავსეთ კვირის განრიგი')}</b>`, _t('რომელ დღეს და რომელ საათებში დგას სტენდი.'), btn('stand-tab', 'set', 'settings', _t('კვირის განრიგის შევსება'), ' primary')),
+      fill: () => box(`<b>${m.slotCount ? _t('დარჩენილ დღეებში ცვლები აღარ არის.') : _t('ცხრილი ჯერ ცარიელია')}</b>`, _t('ცვლები კვირის განრიგიდან შეიქმნება.'), btn('stand-fill', '', 'calendar', _t('ცვლების შექმნა'), ' primary')),
+      auto: () => box(left, _t('თავისუფალ ადგილებზე ხალხი წესების მიხედვით განაწილდება.'), btn('stand-auto', '', 'sparkles', _t('ავტომატური განაწილება'), ' primary')),
+      approve: () => box(left, _t('სხვებს დამტკიცების შემდეგ გამოუჩნდება.'), ok()),
+      changed: () => box(left, _t('შეიცვალა დამტკიცების შემდეგ. სხვებს ჯერ ძველი უჩანთ.'), ok()),
+      next: () =>
+        box(
+          `<b class="sd-ok">${ico('check-circle')} ${_t('დამტკიცებულია')}</b>${f.short ? ` · ${left}` : ''}`,
+          esc(f.by) + (f.seeId ? ` · <button class="link-btn" data-action="sched-open" data-id="${esc(f.seeId)}">${_t('ცხრილებში ნახვა')}</button>` : ''),
+          btn('stand-tab', 'send', 'send', _t('გაგზავნა')) + btn('stand-month', '1', 'chevron-right', _t('შემდეგი პერიოდი'))
+        ),
+    }[f.kind]();
+  },
+
+  /** სვეტი — კვირის დღე, შიგნით თარიღები ზემოდან ქვემოთ */
+  week: (m) => {
+    const p = m.list;
+    const wds = [...new Set(p.days.map((d) => d.weekday))].sort((a, b) => a - b);
+    return `${p.past ? `<button class="sd-past no-print" data-action="stand-past">${p.pastOpen ? _t('გასული დღეების დამალვა') : _t('გასული დღეები · {n}', { n: p.past })}</button>` : ''}
       ${
-        m.canEdit
-          ? `<label class="stand-period" title="${_t('რა მონაკვეთზე დგება ერთი ცხრილი: კალენდარული თვე ან რამდენიმე კვირა (მაშინ სხვა თვის დღეებიც შედის)')}"><span class="sr-only">${_t('პერიოდი')}</span><select id="standPeriod">${m.periods
-              .map((p) => `<option value="${p.value}"${p.value === m.period ? ' selected' : ''}>${esc(p.label)}</option>`)
-              .join('')}</select></label>${
-              m.period ? `<label class="stand-period"><span>${_t('იწყება')}</span><input type="date" id="standStart" value="${esc(m.start)}" title="${_t('პერიოდის პირველი დღე; შემდეგი პერიოდები აქედან ითვლება')}"></label>` : ''
-            }`
-          : ''
+        p.days.length
+          ? `<div class="sd-cols">${wds.map((w) => `<div>${p.days.filter((d) => d.weekday === w).map((d) => Views.stand.weekDay(d, m.canEdit)).join('')}</div>`).join('')}</div>`
+          : ['pattern', 'fill'].includes(p.foot.kind) ? '' : `<p class="empty">${esc(p.empty)}</p>`
       }
-      <span class="stand-bar__gap"></span>
-      ${m.canEdit ? `<button class="btn${m.slotCount ? '' : ' primary'}" data-action="stand-fill" title="${_t('კვირის განრიგიდან ამ პერიოდის ყველა ცვლა იქმნება; რაც უკვე არის, არ იცვლება')}">${ico('calendar')}${_t('ცვლების შექმნა')}</button>
-      ${m.slotCount ? `<button class="btn${m.shortCount ? ' primary' : ''}" data-action="stand-auto" title="${_t('თავისუფალ ადგილებზე მაუწყებლები წესების მიხედვით ნაწილდება; ხელით ჩაწერილი არ იცვლება')}">${ico('sparkles')}${_t('ავტომატური განაწილება')}</button>` : ''}
-      <button class="btn" data-action="stand-slot-add">${ico('plus')}${_t('ცვლის დამატება')}</button>` : ''}
-      ${m.slotCount ? `<button class="btn" data-action="stand-print" title="${_t('ჯერ ირჩევთ, რა დაიბეჭდოს, და ხედავთ, როგორ გამოვა')}">${ico('print')}${_t('ბეჭდვა და Excel')}</button>
-      <details class="send-menu">
-        <summary class="btn">${ico('send')}${_t('გაგზავნა')}</summary>
-        <div class="send-menu__list" role="menu">
-          ${m.share ? `<a role="menuitem" href="#" data-action="stand-share-month">${ico('send')}${_t('ცხრილის გაზიარება')}</a>` : ''}
-          <a role="menuitem" href="#" data-action="stand-copy-month">${ico('copy')}${_t('ტექსტის კოპირება')}</a>
-          <p class="send-menu__note">${_t('თითო მაუწყებელს თავისი ცვლები ქვემოთ, სიიდან ეგზავნება.')}</p>
-        </div>
-      </details>` : ''}
-    </div>
-    ${Views.stand.month(m)}
-    <div class="stand-two">
-      ${Views.stand.pattern(m)}
-      ${Views.stand.rules(m)}
-    </div>
-    ${m.people.length ? Views.stand.people(m) : ''}
+      <div class="notification notification--warning" id="standFitWarn" hidden></div>`;
+  },
+
+  /** ერთი დღე; ცვლა მთლიანად ღილაკია. ორზე მეტი ადგილი მომდევნო ხაზზე გადადის, რომ სახელები არ დავიწროვდეს */
+  weekDay: (d, edit) => {
+    const row = (s) => {
+      const free = d.past ? 0 : Math.max(0, s.count - s.names.length);
+      const body = `<span class="sp-time">${esc(s.from)}<small>${esc(s.to)}</small></span><span class="sd-who">${s.names.map((n) => Views.stand.name(n)).join('')}${`<span class="sd-free">${_t('თავისუფალია')}</span>`.repeat(free)}${
+        s.pioneers && !d.pioneers ? `<small>${_t('მხოლოდ პიონერები')}</small>` : ''
+      }${s.notes ? `<small>${esc(s.notes)}</small>` : ''}</span>`;
+      const cls = `sd-shift${d.seats > 1 ? ' sd-shift--two' : ''}`;
+      return edit ? `<button class="${cls}" data-action="stand-open" data-id="${s.id}">${body}</button>` : `<div class="${cls}">${body}</div>`;
+    };
+    return `<section class="sp-day${d.today ? ' sp-day--today' : ''}${d.past ? ' sp-day--past' : ''}"><h2>${d.today ? `${_t('დღეს')} · ` : ''}${esc(d.title)}${d.pioneers ? ` <small>${_t('პიონერები')}</small>` : ''}</h2>${d.slots.map(row).join('')}</section>`;
+  },
+
+  /** ვის რა ცვლები აქვს და მისთვის გაგზავნა. m.send = { warn, q, sort }; people = [{ id, name, gender, phone, count, when, … }] */
+  send: (m) => {
+    const s = m.send;
+    return `${s.warn ? `<div class="notification notification--warning stand-notice"><span>${s.warn === 'none' ? _t('ცხრილი ჯერ დამტკიცებული არ არის. გაგზავნამდე სჯობს დაამტკიცოთ.') : _t('ცხრილი დამტკიცების შემდეგ შეიცვალა. გაგზავნამდე სჯობს თავიდან დაამტკიცოთ.')}</span></div>` : ''}
+      ${
+        m.people.length
+          ? `<div class="sd-bar"><input id="standFindPerson" type="search" placeholder="${_t('ძებნა სახელით…')}" aria-label="${_t('ძებნა სახელით…')}" value="${esc(s.q)}">
+        <select id="standSort" aria-label="${_t('დალაგება')}"><option value="">${_t('ანბანით')}</option><option value="n"${s.sort === 'n' ? ' selected' : ''}>${_t('ვისაც მეტი ცვლა აქვს')}</option></select>
+        <span class="sd-acts"><button class="btn" data-action="stand-copy-month">${ico('copy')}${_t('მთელი ცხრილის ტექსტი')}</button></span></div>
+      <div class="sd-send" id="standPeople">${m.people
+        .map(
+          (p) => `<div class="sd-person" data-name="${esc(p.name.toLowerCase())}"><div class="sd-person__main">${Views.stand.name({ name: p.name, gender: p.gender })}
+            <small>${_t('{n} ცვლა', { n: p.count })}: ${esc(p.when)}${p.phone ? ` · <span class="sd-phone">${esc(p.phone)}</span>` : ''}</small></div>${Views.stand.memberSend(p)}</div>`
+        )
+        .join('')}</div>
+      <p class="empty" id="standNobody" hidden>${_t('ვერავინ მოიძებნა.')}</p>`
+          : `<p class="empty">${_t('ჯერ არავინ არის განაწილებული.')}</p>`
+      }`;
+  },
+
+  /* ---------- ტელეფონის გვერდი ---------- */
+  /**
+   * ორი ჩანართი („ცხრილი“, „პარამეტრები“), დღეები თარიღის რიგით და ქვემოთ ერთი მთავარი ღილაკი.
+   * m — იგივე, რაც page-ს, და m.list = { tab, wd, wds: [{ id, label }], days: [{ title, today, pioneers, slots }], past, pastOpen, only,
+   *   empty (ტექსტი, როცა სიაში არაფერია), foot: { kind, short, again, by, seeId }, next }
+   */
+  phone: (m) => {
+    const p = m.list;
+    const tab = (id, label) => `<button role="tab" aria-selected="${p.tab === id}" data-action="stand-tab" data-id="${id}">${label}</button>`;
+    return `<div class="sp">
+      ${pageHead(
+        esc(m.title),
+        // კრების სახელი ზედა ზოლშია; აქ სინქრონიზაციის მდგომარეობა უფრო საჭიროა
+        `<span class="stand-status stand-status--${m.status.kind}" id="standStatus">${m.status.kind === 'busy' ? '<span class="spinner"></span>' : ''}${esc(m.status.text)}</span>`,
+        `
+         ${m.status.canSync ? `<button class="btn" data-action="stand-sync" title="${_t('ცხრილის სინქრონიზაცია Google Drive-თან')}">${ico('refresh')}<span class="sr-only">${_t('სინქრონიზაცია')}</span></button>` : ''}
+         ${m.canEdit || m.slotCount ? `<button class="btn" data-action="stand-menu" title="${_t('მოქმედებები')}">${ico('more')}<span class="sr-only">${_t('მოქმედებები')}</span></button>` : ''}`
+      )}
+      ${Views.stand.notice(m.notice)}
+      <div class="sp-tabs" role="tablist">${tab('list', _t('ცხრილი'))}${tab('set', _t('პარამეტრები'))}</div>
+      ${p.tab === 'set' ? Views.stand.settings(m) : Views.stand.phoneList(m)}
+    </div>`;
+  },
+
+  phoneList: (m) => {
+    const p = m.list;
+    const chip = (id, label) => `<button class="sp-chip" data-action="stand-day" data-id="${id}" aria-pressed="${p.wd === id}">${esc(label)}</button>`;
+    const periodName = m.canEdit
+      ? `<button class="link-btn" data-action="stand-tab" data-id="set">${esc(m.periodLabel)} · ${_t('შეცვლა')}</button>`
+      : `<span class="muted small">${esc(m.periodLabel)}</span>`;
+    return `<div class="sp-period">
+        <button class="icon-btn" data-action="stand-month" data-id="-1">${ico('chevron-left', '', _t('წინა პერიოდი'))}</button>
+        <div><b class="stand-month__label">${esc(m.monthLabel)}</b>${periodName}</div>
+        <button class="icon-btn" data-action="stand-month" data-id="1">${ico('chevron-right', '', _t('შემდეგი პერიოდი'))}</button>
+      </div>
+      ${p.wds.length > 1 ? `<div class="sp-chips">${chip(0, _t('ყველა'))}${p.wds.map((w) => chip(w.id, w.label)).join('')}</div>` : ''}
+      ${p.past ? `<button class="sp-past" data-action="stand-past">${p.pastOpen ? _t('გასული დღეების დამალვა') : _t('გასული დღეები · {n}', { n: p.past })}</button>` : ''}
+      ${p.days.map((d) => Views.stand.phoneDay(d, m.canEdit)).join('') || `<p class="empty">${esc(p.empty)}</p>`}
+      ${Views.stand.phoneFoot(p)}`;
+  },
+
+  /** ერთი დღე: ცვლა მთლიანად ღილაკია. d = { title, today, pioneers, slots } */
+  phoneDay: (d, edit) => {
+    const row = (s) => {
+      const free = s.count - s.names.length;
+      const body = `<span class="sp-time">${esc(s.from)}<small>${esc(s.to)}</small></span>
+        <span class="sp-who">${s.names.map((n) => `<span class="sp-name sp-name--${n.gender || 'x'}">${Views.stand.name(n)}</span>`).join('')}${
+        free > 0 ? `<span class="sp-name sp-name--free">${s.names.length ? _t('აკლია {n}', { n: free }) : _t('თავისუფალია')}</span>` : ''
+      }${s.pioneers && !d.pioneers ? `<small>${_t('მხოლოდ პიონერები')}</small>` : ''}${s.notes ? `<small>${esc(s.notes)}</small>` : ''}</span>`;
+      return edit ? `<button class="sp-shift" data-action="stand-open" data-id="${s.id}">${body}${ico('chevron-right')}</button>` : `<div class="sp-shift">${body}</div>`;
+    };
+    return `<section class="sp-day${d.today ? ' sp-day--today' : ''}"><h2>${d.today ? `${_t('დღეს')} · ` : ''}${esc(d.title)}${d.pioneers ? ` <small>${_t('პიონერები')}</small>` : ''}</h2>${d.slots.map(row).join('')}</section>`;
+  },
+
+  /** მთავარი ღილაკი: რა არის შემდეგი ნაბიჯი. foot.kind: '' | 'pattern' | 'fill' | 'auto' | 'approve' | 'changed' | 'next' */
+  phoneFoot: (p) => {
+    const f = p.foot;
+    if (!f.kind) return '';
+    const btn = (action, id, icon, label, cls = ' primary') => `<button class="btn${cls}" data-action="${action}"${id ? ` data-id="${id}"` : ''}>${ico(icon)}${label}</button>`;
+    const see = `<button class="link-btn" data-action="stand-only">${p.only ? _t('ყველას ჩვენება') : _t('მხოლოდ ესენი')}</button>`;
+    const left = f.short ? `${_t('{n} ცვლა შეუვსებელია', { n: f.short })} · ${see}` : _t('ყველა ცვლა შევსებულია.');
+    const again = f.again ? btn('stand-refill', '', 'refresh', _t('თავიდან'), '') : '';
+    const ok = `<div class="sp-foot__row">${again}${btn('appr-put', 'stand', 'check', _t('დამტკიცება'))}</div>`;
+    const body = {
+      pattern: () => btn('stand-tab', 'set', 'settings', _t('კვირის განრიგის შევსება')),
+      fill: () => btn('stand-fill', '', 'calendar', _t('ცვლების შექმნა')),
+      auto: () => `<p>${left}</p>${btn('stand-auto', '', 'sparkles', _t('ავტომატური განაწილება'))}`,
+      approve: () => `<p>${left}<br>${_t('სხვებს დამტკიცების შემდეგ გამოუჩნდება.')}</p>${ok}`,
+      changed: () => `<p>${f.short ? `${left}<br>` : ''}${_t('შეიცვალა დამტკიცების შემდეგ. სხვებს ჯერ ძველი უჩანთ.')}</p>${ok}`,
+      next: () => `<p>${ico('check-circle')} ${_t('დამტკიცებულია')}${f.short ? `<br>${left}` : ''}</p>${btn('stand-month', '1', 'chevron-right', _t('შემდეგი პერიოდი'), '')}`,
+    }[f.kind];
+    return `<div class="sp-foot no-print">${body()}</div>`;
+  },
+
+  /** პერიოდი, კვირის განრიგი, წესები, წვდომა — ტელეფონზეც და ფართო ეკრანზეც (იქ ორ სვეტად) */
+  settings: (m) => `<div class="stand-two"><div>
+    ${
+      m.canEdit
+        ? `<div class="panel">${panelHead(_t('პერიოდი'), 'calendar')}<div class="form">
+      <label>${_t('რამდენ ხანს მოიცავს ერთი ცხრილი')}<select id="standPeriod">${m.periods.map((x) => `<option value="${x.value}"${x.value === m.period ? ' selected' : ''}>${esc(x.label)}</option>`).join('')}</select></label>
+      ${m.period ? `<label>${_t('იწყება')}<input type="date" id="standStart" value="${esc(m.start)}"></label>` : ''}
+      <p class="hint">${_t('ახლა: {now}. შემდეგი: {next}.', { now: esc(m.monthLabel), next: esc(m.list.next) })}</p></div></div>`
+        : ''
+    }
+    ${Views.stand.pattern(m)}</div><div>
+    ${Views.stand.rules(m)}
     ${m.access ? Views.stand.access(m.access) : ''}
-    ${m.account ? Views.stand.account(m.account) : ''}`,
+    ${m.account ? Views.stand.account(m.account) : ''}</div></div>`,
+
+  /** „⋯“ მენიუ. items = [{ action, id, icon, label, danger }] */
+  menu: (items) =>
+    `<div class="sp-sheet sp-menu">${items.map((x) => `<button class="sp-row${x.danger ? ' sp-danger' : ''}" data-action="${x.action}"${x.id ? ` data-id="${esc(x.id)}"` : ''}>${ico(x.icon)}<span class="sp-row__main">${esc(x.label)}</span></button>`).join('')}</div>`,
+
+  /** ვის რამდენი ცვლა აქვს. list = [{ name, gender, count }] */
+  counts: (list) =>
+    `<div class="sp-sheet">${
+      list.map((x) => `<div class="sp-row"><span class="sp-row__main"><span class="sp-name sp-name--${x.gender || 'x'}">${esc(x.name)}</span></span><small>${_t('{n} ცვლა', { n: x.count })}</small></div>`).join('') ||
+      `<p class="hint">${_t('ჯერ არავინ არის განაწილებული.')}</p>`
+    }</div>`,
+
+  /** ერთი ცვლა: ხალხი, შენიშვნა, დრო და წაშლა ერთად; ფართო ეკრანზე მარცხნივ ვინ დგას, მარჯვნივ ვინ შეიძლება ჩაიწეროს. f = { slot, whos, max, seats, cands } */
+  sheet: (f) => `<form id="standSheet" class="form sp-sheet">
+      <div class="sp-cols"><div><h3>${_t('ამ ცვლაში')}</h3>
+      <div id="standSeats">${Views.stand.sheetSeats(f.seats)}</div></div>
+      <div class="sp-pick"><p class="hint" id="standFull"${f.seats.full ? '' : ' hidden'}>${_t('ადგილები შევსებულია. სხვის ჩასაწერად ჯერ ვინმე მოხსენით.')}</p>
+      <div id="standFind"${f.seats.full ? ' hidden' : ''}><h3>${_t('ვინ ჩავწეროთ')}</h3>
+        <input type="search" id="standSheetSearch" placeholder="${_t('ძებნა სახელით…')}" aria-label="${_t('ძებნა სახელით…')}">
+        <div id="standCands">${Views.stand.sheetCands(f.cands)}</div></div></div>
+      <div><label>${_t('შენიშვნა')}<input name="notes" maxlength="200" value="${esc(f.slot.notes)}"></label>
+      <details class="sp-more"><summary>${_t('თარიღი, დრო, ადამიანების რაოდენობა')}</summary>
+        <label>${_t('თარიღი')}<input name="date" type="date" required value="${esc(f.slot.date)}"></label>
+        <div class="sp-two"><label>${_t('დაწყება')}${timeInput('from', f.slot.from, true)}</label><label>${_t('დასრულება')}${timeInput('to', f.slot.to, true)}</label></div>
+        <label>${_t('ვინ მონაწილეობს')}<select name="who">${f.whos.map((w) => `<option value="${w.value}"${f.slot.who === w.value ? ' selected' : ''}>${esc(w.label)}</option>`).join('')}</select></label>
+        <label>${_t('რამდენი ადამიანი')}<input name="count" type="number" min="1" max="${f.max}" value="${f.slot.count}" required></label>
+      </details></div></div>
+      <div class="sp-end"><button type="button" class="sp-row sp-danger" id="standSheetDel">${ico('trash')}<span class="sp-row__main">${_t('ცვლის წაშლა')}</span></button>
+      <div class="form-actions"><button type="button" class="btn" data-close>${_t('გაუქმება')}</button><button type="submit" class="btn primary">${_t('შენახვა')}</button></div></div>
+    </form>`,
+
+  /** s = { people: [{ id, name, gender }], free, full } */
+  sheetSeats: (s) =>
+    s.people.map((x) => `<div class="sp-seat sp-seat--on"><span class="sp-name sp-name--${x.gender || 'x'}">${esc(x.name)}</span><button type="button" class="icon-btn" data-off="${esc(x.id)}">${ico('close', '', _t('მოხსნა'))}</button></div>`).join('') +
+    `<div class="sp-seat">${_t('თავისუფალი ადგილი')}</div>`.repeat(s.free),
+
+  /** c = { list: [{ id, name, gender, meta, why, count }], more (სულ რამდენია, თუ ყველა არ ჩანს), none (სიაში საერთოდ არავინაა) } */
+  sheetCands: (c) =>
+    (c.list
+      .map(
+        (x) => `<button type="button" class="sp-row" data-on="${esc(x.id)}"><span class="sp-row__main"><span class="sp-name sp-name--${x.gender || 'x'}">${esc(x.name)}</span><small>${x.why ? `<span class="sp-why">${esc(x.why)}</span>${x.meta ? ' · ' : ''}` : ''}${esc(x.meta)}</small></span><small>${x.count ? _t('{n} ცვლა', { n: x.count }) : ''}</small></button>`
+      )
+      .join('') || `<p class="hint">${c.none ? _t('მაუწყებლების სია ცარიელია. სია მთავარი პროგრამიდან მოდის — იქ დაამატეთ წევრები.') : _t('ვერავინ მოიძებნა.')}</p>`) + (c.more ? `<button type="button" class="link-btn sp-all" data-all>${_t('ყველას ნახვა · {n}', { n: c.more })}</button>` : ''),
 
   notice: (n) => {
     if (!n) return '';
@@ -58,68 +247,44 @@ Views.stand = {
     return `<div class="notification notification--${n.tone || 'info'} stand-notice no-print"><span>${esc(n.text)}</span>${btn}</div>`;
   },
 
-  /** ერთი სახელი: ძმა ლურჯად, და წითლად. n = { name, gender, clash, warn } */
+  /** სახელის წინ წერტილი: ძმა ლურჯი, და წითელი, მიუთითებელი — ნაცრისფერი. ნამდვილი ელემენტია, რომ სურათშიც გადავიდეს (paper-image.js) */
+  dot: (gender) => `<i class="stand-dot${gender ? ` stand-dot--${gender}` : ''}"></i>`,
+
+  /** ერთი სახელი წერტილით. n = { name, gender, clash, warn } */
   name: (n) => {
     const tip = n.clash ? _t('ამავე დროს სხვა ცვლაშიც წერია') : n.warn || '';
-    return `<span class="stand-name${n.gender ? ` stand-name--${n.gender}` : ''}${n.clash ? ' stand-name--clash' : n.warn ? ' stand-name--warn' : ''}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(n.name)}</span>`;
+    return `<span class="stand-name${n.clash ? ' stand-name--clash' : n.warn ? ' stand-name--warn' : ''}"${tip ? ` title="${esc(tip)}"` : ''}>${Views.stand.dot(n.gender)}${esc(n.name)}</span>`;
   },
 
   /**
-   * ერთი დღის ბარათი Excel-ის ცხრილივით: დრო | მაუწყებელი | მაუწყებელი (… | ღილაკები).
-   * ფერი მხოლოდ სახელზეა (ძმა ლურჯი, და წითელი), ამიტომ შერეული წყვილიც სწორად ჩანს.
+   * ერთი დღის ბარათი ქაღალდზე, Excel-ის ცხრილივით: დრო | მაუწყებელი | მაუწყებელი …
+   * ფერადი წერტილი თითო სახელს აქვს (ძმა ლურჯი, და წითელი), ამიტომ შერეული წყვილიც სწორად ჩანს.
    * d = { title, seats (ადგილების რაოდენობა — სვეტში ერთნაირი, რომ ცხრილები ერთმანეთს გაუსწორდეს), pioneers, slots }
-   * edit — ღილაკებით (ეკრანი) თუ მათ გარეშე (ქაღალდი).
    */
-  dayCard: (d, edit) => {
+  dayCard: (d) => {
     const seats = d.seats;
-    const acts = (s) =>
-      `<td class="stand-acts"><button class="icon-btn" data-action="stand-slot-edit" data-id="${s.id}" title="${_t('თარიღის ან დროის შეცვლა')}">${ico('edit', '', _t('რედაქტირება'))}</button><button class="icon-btn" data-action="stand-slot-del" data-id="${s.id}" title="${_t('ცვლის წაშლა')}">${ico('trash', '', _t('წაშლა'))}</button></td>`;
     const cell = (s, i) => {
       const n = s.names[i];
-      // ეკრანზე უჯრაზე დაჭერა დანიშვნის ფანჯარას ხსნის
-      const pick = edit ? ` data-action="stand-assign" data-id="${s.id}" title="${_t('მაუწყებლების დანიშვნა')}"` : '';
-      if (n) return `<td class="stand-cell${n.gender ? ` stand-cell--${n.gender}` : ''}${edit ? ' stand-cell--pick' : ''}"${pick}>${Views.stand.name(n)}</td>`;
-      if (i < s.count) return `<td class="stand-cell stand-cell--free${edit ? ' stand-cell--pick' : ''}"${pick}>${edit ? '<span class="stand-free">+</span>' : ''}</td>`;
-      return '<td class="stand-cell stand-cell--na"></td>';
+      if (n) return `<td class="stand-cell">${Views.stand.name(n)}</td>`;
+      return i < s.count ? '<td class="stand-cell stand-cell--free"></td>' : '<td class="stand-cell stand-cell--na"></td>';
     };
-    const row = (s) => {
-      const pio = s.pioneers && !d.pioneers;
-      // ვიწრო ეკრანზე დრო ორ ხაზად იყოფა (CSS), რომ სახელებს მეტი ადგილი დარჩეს
-      return `<tr class="stand-tr${pio ? ' stand-tr--pio' : ''}"><td class="stand-time">${esc(s.time).replace(' - ', '<span class="stand-time__sep"> - </span>')}${
-        pio ? ` <span class="stand-pio" title="${_t('მხოლოდ პიონერები')}">${_t('პ')}</span>` : ''
-      }</td>${Array.from({ length: seats }, (_, i) => cell(s, i)).join('')}${edit ? acts(s) : ''}</tr>${
-        s.notes ? `<tr class="stand-noterow"><td></td><td colspan="${seats + (edit ? 1 : 0)}">${esc(s.notes)}</td></tr>` : ''
+    const row = (s) =>
+      `<tr class="stand-tr"><td class="stand-time">${esc(s.time)}${s.pioneers && !d.pioneers ? ` <span class="stand-pio" title="${_t('მხოლოდ პიონერები')}">${_t('პ')}</span>` : ''}</td>${Array.from({ length: seats }, (_, i) => cell(s, i)).join('')}</tr>${
+        s.notes ? `<tr class="stand-noterow"><td></td><td colspan="${seats}">${esc(s.notes)}</td></tr>` : ''
       }`;
-    };
     return `<section class="stand-daycard"><table class="stand-grid">
-      <colgroup><col class="stand-grid__time">${'<col>'.repeat(seats)}${edit ? '<col class="stand-grid__acts">' : ''}</colgroup>
-      <thead><tr><th class="stand-daycard__head" colspan="${1 + seats + (edit ? 1 : 0)}">${esc(d.title)}${d.pioneers ? ` · ${_t('პიონერები')}` : ''}</th></tr></thead>
+      <colgroup><col class="stand-grid__time">${'<col>'.repeat(seats)}</colgroup>
+      <thead><tr><th class="stand-daycard__head" colspan="${1 + seats}">${esc(d.title)}${d.pioneers ? ` · ${_t('პიონერები')}` : ''}</th></tr></thead>
       <tbody>${d.slots.map(row).join('')}</tbody>
     </table></section>`;
   },
 
-  /** სვეტები: ერთი კვირის დღე — ერთი სვეტი, შიგნით ამ დღის თარიღები ზემოდან ქვემოთ. */
-  columns: (cols, edit) =>
-    `<div class="stand-cols" style="--stand-cols:${cols.length}">${cols.map((c) => `<div class="stand-col">${c.days.map((d) => Views.stand.dayCard(d, edit)).join('')}</div>`).join('')}</div>`,
-
-  /** თვის ცხრილი ეკრანზე. */
-  month: (m) =>
-    m.cols.length
-      ? `${Views.stand.columns(m.cols, m.canEdit)}
-        <div class="notification notification--warning" id="standFitWarn" hidden></div>
-        <p class="hint">${_t('{n} ცვლა', { n: m.slotCount })}${m.shortCount ? ` · ${_t('{n} შეუვსებელი', { n: m.shortCount })}` : ''}${
-          m.canEdit && m.emptyCount ? ` · <button class="link-btn" data-action="stand-clear-empty">${_t('თავისუფალი ცვლების წაშლა')}</button>` : ''
-        }${m.canEdit && m.emptyCount < m.slotCount ? ` · <button class="link-btn" data-action="stand-clear-assigned">${_t('განაწილების გასუფთავება')}</button>` : ''}</p>`
-      : `<p class="empty">${
-          m.pattern.length
-            ? _t('ამ პერიოდში ცვლები ჯერ არ არის. დააჭირეთ „ცვლების შექმნა“.')
-            : _t('ცხრილის შესადგენად: ჯერ დაამატეთ კვირის განრიგი (მაგ. ხუთშაბათი 11:00–17:00, ცვლა 1 საათი), მერე დააჭირეთ „ცვლების შექმნა“ და „ავტომატური განაწილება“.')
-        }</p>`,
-
   /** ქაღალდი (ბეჭდვა და წინასწარი ნახვა): ყოველთვის ღია ფერებით. p = { title, sub, cols } */
   paper: (p) =>
     `<div class="stand-paper"><h1 class="stand-paper__title">${esc(p.title)}</h1>${p.sub ? `<p class="stand-paper__sub">${esc(p.sub)}</p>` : ''}${
-      p.cols.length ? Views.stand.columns(p.cols, false) : `<p class="stand-paper__sub">${_t('არაფერია არჩეული.')}</p>`
+      p.cols.length
+        ? `<div class="stand-cols" style="--stand-cols:${p.cols.length}">${p.cols.map((c) => `<div class="stand-col">${c.days.map(Views.stand.dayCard).join('')}</div>`).join('')}</div>`
+        : `<p class="stand-paper__sub">${_t('არაფერია არჩეული.')}</p>`
     }</div>`,
 
   /** ბეჭდვამდე: რა დაიბეჭდოს და როგორ გამოიყურება. f = { parts: [{ key, label, checked }], preview (HTML) } */
@@ -136,18 +301,6 @@ Views.stand = {
         <button type="submit" class="btn primary">${ico('print')}${_t('ბეჭდვა')}</button>
       </div>
     </form>`,
-
-  /** ვინ რამდენჯერ არის ამ პერიოდში და მისთვის გაგზავნა. */
-  people: (m) => `<div class="panel no-print">
-      ${panelHead(_t('მაუწყებლები ამ პერიოდში'), 'users')}
-      <ul class="link-block">${m.people
-        .map(
-          (p) => `<li class="link-block__item"><div class="link-block__main"><b>${esc(p.name)}</b>
-            <div class="link-block__meta">${_t('{n} ცვლა', { n: p.count })}${p.phone ? ` · ${esc(p.phone)}` : ''}</div></div>
-            <div class="link-block__side">${Views.stand.memberSend(p)}</div></li>`
-        )
-        .join('')}</ul>
-    </div>`,
 
   /** ერთი მაუწყებლის ცვლების გაგზავნა. ნომრის გარეშე — მხოლოდ ტექსტის კოპირება. p = { id, phone, intl, text, ios } */
   memberSend: (p) => {
@@ -270,35 +423,15 @@ Views.stand = {
 
   /** f = { slot | null, date, whos, max } */
   slotForm: (f) => `<form id="standSlotForm" class="form">
-      <label>${_t('თარიღი')}<input name="date" type="date" required value="${esc(f.slot ? f.slot.date : f.date)}"></label>
+      <label>${_t('თარიღი')}<input name="date" type="date" required value="${esc(f.date)}"></label>
       <div class="row2">
-        <label>${_t('დაწყება')}${timeInput('from', f.slot ? f.slot.from : '10:00', true)}</label>
-        <label>${_t('დასრულება')}${timeInput('to', f.slot ? f.slot.to : '11:00', true)}</label>
+        <label>${_t('დაწყება')}${timeInput('from', '10:00', true)}</label>
+        <label>${_t('დასრულება')}${timeInput('to', '11:00', true)}</label>
       </div>
       <div class="row2">
-        <label>${_t('ვინ მონაწილეობს')}<select name="who">${f.whos.map((w) => `<option value="${w.value}"${f.slot && f.slot.who === w.value ? ' selected' : ''}>${esc(w.label)}</option>`).join('')}</select></label>
-        <label>${_t('რამდენი ადამიანი')}<input name="count" type="number" min="1" max="${f.max}" value="${f.slot ? f.slot.count : 2}" required></label>
+        <label>${_t('ვინ მონაწილეობს')}<select name="who">${f.whos.map((w) => `<option value="${w.value}">${esc(w.label)}</option>`).join('')}</select></label>
+        <label>${_t('რამდენი ადამიანი')}<input name="count" type="number" min="1" max="${f.max}" value="2" required></label>
       </div>
-      <div class="form-actions"><button type="button" class="btn" data-close>${_t('გაუქმება')}</button><button type="submit" class="btn primary">${_t('შენახვა')}</button></div>
-    </form>`,
-
-  /** დანიშვნა. f = { members: [{ id, name, gender, pioneer, group, count, checked, why (რატომ არ ერგება), inactive }], notes, want } */
-  assignForm: (f) => `<form id="standAssignForm" class="form">
-      ${
-        f.members.length
-          ? `<label class="search">${ico('search')}<input type="search" id="standAssignSearch" placeholder="${_t('ძებნა სახელით…')}"></label>
-      <div class="stand-pick" id="standPick">${f.members
-        .map(
-          (x) => `<label class="check stand-pick__row${x.inactive || x.why ? ' inactive' : ''}" data-name="${esc(x.name.toLowerCase())}"><input type="checkbox" name="m" value="${x.id}"${x.checked ? ' checked' : ''}>
-            <span class="stand-pick__name"><span class="stand-name${x.gender ? ` stand-name--${x.gender}` : ''}">${esc(x.name)}</span>${x.pioneer ? `<span class="small muted"> · ${_t('პიონერი')}</span>` : ''}${x.group ? `<span class="small muted"> · ${esc(x.group)}</span>` : ''}</span>
-            ${x.why ? `<span class="pill overdue">${esc(x.why)}</span>` : ''}
-            <span class="stand-pick__n muted" title="${_t('რამდენჯერ არის ამ პერიოდში')}">${x.count || ''}</span></label>`
-        )
-        .join('')}</div>
-      <p class="hint">${_t('ცვლაში {n} ადამიანია საჭირო. წითლად მონიშნულიც შეგიძლიათ ჩაწეროთ, თუ იცით, რომ შეძლებს.', { n: f.want })}</p>`
-          : `<p class="empty">${_t('მაუწყებლების სია ცარიელია. სია მთავარი პროგრამიდან მოდის — იქ დაამატეთ წევრები.')}</p>`
-      }
-      <label>${_t('შენიშვნა')}<input name="notes" maxlength="200" value="${esc(f.notes)}"></label>
       <div class="form-actions"><button type="button" class="btn" data-close>${_t('გაუქმება')}</button><button type="submit" class="btn primary">${_t('შენახვა')}</button></div>
     </form>`,
 };

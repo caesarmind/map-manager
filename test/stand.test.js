@@ -168,6 +168,33 @@ test('დათვლა, ცარიელების წაშლა და 
   assert.equal(stand.memberCounts(doc, 2026, 12).size, 0);
 });
 
+test('გასული დღეები: გასუფთავება, წაშლა და ავტომატური განაწილება მათ არ ცვლის', () => {
+  const doc = seed();
+  const mk = (date, memberIds) => stand.slots.create(doc, { date, from: '10:00', to: '11:00', memberIds }, ctx());
+  mk('2026-12-03', ['m1', 'm2']);
+  mk('2026-12-04', []);
+  mk('2026-12-10', ['m1']); // დღეს
+  mk('2026-12-11', ['m2']);
+  mk('2026-12-12', []);
+  const at = (date) => stand.monthSlots(doc, 2026, 12).find((s) => s.date === date);
+  const opts = { ...ctx(), today: '2026-12-10' };
+  assert.deepEqual(stand.aheadSlots(doc, 2026, 12, opts).map((s) => s.date), ['2026-12-10', '2026-12-11', '2026-12-12']);
+
+  stand.autoAssign(doc, 2026, 12, { ctx: ctx(), today: '2026-12-10', rng: () => 0 });
+  assert.deepEqual(at('2026-12-04').memberIds, [], 'გასულ ცარიელ ცვლაში ხალხი აღარ იწერება');
+
+  stand.clearAssigned(doc, 2026, 12, opts);
+  assert.deepEqual(at('2026-12-03').memberIds, ['m1', 'm2'], 'ვინ იდგა, რჩება');
+  assert.deepEqual(at('2026-12-10').memberIds, []);
+
+  stand.slots.update(doc, at('2026-12-11').id, { memberIds: ['m2'] }, ctx());
+  assert.equal(stand.clearEmpty(doc, 2026, 12, opts), 2);
+  assert.deepEqual(stand.monthSlots(doc, 2026, 12).map((s) => s.date), ['2026-12-03', '2026-12-04', '2026-12-11']);
+  assert.equal(stand.clearAll(doc, 2026, 12, opts), 1);
+  assert.deepEqual(stand.monthSlots(doc, 2026, 12).map((s) => s.date), ['2026-12-03', '2026-12-04']);
+  assert.equal(stand.clearAll(doc, 2026, 12, ctx()), 2, 'today-ს გარეშე მთელი პერიოდი');
+});
+
 test('gaps: ვინ არ არის ჯგუფში და ვის არ აქვს მითითებული ძმა / და', () => {
   const doc = seed([...PEOPLE, { id: 'm8', name: 'ახალი', active: true }, { id: 'm9', name: 'წაშლილ ჯგუფში', active: true, gender: 'm', groupId: 'gone' }]);
   const g = stand.gaps(doc);
@@ -334,7 +361,7 @@ test('სვეტები კვირის დღეებით და ბ�
   assert.match(stand.dayTitle('2026-12-03'), /^3 დეკემბერი \(ხუთშაბათი\)$/);
 });
 
-test('Excel-ის ფურცელი: სვეტებად კვირის დღეები, ძმები ლურჯად, დები ვარდისფრად', () => {
+test('Excel-ის ფურცელი: სვეტებად კვირის დღეები, ძმა და და წერტილით გამოირჩევა', () => {
   const doc = seed();
   stand.pattern.create(doc, { weekday: 4, from: '11:00', to: '13:00', len: 60 }, ctx());
   stand.pattern.create(doc, { weekday: 7, from: '12:00', to: '13:00', len: 60 }, ctx());
@@ -347,6 +374,7 @@ test('Excel-ის ფურცელი: სვეტებად კვირ�
   // ხუთშაბათი: A–C სვეტები, D ცარიელი, კვირა: E–G
   assert.equal(sheet.rows[2][0].v, '3 დეკემბერი (ხუთშაბათი)');
   assert.equal(sheet.rows[2][4].v, '6 დეკემბერი (კვირა)');
+  assert.ok(sheet.merges.includes('A1:G1'), 'სათაური მთელ სიგანეზეა');
   assert.ok(sheet.merges.includes('A3:C3') && sheet.merges.includes('E3:G3'));
   assert.deepEqual(sheet.rows[3].slice(0, 3).map((c) => [c.v, c.s]), [['11:00 - 12:00', 'time'], ['გელა კაპანაძე', 'm'], ['დათო ცხაკაია', 'm']]);
   assert.deepEqual(sheet.rows[4].slice(0, 3).map((c) => [c.v, c.s]), [['12:00 - 13:00', 'time'], ['ლანა ჭოლარია', 'f'], ['', 'plain']]);
@@ -364,11 +392,45 @@ test('ჯგუფების დაფა: სვეტი თითო ჯგ
   assert.deepEqual(board[2].members.map((m) => m.id).sort(), ['m8', 'm9']);
   assert.equal(stand.groupHead(board[0]), 'ჯგუფი 1 · ხუთშაბათი 10:00');
   assert.equal(stand.groupBoard(GROUPS, PEOPLE).length, 2);
-  const sheet = stand.groupsSheet(GROUPS, people);
-  assert.deepEqual(sheet.rows[0].map((c) => c.s), ['green', 'green', 'head']);
-  assert.equal(sheet.rows.length, 1 + 4);
-  assert.equal(sheet.rows[1][0].v, 'ნინო ბერიძე');
-  assert.equal(sheet.rows[4][0].v, '');
+  const sheet = stand.groupsSheet([{ ...GROUPS[0], overseerId: 'm1' }, GROUPS[1]], people, 'ჯგუფები · ვაკე');
+  assert.equal(sheet.rows[0][0].v, 'ჯგუფები · ვაკე');
+  assert.deepEqual(sheet.rows[1].map((c) => c.s), ['green', 'green', 'head']);
+  assert.equal(sheet.rows[1][0].v, `ჯგუფი 1\nხუთშაბათი 10:00\nზედამხ. ${people.find((m) => m.id === 'm1').name}`);
+  assert.equal(sheet.rows.length, 2 + 4);
+  assert.equal(sheet.rows[2][0].v, 'ნინო ბერიძე');
+  assert.equal(sheet.rows[5][0].v, '');
+});
+
+test('ჯგუფების Excel ერთ A4-ზე ეტევა: ბევრი ჯგუფი რიგებად იყოფა, სვეტი ყველაზე გრძელ სახელს იტევს', () => {
+  const groups = (n) => Array.from({ length: n }, (_, i) => ({ id: `q${i}`, name: `ჯგუფი ${i + 1}`, meetings: [] }));
+  const people = (n, per) => Array.from({ length: n * per }, (_, i) => ({ id: `p${i}`, name: `მარიამ-ელისაბედ მამულაშვილი ${i}`, groupId: `q${i % n}`, active: true }));
+  for (const [n, per] of [[1, 5], [3, 20], [4, 22], [8, 18], [12, 15]]) {
+    const s = stand.groupsSheet(groups(n), people(n, per));
+    assert.equal(s.onePage, true);
+    assert.equal(s.rows.flat().filter((c) => c.s === 'green').length, n, 'ყველა ჯგუფი ერთხელ');
+    assert.equal(s.rows.flat().filter((c) => c.s === 'plain' && c.v).length, n * per, 'არავინ აკლია');
+    assert.ok(s.rows.every((r) => r.length <= s.cols.length));
+    assert.ok(s.cols.every((w) => w >= 30), `სვეტი: ${s.cols[0]}`);
+    const [w, h] = s.landscape ? [145, 520] : [100, 765];
+    const scale = Math.min(1, w / s.cols.reduce((a, b) => a + b, 0), h / Object.values(s.heights).reduce((a, b) => a + b, 0));
+    assert.ok(scale > 0.55, `${n} ჯგუფი: ${scale.toFixed(2)}`);
+  }
+});
+
+test('მაუწყებლების Excel: სვეტები, ელფოსტა მხოლოდ თუ ვინმეს აქვს, სათაური ყოველ გვერდზე', () => {
+  const list = [
+    { name: 'ნინო ბერიძე', group: 'ბერიძე · ჯგუფი 1', phone: '555 11 22 33', gender: 'f', pioneer: true, active: false, terrs: [{ number: '4' }, { number: '12' }] },
+    { name: 'გელა ლომიძე', group: '', phone: '', gender: '', active: true, terrs: [] },
+  ];
+  const s = stand.membersSheet(list, 'მაუწყებლები · ვაკე');
+  assert.deepEqual(s.rows[1].map((c) => c.v), ['სახელი', 'ჯგუფი', 'ტელეფონი', 'ძმა / და', 'პიონერი', 'სტენდი', 'უბანი']);
+  assert.deepEqual(s.rows[2].map((c) => c.v), ['ნინო ბერიძე', 'ბერიძე · ჯგუფი 1', '555 11 22 33', 'და', 'დიახ', '', '№4, №12']);
+  assert.deepEqual(s.rows[3].map((c) => c.v), ['გელა ლომიძე', '', '', '', '', 'დგას', '']);
+  assert.equal(s.titleRows, 2);
+  assert.equal(s.landscape, false);
+  const mail = stand.membersSheet([{ ...list[0], email: 'a@example.com' }]);
+  assert.equal(mail.rows[1][3].v, 'ელფოსტა');
+  assert.equal(mail.landscape, true);
 });
 
 test('პერიოდი: კალენდარული თვე ან რამდენიმე კვირა; შემდეგი პერიოდი წინას აგრძელებს', () => {

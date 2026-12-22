@@ -284,6 +284,15 @@ app.put(
 );
 
 app.put(
+  '/api/territories/:id/issue',
+  h((req, res) => {
+    const territory = domain.territories.setIssue(data, req.params.id, req.body ? req.body.text : '', ctx());
+    persist();
+    res.json(territory);
+  })
+);
+
+app.put(
   '/api/territories/:id/geometry',
   h((req, res) => {
     const territory = domain.territories.setGeometry(data, req.params.id, req.body ? req.body.geometry : null, ctx());

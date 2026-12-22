@@ -64,7 +64,9 @@ const NAV_CAPS = {
   midweek: ['midweek'],
   meetings: ['meetings'],
 };
-const viewShown = (v) => !NAV_CAPS[v] || sees(...NAV_CAPS[v]);
+/** შესადგენი განრიგები: მნახველს დამუშავების ეტაპი არ უჩანს — დამტკიცებულს „ცხრილებში“ ხედავს. */
+const DRAFT_VIEWS = ['cleaning', 'midweek', 'meetings'];
+const viewShown = (v) => (!NAV_CAPS[v] || sees(...NAV_CAPS[v])) && !(DRAFT_VIEWS.includes(v) && isViewer());
 
 /** render()-იდან, სტენდის/ანგარიშების პუნქტების შემდეგ: რაც არ ეხება, იმალება; ცარიელი ჯგუფიც. */
 function applyFocusNav() {
@@ -187,7 +189,8 @@ function focusWarmUp() {
 }
 
 /* ---------------- დაფის ბლოკები ----------------
-   ბლოკი = { id, title, icon, view, more, lead, tone: 'ok'|'warn'|'', rows: [{ title, meta, warn }], alert: ტექსტი ზარისთვის ან '' } */
+   ბლოკი = { id, title, icon, view, more, lead, tone: 'ok'|'warn'|'', rows: [{ title, meta, warn }], alert: ტექსტი ზარისთვის ან '',
+             hot: რამდენია სულ მოსაგვარებელი, თუ rows შემოკლებულია } */
 const focusToday = () => state.today || Ubnebi.dates.localDate();
 
 function focusScheduleBlock(id, M, cfg, title) {
@@ -273,6 +276,7 @@ function focusStandBlock() {
   return {
     ...base,
     tone: short.length ? 'warn' : 'ok',
+    hot: short.length,
     lead,
     rows: (short.length ? short : slots).slice(0, 4).map((s) => ({
       title: `${Ubnebi.meetings.longDate(s.date)}, ${s.from}–${s.to}${place.get(s.placeId) ? ` · ${place.get(s.placeId)}` : ''}`,
@@ -291,15 +295,33 @@ function focusReportsBlock() {
   const today = focusToday();
   const month = R.defaultMonth(today);
   const hidden = new Set(ReportsStore.state.needPick || []);
-  const name = new Map((state.settings.groups || []).map((g) => [g.id, g.name]));
   const groups = ReportsStore.groups().filter((g) => !hidden.has(g.fileId));
   if (!groups.length) return { ...base, lead: _t('ანგარიშები ჯერ არ არის გახსნილი') };
   const docs = groups.map((g) => g.doc);
+  if (month >= R.SEND_FROM) {
+    // მდივანს ის აინტერესებს, რომელმა ჯგუფმა გაუგზავნა: შევსებულის შუალედი რიცხვები აქ არ ჩანს
+    const list = groups
+      .filter((g) => R.groupMonth(g.doc, month).length)
+      .map((g) => ({ g, doc: R.sentDoc(g.doc, month) || g.doc }))
+      .map(({ g, doc }) => ({ doc, title: repGroupName(g), sent: R.sendState(g.doc, month) !== 'draft', changed: !repMine(g.id) && R.sentChanges(g.doc, month).length > 0 })) // საკუთარი შესწორება სიახლე არ არის
+      .map((g, i, all) => ({ ...g, missing: g.sent ? R.progress(g.doc, month, all.map((x) => x.doc)).missing.length : 0 }));
+    const owed = list.reduce((n, g) => n + g.missing, 0);
+    const waits = list.filter((g) => !g.sent).length;
+    const changed = list.filter((g) => g.changed).length;
+    const late = month < today.slice(0, 7) || today.slice(8, 10) >= '28';
+    return {
+      ...base,
+      tone: changed || ((waits || owed) && late) ? 'warn' : waits || owed ? '' : 'ok',
+      lead: `${R.monthLabel(month)}: ${_t('გაგზავნილია {a} ჯგუფი {b}-დან', { a: list.length - waits, b: list.length })}`,
+      rows: list.map((g) => ({ title: g.title, meta: g.changed ? _t('გასწორდა') : g.missing ? _t('გაგზავნილია, {n} მაუწყებელს ჯერ არ ჩაუბარებია', { n: g.missing }) : g.sent ? _t('გაგზავნილია') : _t('ჯერ არ გაუგზავნია'), warn: g.changed || (late && (!g.sent || g.missing > 0)) })),
+      alert: changed ? _t('ანგარიშები, {month}: გაგზავნილი გასწორდა ({n} ჯგუფი)', { month: R.monthLabel(month), n: changed }) : waits && late ? _t('ანგარიშები, {month}: {n} ჯგუფს ჯერ არ გაუგზავნია', { month: R.monthLabel(month), n: waits }) : '',
+    };
+  }
   const { total, missing } = R.summary(docs, month); // მაუწყებელი ერთხელ ითვლება, ჯგუფის შეცვლის თვეშიც
   const rows = groups.map((g) => {
     const p = R.progress(g.doc, month, docs);
     const s = { total: p.total, missing: p.missing.length };
-    return { title: (name.get(g.id) || (g.id === R.NO_GROUP ? _t('ჯგუფის გარეშე') : g.id)) + groupOverseerTail(g.id), meta: _t('ჩააბარა {a} / {b}', { a: s.total - s.missing, b: s.total }), miss: s.missing };
+    return { title: repGroupName(g), meta: _t('ჩააბარა {a} / {b}', { a: s.total - s.missing, b: s.total }), miss: s.missing };
   });
   // თვე დასრულდა (ან ბოლო დღეებია) და ვიღაცას ჯერ არ ჩაუბარებია — შეხსენება
   const late = month < today.slice(0, 7) || today.slice(8, 10) >= '28';
@@ -323,13 +345,25 @@ function focusMyGroupBlock(g) {
   const file = ReportsStore.groups().find((x) => x.id === g.id);
   if (!file || (ReportsStore.state.needPick || []).includes(file.fileId)) return { ...base, lead: _t('ანგარიშები ჯერ არ არის გახსნილი') };
   const hidden = new Set(ReportsStore.state.needPick || []);
-  const { total, done, missing } = R.progress(file.doc, month, ReportsStore.groups().filter((x) => !hidden.has(x.fileId)).map((x) => x.doc));
+  const { total, done, missing } = R.progress(repSeenDoc(file, month), month, ReportsStore.groups().filter((x) => !hidden.has(x.fileId)).map((x) => x.doc));
   const late = month < today.slice(0, 7) || today.slice(8, 10) >= '28';
+  const state = R.sendState(file.doc, month);
+  const st = state === 'edit' && !repEditing(file, month) ? 'sent' : state; // მდივანი ასწორებს — ჩემთან ისევ გაგზავნილია
+  // ყველამ ჩააბარა, მაგრამ მდივანთან არ გაუგზავნია (ან გასწორება შუა გზაზე დარჩა)
+  const unsent = total > 0 && (st === 'edit' || (st === 'draft' && !missing.length));
+  const lead = `${R.monthLabel(month)}: ${_t('ჩააბარა {a} / {b}', { a: done, b: total })}`;
+  const fixed = R.sentChanges(file.doc, month, repBy(g.id)).map(repChange);
+  if (fixed.length) return { ...base, tone: 'warn', hot: fixed.length, rows: fixed.slice(0, 12).map((c) => ({ title: c.name, meta: `${c.a} → ${c.b}`, warn: true })), lead: `${lead} · ${_t('მდივანმა ანგარიში გაასწორა')}`, alert: _t('{group}, {month}: მდივანმა ანგარიში გაასწორა', { group: g.name, month: R.monthLabel(month) }) };
+  const rows = missing.slice(0, 12).map((m) => ({ title: m.name, meta: _t('ჯერ არ ჩაუბარებია'), warn: late }));
+  const hot = late ? missing.length : 0;
+  if (unsent) return { ...base, tone: 'warn', hot, rows, lead: `${lead} · ${_t('ჯერ არ გაგიგზავნიათ')}`, alert: _t('{group}, {month}: ანგარიში მდივანთან ჯერ არ გაგიგზავნიათ', { group: g.name, month: R.monthLabel(month) }) };
   return {
     ...base,
+    // გაგზავნა ჯერ არ ნიშნავს, რომ რიგზეა: ვისაც არ ჩაუბარებია, ისევ ჩანს
     tone: missing.length ? (late ? 'warn' : '') : 'ok',
-    lead: `${R.monthLabel(month)}: ${_t('ჩააბარა {a} / {b}', { a: done, b: total })}`,
-    rows: missing.slice(0, 12).map((m) => ({ title: m.name, meta: _t('ჯერ არ ჩაუბარებია'), warn: late })),
+    hot,
+    lead: st !== 'sent' ? lead : `${lead} · ${missing.length ? _t('გაგზავნილია, {n} მაუწყებელს ჯერ არ ჩაუბარებია', { n: missing.length }) : _t('გაგზავნილია')}`,
+    rows,
     alert: missing.length && late ? _t('{group}, {month}: {n} მაუწყებელს ჯერ არ ჩაუბარებია', { group: g.name, month: R.monthLabel(month), n: missing.length }) : '',
   };
 }
@@ -354,7 +388,7 @@ function focusGroupsBlock() {
   };
 }
 
-/** რომელი ბლოკები ჩანს ამ მომხმარებელთან (უბნების ბლოკი ცალკეა — ძველი დაფა). */
+/** რომელი ბლოკები ჩანს ამ მომხმარებელთან (უბნები ცალკეა — app/dashboard.js). */
 function focusBlocks() {
   if (SERVER_MODE ? false : isViewer() || standMode() || reportsMode()) return [];
   const out = [];
@@ -365,8 +399,8 @@ function focusBlocks() {
   if (sees('reports') && reportsOn() && (!mine || focusIds().includes('secretary'))) out.push(focusReportsBlock());
   if (sees('groups', 'members')) out.push(focusGroupsBlock());
   if (sees('stand') && standOn()) out.push(focusStandBlock());
-  if (sees('midweek')) out.push(focusScheduleBlock('midweek', Ubnebi.midweek, state.settings.midweek, _t('შუა კვირის განრიგი')));
-  if (sees('meetings')) out.push(focusScheduleBlock('meetings', Ubnebi.meetings, state.settings.meetings, _t('კვირის შეხვედრის განრიგი')));
+  if (sees('midweek')) out.push(focusScheduleBlock('midweek', Ubnebi.midweek, state.settings.midweek, _t('შუა კვირის შეხვედრა')));
+  if (sees('meetings')) out.push(focusScheduleBlock('meetings', Ubnebi.meetings, state.settings.meetings, _t('საგუშაგო განრიგი')));
   if (sees('cleaning')) out.push(focusCleaningBlock());
   return out;
 }

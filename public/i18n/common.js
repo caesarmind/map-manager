@@ -15,7 +15,6 @@ I18N.add({
   'უბნების გაცემა, დაბრუნება, შეხსენება': { ru: 'Выдача и сдача участков, напоминания', en: 'Assigning and returning territories, reminders' },
   'გაცემის ისტორიის შესწორება და წაშლა': { ru: 'Исправление и удаление истории выдач', en: 'Editing and deleting assignment history' },
   'წევრების მართვა': { ru: 'Управление возвещателями', en: 'Managing publishers' },
-  'კვირის შეხვედრის განრიგი': { ru: 'График встреч в выходные', en: 'Weekend meeting schedule' },
   '„მსახურების ანგარიშები“ არცერთ ჩაშენებულ როლში არ შედის და როლის გარეშე რედაქტორსაც არ უჩანს. ვისაც უნდა უჩანდეს, ცალკე როლში მოუნიშნეთ.': {
     ru: '«Отчёты о служении» не входят ни в одну встроенную роль и не видны редактору без роли. Тому, кто должен их видеть, отметьте этот пункт в отдельной роли.',
     en: '“Field service reports” are not part of any built-in role and are hidden from an editor without a role. For someone who should see them, tick this box in a separate role.',
@@ -38,7 +37,7 @@ I18N.add({
   'მდივანი — მაუწყებლები და ანგარიშები': { ru: 'Секретарь — возвещатели и отчёты', en: 'Secretary: publishers and reports' },
   'სამქადაგებლო ჯგუფების პასუხისმგებელი': { ru: 'Ответственный за группы проповеднического служения', en: 'Field service groups coordinator' },
   'შუა კვირის განრიგის პასუხისმგებელი': { ru: 'Ответственный за расписание встречи в будний день', en: 'Midweek meeting schedule coordinator' },
-  'კვირის განრიგის პასუხისმგებელი': { ru: 'Ответственный за график встреч в выходные', en: 'Weekend meeting schedule coordinator' },
+  'საგუშაგო განრიგის პასუხისმგებელი': { ru: 'Ответственный за график встреч в выходные', en: 'Weekend meeting schedule coordinator' },
   'შეხვედრების განრიგის პასუხისმგებელი': { ru: 'Ответственный за расписание встреч', en: 'Meeting schedules coordinator' },
   'დარბაზის დალაგების პასუხისმგებელი': { ru: 'Ответственный за уборку зала', en: 'Hall cleaning coordinator' },
   'უბნების გამცემი — მხოლოდ გაცემა/დაბრუნება': { ru: 'Выдача участков — только выдача/сдача', en: 'Territory assigner — assign/return only' },

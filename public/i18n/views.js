@@ -404,9 +404,9 @@ I18N.add({
   'აირჩიეთ კრების საქაღალდე („უბნები — …“)': { ru: 'Выберите папку собрания («უბნები — …»)', en: 'Choose the congregation folder (“უბნები — …”)' },
   'მონიშნეთ ორივე ფაილი: db.json და images.pack': { ru: 'Отметьте оба файла: db.json и images.pack', en: 'Select both files: db.json and images.pack' },
   'აირჩიეთ საქაღალდე, არა ფაილი': { ru: 'Выберите папку, а не файл', en: 'Choose a folder, not a file' },
-  'კრების მოწვევა: მონიშნეთ სამივე (საქაღალდე, db.json, images.pack) და დააჭირეთ „Select“': {
-    ru: 'Приглашение в собрание: отметьте все три (папку, db.json, images.pack) и нажмите «Select»',
-    en: 'Congregation invitation: select all three (folder, db.json, images.pack) and click “Select”',
+  'კრების მოწვევა: მონიშნეთ ყველა (საქაღალდე და ფაილები) და დააჭირეთ „Select“': {
+    ru: 'Приглашение в собрание: отметьте всё (папку и файлы) и нажмите «Select»',
+    en: 'Congregation invitation: select everything (the folder and the files) and click “Select”',
   },
   'ჯერ კრება აირჩიეთ': { ru: 'Сначала выберите собрание', en: 'Choose a congregation first' },
   'აირჩიეთ ფაილები სახელით db.json და images.pack': { ru: 'Выберите файлы с именами db.json и images.pack', en: 'Choose the files named db.json and images.pack' },

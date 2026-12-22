@@ -4,9 +4,9 @@
 /** შეტყობინების შიგთავსი: ხატულა და ცარიელი span (ტექსტს ლოგიკა textContent-ით სვამს). */
 Views.toast = (icon) => `${ico(icon)}<span></span>`;
 
-/** მოდალის ჩარჩო. m = { title, body (მზა HTML), wide } */
-Views.modal = (m) => `<div class="overlay"><div class="modal ${m.wide ? 'wide' : ''}" role="dialog" aria-modal="true">
-      <div class="modal-head"><h2>${esc(m.title)}</h2><button class="icon-btn" data-close aria-label="${_t('დახურვა')}">${ico('close')}</button></div>
+/** მოდალის ჩარჩო. m = { title, body (მზა HTML), wide, extra (ღილაკი დახურვის გვერდით) } */
+Views.modal = (m) => `<div class="overlay${m.side ? ' overlay--side' : ''}"><div class="modal ${m.wide ? 'wide' : ''}" role="dialog" aria-modal="${!m.side}">
+      <div class="modal-head"><h2>${esc(m.title)}</h2>${m.extra || ''}<button class="icon-btn" data-close aria-label="${_t('დახურვა')}">${ico('close')}</button></div>
       <div class="modal-body">${m.body}</div></div></div>`;
 
 /** დადასტურების მოდალის შიგთავსი. m = { text, okLabel, danger } */

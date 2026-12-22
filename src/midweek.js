@@ -161,6 +161,18 @@
     return list;
   }
 
+  /** ველის წაკითხვა და შეცვლა: 'chairman', 'ministry.0.a', 'living.1.assignee', 'ministry.0.min'. */
+  const valOf = (week, field) => field.split('.').reduce((o, k) => (o == null ? o : o[k]), week) || '';
+  function setVal(week, field, value) {
+    const [part, i, f] = field.split('.');
+    return f ? { ...week, [part]: week[part].map((x, n) => (n === +i ? { ...x, [f]: value } : x)) } : { ...week, [field]: value };
+  }
+  /** ამ კვირაში კიდევ რომელ ველებშია ეს სახელი (fields — ველები, რომლებიც არ ითვლება). */
+  function othersOf(week, name, fields) {
+    const k = norm(name);
+    return k ? allPeople(week).map((p) => ({ ...p, key: /^living\.\d+$/.test(p.key) ? `${p.key}.assignee` : p.key })).filter((p) => norm(p.name) === k && !fields.includes(p.key)).map((p) => p.key) : [];
+  }
+
   function clashes(week) {
     const where = new Map();
     for (const p of allPeople(week)) {
@@ -281,7 +293,7 @@
     clean, cleanWeek, emptyWeek, periodsOf, dateOf, endOf, current, nextPeriod, overlaps,
     put, remove, resize,
     addMinistry, removeMinistry, addLiving, removeLiving,
-    clashes, filled, allPeople,
+    clashes, filled, allPeople, othersOf, valOf, setVal, norm,
     longDate, slashDate, rangeLabel, weekSpan, micsOf, ministryOf,
     sheet,
     addDays, validDate,

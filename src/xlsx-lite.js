@@ -2,8 +2,9 @@
  * უბნების მენეჯერი — პატარა .xlsx ფაილის შემქმნელი ბიბლიოთეკის გარეშე (Node-შიც და ბრაუზერშიც: window.Ubnebi.xlsx).
  *
  * build(sheets) → Uint8Array. sheets = [{ name, cols: [სიგანე სიმბოლოებში], rows: [[უჯრა | null]], merges: ['A1:C1'], landscape,
- *                                       heights: { სტრიქონის ინდექსი: სიმაღლე pt }, onePage (ერთ გვერდზე მორგება) }]
- * უჯრა = ტექსტი ან { v: ტექსტი, s: სტილი }. სტილები: plain, head (ნაცრისფერი სათაური), m (ლურჯი სახელი), f (წითელი სახელი), na (ნაცრისფერი უჯრა),
+ *                                       heights: { სტრიქონის ინდექსი: სიმაღლე pt }, onePage (ერთ გვერდზე მორგება),
+ *                                       titleRows: რამდენი ზედა სტრიქონი მეორდება ყოველ დაბეჭდილ გვერდზე (სიგანე ფურცელზე ეტევა, ზედა სტრიქონები ეკრანზეც ადგილზე რჩება) }]
+ * უჯრა = ტექსტი ან { v: ტექსტი, s: სტილი }. სტილები: plain, head (ნაცრისფერი სათაური), m / f / x (სახელი ლურჯი, წითელი ან ნაცრისფერი წერტილით), na (ნაცრისფერი უჯრა),
  * green (მწვანე სათაური), title (მსხვილი, ჩარჩოს გარეშე), time (ცენტრში), vhead (ვერტიკალური სათაური), dark (მუქი ნაცრისფერი),
  * note (ტექსტი ჩარჩოს გარეშე, ზემოთ), intro (დახრილი, ცენტრში), ctitle (მსხვილი, ცენტრში), center (ცენტრში, ჩარჩოს გარეშე), num (მსხვილი ციფრი).
  * ფაილი ZIP-ია შეკუმშვის გარეშე; უჯრები inlineStr-ია, ამიტომ sharedStrings არ სჭირდება.
@@ -14,7 +15,9 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const STYLE = { none: 0, plain: 1, head: 2, m: 3, f: 4, na: 15, green: 5, title: 6, time: 7, vhead: 8, dark: 9, note: 10, intro: 11, ctitle: 12, center: 13, num: 14 };
+  const STYLE = { none: 0, plain: 1, head: 2, m: 3, f: 3, x: 3, na: 14, green: 4, title: 5, time: 6, vhead: 7, dark: 8, note: 9, intro: 10, ctitle: 11, center: 12, num: 13 };
+  /** წერტილი უჯრის ტექსტის ნაწილია თავისი ფერით (rich text): Excel-ს უჯრაში ცალკე ნიშანი არ აქვს */
+  const DOT = { m: '5F8BC3', f: 'EB5F6C', x: 'A6A6A6' };
   const enc = new TextEncoder();
   const esc = (s) =>
     String(s == null ? '' : s)
@@ -56,11 +59,11 @@
     `<xf numFmtId="0" fontId="${font}" fillId="${fillId}" borderId="${borderId}" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="${extra === 'top' ? 'top' : 'center'}"${align ? ` horizontal="${align}"` : ''}${extra === 'up' ? ' textRotation="90"' : ' wrapText="1"'}/></xf>`;
   const stylesXml = () =>
     `${XML}<styleSheet xmlns="${NS}">` +
-    '<fonts count="6"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font><font><i/><sz val="11"/><name val="Calibri"/></font><font><sz val="11"/><color rgb="FF2A4970"/><name val="Calibri"/></font><font><sz val="11"/><color rgb="FF9D1421"/><name val="Calibri"/></font></fonts>' +
-    `<fills count="8"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fill('E7E7E7')}${fill('DBE5F1')}${fill('FCE7E9')}${fill('92D050')}${fill('BFBFBF')}${fill('A6A6A6')}</fills>` +
+    '<fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font><font><i/><sz val="11"/><name val="Calibri"/></font></fonts>' +
+    `<fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fill('E7E7E7')}${fill('92D050')}${fill('BFBFBF')}${fill('A6A6A6')}</fills>` +
     `<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>${border}</borders>` +
     '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-    `<cellXfs count="16"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>${xf(0, 0, 1)}${xf(1, 2, 1, 'center')}${xf(4, 3, 1)}${xf(5, 4, 1)}${xf(1, 5, 1, 'center')}${xf(2, 0, 0)}${xf(0, 0, 1, 'center')}${xf(0, 6, 1, 'center', 'up')}${xf(1, 7, 1, 'center')}${xf(0, 0, 0, 'left', 'top')}${xf(3, 0, 0, 'center')}${xf(2, 0, 0, 'center')}${xf(0, 0, 0, 'center')}${xf(1, 0, 1, 'center')}${xf(0, 2, 1)}</cellXfs>` +
+    `<cellXfs count="15"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>${xf(0, 0, 1)}${xf(1, 2, 1, 'center')}${xf(0, 0, 1)}${xf(1, 3, 1, 'center')}${xf(2, 0, 0)}${xf(0, 0, 1, 'center')}${xf(0, 4, 1, 'center', 'up')}${xf(1, 5, 1, 'center')}${xf(0, 0, 0, 'left', 'top')}${xf(3, 0, 0, 'center')}${xf(2, 0, 0, 'center')}${xf(0, 0, 0, 'center')}${xf(1, 0, 1, 'center')}${xf(0, 2, 1)}</cellXfs>` +
     '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
 
   function sheetXml(sheet) {
@@ -76,7 +79,10 @@
             const s = STYLE[o.s] || 0;
             const text = String(o.v == null ? '' : o.v);
             if (!text) return s ? `<c r="${ref(c, r)}" s="${s}"/>` : '';
-            return `<c r="${ref(c, r)}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${esc(text)}</t></is></c>`;
+            const t = `<t xml:space="preserve">${esc(text)}</t>`;
+            const run = (color, body) => `<r><rPr><sz val="11"/>${color ? `<color rgb="FF${color}"/>` : ''}<rFont val="Calibri"/></rPr>${body}</r>`;
+            const is = DOT[o.s] ? run(DOT[o.s], '<t xml:space="preserve">● </t>') + run('', t) : t;
+            return `<c r="${ref(c, r)}" s="${s}" t="inlineStr"><is>${is}</is></c>`;
           })
           .join('');
         const ht = Number(heights[r]) > 0 ? ` ht="${Number(heights[r])}" customHeight="1"` : '';
@@ -86,7 +92,8 @@
     const merges = (sheet.merges || []).filter((m) => /^[A-Z]+\d+:[A-Z]+\d+$/.test(m));
     return (
       `${XML}<worksheet xmlns="${NS}">` +
-      (sheet.onePage ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' : '') +
+      (sheet.onePage || sheet.titleRows ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' : '') +
+      (sheet.titleRows ? `<sheetViews><sheetView workbookViewId="0"><pane ySplit="${sheet.titleRows}" topLeftCell="A${sheet.titleRows + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` : '') +
       (cols ? `<cols>${cols}</cols>` : '') +
       `<sheetData>${body}</sheetData>` +
       (merges.length ? `<mergeCells count="${merges.length}">${merges.map((m) => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : '') +
@@ -141,6 +148,12 @@
     return out;
   }
 
+  /** ბეჭდვისას გასამეორებელი ზედა სტრიქონები (Print Titles) */
+  function printTitles(list, names) {
+    const out = list.map((s, i) => (s.titleRows ? `<definedName name="_xlnm.Print_Titles" localSheetId="${i}">'${esc(names[i].replace(/'/g, "''"))}'!$1:$${s.titleRows}</definedName>` : '')).join('');
+    return out ? `<definedNames>${out}</definedNames>` : '';
+  }
+
   function build(sheets) {
     const list = Array.isArray(sheets) && sheets.length ? sheets : [{ name: 'Sheet1', rows: [] }];
     const names = sheetNames(list);
@@ -157,7 +170,7 @@
       { name: '_rels/.rels', text: `${XML}<Relationships xmlns="${PKG}"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
       {
         name: 'xl/workbook.xml',
-        text: `${XML}<workbook xmlns="${NS}" xmlns:r="${REL}"><sheets>${names.map((n, i) => `<sheet name="${esc(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`,
+        text: `${XML}<workbook xmlns="${NS}" xmlns:r="${REL}"><sheets>${names.map((n, i) => `<sheet name="${esc(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets>${printTitles(list, names)}</workbook>`,
       },
       {
         name: 'xl/_rels/workbook.xml.rels',

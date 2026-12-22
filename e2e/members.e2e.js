@@ -1,0 +1,185 @@
+'use strict';
+
+/* =========================================================
+   მაუწყებლების გვერდი. კომპიუტერზე: ცხრილი, ფილტრები, რიგი, ბარათი და ფორმა გვერდით პანელში.
+   ტელეფონზე: სტრიქონები დარეკვით, ჯგუფების მოკლე სია. Excel: ნაჩვენები სია და ჯგუფები A4-ზე.
+   ========================================================= */
+const { describe, it, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { startDrive } = require('./drive-env');
+
+let env = null;
+let skip = false;
+let page;
+
+const J = JSON.stringify;
+const size = (width) => page.send('Emulation.setDeviceMetricsOverride', { width, height: 812, deviceScaleFactor: 1, mobile: width < 700 });
+const click = (sel) => page.eval(`(() => { const e = document.querySelector(${J(sel)}); if (!e) throw new Error('არ არის: ' + ${J(sel)}); e.click(); return true; })()`);
+const type = (sel, text) => page.eval(`(() => { const e = document.querySelector(${J(sel)}); e.value = ${J(text)}; e.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+const shown = (sel) => page.eval(`(() => { const e = document.querySelector(${J(sel)}); return !!e && e.checkVisibility(); })()`);
+const text = (sel) => page.eval(`document.querySelector(${J(sel)}).textContent`);
+const has = (sel, message) => page.waitFor(`document.querySelector(${J(sel)})`, { message });
+const names = () => page.eval(`[...document.querySelectorAll('#memberList .mb-name')].map((e) => e.textContent)`);
+const idOf = (name) => page.eval(`state.members.find((m) => m.name === ${J(name)}).id`);
+const open = async (name) => click(`#memberList [data-action="member-show"][data-id="${await idOf(name)}"]`);
+const PEOPLE = [
+  { name: 'ნინო ბერიძე', phone: '555 11 22 33', gender: 'f', pioneer: true, groupId: 'g1', active: false },
+  { name: 'გელა ლომიძე', phone: '555 44 55 66', gender: 'm', groupId: 'g1', active: true },
+  { name: 'ანა წერეთელი', phone: '', groupId: 'g2', active: true },
+  { name: 'დათო კაპანაძე', phone: '555 77 88 99', gender: 'm', groupId: '', active: true },
+];
+
+before(async () => {
+  env = await startDrive();
+  if (env.skip) {
+    skip = env.skip;
+    env = null;
+    return;
+  }
+  page = await env.person('members@e2e.test');
+  await size(1280);
+  await page.eval(`(async () => {
+    const R = (...a) => LocalStore.request(...a);
+    const groups = [{ id: 'g1', name: 'ჯგუფი 1', meetings: [{ weekday: 6, time: '10:00' }] }, { id: 'g2', name: 'ჯგუფი 2', meetings: [] }];
+    await R('PUT', '/api/settings', { groups });
+    const ids = [];
+    for (const p of ${J(PEOPLE)}) ids.push((await R('POST', '/api/members', p)).id);
+    await R('PUT', '/api/settings', { groups: [{ ...groups[0], overseerId: ids[1] }, groups[1]] });
+    const fd = new FormData();
+    fd.set('number', '7');
+    const t = await R('POST', '/api/territories', fd);
+    await R('POST', '/api/assignments', { territoryId: t.id, memberId: ids[0], assignedAt: '2026-01-10', dueAt: '2026-05-10' });
+    // ჩამოტვირთვის ნაცვლად ვინახავთ, რა ჩაიწერა ფაილში
+    window.__files = [];
+    window.saveXlsx0 = Ubnebi.xlsx.build;
+    Ubnebi.xlsx.build = (sheets) => (__files.push(sheets[0]), saveXlsx0(sheets));
+    window.saveFile = (bytes, name) => (__files[__files.length - 1].file = name);
+    await refresh();
+    switchView('members');
+  })()`);
+});
+after(async () => {
+  if (env) await env.stop();
+});
+
+describe('მაუწყებლები', { concurrency: false }, () => {
+  it('ცხრილი: ლაბელები, სტენდის სვეტი, რიგი, ჯგუფის ფილტრი; ძებნა ყველა ჯგუფში ეძებს', async (t) => {
+    if (skip) return t.skip(skip);
+    await has('#memberList .mb-table', 'ცხრილი');
+    assert.deepEqual(await names(), ['ანა წერეთელი', 'გელა ლომიძე', 'დათო კაპანაძე', 'ნინო ბერიძე']);
+    const row = await text('#memberList tbody tr:last-child');
+    assert.match(row, /ნინო ბერიძე.*და.*პიონერი.*ლომიძე · ჯგუფი 1.*555 11 22 33.*არა.*№7/s);
+    assert.equal(await page.eval(`document.querySelectorAll('#memberList .mb-tag:is(button), #memberList button .mb-tag').length`), 0, 'ლაბელი ღილაკი არ არის');
+    await click('[data-action="member-sort"][data-id="terr"]');
+    assert.equal((await names())[0], 'ნინო ბერიძე');
+    await click('[data-action="member-sort"][data-id="name"]');
+    await click('[data-action="member-filter"][data-id="g1"]');
+    assert.deepEqual(await names(), ['გელა ლომიძე', 'ნინო ბერიძე']);
+    await type('#memberSearch', '7788');
+    assert.deepEqual(await names(), ['დათო კაპანაძე']);
+    assert.match(await text('#memberChips'), /ნაპოვნია 1/);
+    await type('#memberSearch', '');
+    assert.deepEqual(await names(), ['გელა ლომიძე', 'ნინო ბერიძე']);
+  });
+
+  it('Excel: მიდის ის, რაც სიაში ჩანს', async (t) => {
+    if (skip) return t.skip(skip);
+    assert.equal(await text('[data-action="member-xlsx"] .mb-n'), '2');
+    await click('[data-action="member-xlsx"]');
+    const s = await page.eval(`__files.at(-1)`);
+    assert.deepEqual(s.rows.slice(2).map((r) => r[0].v), ['გელა ლომიძე', 'ნინო ბერიძე']);
+    assert.match(s.file, /^მაუწყებლები · ლომიძე\.xlsx$/);
+    assert.match(s.rows[0][0].v, /^მაუწყებლები · ლომიძე/);
+    await click('[data-action="member-filter"][data-id="all"]');
+    await click('[data-action="member-xlsx"]');
+    assert.equal(await page.eval(`__files.at(-1).rows.length`), 2 + 4);
+  });
+
+  it('ბარათი გვერდით პანელშია; შეცვლა მხოლოდ ფორმიდან, „გაუქმება“ ბარათზე აბრუნებს', async (t) => {
+    if (skip) return t.skip(skip);
+    await open('ნინო ბერიძე');
+    await has('.overlay--side .mb-view', 'პანელი');
+    assert.match(await text('.mb-view'), /555 11 22 33.*ლომიძე · ჯგუფი 1.*და · პიონერი.*არ დგას.*№7/s);
+    await click('.mb-view [data-action="member-edit"]');
+    await has('.overlay--side #memberForm', 'ფორმა');
+    await click('#memberForm [data-close]');
+    await has('.overlay--side .mb-view', 'უკან ბარათზე');
+    await click('.mb-view [data-action="member-edit"]');
+    await click('#memberForm [data-sex="f"]'); // მეორე დაჭერა მონიშვნას ხსნის
+    await click('#memberForm [name="active"]');
+    await click('#memberForm [type="submit"]');
+    await page.waitFor(`document.querySelector('.overlay--side .mb-view') && state.members.find((m) => m.name === 'ნინო ბერიძე').active`, { message: 'შეინახა' });
+    assert.equal(await page.eval(`state.members.find((m) => m.name === 'ნინო ბერიძე').gender || ''`), '');
+    assert.equal(await page.eval(`document.querySelector('#memberList tr.on').dataset.id`), await idOf('ნინო ბერიძე'));
+  });
+
+  it('დამატება: ჯგუფი ფილტრიდან, გამეორებული სახელი ჩანს, მერე ბარათი; წაშლა', async (t) => {
+    if (skip) return t.skip(skip);
+    await page.eval(`(closeModal(true), true)`);
+    await click('[data-action="member-filter"][data-id="g2"]');
+    await click('#view-members [data-action="member-add"]');
+    await has('#memberForm', 'ფორმა');
+    assert.equal(await page.eval(`document.querySelector('#memberForm').groupId.value`), 'g2');
+    await type('#memberForm [name="name"]', ' ნინო  ბერიძე');
+    assert.equal(await shown('#memberTwin'), true);
+    await type('#memberForm [name="name"]', 'ლია ჯაფარიძე');
+    assert.equal(await shown('#memberTwin'), false);
+    await click('#memberForm [data-sex="f"]');
+    await click('#memberForm [type="submit"]');
+    await page.waitFor(`/ლია ჯაფარიძე/.test((document.querySelector('.overlay--side .modal-head') || {}).textContent)`, { message: 'ახლის ბარათი' });
+    assert.deepEqual(await names(), ['ანა წერეთელი', 'ლია ჯაფარიძე']);
+    await click('.modal-head [data-action="member-delete"]');
+    await has('#cfNo', 'დადასტურება');
+    await click('#cfNo');
+    await has('.overlay--side .mb-view', 'უარის მერე ისევ ბარათი');
+    await click('.modal-head [data-action="member-delete"]');
+    await has('#cfYes', 'დადასტურება');
+    await click('#cfYes');
+    await page.waitFor(`!state.members.some((m) => m.name === 'ლია ჯაფარიძე')`, { message: 'წაიშალა' });
+    assert.equal(await shown('.overlay'), false);
+  });
+
+  it('ჯგუფების დაფა: სახელი ბარათს ხსნის, Excel ერთ A4-ზეა', async (t) => {
+    if (skip) return t.skip(skip);
+    await click('#memberTabs [data-tab="groups"]');
+    await has('.group-board', 'დაფა');
+    await click('.group-col__list a');
+    await has('.overlay--side .mb-view', 'ბარათი');
+    await click('[data-action="group-xlsx"]');
+    const s = await page.eval(`__files.at(-1)`);
+    assert.equal(s.onePage, true);
+    assert.equal(s.rows[1][0].v, 'ჯგუფი 1\nშაბათი 10:00\nზედამხ. გელა ლომიძე');
+    await click('#memberTabs [data-tab="list"]');
+    assert.equal(await shown('.overlay'), false, 'ჩანართის შეცვლა პანელს ხურავს');
+  });
+
+  it('ტელეფონი: დარეკვა სიიდან, ბარათი ქვემოდან, ჯგუფები მოკლე სიად, Excel მენიუში', async (t) => {
+    if (skip) return t.skip(skip);
+    await size(375);
+    await has('#memberList .tp-row', 'სტრიქონები');
+    assert.equal(await page.eval(`document.querySelectorAll('#memberList a[href^="tel:"]').length`), 3);
+    assert.equal(await page.eval(`document.documentElement.scrollWidth`), 375);
+    await open('გელა ლომიძე');
+    await has('.overlay:not(.overlay--side) .mb-view a[href^="tel:"]', 'ბარათი');
+    await page.eval(`(closeModal(true), true)`);
+    await click('#memberTabs [data-tab="groups"]');
+    assert.deepEqual(await page.eval(`[...document.querySelectorAll('#memberGroups .tp-text')].map((e) => e.textContent)`), [
+      'ლომიძე · ჯგუფი 1შაბათი 10:00 · 2 მაუწყებელი',
+      'ჯგუფი 21 მაუწყებელი',
+      'ჯგუფის გარეშე1 მაუწყებელი',
+    ]);
+    await click('[data-action="group-show"][data-id="g1"]');
+    assert.match(await text('.modal-body'), /გელა ლომიძე.*შაბათი 10:00.*2 მაუწყებელი/s);
+    await page.eval(`(closeModal(true), true)`);
+    const before = await page.eval(`__files.length`);
+    await click('[data-action="member-menu"]');
+    await click('.modal [data-action="group-xlsx"]');
+    assert.equal(await page.eval(`__files.length`), before + 1);
+    assert.equal(await shown('.overlay'), false);
+  });
+
+  it('კონსოლში შეცდომა არ არის', async (t) => {
+    if (skip) return t.skip(skip);
+    assert.deepEqual(page.consoleErrors, []);
+  });
+});

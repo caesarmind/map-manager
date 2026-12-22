@@ -40,13 +40,14 @@ after(async () => {
 describe('ბარათი დაკარგულია', { concurrency: false }, () => {
   it('დეტალებიდან ინიშნება; სიაში ჩანართი და გაცემისას გაფრთხილება ჩანს', async (t) => {
     if (skip) return t.skip(skip);
-    assert.equal(await page.eval(`(switchView('territories'), !!document.querySelector('#terrTabs [data-tab="lost"]'))`), false, 'ნიშნის გარეშე ჩანართი არ ჩანს');
+    assert.equal(await page.eval(`(switchView('territories'), !!document.querySelector('#terrChips [data-id="lost"]'))`), false, 'ნიშნის გარეშე ჩანართი არ ჩანს');
     await page.eval(`(showTerritory(${JSON.stringify(id)}), true)`);
-    await page.clickEl('[data-action="terr-card-lost"]');
-    await page.waitFor(`document.querySelector('#modal-root .card-lost')`, { message: 'ნიშანი დეტალებში' });
+    await page.clickEl('.overlay--side .tp-more');
+    await page.clickEl('.overlay--side [data-action="terr-card-lost"]');
+    await page.waitFor(`document.querySelector('#modal-root .overlay--side .tp-who .c-dueSoon')`, { message: 'ნიშანი დეტალებში' });
     assert.match(await page.eval(`state.territories[0].cardLostAt`), /^\d{4}-\d{2}-\d{2}$/);
     await page.eval(`(closeModal(false), true)`);
-    await page.clickEl('#terrTabs [data-tab="lost"]');
+    await page.clickEl('#terrChips [data-id="lost"]');
     await page.waitFor(`document.querySelector('#terrLost a[href="print.html?lost=1"]') && document.querySelectorAll('#terrList .card-lost').length === 1`, { message: 'დაკარგულების ჩანართი' });
     await page.eval(`(assignForm(${JSON.stringify(id)}), true)`);
     await page.waitFor(`document.querySelector('#assignForm .notification--warning')`, { message: 'გაფრთხილება გაცემისას' });

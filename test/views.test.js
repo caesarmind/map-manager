@@ -39,7 +39,8 @@ test('views იტვირთება Node-ში და აწყობს HT
   const order = ['common.js', ...files.filter((f) => f !== 'common.js')];
   vm.runInContext(order.map((f) => fs.readFileSync(path.join(DIR, f), 'utf8')).join('\n;\n') + '\n;this.Views = Views;', ctx);
   const html = ctx.Views.dashboard({
-    congName: 'ტესტი <b>', total: 2, activeMembers: 1, terr: true, compact: false, focus: { mode: 'mine', names: ['მდივანი'] },
+    congName: 'ტესტი <b>', total: 2, activeMembers: 1, terr: true, focus: { mode: 'mine', names: ['მდივანი'] },
+    todo: { items: [{ tone: 'late', title: 'უბნები', lead: '1 უბანს <u>', rows: [{ title: '№3 · გელა <b>', meta: '3 დღე' }], more: 2, action: 'goto-terr', id: 'overdue' }], calm: [], busy: false },
     blocks: [{ id: 'midweek', title: 'შუა კვირა', icon: 'calendar', view: 'midweek', more: 'განრიგი', tone: 'warn', lead: 'ორი კვირა <i>', rows: [{ title: '4 იანვარი', meta: 'არ არის', warn: true }], alert: '' }],
     counts: { available: 1, assigned: 1, dueSoon: 0, overdue: 1 },
     start: null,
@@ -52,17 +53,45 @@ test('views იტვირთება Node-ში და აწყობს HT
   assert.match(html, /data-action="focus-mode" data-id="all"/);
   assert.match(html, /ორი კვირა &lt;i&gt;/);
   assert.match(html, /data-action="goto-view" data-id="midweek"/);
+  // „მოსაგვარებელი“: ეკრანირებული, ბმული იქ მიდის, სადაც საქმე გვარდება, და ყველაფერზე ზემოთაა
+  assert.match(html, /todo__row--late" href="#" data-action="goto-terr" data-id="overdue"/);
+  assert.match(html, /1 უბანს &lt;u&gt;/);
+  assert.match(html, /გელა &lt;b&gt; <i>3 დღე<\/i>/);
+  assert.match(html, /და კიდევ 2/);
+  assert.ok(html.indexOf('todo__list') < html.indexOf('focus-block') && html.indexOf('todo__list') < html.indexOf('class="stats"'));
   // უბნებზე პასუხისმგებელი რომ არ არის: უბნების მთვლელები და გაცემის ღილაკები არ ჩანს
-  const lean = ctx.Views.dashboard({ congName: 'კ', total: 2, activeMembers: 1, terr: false, compact: true, focus: null, blocks: [] });
-  assert.doesNotMatch(lean, /quick-assign|class="stats"/);
+  const plain = (todo) => ctx.Views.dashboard({ congName: 'კ', total: 2, activeMembers: 1, terr: false, focus: null, blocks: [], todo });
+  assert.doesNotMatch(plain(null), /quick-assign|class="stats"|class="home-section todo"/);
+  // მოსაგვარებელი არ არის: ყველაფერი რიგზეა — ერთი სტრიქონი; სანამ იტვირთება, „არაფერია“ არ წერია
+  const ok = { title: 'სტენდი', lead: 'შევსებულია', view: 'stand', tone: 'ok' };
+  assert.match(plain({ items: [], calm: [ok], busy: false }), /ყველაფერი რიგზეა · 1 საქმე/);
+  assert.match(plain({ items: [], calm: [ok, { ...ok, tone: '' }], busy: false }), /მოსაგვარებელი არაფერია[\s\S]*დანარჩენი 2 საქმე/);
+  assert.doesNotMatch(plain({ items: [], calm: [], busy: true }), /არაფერია|რიგზეა/);
   assert.match(html, /ლია &lt;b&gt;/);
   assert.match(html, /6 <span>\/ 9<\/span>/);
   assert.match(html, /width:67%/);
   assert.match(html, /2 უბანი 6 თვეზე მეტხანს/);
   // „გასაცემი“: ბოლოს ვინ დააბრუნა
-  const row = ctx.Views.territories.row({ id: 't2', number: 7, name: 'ცენტრი', status: 'available', geometry: {}, lastReturnedAt: '2026-05-18', lastMemberName: 'ნინო <i>' }, { available: 'გასაცემი' });
-  assert.match(row, /№7 · ცენტრი/);
-  assert.match(row, /18\.05\.2026 · ნინო &lt;i&gt;/);
+  // ტელეფონის სია: გვარი და დაგვიანება ეკრანირებული ტექსტით, ღილაკი სტატუსის მიხედვით; ერთადერთი ფილტრი არ ჩანს
+  const taken = { id: 't3', number: 3, name: '', status: 'overdue', current: { id: 'a3', memberId: 'm1', memberName: 'გელა <b>', memberPhone: '', assignedAt: '2026-01-01', dueAt: '2026-05-01', daysLeft: -3 } };
+  const phone = ctx.Views.territories.list({ items: [taken, { id: 't4', number: 4, name: '', status: 'available', current: null }], total: 2 });
+  assert.match(phone, /გელა &lt;b&gt;<small class="c-overdue">3 დღე გადაცდა/);
+  assert.match(phone, /data-action="return" data-id="a3"/);
+  assert.match(phone, /data-action="assign" data-id="t4"/);
+  assert.equal(ctx.Views.territories.chips({ found: null, active: 'all', chips: [{ id: 'all', n: 2 }] }), '');
+  assert.doesNotMatch(ctx.Views.territories.panel({ t: taken, notes: [], history: [], canAssign: false, canHistory: false }), /data-action="(return|asg-edit)"/, 'უფლების გარეშე დაბრუნება არ ჩანს');
+  // კომპიუტერის ცხრილი და ნიშანი „ხარვეზი აქვს“: ეკრანირებული; ჩაწერა მხოლოდ უფლებით
+  const bad = { id: 't2', number: 7, name: 'ცენტრი', status: 'available', geometry: {}, current: null, lastReturnedAt: '2026-05-18', lastMemberName: 'ნინო <i>', issue: { text: 'აკლია "3" <b>', at: '2026-05-20' } };
+  const table = ctx.Views.territories.list({ items: [bad], total: 1, table: { kind: 'free', sort: { k: 'back', d: 1 } } });
+  assert.match(table, /18\.05\.2026<\/td><td class="tw-x">ნინო &lt;i&gt;/);
+  assert.match(table, /class="tp-tag" title="აკლია &quot;3&quot; &lt;b&gt;">ხარვეზი აქვს/);
+  assert.match(table, /aria-sort="ascending"><button data-action="terr-sort" data-id="back"/);
+  assert.match(ctx.Views.territories.list({ items: [taken, bad], total: 2, table: { kind: 'found', sort: { k: 'num', d: -1 } } }), /გელა &lt;b&gt;/);
+  assert.match(ctx.Views.territories.issueBox(bad, false), /აკლია &quot;3&quot; &lt;b&gt;/);
+  assert.doesNotMatch(ctx.Views.territories.issueBox(bad, false), /data-action/);
+  assert.match(ctx.Views.territories.issueBox(bad, true), /data-action="terr-issue-done"/);
+  assert.equal(ctx.Views.territories.issueBox(taken, false), '');
+  assert.match(ctx.Views.territories.issueBox(taken, true), /data-action="terr-issue"/);
   assert.doesNotMatch(html, /data-action="reminded"/, 'შეხსენებები დაფაზე აღარ არის — ზედა ზოლის ზარშია');
   // შეხსენებების ფანჯარა (ზარი)
   const rem = ctx.Views.remindersPanel({

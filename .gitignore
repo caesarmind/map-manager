@@ -4,3 +4,4 @@ data-dev/
 dist/
 screen-check-report/
 google.config.json
+data-test/

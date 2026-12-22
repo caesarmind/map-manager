@@ -25,17 +25,21 @@ function toast(msg, type = 'ok') {
   el.innerHTML = Views.toast(icon);
   el.lastChild.textContent = msg;
   el.className = `show ${type}`;
+  el.onclick = () => (el.className = ''); // დაჭერა შეტყობინებას ხურავს და უკან მდგომ ღილაკს აღარ ხვდება
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => (el.className = ''), 3500);
 }
 
-function openModal({ title, body, wide = false, onMount, onClose }) {
+/** side — ფართო ეკრანზე ფანჯარა მარჯვენა პანელია და გვერდი მის გვერდით ისევ მუშაობს (უბნები, საგუშაგო განრიგი).
+    focus: false — პირველი ველი არ ირჩევა (ტელეფონზე კლავიატურა სიას დაფარავდა). */
+function openModal({ title, body, wide = false, side = false, focus = true, extra = '', onMount, onClose }) {
   closeModal(false);
   if (map) map.closePopup();
   const root = $('#modal-root');
-  root.innerHTML = Views.modal({ title, body, wide });
+  root.innerHTML = Views.modal({ title, body, wide, side, extra });
   modalOnClose = onClose || null;
   const overlay = $('.overlay', root);
+  if (side) overlay.dataset.view = view;
   overlay.addEventListener('mousedown', (e) => {
     if (e.target === overlay) softCloseModal();
   });
@@ -45,7 +49,7 @@ function openModal({ title, body, wide = false, onMount, onClose }) {
   const modal = $('.modal', root);
   if (onMount) onMount(modal);
   const first = $('input:not([type=hidden]):not([type=file]), select, textarea', modal);
-  if (first) first.focus();
+  if (first && focus) first.focus();
   return modal;
 }
 
@@ -72,6 +76,20 @@ function softCloseModal() {
   }
   closeModal(true);
 }
+
+// პანელის გვერდით გვერდი დაჭერადია: სხვა უბანზე ან მენიუზე დაჭერა შეუნახავ ტექსტს ჯერ აფრთხილებს
+document.addEventListener(
+  'click',
+  (e) => {
+    if (!modalTyped || !$('#modal-root .overlay--side') || !e.target.closest || !e.target.closest('a, button, [data-action]')) return;
+    if (e.target.closest('#modal-root, #terrTabs, #terrChips, #memberChips, th') || Date.now() - modalWarnedAt < 4000) return;
+    modalWarnedAt = Date.now();
+    e.preventDefault();
+    e.stopPropagation();
+    toast(_t('ფორმაში შეუნახავი ტექსტია. გადასასვლელად კიდევ ერთხელ დააჭირეთ.'), 'info');
+  },
+  true
+);
 
 function closeModal(byUser = true) {
   modalTyped = false;

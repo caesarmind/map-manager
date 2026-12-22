@@ -102,3 +102,10 @@ test('ორი პერიოდი ერთსა და იმავე კ
     assert.equal(X.overlaps(cfg, four('2026-12-12'), '2026-12-05'), null, 'თავის თავს არ ეჯახება');
   }
 });
+
+test('ამ კვირაში კიდევ სად არის ეს ძმა', () => {
+  const w = M.cleanWeek({ chairman: 'ა', speaker: 'ბ', prayer: 'ბ', reader: 'ა', mic1: 'ბ' });
+  assert.deepEqual(M.othersOf(w, ' ა ', ['chairman']), ['reader']);
+  assert.deepEqual(M.othersOf(w, 'ბ', ['speaker']), ['mic1'], 'მომხსენებლის ლოცვა დამთხვევა არ არის');
+  assert.deepEqual(M.othersOf(w, '', ['speaker']), []);
+});

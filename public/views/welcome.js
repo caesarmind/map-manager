@@ -90,7 +90,7 @@ Views.welcome = (m) => {
     body = `${brand}
       <section class="welcome__card welcome__invite">
         <h2>${ico('mail')}${_t('მოწვევა კრებაში')}${inv.name ? `: ${esc(inv.name)}` : ''}</h2>
-        <p>${_t('გაიხსნება Google-ის ფანჯარა კრების საქაღალდით და ორი ფაილით. <b>მონიშნეთ სამივე</b> და დააჭირეთ „Select“ — პროგრამა კრების მონაცემებს ჩამოიტანს.')}</p>
+        <p>${_t('გაიხსნება Google-ის ფანჯარა კრების საქაღალდითა და ფაილებით. <b>მონიშნეთ ყველა</b> და დააჭირეთ „Select“ — პროგრამა კრების მონაცემებს ჩამოიტანს.')}</p>
         <button class="btn primary lg" id="wcAccept">${ico('check')}${_t('მოწვევის მიღება')}</button>
         <button class="link-btn" id="wcIgnore">${_t('ეს მოწვევა არ მინდა')}</button>
       </section>

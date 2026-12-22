@@ -29,19 +29,21 @@ function dashboardStart(start) {
  * m = { congName, total, activeMembers, counts: { available, assigned, dueSoon, overdue },
  *       start: null | { territories, members, settings },
  *       hello, a2hs, noRole, search: null | { chips: [სახელი], key },
+ *       todo: null | { items, calm, busy } (იხ. dashTodo), blocks: [სრული ბლოკები], schedules,
  *       recent: [{ kind: 'assign'|'return', date, territory, memberName }], coverage: { done, total, pct, stale, avgDays } }
+ * რიგი: მოსაგვარებელი საქმეები, ცხრილები, მერე უბნების სურათი. ფართო ეკრანზე უბნები მარჯვენა სვეტშია.
  * შეხსენებები ზედა ზოლის ზარშია (Views.remindersPanel), დიდხანს გაუცემელი უბნები — „უბნები → გასაცემი“.
  */
 Views.dashboard = (m) => `
-    ${pageHead(
+    <div class="dash-head">${pageHead(
       m.hello ? esc(_t('სალამი, {name}!', { name: m.hello })) : _t('დაფა'),
-      `${m.congName ? esc(m.congName) + ' · ' : ''}${m.terr ? _t('{n} უბანი', { n: m.total }) + ' · ' : ''}${_t('{n} მაუწყებელი', { n: m.activeMembers })}`,
+      `${m.congName ? `<span class="dash-cong">${esc(m.congName)} · </span>` : ''}${m.terr ? _t('{n} უბანი', { n: m.total }) + ' · ' : ''}${_t('{n} მაუწყებელი', { n: m.activeMembers })}`,
       m.terr
         ? `<button class="btn" data-action="quick-assign">${ico('hand-out')}${_t('გაცემა')}</button>
        <button class="btn primary" data-action="quick-return">${ico('return')}${_t('დაბრუნება')}</button>`
         : ''
     )}
-    ${m.focus ? `<div class="focus-bar">${Views.focusSwitch(m.focus)}</div>` : ''}
+    ${m.focus ? `<div class="focus-bar">${Views.focusSwitch(m.focus)}</div>` : ''}</div>
     ${m.search ? Views.searchBox(m.search) : ''}
     ${
       m.a2hs
@@ -54,40 +56,70 @@ Views.dashboard = (m) => `
         ? `<div class="notification notification--warning">${ico('alert')}<div class="notification__body">${_t('კრების მფლობელს თქვენთვის როლი ჯერ არ მოუნიჭებია, ამიტომ ცვლილებებს ვერ შეიტანთ. სთხოვეთ, წევრების სიაში როლი მოგანიჭოთ ({email}).', { email: esc(m.noRole.email) })}</div></div>`
         : ''
     }
-    ${m.compact && m.blocks.length ? focusOverview(m.blocks) : ''}
-    ${!m.compact && m.blocks.length ? `<div class="dash-cols focus-blocks">${m.blocks.map(focusBlock).join('')}</div>` : ''}
-    ${m.terr ? dashboardTerr(m) : ''}`;
+    ${m.start ? dashboardStart(m.start) : ''}
+    <div class="dash${m.terr && !m.start ? ' dash--two' : ''}">
+      <div class="dash__main">
+        ${m.todo ? dashTodo(m.todo) : ''}
+        ${m.schedules && m.schedules.length ? Views.schedules.dashboard(m.schedules) : ''}
+        ${m.blocks && m.blocks.length ? `<div class="dash-cols focus-blocks">${m.blocks.map(focusBlock).join('')}</div>` : ''}
+      </div>
+      ${m.terr && !m.start ? `<div class="dash__side">${dashboardTerr(m)}</div>` : ''}
+    </div>`;
+
+/**
+ * „მოსაგვარებელი“: მთელი სტრიქონი ბმულია იქ, სადაც საქმე გვარდება.
+ * m = { items: [{ tone: 'late'|'warn', title, lead, rows: [{ title, meta }], more, action, id }],
+ *       calm: [{ title, lead, view, tone }], busy } — calm: რაც რიგზეა ან ჯერ არ დაწყებულა, ერთ გასაშლელ სტრიქონად
+ */
+function dashTodo(m) {
+  const n = m.items.length;
+  const item = (t) => `<li><a class="todo__row todo__row--${t.tone}" href="#" data-action="${t.action}" data-id="${esc(t.id || '')}">
+      <span class="todo__main"><b>${esc(t.title)}</b><span class="todo__lead">${esc(t.lead)}</span>${
+        t.rows.length
+          ? `<span class="todo__sub">${t.rows.map((r) => `<span>${esc(r.title)} <i>${esc(r.meta)}</i></span>`).join('')}${t.more ? `<span>${_t('და კიდევ {n}', { n: t.more })}</span>` : ''}</span>`
+          : ''
+      }</span>${ico('chevron-right')}</a></li>`;
+  const calmRow = (b) =>
+    `<li><a class="todo__row" href="#" data-action="goto-view" data-id="${b.view}"><span class="todo__main"><b>${esc(b.title)}</b><span class="todo__lead">${esc(b.lead)}</span></span>${b.tone === 'ok' ? ico('check') : ico('chevron-right')}</a></li>`;
+  const fine = m.calm.every((b) => b.tone === 'ok');
+  const allFine = !n && !m.busy && fine && m.calm.length > 0; // ერთი სტრიქონი საკმარისია
+  return `<section class="home-section todo">
+    <h2 class="home-heading">${ico('list')}${_t('მოსაგვარებელი')}${n ? ` <span class="todo__n">${n}</span>` : ''}</h2>
+    ${n ? `<ul class="todo__list">${m.items.map(item).join('')}</ul>` : allFine ? '' : `<p class="todo__none">${m.busy ? _t('იტვირთება…') : `${ico('check-circle')}${_t('მოსაგვარებელი არაფერია')}`}</p>`}
+    ${
+      m.calm.length
+        ? `<details class="focus-calm${fine ? '' : ' focus-calm--mixed'}"><summary>${ico(fine ? 'check-circle' : 'more')}<span>${allFine ? _t('ყველაფერი რიგზეა · {n} საქმე', { n: m.calm.length }) : fine ? _t('კიდევ {n} საქმე რიგზეა', { n: m.calm.length }) : _t('დანარჩენი {n} საქმე', { n: m.calm.length })}</span>${ico('chevron-down')}</summary>
+      <ul class="todo__list">${m.calm.map(calmRow).join('')}</ul></details>`
+        : ''
+    }
+  </section>`;
+}
 
 /** უბნების ნაწილი: მთვლელები, ბოლო მოქმედებები, დაფარვა. */
-const dashboardTerr = (m) => `
-    <div class="stats">
-      ${stat(_t('სულ უბანი'), m.total, '', 'all')}
-      ${stat(_t('გასაცემი'), m.counts.available, 'available', 'available')}
-      ${stat(_t('გაცემული'), m.counts.assigned, 'assigned', 'assigned')}
-      ${stat(_t('ვადა ახლოვდება'), m.counts.dueSoon, 'dueSoon', 'assigned')}
-      ${stat(_t('ვადაგადაცილებული'), m.counts.overdue, 'overdue', 'overdue')}
-      <div class="stat" data-action="goto-members"><div class="stat-value">${m.activeMembers}</div><div class="stat-label">${_t('მაუწყებელი')}</div></div>
-    </div>
-    ${m.start ? dashboardStart(m.start) : dashboardCols(m)}`;
-
-/** ორი სვეტი: ბოლო მოქმედებები და დაფარვა. */
-function dashboardCols(m) {
+function dashboardTerr(m) {
   const c = m.coverage;
-  return `<div class="dash-cols">
+  return `<section class="home-section">
+      ${homeHead(_t('უბნები'), 'shape')}
+      <div class="stats">
+        ${stat(_t('გასაცემი'), m.counts.available, 'available', 'available')}
+        ${stat(_t('გაცემული'), m.counts.assigned, 'assigned', 'assigned')}
+        ${stat(_t('ვადა ახლოვდება'), m.counts.dueSoon, m.counts.dueSoon ? 'dueSoon' : '', 'assigned')}
+        ${stat(_t('ვადა გადასცდა'), m.counts.overdue, m.counts.overdue ? 'overdue' : '', 'overdue')}
+      </div>
+    </section>
     <section class="home-section">
       ${homeHead(_t('ბოლო მოქმედებები'), 'clock')}
       ${
         m.recent.length
-          ? `<ul class="link-block">${m.recent
+          ? `<ul class="link-block dash-recent">${m.recent
               .map(
                 (e) => `<li class="link-block__item">
+              ${ico(e.kind === 'return' ? 'return' : 'hand-out')}
               <div class="link-block__main">
                 <a class="link-block__title" href="#" data-action="terr-show" data-id="${e.territory.id}">${esc(terrTitle(e.territory))}</a>
-                <div class="link-block__meta">
-                  <span class="line">${ico(e.kind === 'return' ? 'return' : 'hand-out')}${e.kind === 'return' ? _t('დაბრუნდა') : _t('გაიცა')} ${fmtDate(e.date)}</span>
-                  ${e.memberName ? `<span class="line">${ico('user')}${esc(e.memberName)}</span>` : ''}
-                </div>
+                <div class="link-block__meta">${e.kind === 'return' ? _t('დაბრუნდა') : _t('გაიცა')}${e.memberName ? ` · ${esc(e.memberName)}` : ''}</div>
               </div>
+              <span class="dash-recent__date">${fmtDate(e.date)}</span>
             </li>`
               )
               .join('')}</ul>`
@@ -107,8 +139,7 @@ function dashboardCols(m) {
         </ul>
       </div>
       <p class="dash-more"><a href="#" data-action="goto-view" data-id="stats">${_t('სტატისტიკა')} →</a></p>
-    </section>
-  </div>`;
+    </section>`;
 }
 
 /* ---------------- „ჩემი საქმე / მთელი კრება“ ---------------- */
@@ -118,7 +149,7 @@ Views.focusSwitch = (m) => `<div class="focus-switch" role="group" aria-label="$
     <button type="button" class="focus-switch__btn${m.mode === 'mine' ? ' is-on' : ''}" data-action="focus-mode" data-id="mine" aria-pressed="${m.mode === 'mine'}">${ico('user')}${_t('ჩემი საქმე')}</button>
     <button type="button" class="focus-switch__btn${m.mode === 'all' ? ' is-on' : ''}" data-action="focus-mode" data-id="all" aria-pressed="${m.mode === 'all'}">${ico('users')}${_t('მთელი კრება')}</button>
   </div>
-  ${m.names.length ? `<button type="button" class="focus-mine" data-action="focus-pick" title="${_t('ჩემი საქმის შეცვლა')}">${esc(m.names.join(', '))}${ico('settings')}</button>` : ''}`;
+  ${m.mode === 'mine' && m.names.length ? `<button type="button" class="focus-mine" data-action="focus-pick" title="${_t('ჩემი საქმის შეცვლა')}">${esc(m.names.join(', '))}${ico('settings')}</button>` : ''}`;
 
 /** „რა არის ჩემი საქმე“. m = { items: [{ id, name, on }] } */
 Views.focusPick = (m) => `<form id="focusForm">
@@ -148,27 +179,6 @@ function focusBlock(b) {
         : ''
     }
     <p class="dash-more"><a href="#" data-action="goto-view" data-id="${b.view}">${esc(b.more)} →</a></p>
-  </section>`;
-}
-
-/**
- * „მთელი კრება“: თითო პასუხისმგებლობა ერთ სტრიქონად. ზემოთ — რასაც ყურადღება სჭირდება და რაც ჯერ არ დაწყებულა
- * (tone 'warn' ან ცარიელი); რაც რიგზეა (tone 'ok'), ერთ გასაშლელ სტრიქონად იკეცება.
- */
-function focusOverview(blocks) {
-  const row = (b) =>
-    `<li class="link-block__item"><div class="link-block__main"><a class="link-block__title" href="#" data-action="goto-view" data-id="${b.view}">${esc(b.title)}</a><div class="link-block__meta">${esc(b.lead)}</div></div><div class="link-block__side">${b.tone === 'warn' ? focusPill(b) : ''}</div></li>`;
-  const open = blocks.filter((b) => b.tone !== 'ok');
-  const calm = blocks.filter((b) => b.tone === 'ok');
-  return `<section class="home-section focus-overview">
-    ${homeHead(_t('კრების საქმეები'), 'list')}
-    ${open.length ? `<ul class="link-block">${open.map(row).join('')}</ul>` : ''}
-    ${
-      calm.length
-        ? `<details class="focus-calm"><summary>${ico('check-circle')}<span>${open.length ? _t('კიდევ {n} საქმე რიგზეა', { n: calm.length }) : _t('ყველაფერი რიგზეა · {n} საქმე', { n: calm.length })}</span>${ico('chevron-down')}</summary>
-      <ul class="link-block">${calm.map(row).join('')}</ul></details>`
-        : ''
-    }
   </section>`;
 }
 

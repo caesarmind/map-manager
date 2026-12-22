@@ -48,6 +48,7 @@
   <script src="i18n/cleaning.js"></script>
   <script src="i18n/meetings.js"></script>
   <script src="i18n/midweek.js"></script>
+  <script src="i18n/schedules.js"></script>
   <script src="i18n/focus.js"></script>
   <script src="i18n/common.js"></script>
   <script src="i18n/app.js"></script>
@@ -84,6 +85,7 @@
         <li><button type="button" class="side-nav__link tab" data-view="territories"><svg class="ico"><use href="#i-shape"/></svg>უბნები</button></li>
         <li><button type="button" class="side-nav__link tab" data-view="members"><svg class="ico"><use href="#i-users"/></svg>მაუწყებლები</button></li>
         <li><button type="button" class="side-nav__link tab" data-view="journal"><svg class="ico"><use href="#i-calendar"/></svg>ჟურნალი</button></li>
+        <li><button type="button" class="side-nav__link tab" data-view="schedules"><svg class="ico"><use href="#i-doc"/></svg>ცხრილები</button></li>
         <li class="nav-stand" hidden><button type="button" class="side-nav__link tab" data-view="stand"><svg class="ico"><use href="#i-stand"/></svg>სტენდი</button></li>
         <li class="nav-reports" hidden><button type="button" class="side-nav__link tab" data-view="reports"><svg class="ico"><use href="#i-clock"/></svg>ანგარიშები</button></li>
       </ul>
@@ -91,8 +93,8 @@
       <div class="side-nav__more side-nav__meet">
         <ul class="side-nav__items">
           <li><button type="button" class="side-nav__link tab" data-view="cleaning"><svg class="ico"><use href="#i-sparkles"/></svg>დარბაზის დალაგება</button></li>
-          <li><button type="button" class="side-nav__link tab" data-view="midweek"><svg class="ico"><use href="#i-calendar"/></svg>შუა კვირის განრიგი</button></li>
-          <li><button type="button" class="side-nav__link tab" data-view="meetings"><svg class="ico"><use href="#i-calendar"/></svg><span data-i18n-key="შეხვედრის განრიგი">კვირის განრიგი</span></button></li>
+          <li><button type="button" class="side-nav__link tab" data-view="midweek"><svg class="ico"><use href="#i-calendar"/></svg>შუა კვირის შეხვედრა</button></li>
+          <li><button type="button" class="side-nav__link tab" data-view="meetings"><svg class="ico"><use href="#i-calendar"/></svg><span data-i18n-key="საგუშაგო განრიგი">საგუშაგო განრიგი</span></button></li>
         </ul>
       </div>
       <div class="side-nav__more">
@@ -171,6 +173,7 @@
         <section id="view-cleaning" class="view" hidden></section>
         <section id="view-meetings" class="view" hidden></section>
         <section id="view-midweek" class="view" hidden></section>
+        <section id="view-schedules" class="view" hidden></section>
         <section id="view-settings" class="view" hidden></section>
       </main>
       <footer class="layout__footer">
@@ -202,6 +205,7 @@
   <script src="src/cleaning.js"></script>
   <script src="src/meetings.js"></script>
   <script src="src/midweek.js"></script>
+  <script src="src/schedules.js"></script>
   <script src="src/search.js"></script>
   <script src="src/xlsx-lite.js"></script>
   <script src="demo-seed.js"></script>
@@ -232,8 +236,10 @@
   <script src="views/stand.js"></script>
   <script src="views/reports.js"></script>
   <script src="views/cleaning.js"></script>
+  <script src="views/weekplan.js"></script>
   <script src="views/meetings.js"></script>
   <script src="views/midweek.js"></script>
+  <script src="views/schedules.js"></script>
   <script src="app/core.js"></script>
   <script src="app/sync-ui.js"></script>
   <script src="app/ui.js"></script>
@@ -242,9 +248,12 @@
   <script src="app/focus.js"></script>
   <script src="app/stand.js"></script>
   <script src="app/reports.js"></script>
+  <script src="app/weekplan.js"></script>
   <script src="app/cleaning.js"></script>
   <script src="app/meetings.js"></script>
   <script src="app/midweek.js"></script>
+  <script src="app/paper-image.js"></script>
+  <script src="app/schedules.js"></script>
   <script src="app/welcome.js"></script>
   <script src="app/shell.js"></script>
   <script src="app/search.js"></script>

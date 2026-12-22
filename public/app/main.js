@@ -29,10 +29,12 @@ function checkNotifications(force = false) {
 /* ---------- actions ---------- */
 const actions = {
   ...standActions,
+  ...terrActions,
   ...reportsActions,
   ...cleaningActions,
   ...meetingActions,
   ...midweekActions,
+  ...scheduleActions,
   ...memberGroupActions,
   ...focusActions,
   'rem-goto': (v) => {
@@ -42,6 +44,7 @@ const actions = {
   'goto-terr': (tab) => {
     leaveMapThen(() => {
       terrTab = tab || 'all';
+      terrSort = null;
       view = 'territories';
       render();
     });
@@ -70,6 +73,8 @@ const actions = {
   'terr-edit': (id) => territoryForm(byId(state.territories, id)),
   'terr-delete': (id) => deleteTerritory(id),
   'terr-card-lost': (id) => toggleCardLost(id),
+  'terr-issue': (id) => terrIssueForm(id),
+  'terr-issue-done': (id) => resolveTerrIssue(id),
   'terr-map': (id) => focusTerritory(id),
   // დაუსრულებელ ხატვაზე ჯერ ვეკითხებით (მაგ. ძებნიდან სხვა უბნის გახსნისას)
   'terr-geom': (id) => leaveMapThen(() => editTerritoryGeometry(id)),
@@ -166,6 +171,8 @@ document.addEventListener('keydown', (e) => {
     else if (e.key === '0') lightbox.reset();
     return;
   }
+  const menu = e.key === 'Escape' && $('details.send-menu[open]');
+  if (menu) return void (menu.open = false);
   if (e.key === 'Escape' && $('#modal-root').firstChild) return softCloseModal();
   if (e.key === 'Escape' && noteMode) return cancelNoteMode();
   if (!editing) {
@@ -254,6 +261,16 @@ async function init() {
         if (Drive.connected() && !Sync.state.remote) Sync.configure(Drive.remote);
         Drive.onChange(() => renderSync());
       }
+      // სხვა ჩანართმა ან „უკან“ ღილაკით აღდგენილმა გვერდმა მონაცემები შეცვალა — ეკრანი ახლით
+      // (მაგ. ბარათის რედაქტორი სხვა ჩანართში) — და ცვლილება ავტომატურად გამოქვეყნდება
+      // დატვირთვამდე ირთვება: ამასობაში მომხდარი ცვლილება რომ არ დაიკარგოს
+      LocalStore.onExternalChange(() => {
+        // სხვა ჩანართმა კრება შეცვალა ან მოხსნა — აქაც იგივე, რომ ძველ კრებაზე არ დავრჩეთ
+        if (window.Drive && Drive.available() && window.Sync && Drive.adoptStored()) Sync.configure(Drive.connected() ? Drive.remote : null);
+        return refresh()
+          .then(() => scheduleAutoPush())
+          .catch(() => renderSync());
+      });
     }
     await refresh();
     checkNotifications();
@@ -261,16 +278,6 @@ async function init() {
     $('#view-dashboard').innerHTML = Views.loadError({ title: SERVER_MODE ? _t('სერვერთან კავშირი ვერ მოხერხდა') : _t('მონაცემები ვერ ჩაიტვირთა'), error: e.message });
     return;
   }
-  // სხვა ჩანართმა ან „უკან“ ღილაკით აღდგენილმა გვერდმა მონაცემები შეცვალა — ეკრანი ახლით
-  // (მაგ. ბარათის რედაქტორი სხვა ჩანართში) — და ცვლილება ავტომატურად გამოქვეყნდება
-  if (!SERVER_MODE && window.LocalStore)
-    LocalStore.onExternalChange(() => {
-      // სხვა ჩანართმა კრება შეცვალა ან მოხსნა — აქაც იგივე, რომ ძველ კრებაზე არ დავრჩეთ
-      if (window.Drive && Drive.available() && window.Sync && Drive.adoptStored()) Sync.configure(Drive.connected() ? Drive.remote : null);
-      return refresh()
-        .then(() => scheduleAutoPush())
-        .catch(() => renderSync());
-    });
   if (!SERVER_MODE && window.Sync) {
     Sync.onChange((st, event) => {
       // ფონურად ჩამოტვირთული სურათები — სია თავიდან უნდა დაიხატოს

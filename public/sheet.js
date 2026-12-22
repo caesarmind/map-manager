@@ -6,6 +6,7 @@
  * opts = {
  *   cols: [{ key, label, type: 'text' | 'num' | 'check' | 'select' | 'ro', options: [{ value, label }] (select),
  *            blank (გასუფთავებისას: check — true/false, select — value), normalize (v → v, text-ისთვის),
+ *            list — <datalist>-ის id (მინიშნებები text-ისთვის),
  *            parse (ჩასმული ტექსტი → მნიშვნელობა, select-ისთვის) }],
  *   rows: [{ id, values: { key: მნიშვნელობა } }],  საწყისი სტრიქონები
  *   fixed: true — სტრიქონები არ ემატება და არ იშლება (არსებული ჩანაწერების რედაქტირება)
@@ -22,6 +23,8 @@
   const YES = 'დიახ';
   const NO = 'არა';
   const TP = () => window.Ubnebi && Ubnebi.tableParse;
+  /** ტაბლეტზე კლავიშები არ არის — მათი მინიშნება არ იწერება */
+  const touch = () => matchMedia('(pointer: coarse)').matches;
   const norm = (s) => String(s == null ? '' : s).trim().toLowerCase();
 
   /** select-ის მნიშვნელობა ჩასმული ტექსტიდან: value ან წარწერა (რეგისტრის გარეშე). */
@@ -43,7 +46,7 @@
         .map((o) => `<option value="${esc(o.value)}"${String(o.value) === String(v == null ? '' : v) ? ' selected' : ''}>${esc(o.label)}</option>`)
         .join('')}</select></td>`;
     const ro = col.type === 'ro';
-    return `<td data-c="${c}"${ro ? ' class="sheet__ro"' : ''}><input type="text" data-col="${col.key}" value="${esc(v == null ? '' : String(v))}"${col.type === 'num' ? ' inputmode="numeric" class="sheet__num"' : ''}${ro ? ' readonly tabindex="-1"' : ''}${label} autocomplete="off" spellcheck="false"></td>`;
+    return `<td data-c="${c}"${ro ? ' class="sheet__ro"' : ''}><input type="text" data-col="${col.key}" value="${esc(v == null ? '' : String(v))}"${col.type === 'num' ? ' inputmode="numeric" class="sheet__num"' : ''}${ro ? ' readonly tabindex="-1"' : ''}${col.list ? ` list="${col.list}"` : ''}${label} autocomplete="off" spellcheck="false"></td>`;
   }
 
   function mount(el, opts) {
@@ -63,7 +66,7 @@
 
     el.innerHTML = `<div class="sheet-wrap"><table class="sheet${fixed ? ' sheet--fixed' : ''}">
       <thead><tr><th class="sheet__n" title="${_t('ყველას მონიშვნა')}">#</th>${cols.map((col, i) => `<th data-c="${i}" title="${_t('სვეტის მონიშვნა')}">${esc(col.label)}</th>`).join('')}${
-        opts.status ? `<th>${_t('სტატუსი')}</th>` : ''
+        opts.status ? `<th class="sheet__status">${_t('სტატუსი')}</th>` : ''
       }${fixed ? '' : '<th class="sheet__del"></th>'}</tr></thead>
       <tbody>${(opts.rows || []).map((r, i) => rowHtml(i + 1, r)).join('')}</tbody></table></div>`;
     const table = $('table', el);
@@ -156,7 +159,7 @@
       $$('td.sel', body).forEach((td) => td.classList.remove('sel'));
       if (sel) for (let r = sel.r1; r <= sel.r2; r++) for (let c = sel.c1; c <= sel.c2; c++) cellAt(r, c)?.classList.add('sel');
       const n = selSize();
-      if (selInfo) selInfo.textContent = n > 1 ? _t('მონიშნულია {rows}×{cols} · Ctrl+C კოპირება · Delete გასუფთავება', { rows: sel.r2 - sel.r1 + 1, cols: sel.c2 - sel.c1 + 1 }) : '';
+      if (selInfo) selInfo.textContent = n > 1 ? _t(touch() ? 'მონიშნულია {rows}×{cols}' : 'მონიშნულია {rows}×{cols} · Ctrl+C კოპირება · Delete გასუფთავება', { rows: sel.r2 - sel.r1 + 1, cols: sel.c2 - sel.c1 + 1 }) : '';
       if (delRowsBtn) {
         delRowsBtn.hidden = fixed || !(fullRows() && n);
         if (!delRowsBtn.hidden && opts.delRowsLabel) delRowsBtn.innerHTML = opts.delRowsLabel(sel.r2 - sel.r1 + 1);

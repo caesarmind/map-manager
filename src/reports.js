@@ -10,7 +10,14 @@
  *       entries: [{ id: '<თვე>|<მაუწყებელი>', month: 'YYYY-MM', memberId,
  *                   shared (true | false | null — ჯერ არ ჩაუბარებია), kind ('p' მაუწყებელი | 'ap' დამხმარე პიონერი | 'rp' პიონერი),
  *                   kindSet (true — სახეობა ხელით აირჩიეს, მაუწყებლის ნიშნისგან განსხვავებული),
- *                   studies (ბიბლიის შესწავლები | null), hours (საათები | null), note, updatedAt }] }
+ *                   studies (ბიბლიის შესწავლები | null), hours (საათები | null), note, updatedAt }]
+ *       sent: [{ month, at, by ('ov' ზედამხედველი | 'sec' მდივანი), entries (რა გაიგზავნა),
+ *                base (წინა გაგზავნილი, სანამ მდივანი შესწორებას ნახავს | null),
+ *                ovBase (იგივე ზედამხედველისთვის: მდივანმა გაასწორა), editing, editBy ('ov' | 'sec' | ''), editAt }] }
+ *
+ * გაგზავნა (SEND_FROM თვიდან): ზედამხედველი entries-ს ავსებს, მდივანს კი მხოლოდ sent-ის ასლი უჩანს და ჯამშიც ის ითვლება.
+ * გაგზავნილი იკეტება; „გასწორებისას“ თავიდან გაგზავნამდე მდივანთან წინა ასლი რჩება. ეს პროგრამის წესია და არა წვდომის
+ * აკრძალვა: შევსებული ფაილში მაინც წერია, ჯგუფის ფაილზე ჩაწერის უფლება კი ზედამხედველსაც აქვს.
  *
  * ჯგუფი ცალკე ფაილშია, რომ შემდგომ ჯგუფის ზედამხედველს მხოლოდ თავისი ჯგუფის ფაილზე მიეცეს წვდომა.
  * ანგარიშების პასუხისმგებელს ყველა ფაილზე აქვს წვდომა (სარჩევზე — მხოლოდ წაკითხვის).
@@ -32,6 +39,8 @@
   const MAX_STUDIES = 50;
   /** მაუწყებლები, რომლებსაც ჯგუფი არ აქვთ — მათაც თავისი ფაილი აქვთ */
   const NO_GROUP = '_none';
+  /** პირველი თვე, რომელიც გაგზავნას საჭიროებს. უფრო ძველი თვეები ისე მუშაობს, როგორც ადრე: ყველას უჩანს და იცვლება. */
+  const SEND_FROM = '2026-12';
 
   class ReportsError extends Error {}
   const fail = (m) => {
@@ -54,7 +63,7 @@
 
   /** full — ყველა ჯგუფზე მოწვეულების Drive-ის permission id-ები (null — ძველი სარჩევი: ყველა მოწვეული ასეთად ითვლება) */
   const emptyIndex = () => ({ v: VERSION, rev: 0, kind: 'index', congregationName: '', groups: [], full: null });
-  const emptyGroup = (groupId, groupName) => ({ v: VERSION, rev: 0, kind: 'group', groupId: groupId || NO_GROUP, groupName: groupName || '', congregationName: '', members: [], gone: [], entries: [] });
+  const emptyGroup = (groupId, groupName) => ({ v: VERSION, rev: 0, kind: 'group', groupId: groupId || NO_GROUP, groupName: groupName || '', congregationName: '', members: [], gone: [], entries: [], sent: [] });
 
   function cleanMember(m) {
     if (!isObj(m) || !safeId(m.id)) return null;
@@ -86,6 +95,13 @@
     };
   }
 
+  function cleanSent(x) {
+    const month = isObj(x) && validMonth(x.month);
+    if (!month || typeof x.at !== 'string' || !x.at) return null;
+    const list = (v) => uniq((Array.isArray(v) ? v : []).map((e) => cleanEntry({ ...e, month })), (e) => e.id).sort((a, b) => a.id.localeCompare(b.id));
+    return { month, at: x.at, by: x.by === 'sec' ? 'sec' : 'ov', entries: list(x.entries), base: Array.isArray(x.base) ? list(x.base) : null, ovBase: Array.isArray(x.ovBase) ? list(x.ovBase) : null, editing: x.editing === true, editBy: x.editing === true && ['ov', 'sec'].includes(x.editBy) ? x.editBy : '', editAt: typeof x.editAt === 'string' ? x.editAt : '' };
+  }
+
   function cleanIndexGroup(g) {
     if (!isObj(g) || !safeId(g.id) || !safeId(g.fileId)) return null;
     return { id: g.id, name: str(g.name, 60), fileId: g.fileId };
@@ -110,7 +126,7 @@
   /** წასულების სახელები: მხოლოდ ისინი, ვინც ჯგუფში აღარ არის და შევსებული ანგარიში აქვს. */
   function goneFor(doc, list) {
     const here = new Set(doc.members.map((m) => m.id));
-    const filled = new Set(doc.entries.filter((e) => !blank(e)).map((e) => e.memberId));
+    const filled = new Set([...doc.entries, ...(doc.sent || []).flatMap((s) => s.entries)].filter((e) => !blank(e)).map((e) => e.memberId));
     return uniq(list.map(cleanGone), (m) => m.id)
       .filter((m) => !here.has(m.id) && filled.has(m.id))
       .sort((a, b) => a.id.localeCompare(b.id));
@@ -130,6 +146,7 @@
       if (!had || e.updatedAt > had.updatedAt) map.set(e.id, e);
     }
     d.entries = [...map.values()];
+    d.sent = uniq((Array.isArray(x.sent) ? x.sent : []).map(cleanSent).sort((a, b) => (a && b ? b.at.localeCompare(a.at) : 0)), (s) => s.month).sort((a, b) => a.month.localeCompare(b.month));
     d.gone = goneFor(d, Array.isArray(x.gone) ? x.gone : []);
     return d;
   }
@@ -172,6 +189,17 @@
     }
     if ('studies' in b) next.studies = count(b.studies, MAX_STUDIES);
     if ('hours' in b) next.hours = count(b.hours, MAX_HOURS);
+    if ('done' in b) {
+      const d = parseDone(b.done, next.kind);
+      if (!d) fail(_t('ჩაწერეთ „დიახ“, „არა“ ან საათები'));
+      next.shared = d.shared;
+      next.hours = d.hours;
+      if (d.kind !== next.kind) {
+        next.kind = d.kind;
+        if (d.kind !== defaultKind(member)) next.kindSet = true;
+        else delete next.kindSet;
+      }
+    }
     if ('note' in b) next.note = str(b.note, 200);
     if (next.kind === 'p') next.hours = null;
     // საათები ან შესწავლა ჩაწერა — ესე იგი იმსახურა
@@ -194,6 +222,124 @@
     return e;
   }
 
+  /**
+   * ცხრილის ერთი სტრიქონის შენახვა. was — რა ეწერა ცხრილის გახსნისას, want — რა ეწერება ახლა ({ shared, hours, kind, studies, note }).
+   * იწერება მხოლოდ შეცვლილი უჯრები: სხვა უჯრაში ამასობაში ჩაწერილი რჩება. თუ სწორედ ეს უჯრა სხვამაც შეცვალა, არაფერი იწერება
+   * და ბრუნდება { clash: [რომელი უჯრები] }.
+   */
+  const ROW_PARTS = { done: ['shared', 'hours', 'kind'], studies: ['studies'], note: ['note'] };
+  function saveRow(doc, month, memberId, was, want, ctx) {
+    const e = entryOf(doc, month, memberId);
+    const base = defaultKind(doc.members.find((x) => x.id === memberId));
+    const clean = (x) => ({ shared: x.shared === undefined ? null : x.shared, hours: x.hours || null, kind: x.kind, studies: count(x.studies, MAX_STUDIES), note: str(x.note, 200) });
+    const cur = clean(!e || blank(e) ? { kind: base } : e);
+    const a = clean(was);
+    const b = clean(want);
+    const same = (x, y, part) => ROW_PARTS[part].every((k) => x[k] === y[k]);
+    const edited = Object.keys(ROW_PARTS).filter((p) => !same(a, b, p));
+    const clash = edited.filter((p) => !same(cur, a, p) && !same(cur, b, p));
+    if (clash.length) return { clash };
+    const body = {};
+    for (const p of edited) for (const k of ROW_PARTS[p]) body[k] = b[k];
+    const next = { ...cur, ...body };
+    if (next.shared === null && !next.studies && !next.note && next.kind === base) clearEntry(doc, month, memberId, ctx);
+    else if (edited.length) setEntry(doc, month, memberId, body, ctx);
+    return { saved: true };
+  }
+
+  /* ---------------- გაგზავნა ---------------- */
+  const sentOf = (doc, month) => (doc.sent || []).find((s) => s.month === month) || null;
+  const monthEntries = (doc, month) => doc.entries.filter((e) => e.month === month && !blank(e));
+  /** რა წერია უჯრებში — დროის გარეშე */
+  const PARTS = { done: (e) => (e && (e.shared !== null || e.hours || e.kindSet || e.kind === 'ap') ? `${e.shared}|${e.hours}|${e.kind}` : ''), studies: (e) => (e && e.studies ? String(e.studies) : ''), note: (e) => (e ? e.note : '') };
+  const differ = (a, b) => {
+    const A = new Map(a.map((e) => [e.memberId, e]));
+    const B = new Map(b.map((e) => [e.memberId, e]));
+    return [...new Set([...A.keys(), ...B.keys()])].flatMap((id) => Object.keys(PARTS).filter((p) => PARTS[p](A.get(id)) !== PARTS[p](B.get(id))).map((part) => ({ id, part, a: A.get(id) || null, b: B.get(id) || null })));
+  };
+
+  /**
+   * თვის მდგომარეობა: 'old' (გაგზავნამდელი თვე), 'draft' (ჯერ არ გაუგზავნია), 'sent' (ჩაკეტილია), 'edit' (სწორდება).
+   * თუ გაგზავნილისგან რამე განსხვავდება (მაგ. ძველმა ვერსიამ ჩაწერა), ესეც გასწორებაა: ჩუმად არ იკარგება.
+   */
+  function sendState(doc, month) {
+    if (month < SEND_FROM) return 'old';
+    const s = sentOf(doc, month);
+    if (!s) return 'draft';
+    return s.editing || differ(s.entries, monthEntries(doc, month)).length ? 'edit' : 'sent';
+  }
+  /** ვინ ასწორებს ახლა გაგზავნილს, თუ ეს მე (by) არ ვარ: 'ov' | 'sec' | '' */
+  function editedByOther(doc, month, by) {
+    const s = sentOf(doc, month);
+    return s && s.editing && s.editBy && by && s.editBy !== by ? s.editBy : '';
+  }
+  function checkOpen(doc, month, by) {
+    if (sendState(doc, month) === 'sent') fail(_t('ეს თვე უკვე გაგზავნილია. ჯერ დააჭირეთ „გასწორებას“.'));
+    const other = month < SEND_FROM ? '' : editedByOther(doc, month, by);
+    if (other) fail(other === 'sec' ? _t('ამ ანგარიშს ახლა მდივანი ასწორებს') : _t('ამ ანგარიშს ახლა ზედამხედველი ასწორებს'));
+    return true;
+  }
+
+  /** ფაილი ისე, როგორც მდივანს უჩანს: ამ თვის ჩანაწერების ადგილას გაგზავნილი ასლია. null — ჯერ არ გაუგზავნია. */
+  function sentDoc(doc, month) {
+    if (month < SEND_FROM) return doc;
+    const s = sentOf(doc, month);
+    return s ? { ...doc, entries: [...doc.entries.filter((e) => e.month !== month), ...s.entries] } : null;
+  }
+
+  /** გაგზავნა ან თავიდან გაგზავნა. ctx: { by, now } */
+  function send(doc, month, ctx) {
+    if (!validMonth(month) || month < SEND_FROM) fail(_t('არასწორი თვე'));
+    const c = ctx || {};
+    const had = sentOf(doc, month);
+    const entries = monthEntries(doc, month).map((e) => ({ ...e }));
+    // მდივანმა წინა შესწორება თუ ჯერ არ ნახა, შედარება იმასთან რჩება, რაც ბოლოს ნახა. თავისას თვითონ მდივანს არ ვაცნობებთ.
+    // მდივნის შესწორება კი ზედამხედველს ეცნობება
+    const from = had && c.by !== 'sec' ? had.base || had.entries : null;
+    const ovFrom = had && c.by === 'sec' ? had.ovBase || had.entries : null;
+    const next = cleanSent({ month, at: stampAfter(had && had.at, c.now), by: c.by, entries, base: from && differ(from, entries).length ? from : null, ovBase: ovFrom && differ(ovFrom, entries).length ? ovFrom : null });
+    doc.sent = [...(doc.sent || []).filter((s) => s.month !== month), next].sort((a, b) => a.month.localeCompare(b.month));
+    return next;
+  }
+
+  function startEdit(doc, month, ctx) {
+    const s = sentOf(doc, month) || fail(_t('ეს თვე ჯერ არ გაგზავნილა'));
+    Object.assign(s, { editing: true, editBy: (ctx && ctx.by) || '', editAt: stampAfter(s.editAt, ctx && ctx.now) });
+  }
+
+  /** გასწორების გაუქმება: ჩანაწერები ისევ ისეთია, როგორიც გაიგზავნა. */
+  function cancelEdit(doc, month, ctx) {
+    const s = sentOf(doc, month) || fail(_t('ეს თვე ჯერ არ გაგზავნილა'));
+    const now = ctx && ctx.now;
+    const changed = new Set(differ(s.entries, monthEntries(doc, month)).map((d) => d.id));
+    for (const id of changed) {
+      const was = s.entries.find((e) => e.memberId === id);
+      const cur = entryOf(doc, month, id);
+      if (!was) clearEntry(doc, month, id, ctx);
+      else {
+        const next = { ...was, updatedAt: stampAfter(cur && cur.updatedAt, now) };
+        if (cur) doc.entries[doc.entries.indexOf(cur)] = next;
+        else doc.entries.push(next);
+      }
+    }
+    Object.assign(s, { editing: false, editBy: '', editAt: stampAfter(s.editAt, now) });
+  }
+
+  /** შესწორება ნახა მდივანმა ან (who = 'ov') ზედამხედველმა */
+  function markSeen(doc, month, who) {
+    const s = sentOf(doc, month);
+    if (s) s[who === 'ov' ? 'ovBase' : 'base'] = null;
+  }
+
+  /** რა შეიცვალა მას შემდეგ, რაც მდივანმა (who = 'ov' — ზედამხედველმა) ბოლოს ნახა: [{ id, name, part ('done' | 'studies' | 'note'), a, b }] */
+  function sentChanges(doc, month, who) {
+    const s = sentOf(doc, month);
+    const from = s && (who === 'ov' ? s.ovBase : s.base);
+    if (!from) return [];
+    const names = new Map([...(doc.gone || []), ...doc.members].map((m) => [m.id, m.name]));
+    return differ(from, s.entries).map((d) => ({ ...d, name: names.get(d.id) || _t('(სიაში აღარ არის)') }));
+  }
+
   /** დღის ასლიდან აღდგენა: ასლის ანგარიშები ბრუნდება (ახალი დროით, რომ შერწყმისას მოიგოს), ასლის შემდეგ ჩაწერილი რჩება. */
   function restore(doc, backup, now) {
     const b = normalizeGroup(backup);
@@ -205,6 +351,7 @@
       if (cur) doc.entries[doc.entries.indexOf(cur)] = next;
       else doc.entries.push(next);
     }
+    for (const s of b.sent) if (!sentOf(doc, s.month)) doc.sent.push(s);
     doc.gone = goneFor(doc, [...doc.gone, ...b.gone, ...b.members]);
   }
 
@@ -230,7 +377,7 @@
     const name = str(congregationName, 120);
     const gname = str(group.name, 60);
     // ჯგუფიდან წასულის (წაშლილი ან სხვა ჯგუფში გადაყვანილი) სახელი მის ანგარიშებთან რჩება
-    const gone = goneFor({ members: next, entries: doc.entries }, [...prev, ...(doc.gone || [])]);
+    const gone = goneFor({ members: next, entries: doc.entries, sent: doc.sent }, [...prev, ...(doc.gone || [])]);
     if (JSON.stringify(prev) === JSON.stringify(next) && JSON.stringify(gone) === JSON.stringify(doc.gone || []) && doc.congregationName === name && doc.groupName === gname && doc.groupId === group.id) return false;
     doc.members = next;
     doc.gone = gone;
@@ -258,9 +405,24 @@
       if (!r || e.updatedAt > r.updatedAt) map.set(e.id, e);
     }
     out.entries = [...map.values()];
+    out.sent = mergeSent(L.sent, R.sent);
     // წასულების სახელები ორივე მხრიდან; ვინც ერთ მხარეს ჯერ კიდევ სიაშია, მისი სახელიც გამოდგება
     out.gone = goneFor(out, [...R.gone, ...L.gone, ...R.members, ...L.members]);
     return out;
+  }
+
+  /** გაგზავნილი თვეები: ბოლო გაგზავნა რჩება; ერთი და იგივე გაგზავნისას „ვნახე“ და „გასწორება“ ორივე მხრიდან ერთიანდება. */
+  function mergeSent(a, b) {
+    const map = new Map(b.map((s) => [s.month, s]));
+    for (const s of a) {
+      const r = map.get(s.month);
+      if (!r || s.at > r.at) map.set(s.month, s);
+      else if (s.at === r.at) {
+        const e = s.editAt > r.editAt ? s : r;
+        map.set(s.month, { ...r, base: s.base && r.base ? r.base : null, ovBase: s.ovBase && r.ovBase ? r.ovBase : null, editing: e.editing, editBy: e.editBy, editAt: e.editAt });
+      }
+    }
+    return [...map.values()].sort((x, y) => x.month.localeCompare(y.month));
   }
 
   function sameGroup(a, b) {
@@ -391,8 +553,8 @@
   /* ---------------- ჩასმა Excel-იდან / ჯგუფის სიიდან ----------------
      უჯრის ტექსტი → ველის მნიშვნელობა. გვერდი (public/app/reports.js) მხოლოდ სვეტებს ადგენს და სტრიქონს პოულობს. */
   const PASTE_NUM = /^\d+([.,]\d+)?$/;
-  const PASTE_YES = ['დიახ', 'კი', 'ki', 'diax', 'yes', 'y', 'да', 'д', '1', '+', '✓', '✔', 'x', 'х', 'v'];
-  const PASTE_NO = ['არა', 'ara', 'no', 'n', 'нет', 'н', '0', '-', '—', '–'];
+  const PASTE_YES = ['დიახ', 'დ', 'კი', 'ki', 'diax', 'yes', 'y', 'да', 'д', '1', '+', '✓', '✔', 'x', 'х', 'v'];
+  const PASTE_NO = ['არა', 'ა', 'ara', 'no', 'n', 'нет', 'н', '0', '-', '—', '–'];
   const pasteNorm = (s) =>
     String(s == null ? '' : s)
       .toLowerCase()
@@ -407,6 +569,24 @@
     if (PASTE_NO.includes(s)) return 'no';
     return undefined;
   }
+  /**
+   * ერთი უჯრა „იმსახურა / საათები“ → { shared, hours, kind }; undefined — ვერ გაიგო. მაუწყებელს დიახ ან არა ეწერება,
+   * პიონერს — საათები. მაუწყებელთან ჩაწერილი რიცხვი (0 და 1-ის გარდა) საათებია: ამ თვეში დამხმარე პიონერია.
+   */
+  function parseDone(t, kind) {
+    const s = pasteNorm(t);
+    const raw = String(t == null ? '' : t).trim();
+    if (PASTE_NUM.test(raw) && !(kind === 'p' && (raw === '0' || raw === '1'))) {
+      const hours = count(raw, MAX_HOURS);
+      return hours ? { shared: true, hours, kind: kind === 'p' ? 'ap' : kind } : { shared: false, hours: null, kind };
+    }
+    if (!s && !raw) return { shared: null, hours: null, kind };
+    const v = parseShared(raw);
+    return v ? { shared: v === 'yes', hours: null, kind } : undefined;
+  }
+  /** ჩანაწერი → ამ უჯრის ტექსტი: საათები, „დიახ“, „არა“ ან ცარიელი. */
+  const doneText = (e) => (!e || e.shared === null ? '' : e.shared === false ? _t('არა') : e.hours ? String(e.hours) : _t('დიახ'));
+
   function parseKind(t) {
     const s = pasteNorm(t);
     if (!s) return undefined;
@@ -418,28 +598,40 @@
   /**
    * ჩასმული სტრიქონი → ველების მნიშვნელობები. fields[j] — j-ური სვეტის ველი (null და 'name' გამოტოვებულია),
    * kind — მაუწყებლის ახლანდელი სახე ('p' | 'ap' | 'rp'). ცარიელი უჯრა შეყვანილს არ შლის.
-   * „იმსახურა“-ს ადგილას რიცხვი საათებია (0 და 1-ის გარდა); მაუწყებელს საათები არ ეწერება, ესე იგი ამ თვეში დამხმარე პიონერია.
+   * „იმსახურა“ და „საათები“ ერთ ველში (done) იყრება. „იმსახურა“-ს ადგილას რიცხვი საათებია (0 და 1-ის გარდა); მაუწყებელს
+   * საათები არ ეწერება, ესე იგი ამ თვეში დამხმარე პიონერია. საათების სვეტში 0 ჯერ არაფერს ნიშნავს.
    */
   function pasteRow(fields, cells, kind) {
     const values = {};
+    let shared;
+    let hours = '';
     fields.forEach((f, j) => {
       if (!f || f === 'name') return;
       const cell = cells[j] == null ? '' : String(cells[j]);
       if (!cell.trim()) return;
       if (f === 'aux') {
         if (parseShared(cell) === 'yes') values.kind = 'ap';
-      } else if (f === 'shared' && parseShared(cell) === undefined && PASTE_NUM.test(cell.trim())) {
-        values.shared = 'yes';
-        values.hours = cell.trim();
-        if (kind === 'p') values.kind = 'ap';
+      } else if (f === 'shared') {
+        shared = parseShared(cell);
+        if (shared === undefined && PASTE_NUM.test(cell.trim())) hours = cell.trim();
+        else if (shared === undefined) values.done = cell; // ვერ გაიგო — ცხრილი მონიშნავს
+      } else if (f === 'hours') {
+        if (!PASTE_NUM.test(cell.trim())) values.done = cell;
+        else if (count(cell.trim(), MAX_HOURS)) hours = cell.trim();
       } else values[f] = cell;
     });
+    if (shared === 'no') values.done = _t('არა');
+    else if (hours) {
+      values.done = hours;
+      if (kind === 'p' && !values.kind) values.kind = 'ap';
+    } else if (shared === 'yes') values.done = _t('დიახ');
     return values;
   }
 
   return {
     VERSION,
     NO_GROUP,
+    SEND_FROM,
     KINDS,
     MAX_HOURS,
     MAX_STUDIES,
@@ -458,6 +650,19 @@
     defaultKind,
     setEntry,
     clearEntry,
+    saveRow,
+    sentOf,
+    sendState,
+    checkOpen,
+    editedByOther,
+    sentDoc,
+    send,
+    startEdit,
+    cancelEdit,
+    markSeen,
+    sentChanges,
+    parseDone,
+    doneText,
     groupsFor,
     mirrorGroup,
     mergeGroup,

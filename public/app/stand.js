@@ -10,6 +10,14 @@ const standOn = () => !SERVER_MODE && !!window.StandStore && (standMode() || (ca
 const standView = {
   range: null, // ნაჩვენები პერიოდი { from, to }; იხ. standRange()
   mode: '',
+  // ჩანართი (list | send | set), კვირის დღის ფილტრი (ტელეფონი), მხოლოდ შეუვსებელი, გასული დღეები
+  tab: 'list',
+  wd: 0,
+  only: false,
+  past: false,
+  q: '', // „გაგზავნა“: ძებნა და დალაგება
+  sort: '',
+  tried: '', // პერიოდი, რომელიც უკვე ავტომატურად განაწილდა (რაც დარჩა, ხელით ივსება)
   fitKey: '',
   fit: null,
   loaded: false,
@@ -77,6 +85,8 @@ function standCols(doc, columns, clash) {
         pioneers: d.slots.every((s) => s.who === 'pioneers'),
         slots: d.slots.map((s) => ({
           id: s.id,
+          from: s.from,
+          to: s.to,
           time: `${s.from} - ${s.to}`,
           pioneers: s.who === 'pioneers',
           count: s.count,
@@ -92,6 +102,58 @@ function standCols(doc, columns, clash) {
   });
 }
 
+/** ვიწრო ეკრანი: სვეტების ნაცვლად ტელეფონის გვერდი (Views.stand.phone), „გაგზავნის“ ჩანართის გარეშე */
+const standNarrow = matchMedia('(max-width: 640px)');
+standNarrow.addEventListener('change', () => renderStandIfOpen());
+
+/** ჩანართი, დღეები და შემდეგი ნაბიჯი; m — standModel-ის საერთო ნაწილი. */
+function standList(m, range) {
+  const S = Ubnebi.stand;
+  const doc = StandStore.doc;
+  const today = Ubnebi.dates.localDate();
+  const over = range.to < today; // მთელი პერიოდი გასულია — დასამალი აღარაფერია
+  const all = m.cols.flatMap((c) => c.days.map((d) => ({ ...d, weekday: c.weekday }))).sort((a, b) => a.date.localeCompare(b.date));
+  const wds = [...new Set(all.map((d) => d.weekday))].sort((a, b) => a - b);
+  const wd = standNarrow.matches && wds.includes(standView.wd) ? standView.wd : 0;
+  const only = standView.only && m.shortCount > 0;
+  const shortIds = only ? new Set(S.aheadSlots(doc, range, null, { today }).filter((s) => S.isShort(doc, s, today)).map((s) => s.id)) : null;
+  const shown = all
+    .filter((d) => !wd || d.weekday === wd)
+    .map((d) => ({ ...d, today: d.date === today, past: d.date < today, slots: only ? d.slots.filter((s) => shortIds.has(s.id)) : d.slots }))
+    .filter((d) => d.slots.length);
+  const past = over ? 0 : shown.filter((d) => d.date < today).length;
+
+  let kind = '';
+  if (m.canEdit && !over) {
+    const appr = m.appr.state;
+    if (!m.ahead.total) kind = m.pattern.length ? 'fill' : 'pattern';
+    else if (appr === 'ok') kind = 'next';
+    else if (m.shortCount && standView.tried !== range.from) kind = 'auto';
+    else kind = { none: 'approve', changed: 'changed' }[appr] || 'auto';
+  }
+  const empty = !m.slotCount
+    ? m.pattern.length || !m.canEdit
+      ? _t('ამ პერიოდში ცვლები ჯერ არ არის.')
+      : _t('ჯერ შეავსეთ კვირის განრიგი: რომელ დღეს და რომელ საათებში დგას სტენდი.')
+    : !m.ahead.total
+      ? _t('დარჩენილ დღეებში ცვლები აღარ არის.')
+      : only
+        ? _t('აქ ყველა ცვლა შევსებულია.')
+        : _t('ამ პერიოდში ეს დღე უკვე გასულია.');
+  return {
+    tab: standNarrow.matches && standView.tab === 'send' ? 'list' : standView.tab,
+    wd,
+    wds: wds.map((w) => ({ id: w, label: S.dayName(w, wds.length > 2) })),
+    days: shown.filter((d) => over || standView.past || d.date >= today),
+    past,
+    pastOpen: standView.past,
+    only,
+    empty,
+    next: S.rangeTitle(S.shiftRange(doc.rules, range, 1)),
+    foot: { kind, short: m.shortCount, again: m.ahead.filled > 0, by: m.appr.by, seeId: m.appr.seeId },
+  };
+}
+
 function standModel() {
   const S = Ubnebi.stand;
   const doc = StandStore.doc;
@@ -105,8 +167,8 @@ function standModel() {
   const ios = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
   const people = doc.members
     .filter((m) => counts.has(m.id))
-    .map((m) => ({ id: m.id, name: m.name, phone: m.phone, intl: phoneIntl(m.phone), count: counts.get(m.id), text: S.memberText(doc, m.id, range), ios }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .map((m) => ({ id: m.id, name: m.name, gender: m.gender, when: standSlotList(list.filter((s) => s.memberIds.includes(m.id))), phone: m.phone, intl: phoneIntl(m.phone), count: counts.get(m.id), text: S.memberText(doc, m.id, range), ios }))
+    .sort((a, b) => (standView.sort === 'n' ? b.count - a.count : 0) || a.name.localeCompare(b.name));
 
   const solo = standMode();
   const missing = S.gaps(doc);
@@ -135,20 +197,37 @@ function standModel() {
       : { ready: false, why: _t('მოსაწვევად ცხრილი ჯერ Drive-ზე უნდა შეინახოს.'), canCreate: signedIn };
   }
 
-  return {
+  const today = Ubnebi.dates.localDate();
+  const ahead = S.aheadSlots(doc, range, null, { today });
+  const filled = ahead.filter((s) => s.memberIds.length).length;
+  const canEdit = standCanEdit();
+  // დამტკიცებაზე მხოლოდ შემდგენელს ვეუბნებით, და მაშინ, როცა ვინმე უკვე წერია
+  const apprNow = canEdit && list.some((s) => s.memberIds.length) ? S.approvedStatus(doc, range) : { state: '' };
+  const appr = {
+    state: apprNow.state,
+    id: apprNow.item ? `stand|${apprNow.item.id}` : '',
+    by: apprNow.item ? [fmtWhen(apprNow.item.at, true), apprNow.item.by ? personName(apprNow.item.by) : ''].filter(Boolean).join(' · ') : '',
+  };
+  appr.seeId = solo ? '' : appr.id;
+  const m = {
     title: _t('სტენდის ცხრილი'),
     sub: doc.congregationName || (solo ? LocalStore.meta.stand.name : state.settings.congregationName) || '',
     monthLabel: S.rangeTitle(range),
     period: doc.rules.period,
+    periodLabel: doc.rules.period ? _t('{n} კვირა', { n: doc.rules.period }) : _t('კალენდარული თვე'),
     periods: S.PERIODS.map((p) => ({ value: p, label: p ? _t('{n} კვირა', { n: p }) : _t('კალენდარული თვე') })),
     start: range.from,
-    canEdit: standCanEdit(),
+    canEdit,
+    appr,
+    send: { warn: appr.state === 'ok' ? '' : appr.state, q: standView.q, sort: standView.sort },
     status,
     notice,
     cols,
     slotCount: list.length,
     emptyCount: list.filter((s) => !s.memberIds.length).length,
-    shortCount: list.filter((s) => S.isShort(doc, s, Ubnebi.dates.localDate())).length,
+    // გასული დღე აღარ ივსება: შეუვსებლად მხოლოდ დარჩენილი დღეები ითვლება
+    shortCount: ahead.filter((s) => S.isShort(doc, s, today)).length,
+    ahead: { total: ahead.length, filled, empty: ahead.length - filled },
     pattern: S.live(doc.pattern)
       .sort((a, b) => a.weekday - b.weekday || a.from.localeCompare(b.from))
       .map((p) => ({
@@ -172,6 +251,9 @@ function standModel() {
     account: solo ? { email: Drive.state.email || LocalStore.meta.user || '', signedIn, langSelect: I18N.langSelect('standLang') } : null,
     share: !!navigator.share,
   };
+  m.list = standList(m, range);
+  m.menu = standMenuItems(m);
+  return m;
 }
 
 function renderStand() {
@@ -189,8 +271,10 @@ function renderStand() {
       .catch((e) => toast(e.message, 'error'));
     return;
   }
+  // პარამეტრებიდან მოწვევით გადმოსვლისას მოწვევის ფორმა „პარამეტრების“ ჩანართშია
+  if (standView.inviteEmail && !standView.inviteScrolledTo) standView.tab = 'set';
   const m = standModel();
-  el.innerHTML = Views.stand.page(m);
+  el.innerHTML = standNarrow.matches ? Views.stand.phone(m) : Views.stand.page(m);
   I18N.bindLangSelect($('#standLang', el));
   const form = $('#standInviteForm', el);
   if (form) form.addEventListener('submit', (e) => (e.preventDefault(), standInvite(form)));
@@ -226,9 +310,26 @@ function renderStand() {
       standDo((doc) => Ubnebi.stand.setRules(doc, { anchor: start.value }));
     });
   standFitCheck(m);
+  standPeopleFind(el);
   const sg = $('#standSameGender', el);
   if (sg) sg.addEventListener('change', () => standDo((doc) => Ubnebi.stand.setRules(doc, { sameGender: sg.checked })));
   if (m.access && m.access.ready && standView.people === null) standLoadPeople();
+}
+
+/** „გაგზავნა“: ძებნა სიას ფილტრავს თავიდან დახატვის გარეშე, რომ ველში კურსორი არ დაიკარგოს */
+function standPeopleFind(el) {
+  const find = $('#standFindPerson', el);
+  if (!find) return;
+  const rows = $$('#standPeople .sd-person', el);
+  const show = () => {
+    const q = standView.q.trim().toLowerCase();
+    rows.forEach((r) => (r.hidden = !!q && !r.dataset.name.includes(q)));
+    $('#standNobody', el).hidden = rows.some((r) => !r.hidden);
+  };
+  find.addEventListener('input', () => ((standView.q = find.value), show()));
+  show();
+  const sort = $('#standSort', el);
+  sort.addEventListener('change', () => ((standView.sort = sort.value), renderStand()));
 }
 
 /** ფონური განახლება: ღია მენიუს ან შევსებულ ველს არ ვშლით — მაშინ მხოლოდ მდგომარეობის ტექსტი იცვლება. */
@@ -252,17 +353,20 @@ function standSyncSoon(delay = 3000) {
   standTimer = setTimeout(() => standSync(false), delay);
 }
 
-/** მფლობელი: ფაილი Drive-ზე იქმნება პირველი ჩანაწერისას (ან ხელით), id კი კრების პარამეტრებში იწერება. */
-async function standEnsureFile(manual) {
-  if (standMode() || !StandStore.info.online || StandStore.info.fileId) return;
-  if (!Drive.state.folder || Drive.state.folder.role !== 'owner') return;
-  const doc = StandStore.doc;
-  const used = Ubnebi.stand.COLLECTIONS.some((c) => doc[c].length);
-  if (!manual && !used) return;
-  const id = await StandStore.createFile();
-  await api('PUT', '/api/settings', { standFileId: id });
-  await refresh();
-  scheduleAutoPush(500);
+/** მფლობელი: ფაილი Drive-ზე კრებასთან ერთად იქმნება (ცარიელიც), რომ მოწვევის ბმულში მოხვდეს და მოწვეულმა დანარჩენ
+ *  ფაილებთან ერთად მონიშნოს; id კრების პარამეტრებში იწერება. ერთდროული გამოძახება მეორე ფაილს არ ქმნის. */
+let standCreating = null;
+function standEnsureFile() {
+  if (standMode() || !StandStore.info.online || StandStore.info.fileId) return null;
+  if (!Drive.state.folder || Drive.state.folder.role !== 'owner') return null;
+  if (!standCreating)
+    standCreating = (async () => {
+      const id = await StandStore.createFile();
+      await api('PUT', '/api/settings', { standFileId: id });
+      await refresh();
+      scheduleAutoPush(500);
+    })().finally(() => (standCreating = null));
+  return standCreating;
 }
 
 /** ცვლების მოკლე ჩამონათვალი: „5.01 10:00, 7.01 12:00 …“ */
@@ -279,7 +383,7 @@ async function standSync(manual) {
   if (!standOn() || isDemo() || !standView.loaded) return null;
   let r = null;
   try {
-    await standEnsureFile(manual);
+    await standEnsureFile();
     r = await StandStore.sync();
     standLastSync = Date.now();
     if (r.crowded) toast(_t('ერთ ცვლაში ორმა ერთდროულად ჩაწერა და ადგილებზე მეტი ადამიანი გამოვიდა: {list}. შეამოწმეთ.', { list: standSlotList(r.crowded.map((id) => Ubnebi.stand.byId(StandStore.doc.slots, id)).filter(Boolean)) }), 'error');
@@ -295,11 +399,18 @@ async function standSync(manual) {
 }
 const renderStandIfOpen = () => view === 'stand' && standView.loaded && renderStand();
 
-/** მთავარი სინქრონიზაციის შემდეგ: მაუწყებლების სია შეიძლება შეიცვალა — სარკე ახლდება და იგზავნება. */
+/** მთავარი სინქრონიზაციის შემდეგ: მაუწყებლების სია შეიძლება შეიცვალა — სარკე ახლდება და იგზავნება.
+ *  ვისაც სტენდის უფლება არ აქვს, მხოლოდ კითხულობს: „ცხრილებში“ დამტკიცებული განრიგი უნდა დაინახოს. */
 async function standAfterMainSync() {
-  if (!standOn() || standMode() || isDemo() || !LocalStore.standHint()) return;
+  if (SERVER_MODE || !window.StandStore || standMode() || isDemo()) return;
+  const mine = hasDrive() && Drive.state.folder && Drive.state.folder.role === 'owner';
+  if (!LocalStore.standHint() && !mine) return;
   try {
     await StandStore.refresh();
+    if (!standOn()) {
+      await StandStore.sync();
+      return;
+    }
     standView.loaded = true;
     if (StandStore.info.dirty || Date.now() - standLastSync > 30000) await standSync(false);
     else standRepaint();
@@ -363,7 +474,7 @@ const PAPER_MM = 96 / 25.4;
 /**
  * ქაღალდის (.stand-paper) მორგება ერთ A4 ფურცელზე: ზომავს ეკრანს მიღმა და ირჩევს ყველაზე დიდ შრიფტს, რომლითაც ეტევა,
  * ვერტიკალურ ან ჰორიზონტალურ ფურცელზე. ჯერ ცდის ისე, რომ ცვლის სახელები ერთ სტრიქონში დარჩეს; თუ ასე არცერთი ზომით არ გამოდის,
- * სახელებს გადატანის უფლებას აძლევს (wrap). თუ შრიფტს სიგანე ზღუდავს და ქვემოთ ადგილი რჩება, სტრიქონებს აფართოებს (stretch),
+ * სახელებს გადატანის უფლებას აძლევს (wrap) — ჯერ მხოლოდ სიტყვებს შორის, სიტყვის შუაში კი მხოლოდ მაშინ, თუ სხვანაირად არ ეტევა. თუ შრიფტს სიგანე ზღუდავს და ქვემოთ ადგილი რჩება, სტრიქონებს აფართოებს (stretch),
  * რომ ფურცელი ბოლომდე შეივსოს. → { landscape, pt, fits, pages, wrap, stretch }
  */
 function fitPaper(html) {
@@ -378,8 +489,9 @@ function fitPaper(html) {
   // ტექსტი ერთ ხაზზე უნდა დაეტიოს: სტრიქონები (შეხვედრების ქაღალდი) და სტენდის ცხრილის უჯრები
   const rows = [...box.querySelectorAll('div.stand-row, .stand-grid td')];
   const spills = () => rows.some((r) => r.scrollWidth > r.clientWidth + 1);
-  const tryFit = (landscape, wrap) => {
+  const tryFit = (landscape, wrap, words) => {
     box.classList.toggle('paper-wrap', wrap);
+    box.classList.toggle('paper-words', !!words);
     const w = ((landscape ? PAPER.h : PAPER.w) - 2 * PAPER.margin) * PAPER_MM;
     // 1,5% მარაგი: ბეჭდვისას ბრაუზერი ცოტა სხვანაირად ამრგვალებს
     const h = ((landscape ? PAPER.w : PAPER.h) - 2 * PAPER.margin) * PAPER_MM * 0.985;
@@ -387,7 +499,7 @@ function fitPaper(html) {
     box.style.setProperty('--paper-stretch', '1');
     for (let pt = PAPER.max; pt >= PAPER.min; pt -= 0.25) {
       const height = heightAt(pt);
-      if (height > h || (!wrap && spills())) continue;
+      if (height > h || ((!wrap || words) && spills())) continue;
       // სტრიქონის სიმაღლე იზრდება მანამ, სანამ ფურცელზე ეტევა (არაუმეტეს 1,6-ჯერ — მეტი უკვე ცარიელი ჩანს)
       let stretch = height < h ? 1.6 : 1;
       for (; stretch > 1; stretch = Math.round((stretch - 0.05) * 100) / 100) {
@@ -401,6 +513,7 @@ function fitPaper(html) {
   // ვერტიკალური ფურცელი უპირატესია (ასე კიდებენ); ჰორიზონტალური — მხოლოდ თუ შრიფტი შესამჩნევად დიდი გამოდის
   const pick = (a, b) => (a.fits || b.fits ? (!b.fits || (a.fits && a.pt >= b.pt - 2) ? a : b) : a.pages <= b.pages ? a : b);
   let best = pick(tryFit(false, false), tryFit(true, false));
+  if (!best.fits) best = pick(tryFit(false, true, true), tryFit(true, true, true));
   if (!best.fits) best = pick(tryFit(false, true), tryFit(true, true));
   box.remove();
   return best;
@@ -412,8 +525,7 @@ const fitText = (fit) =>
     : _t('ერთ A4 ფურცელზე არ ეტევა: დაახლოებით {n} გვერდი გამოვა. შეამცირეთ პერიოდი ან მონიშნეთ ნაკლები დღე და ნაწილებად დაბეჭდეთ.', { n: fit.pages });
 
 /** წინასწარი ნახვა: ნამდვილი ზომის ფურცელი, დაპატარავებული ისე, რომ ფანჯარაში ჩაეტიოს. აბრუნებს fitPaper-ის შედეგს. */
-function paperPreview(el, html, note) {
-  const fit = fitPaper(html);
+function paperPreview(el, html, note, fit = fitPaper(html)) {
   const w = fit.landscape ? PAPER.h : PAPER.w;
   const h = fit.landscape ? PAPER.w : PAPER.h;
   el.innerHTML = `<div class="paper-sheet${fit.wrap ? ' paper-wrap' : ''}" style="--paper-pt:${fit.pt}pt;--paper-stretch:${fit.stretch};width:${w}mm;min-height:${h}mm;padding:${PAPER.margin}mm">${html}</div>`;
@@ -523,19 +635,18 @@ function standPrintForm() {
   });
 }
 
-function standSlotForm(id) {
+function standSlotForm() {
   const S = Ubnebi.stand;
-  const slot = id ? S.byId(StandStore.doc.slots, id) : null;
   const today = Ubnebi.dates.localDate();
   const range = standRange();
   openModal({
-    title: slot ? _t('ცვლის რედაქტირება') : _t('ახალი ცვლა'),
-    body: Views.stand.slotForm({ slot, date: today >= range.from && today <= range.to ? today : range.from, whos: standWhos(), max: S.MAX_PER_SLOT }),
+    title: _t('ახალი ცვლა'),
+    body: Views.stand.slotForm({ date: today >= range.from && today <= range.to ? today : range.from, whos: standWhos(), max: S.MAX_PER_SLOT }),
     onMount: (modal) =>
       $('#standSlotForm', modal).addEventListener('submit', async (e) => {
         e.preventDefault();
         const b = formBody(e.target);
-        const r = await standDo((doc) => (slot ? S.slots.update(doc, slot.id, b) : S.slots.create(doc, b)));
+        const r = await standDo((doc) => S.slots.create(doc, b));
         if (!r.ok) return;
         // სხვა პერიოდის თარიღი — ცხრილი იმ პერიოდზე გადადის, რომ ახალი ცვლა ჩანდეს
         standView.range = S.periodRange(StandStore.doc.rules, b.date);
@@ -545,53 +656,190 @@ function standSlotForm(id) {
   });
 }
 
-function standAssignForm(id) {
+/** რა შეიცვალა დანიშვნის ფანჯარაში: ფანჯრის გახსნის მერე ამ ცვლაში სხვამაც შეიძლება ჩაწერა, ამიტომ ემატება და აკლდება მხოლოდ აქ შეცვლილი. */
+function standPicked(doc, slot, picked) {
+  const now = Ubnebi.stand.byId(doc.slots, slot.id);
+  const kept = ((now && now.memberIds) || []).filter((x) => picked.includes(x) || !slot.memberIds.includes(x));
+  return [...new Set([...kept, ...picked.filter((x) => !slot.memberIds.includes(x))])];
+}
+
+/** ერთი ცვლის ფანჯარა — ხალხი, შენიშვნა, დრო, წაშლა. */
+function standSheet(id) {
   const S = Ubnebi.stand;
   const doc = StandStore.doc;
-  const slot = S.byId(doc.slots, id);
-  if (!slot) return;
-  const counts = S.memberCounts(doc, standRange());
+  const found = S.byId(doc.slots, id);
+  if (!found) return;
+  const slot = JSON.parse(JSON.stringify(found));
+  const memberOf = new Map(doc.members.map((m) => [m.id, m]));
   const groupOf = new Map(doc.groups.map((g) => [g.id, g.name]));
-  const members = doc.members
-    .filter((m) => m.active || slot.memberIds.includes(m.id))
-    .map((m) => ({
-      id: m.id,
-      name: m.name,
-      gender: m.gender,
-      pioneer: m.pioneer,
-      group: groupOf.get(m.groupId) || '',
-      count: counts.get(m.id) || 0,
-      checked: slot.memberIds.includes(m.id),
-      why: standWhy(S.whyNot(doc, slot, m)),
-      inactive: !m.active,
-    }))
-    // ჯერ ისინი, ვინც ერგება; შიგნით — ვინც ამ პერიოდში ნაკლებჯერ არის
-    .sort((a, b) => !!a.why - !!b.why || a.count - b.count || a.name.localeCompare(b.name));
+  const counts = S.memberCounts(doc, standRange());
+  const FIRST = standNarrow.matches ? 6 : 40; // მეტი „ყველას ნახვით“; ფართო ეკრანზე სია თვითონ იშლება
+  let ids = [...slot.memberIds];
+  let query = '';
+  let all = false;
+  let form = null;
+
+  // თარიღი ან დრო ფანჯარაში თუ შეიცვალა, „ვინ ერგება“ უკვე ახალზე ითვლება
+  const now = () => {
+    if (!form) return slot;
+    const b = formBody(form);
+    return { ...slot, date: b.date || slot.date, from: S.validTime(b.from) || slot.from, to: S.validTime(b.to) || slot.to, who: b.who, count: Number(b.count) || slot.count };
+  };
+  const seats = () => {
+    const free = Math.max(0, now().count - ids.length);
+    return { people: ids.map((x) => ({ id: x, name: (memberOf.get(x) || {}).name || _t('(სიაში აღარ არის)'), gender: (memberOf.get(x) || {}).gender })), free, full: !free };
+  };
+  const cands = () => {
+    const s = now();
+    const first = memberOf.get(ids[0]);
+    const mixed = (m) => doc.rules.sameGender && first && first.gender && m.gender && first.gender !== m.gender;
+    const q = query.trim().toLowerCase();
+    const list = doc.members
+      .filter((m) => m.active && !ids.includes(m.id) && (!q || m.name.toLowerCase().includes(q)))
+      .map((m) => ({
+        id: m.id,
+        name: m.name,
+        gender: m.gender,
+        meta: [m.pioneer ? _t('პიონერი') : '', groupOf.get(m.groupId) || ''].filter(Boolean).join(' · '),
+        why: standWhy(S.whyNot(doc, s, m)) || (mixed(m) ? _t('შერეული წყვილი გამოვა') : ''),
+        count: (counts.get(m.id) || 0) - (slot.memberIds.includes(m.id) ? 1 : 0),
+      }))
+      .sort((a, b) => !!a.why - !!b.why || a.count - b.count || a.name.localeCompare(b.name));
+    if (!doc.members.some((m) => m.active)) return { list, none: true };
+    return q || all || list.length <= FIRST ? { list } : { list: list.slice(0, FIRST), more: list.length };
+  };
+
   openModal({
     title: `${S.dayName(S.weekdayOf(slot.date), true)} ${slot.date.slice(8, 10)}.${slot.date.slice(5, 7)} · ${slot.from}–${slot.to}${slot.who === 'pioneers' ? ` · ${_t('პიონერები')}` : ''}`,
-    body: Views.stand.assignForm({ members, notes: slot.notes, want: slot.count }),
+    wide: true,
+    body: Views.stand.sheet({ slot, whos: standWhos(), max: S.MAX_PER_SLOT, seats: seats(), cands: cands() }),
     onMount: (modal) => {
-      const search = $('#standAssignSearch', modal);
-      if (search)
-        search.addEventListener('input', () => {
-          const q = search.value.trim().toLowerCase();
-          $$('.stand-pick__row', modal).forEach((r) => (r.hidden = !!q && !r.dataset.name.includes(q)));
-        });
-      $('#standAssignForm', modal).addEventListener('submit', async (e) => {
+      form = $('#standSheet', modal);
+      const search = $('#standSheetSearch', modal);
+      const list = () => ($('#standCands', modal).innerHTML = Views.stand.sheetCands(cands()));
+      const draw = () => {
+        const x = seats();
+        $('#standSeats', modal).innerHTML = Views.stand.sheetSeats(x);
+        $('#standFind', modal).hidden = x.full;
+        $('#standFull', modal).hidden = !x.full;
+        list();
+      };
+      search.addEventListener('input', () => ((query = search.value), list()));
+      // Enter ძებნაში ნაპოვნს ირჩევს და ფანჯარას არ ინახავს
+      search.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter') return;
         e.preventDefault();
-        const fd = new FormData(e.target);
-        // ფანჯრის გახსნის შემდეგ ამ ცვლაში სხვაც შეიძლება ჩაეწერა: იგზავნება მხოლოდ ის, რაც აქ შეიცვალა
-        const picked = fd.getAll('m');
-        const notes = String(fd.get('notes') || '');
-        const r = await standDo((d) => {
-          const now = S.byId(d.slots, slot.id);
-          const kept = ((now && now.memberIds) || []).filter((x) => picked.includes(x) || !slot.memberIds.includes(x));
-          return S.slots.update(d, slot.id, { memberIds: [...new Set([...kept, ...picked.filter((x) => !slot.memberIds.includes(x))])], ...(notes !== (slot.notes || '') ? { notes } : {}) });
-        });
-        if (r.ok) closeModal(false);
+        const first = query.trim() && $('#standCands [data-on]', modal);
+        if (first) first.click();
+      });
+      form.addEventListener('change', (e) => e.target !== search && draw());
+      form.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-on], [data-off], [data-all]');
+        if (!b) return;
+        if (b.dataset.all !== undefined) return (all = true), list();
+        if (b.dataset.off) ids = ids.filter((x) => x !== b.dataset.off);
+        else ids.push(b.dataset.on);
+        query = search.value = '';
+        markModalDirty();
+        draw();
+      });
+      $('#standSheetDel', modal).addEventListener('click', async () => {
+        const names = slot.memberIds.map((x) => (memberOf.get(x) || {}).name).filter(Boolean).join(', ');
+        const text = `${S.dayTitle(slot.date)}, ${slot.from}–${slot.to}`;
+        if (!(await confirmDialog(names ? _t('წაიშლება ცვლა: {slot}. ჩაწერილია: {names}.', { slot: text, names }) : _t('წაიშლება ცვლა: {slot}.', { slot: text }), { okLabel: _t('წაშლა'), danger: true }))) return;
+        standDo((d) => S.slots.remove(d, slot.id));
+      });
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const b = formBody(form);
+        const change = {};
+        for (const k of ['date', 'from', 'to', 'who', 'notes']) if (b[k] !== (slot[k] || '')) change[k] = b[k];
+        if (Number(b.count) !== slot.count) change.count = Number(b.count);
+        const r = await standDo((d) => S.slots.update(d, slot.id, { ...change, memberIds: standPicked(d, slot, ids) }));
+        if (!r.ok) return;
+        // სხვა პერიოდის თარიღი — გვერდი იმ პერიოდზე გადადის
+        if (change.date) standView.range = S.periodRange(StandStore.doc.rules, b.date);
+        closeModal(false);
+        if (change.date) renderStand();
       });
     },
   });
+  // openModal პირველ ველს ააქტიურებს: ტელეფონზე კლავიატურა სიას დაფარავდა
+  if (standNarrow.matches && document.activeElement) document.activeElement.blur();
+}
+
+/** „⋯“ — იშვიათი მოქმედებები. ფართო ეკრანზე ბეჭდვა და ვის რამდენი ცვლა აქვს გვერდზევე ჩანს. */
+function standMenuItems(m) {
+  const edit = m.canEdit;
+  const phone = standNarrow.matches;
+  const kind = m.list.foot.kind;
+  return [
+    edit && { action: 'stand-slot-add', icon: 'plus', label: _t('ცვლის დამატება') },
+    edit && m.pattern.length && { action: 'stand-fill', icon: 'calendar', label: _t('ცვლების შექმნა კვირის განრიგიდან') },
+    edit && m.shortCount && kind !== 'auto' && { action: 'stand-auto', icon: 'sparkles', label: _t('ავტომატური განაწილება') },
+    phone && m.slotCount && { action: 'stand-counts', icon: 'users', label: _t('ვის რამდენი ცვლა აქვს') },
+    phone && m.slotCount && { action: 'stand-print', icon: 'print', label: _t('ბეჭდვა და Excel') },
+    m.slotCount && m.share && { action: 'stand-share-month', icon: 'send', label: _t('ცხრილის გაზიარება') },
+    m.slotCount && { action: 'stand-copy-month', icon: 'copy', label: _t('ტექსტის კოპირება') },
+    // შეუვსებელი ადგილებით დამტკიცებაც შეიძლება: მთავარი ღილაკი ამ დროს „განაწილებაა“
+    ['none', 'changed'].includes(m.appr.state) && kind === 'auto' && { action: 'appr-put', id: 'stand', icon: 'check', label: _t('დამტკიცება') },
+    m.appr.id && { action: 'appr-del', id: m.appr.id, icon: 'undo', label: _t('დამტკიცების გაუქმება') },
+    edit && m.ahead.filled && { action: 'stand-refill', icon: 'refresh', label: _t('თავიდან განაწილება') },
+    edit && m.ahead.filled && { action: 'stand-clear-assigned', icon: 'users', label: _t('ხალხის ამოშლა, ცვლები დარჩება'), danger: true },
+    edit && m.ahead.empty && { action: 'stand-clear-empty', icon: 'trash', label: _t('თავისუფალი ცვლების წაშლა'), danger: true },
+    edit && m.ahead.total && { action: 'stand-clear-all', icon: 'trash', label: _t('ამ პერიოდის ყველა ცვლის წაშლა'), danger: true },
+  ].filter(Boolean);
+}
+
+/** ტელეფონი: მენიუ ფანჯარად (ფართო ეკრანზე ჩამოსაშლელია) */
+function standMenu() {
+  openModal({
+    title: _t('მოქმედებები'),
+    body: Views.stand.menu(standModel().menu),
+    // ჯერ მენიუ იხურება, მერე სრულდება მოქმედება (main.js-ის საერთო დამმუშავებელი)
+    onMount: (modal) => modal.addEventListener('click', (e) => e.target.closest('.sp-menu [data-action]') && closeModal(false)),
+  });
+}
+
+/** ვის რამდენი ცვლა აქვს ამ პერიოდში: ჯერ ვისაც მეტი */
+function standCounts() {
+  const doc = StandStore.doc;
+  const counts = Ubnebi.stand.memberCounts(doc, standRange());
+  const list = doc.members
+    .filter((x) => counts.has(x.id))
+    .map((x) => ({ name: x.name, gender: x.gender, count: counts.get(x.id) }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  openModal({ title: _t('მაუწყებლები ამ პერიოდში'), body: Views.stand.counts(list) });
+}
+
+/** გასუფთავება, წაშლა, თავიდან განაწილება: დადასტურება ზუსტი რიცხვით. გასულ დღეებს არცერთი არ ეხება. */
+async function standSweep(kind) {
+  const S = Ubnebi.stand;
+  const range = standRange();
+  const opts = { today: Ubnebi.dates.localDate() };
+  const ahead = S.aheadSlots(StandStore.doc, range, null, opts);
+  const filled = ahead.filter((s) => s.memberIds.length).length;
+  const k = {
+    refill: {
+      n: filled,
+      text: _t('{n} ცვლიდან ხალხი ამოიშლება, ხელით ჩაწერილებიც, და ყველა ადგილი თავიდან განაწილდება.', { n: filled }),
+      ok: _t('განაწილება'),
+      run: (doc) => (S.clearAssigned(doc, range, null, opts), S.autoAssign(doc, range, null, opts)),
+    },
+    assigned: { n: filled, text: _t('{n} ცვლიდან ხალხი ამოიშლება, ხელით ჩაწერილებიც. ცვლები დარჩება.', { n: filled }), ok: _t('გასუფთავება'), run: (doc) => S.clearAssigned(doc, range, null, opts) },
+    empty: { n: ahead.length - filled, text: _t('წაიშლება {n} ცვლა, რომელშიც არავინ წერია.', { n: ahead.length - filled }), ok: _t('წაშლა'), run: (doc) => S.clearEmpty(doc, range, null, opts) },
+    all: { n: ahead.length, text: _t('წაიშლება {n} ცვლა ჩაწერილ ხალხთან ერთად. კვირის განრიგი დარჩება.', { n: ahead.length }), ok: _t('წაშლა'), run: (doc) => S.clearAll(doc, range, null, opts) },
+  }[kind];
+  if (!k.n) return;
+  const text = [
+    k.text,
+    S.monthSlots(StandStore.doc, range).length > ahead.length ? _t('გასული დღეები არ შეიცვლება.') : '',
+    S.approvedStatus(StandStore.doc, range).state !== 'none' ? _t('სხვებს დამტკიცებული ვარიანტი უჩანთ, სანამ თავიდან არ დაამტკიცებთ.') : '',
+  ];
+  if (!(await confirmDialog(text.filter(Boolean).join(' '), { okLabel: k.ok, danger: true }))) return;
+  standView.tried = kind === 'refill' ? range.from : '';
+  const r = await standDo(k.run);
+  if (r.ok && kind === 'refill') toast(r.value.short ? _t('თავიდან განაწილდა, {n} ცვლა შეუვსებელი დარჩა', { n: r.value.short }) : _t('თავიდან განაწილდა'), r.value.short ? 'info' : 'ok');
 }
 
 async function standCopy(text, done) {
@@ -667,38 +915,41 @@ async function standLeave() {
 const standActions = {
   'stand-month': (d) => {
     standView.range = Ubnebi.stand.shiftRange(StandStore.doc.rules, standRange(), Number(d));
+    standView.only = standView.past = false;
     renderStand();
+    if (standNarrow.matches) window.scrollTo(0, 0);
   },
+  'stand-tab': (id) => {
+    standView.tab = ['send', 'set'].includes(id) ? id : 'list';
+    renderStand();
+    window.scrollTo(0, 0);
+  },
+  'stand-day': (d) => ((standView.wd = Number(d)), renderStand()),
+  'stand-only': () => ((standView.only = !standView.only), renderStand(), standNarrow.matches && window.scrollTo(0, 0)),
+  'stand-past': () => ((standView.past = !standView.past), renderStand()),
+  'stand-menu': () => standMenu(),
+  'stand-counts': () => standCounts(),
+  'stand-open': (id) => standSheet(id),
+  'stand-refill': () => standSweep('refill'),
+  'stand-clear-all': () => standSweep('all'),
   'stand-sync': () => standSync(true),
   'stand-create': () => standSync(true),
   'stand-fill': async () => {
     const r = await standDo((doc) => Ubnebi.stand.fillMonth(doc, standRange()));
     if (r.ok) toast(r.value ? _t('დაემატა {n} ცვლა', { n: r.value }) : _t('ამ პერიოდის ყველა ცვლა უკვე ცხრილშია'), r.value ? 'ok' : 'info');
   },
-  'stand-clear-empty': async () => {
-    if (!(await confirmDialog(_t('წაიშლება ამ პერიოდის ყველა ცვლა, რომელშიც არავინ წერია. გავაგრძელო?'), { okLabel: _t('წაშლა'), danger: true }))) return;
-    standDo((doc) => Ubnebi.stand.clearEmpty(doc, standRange()));
-  },
-  'stand-slot-add': () => standSlotForm(null),
-  'stand-slot-edit': (id) => standSlotForm(id),
-  'stand-slot-del': async (id) => {
-    const s = Ubnebi.stand.byId(StandStore.doc.slots, id);
-    if (!s) return;
-    if (s.memberIds.length && !(await confirmDialog(_t('ამ ცვლაში ადამიანები არიან ჩაწერილი. წავშალო?'), { okLabel: _t('წაშლა'), danger: true }))) return;
-    standDo((doc) => Ubnebi.stand.slots.remove(doc, id));
-  },
-  'stand-assign': (id) => standAssignForm(id),
+  'stand-clear-empty': () => standSweep('empty'),
+  'stand-slot-add': () => standSlotForm(),
   'stand-auto': async () => {
+    standView.tried = standRange().from;
+    standView.only = false;
     const r = await standDo((doc) => Ubnebi.stand.autoAssign(doc, standRange(), null, { today: Ubnebi.dates.localDate() }));
     if (!r.ok) return;
     const { filled, short } = r.value;
     if (short) toast(_t('{filled} ცვლა შეივსო, {short} ცვლას შესაფერისი ადამიანი არ ეყო — შეავსეთ ხელით', { filled, short }), 'info');
     else toast(filled ? _t('{n} ცვლა შეივსო', { n: filled }) : _t('ყველა ცვლა უკვე სავსეა'), filled ? 'ok' : 'info');
   },
-  'stand-clear-assigned': async () => {
-    if (!(await confirmDialog(_t('ამ პერიოდის ყველა ცვლიდან მაუწყებლები ამოიშლება (ხელით ჩაწერილებიც); ცვლები რჩება. გავაგრძელო?'), { okLabel: _t('გასუფთავება'), danger: true }))) return;
-    standDo((doc) => Ubnebi.stand.clearAssigned(doc, standRange()));
-  },
+  'stand-clear-assigned': () => standSweep('assigned'),
   'stand-pattern-add': () => standPatternForm(null),
   'stand-pattern-edit': (id) => standPatternForm(id),
   'stand-pattern-del': (id) => standDo((doc) => Ubnebi.stand.pattern.remove(doc, id)),

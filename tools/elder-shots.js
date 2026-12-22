@@ -66,7 +66,7 @@ async function save(page, name) {
         return true;
       })()`);
       await sleep(500);
-      await page.eval(`(() => { const s = document.querySelector('.modal select[name=memberId]'); if (s && s.options.length > 1) { s.selectedIndex = 1; s.dispatchEvent(new Event('change', { bubbles: true })); } return true; })()`);
+      await page.eval(`(() => { const b = document.querySelector('#asgPeople [data-member]'); if (b) b.click(); return true; })()`);
       // თარიღის ველს ბრაუზერი თავისი ენით აჩვენებს (headless — ამერიკულად); ტელეფონზე ის ტელეფონის ენას მიჰყვება
       await page.eval(`(document.querySelectorAll('.modal input[type=date]').forEach((i) => { const [y, m, d] = i.value.split('-'); i.type = 'text'; i.value = [d, m, y].join(${JSON.stringify(lang === 'en' ? '/' : '.')}); }), true)`);
       await sleep(300);

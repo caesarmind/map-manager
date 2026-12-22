@@ -142,6 +142,7 @@
     };
     if (col === 'territories') {
       if (x.image != null && !safeId(x.image)) fix('image', null);
+      if (x.issue != null && !(isObj(x.issue) && typeof x.issue.text === 'string' && x.issue.text && dateOrNull(x.issue.at))) fix('issue', null);
     } else if (col === 'assignments') {
       if (!safeId(x.territoryId) || !safeId(x.memberId)) return null;
       if (!dateOrNull(x.assignedAt) || !dateOrNull(x.dueAt)) return null;
@@ -258,6 +259,40 @@
     };
   }
 
+  /** დამტკიცებული ცხრილების ასლები (იხ. src/schedules.js). kind — 'midweek' | 'meetings' | 'cleaning'. */
+  const APPROVED = { approvedMidweek: 'midweek', approvedMeetings: 'meetings', approvedCleaning: 'cleaning' };
+  function cleanApprovedItem(kind, x) {
+    const start = isObj(x) ? dateOrNull(x.start) : null;
+    const end = start ? dateOrNull(x.end) : null;
+    if (!end || end < start) return null;
+    const base = { start, end, at: Number.isNaN(Date.parse(x.at)) ? '' : String(x.at), by: str(x.by).slice(0, 120) };
+    if (kind !== 'cleaning') {
+      const c = (kind === 'midweek' ? cleanMidweek : cleanMeetings)({ periods: [x] }).periods[0];
+      return c ? { ...base, weeks: c.weeks } : null;
+    }
+    const list = (v) => (Array.isArray(v) ? v : []).filter(isObj);
+    const order = list(x.order).filter((g) => STAND_ID.test(String(g.id))).slice(0, 40).map((g) => ({ id: String(g.id), name: str(g.name).slice(0, 120) }));
+    const dates = list(x.dates).filter((d) => dateOrNull(d.date) && STAND_ID.test(String(d.groupId))).slice(0, 1200).map((d) => ({ date: d.date, groupId: String(d.groupId), deep: d.deep === true }));
+    if (!order.length || !dates.length) return null;
+    return {
+      ...base,
+      title: str(x.title).slice(0, 120),
+      notes: x.notes == null ? null : String(x.notes).slice(0, 4000),
+      order,
+      dates,
+      skipped: list(x.skipped).filter((d) => dateOrNull(d.date)).slice(0, 200).map((d) => ({ date: d.date, note: str(d.note).slice(0, 60) })),
+    };
+  }
+  function cleanApproved(kind, raw) {
+    if (!isObj(raw)) return undefined;
+    const byStart = new Map();
+    for (const x of Array.isArray(raw.items) ? raw.items : []) {
+      const item = cleanApprovedItem(kind, x);
+      if (item) byStart.set(item.start, item);
+    }
+    return { items: [...byStart.values()].sort((a, b) => a.start.localeCompare(b.start)).slice(-12) };
+  }
+
   function cleanSettings(raw) {
     const s = { ...DEFAULT_SETTINGS, ...(isObj(raw) ? raw : {}) };
     const int = (v, lo, hi) => Number.isInteger(Number(v)) && Number(v) >= lo && Number(v) <= hi;
@@ -283,6 +318,11 @@
     if (s.midweek !== undefined) {
       s.midweek = cleanMidweek(s.midweek);
       if (!s.midweek) delete s.midweek;
+    }
+    for (const [k, kind] of Object.entries(APPROVED)) {
+      if (s[k] === undefined) continue;
+      s[k] = cleanApproved(kind, s[k]);
+      if (!s[k]) delete s[k];
     }
     s.focus = cleanFocus(s.focus);
     return s;
@@ -822,6 +862,27 @@
       return touch(data, territory, ctx);
     },
 
+    /**
+     * „ხარვეზი აქვს“: რა სჭირს უბანს ან მის ბარათს (issue = { text, at }). ცარიელი ტექსტი — მოგვარდა, ნიშანი იხსნება.
+     * გაცემასა და დაბრუნებაზე გავლენა არ აქვს. შესწორებისას ჩაწერის თარიღი რჩება.
+     */
+    setIssue(data, id, text, ctx) {
+      ctx = makeCtx(ctx);
+      const territory = territories.get(data, id);
+      const before = territory.issue ? territory.issue.text : '';
+      const after = str(text).slice(0, 500);
+      if (before === after) return territory;
+      territory.issue = after ? { text: after, at: territory.issue ? territory.issue.at : ctx.today() } : null;
+      log(data, ctx, {
+        action: 'update',
+        collection: 'territories',
+        ref: territory.id,
+        label: describe('territories', territory),
+        changes: [{ field: 'issue', from: before, to: after }],
+      });
+      return touch(data, territory, ctx);
+    },
+
     /** აბრუნებს წაშლილ უბანს (სურათის მოსაშორებლად). ისტორიაც იშლება, შენიშვნები უბნის გარეშე რჩება. */
     remove(data, id, ctx) {
       ctx = makeCtx(ctx);
@@ -1322,6 +1383,12 @@
         if (!c) fail(400, _t('არასწორი შუა კვირის განრიგი'));
         s.midweek = c;
       }
+      for (const [k, kind] of Object.entries(APPROVED)) {
+        if (b[k] === undefined) continue;
+        const c = cleanApproved(kind, b[k]);
+        if (!c) fail(400, _t('არასწორი დამტკიცებული ცხრილი'));
+        s[k] = c;
+      }
       if (b.standFileId !== undefined) {
         if (b.standFileId && STAND_ID.test(String(b.standFileId))) s.standFileId = String(b.standFileId);
         else delete s.standFileId;
@@ -1466,6 +1533,9 @@
     cleaning: _t('დალაგების გრაფიკი'),
     meetings: _t('შეხვედრების განრიგი'),
     midweek: _t('შუა კვირის შეხვედრის განრიგი'),
+    approvedMidweek: _t('დამტკიცებული ცხრილი: {name}', { name: _t('შუა კვირის შეხვედრა') }),
+    approvedMeetings: _t('დამტკიცებული ცხრილი: {name}', { name: _t('საგუშაგო განრიგი') }),
+    approvedCleaning: _t('დამტკიცებული ცხრილი: {name}', { name: _t('დარბაზის დალაგება') }),
     roles: _t('როლები'),
     roleOf: _t('როლების მინიჭება'),
     focus: _t('„ჩემი საქმის“ არჩევანი'),
@@ -1621,7 +1691,7 @@
   }
 
   /* პარამეტრები, რომლებიც შიგნით ერწყმის (სხვაგვარად ორმხრივი ცვლილებისას remote მთლიანად ფარავდა local-ს) */
-  const DEEP_SETTINGS = new Set(['meetings', 'midweek', 'cleaning', 'groups', 'focus']);
+  const DEEP_SETTINGS = new Set(['meetings', 'midweek', 'cleaning', 'groups', 'focus', ...Object.keys(APPROVED)]);
   /** სიის ელემენტების გასაღები ('id' — ჯგუფები, 'start' — პერიოდები), თუ სამივე სიაში ყველას აქვს და უნიკალურია. */
   function listKey(lists) {
     for (const k of ['id', 'start']) {
@@ -1922,12 +1992,12 @@
   // „გაცემის“ უფლებით არსებულ გაცემაში იცვლება მხოლოდ ეს ველები (დაბრუნება, შეხსენება, შენიშვნა)
   const ASSIGN_FIELDS = new Set(['returnedAt', 'returnRecordedAt', 'autoReturned', 'remindedAt', 'notes', 'updatedAt', 'updatedBy']);
 
-  // „გაცემის“ უფლებით უბანზე იცვლება მხოლოდ ნიშანი „ბარათი დაკარგულია“
-  const CARD_LOST_FIELDS = new Set(['cardLostAt', 'updatedAt', 'updatedBy']);
-  function cardLostChangeOk(p, c) {
+  // „გაცემის“ უფლებით უბანზე იცვლება მხოლოდ ნიშნები „ბარათი დაკარგულია“ და „ხარვეზი აქვს“
+  const TERR_MARK_FIELDS = new Set(['cardLostAt', 'issue', 'updatedAt', 'updatedBy']);
+  function terrMarkChangeOk(p, c) {
     if (!p || !c) return false;
     const keys = new Set([...Object.keys(p), ...Object.keys(c)]);
-    for (const k of keys) if (!same(p[k], c[k]) && !CARD_LOST_FIELDS.has(k)) return false;
+    for (const k of keys) if (!same(p[k], c[k]) && !TERR_MARK_FIELDS.has(k)) return false;
     return true;
   }
 
@@ -1941,7 +2011,7 @@
   const NAME_FIELDS = new Set(['memberName', 'updatedAt', 'updatedBy']);
   const memberNameChangeOk = (p, c) => !!p && !!c && [...new Set([...Object.keys(p), ...Object.keys(c)])].every((k) => same(p[k], c[k]) || NAME_FIELDS.has(k));
   // პარამეტრის გასაღები → უფლება, რომლითაც ის „პარამეტრების“ უფლების გარეშეც იცვლება
-  const SETTINGS_KEY_CAP = { paperMarkAt: 'assign', paperMarkSeen: 'assign', groups: 'groups', cleaning: 'cleaning', meetings: 'meetings', midweek: 'midweek' };
+  const SETTINGS_KEY_CAP = { paperMarkAt: 'assign', paperMarkSeen: 'assign', groups: 'groups', cleaning: 'cleaning', meetings: 'meetings', midweek: 'midweek', ...APPROVED };
 
   /** ავტორს ამ ჩანაწერის ასე შეცვლა „გაცემის“ უფლებით შეეძლო? (ახალი გაცემა, დაბრუნება, შეხსენება) */
   function assignChangeOk(p, c) {
@@ -1989,7 +2059,7 @@
       const allowed = caps.has(COLLECTION_CAP[col]);
       if (allowed && !base) continue;
       const assignOnly = col === 'assignments' && caps.has('assign');
-      const lostOnly = col === 'territories' && caps.has('assign');
+      const marksOnly = col === 'territories' && caps.has('assign');
       const groupOnly = col === 'members' && caps.has('groups');
       const p = toMap(prev[col]);
       const c = toMap(cur[col]);
@@ -2003,7 +2073,7 @@
           back.set(id, pe); // ავტორს არ შეუცვლია — სანდო მდგომარეობა რჩება
           continue;
         }
-        if (allowed || (assignOnly && assignChangeOk(pe, ce)) || (lostOnly && cardLostChangeOk(pe, ce)) || (groupOnly && groupChangeOk(pe, ce))) continue;
+        if (allowed || (assignOnly && assignChangeOk(pe, ce)) || (marksOnly && terrMarkChangeOk(pe, ce)) || (groupOnly && groupChangeOk(pe, ce))) continue;
         // ქმედებები, რომლებიც სხვა კოლექციასაც ეხება, მაგრამ ავტორის უფლებაში შედის:
         //  - ქაღალდიდან ისტორიის შემოტანა („ისტორიის“ უფლება) სიაში არმყოფ ადამიანს არააქტიურ წევრად ამატებს;
         //  - წევრის წაშლა („წევრების“ უფლება) მის ძველ გაცემებში სახელს აფიქსირებს;
@@ -2046,6 +2116,7 @@
     tooNew,
     isAutoReturned,
     forNewCongregation,
+    cleanApproved,
     empty,
     snapshot,
     reminders,

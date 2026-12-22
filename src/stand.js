@@ -9,7 +9,8 @@
  *     groups:  [{ id, name, meetings: [{ weekday, time }] }]                               ← სარკე (სამქადაგებლო ჯგუფები)
  *     rules:   { gap (წუთი ჯგუფის შეხვედრამდე/შემდეგ), sameGender, updatedAt }
  *     pattern: [{ id, weekday (1 = ორშ … 7 = კვ), from, to, len (ერთი ცვლა, წუთი), who ('all' | 'pioneers'), count, updatedAt, deletedAt? }]
- *     slots:   [{ id, date, from, to, who, count, memberIds, notes, updatedAt, deletedAt? }] }
+ *     slots:   [{ id, date, from, to, who, count, memberIds, notes, updatedAt, deletedAt? }]
+ *     approved: [{ id, from, to, at, by, members: [{ id, name, gender }], slots, updatedAt, deletedAt? }] }   ← დამტკიცებული ცხრილები
  *
  * სარკეს წერს მხოლოდ მთავარი პროგრამა; stand.json-იდან db.json-ში არაფერი ბრუნდება.
  * წაშლილი ჩანაწერი რჩება deletedAt-ით (შერწყმისას რომ არ გაცოცხლდეს) და TOMB_DAYS დღის შემდეგ ქრება.
@@ -24,7 +25,8 @@
   const { validDate } = dates;
 
   const VERSION = 2;
-  const COLLECTIONS = ['pattern', 'slots'];
+  const COLLECTIONS = ['pattern', 'slots', 'approved'];
+  const MAX_APPROVED = 12;
   const TOMB_DAYS = 90;
   const SAFE_ID = /^[\w.:-]{1,100}$/;
   const MAX_PER_SLOT = 6;
@@ -80,12 +82,20 @@
   }
 
   /* ---------------- ფორმა ---------------- */
-  const empty = () => ({ v: VERSION, rev: 0, congregationName: '', members: [], groups: [], rules: { ...DEFAULT_RULES }, pattern: [], slots: [] });
+  const empty = () => ({ v: VERSION, rev: 0, congregationName: '', members: [], groups: [], rules: { ...DEFAULT_RULES }, pattern: [], slots: [], approved: [] });
 
   function cleanRecord(col, x) {
     if (!isObj(x) || !safeId(x.id)) return null;
     const base = { id: x.id, updatedAt: typeof x.updatedAt === 'string' ? x.updatedAt : '' };
     if (x.deletedAt) return { ...base, deletedAt: String(x.deletedAt) };
+    if (col === 'approved') {
+      const from = validDate(x.from);
+      const to = validDate(x.to);
+      if (!from || !to || to < from) return null;
+      const slots = (Array.isArray(x.slots) ? x.slots : []).map((s) => cleanRecord('slots', s)).filter((s) => s && !s.deletedAt).map(({ updatedAt, ...s }) => s);
+      const members = (Array.isArray(x.members) ? x.members : []).map(cleanMember).filter(Boolean).map((m) => ({ id: m.id, name: m.name, gender: m.gender }));
+      return slots.length ? { ...base, from, to, at: str(x.at, 40), by: str(x.by, 120), members, slots } : null;
+    }
     const from = validTime(x.from);
     const to = validTime(x.to);
     if (!from || !to || to <= from) return null;
@@ -367,24 +377,76 @@
     return added;
   }
 
-  /** თვის ცარიელი ცვლების წაშლა (სადაც არავინ წერია). აბრუნებს წაშლილების რაოდენობას. */
-  function clearEmpty(doc, year, month, ctx) {
+  /* ---------------- დამტკიცებული ცხრილი ----------------
+   * ასლი, რომელსაც დანარჩენები ხედავენ: ცვლები და ჩაწერილების სახელები (სიიდან წაშლილის სახელიც რჩება).
+   * ასლს თავად აქვს members და slots, ამიტომ columns / monthSheet / monthText მასზეც მუშაობს. */
+  function approvedDraft(doc, range) {
+    const slots = monthSlots(doc, range).map(({ updatedAt, deletedAt, ...s }) => s);
+    const used = new Set(slots.flatMap((s) => s.memberIds));
+    const members = doc.members.filter((m) => used.has(m.id)).map((m) => ({ id: m.id, name: m.name, gender: m.gender }));
+    return { from: range.from, to: range.to, members, slots };
+  }
+  const approvedList = (doc) => live(doc.approved).sort((a, b) => a.from.localeCompare(b.from));
+  const crosses = (a, b) => a.from <= b.to && b.from <= a.to;
+  const drop = (doc, id, now) => {
+    const i = doc.approved.findIndex((x) => x.id === id && !x.deletedAt);
+    if (i >= 0) doc.approved[i] = { id, updatedAt: now, deletedAt: now };
+    return i >= 0;
+  };
+  /** პერიოდის დამტკიცება: იმავე დღეების წინა ასლი ახლით იცვლება. */
+  function approve(doc, range, by, ctx) {
     ctx = makeCtx(ctx);
     const now = ctx.now();
-    let n = 0;
-    for (const s of monthSlots(doc, year, month)) {
-      if (s.memberIds.length) continue;
-      doc.slots[doc.slots.indexOf(s)] = { id: s.id, updatedAt: now, deletedAt: now };
-      n++;
-    }
-    return n;
+    const draft = approvedDraft(doc, range);
+    if (!draft.slots.length) fail(_t('ამ პერიოდში ცვლები არ არის.'));
+    const id = `ap-${range.from}`;
+    for (const x of approvedList(doc)) if (x.id !== id && crosses(x, range)) drop(doc, x.id, now);
+    const item = { id, updatedAt: now, ...draft, at: now, by: str(by, 120) };
+    const i = doc.approved.findIndex((x) => x.id === id);
+    if (i >= 0) doc.approved[i] = item;
+    else doc.approved.push(item);
+    for (const x of approvedList(doc).slice(0, -MAX_APPROVED)) drop(doc, x.id, now);
+    return item;
+  }
+  function unapprove(doc, id, ctx) {
+    if (!drop(doc, id, makeCtx(ctx).now())) fail(_t('დამტკიცებული ცხრილი ვერ მოიძებნა'));
+  }
+  /** { state: 'none' | 'changed' | 'ok', item } — ახლანდელი პერიოდი დამტკიცებულთან შედარებით. */
+  function approvedStatus(doc, range) {
+    const item = approvedList(doc).find((x) => crosses(x, range)) || null;
+    const key = (x) => {
+      const slots = x.slots.map((s) => [s.date, s.from, s.to, s.who, s.count, s.notes || '', s.memberIds]).sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]));
+      const people = x.members.map((m) => [m.id, m.name, m.gender]).sort((a, b) => a[0].localeCompare(b[0]));
+      return JSON.stringify([x.from, x.to, slots, people]);
+    };
+    return { state: !item ? 'none' : key(item) === key(approvedDraft(doc, range)) ? 'ok' : 'changed', item };
+  }
+
+  /** პერიოდის ცვლები, რომლებსაც გასუფთავება ან წაშლა ეხება. ctx.today: გასული დღეები არ იცვლება — ვინ იდგა, ისტორიაა. */
+  const aheadSlots = (doc, year, month, ctx) => monthSlots(doc, year, month).filter((s) => !(ctx && ctx.today) || s.date >= ctx.today);
+
+  /** თვის ცარიელი ცვლების წაშლა (სადაც არავინ წერია). აბრუნებს წაშლილების რაოდენობას. */
+  function clearEmpty(doc, year, month, ctx) {
+    return dropSlots(doc, aheadSlots(doc, year, month, ctx).filter((s) => !s.memberIds.length), ctx);
+  }
+
+  /** პერიოდის ყველა ცვლის წაშლა, ჩაწერილ ხალხთან ერთად (კვირის განრიგი რჩება). აბრუნებს წაშლილების რაოდენობას. */
+  function clearAll(doc, year, month, ctx) {
+    return dropSlots(doc, aheadSlots(doc, year, month, ctx), ctx);
+  }
+
+  function dropSlots(doc, list, ctx) {
+    const now = makeCtx(ctx).now();
+    for (const s of list) doc.slots[doc.slots.indexOf(s)] = { id: s.id, updatedAt: now, deletedAt: now };
+    return list.length;
   }
 
   /** თვის ყველა ცვლიდან ადამიანების ამოშლა (ცვლები რჩება). აბრუნებს გასუფთავებულების რაოდენობას. */
   function clearAssigned(doc, year, month, ctx) {
+    const list = aheadSlots(doc, year, month, ctx);
     ctx = makeCtx(ctx);
     let n = 0;
-    for (const s of monthSlots(doc, year, month)) {
+    for (const s of list) {
       if (!s.memberIds.length) continue;
       s.memberIds = [];
       s.updatedAt = ctx.now();
@@ -448,7 +510,7 @@
 
   const dayTitle = (iso) => _t('{d} {month} ({weekday})', { d: Number(iso.slice(8, 10)), mm: iso.slice(5, 7), month: monthName(Number(iso.slice(5, 7))), weekday: dayName(weekdayOf(iso)) });
 
-  /** Excel-ის ფურცელი (Ubnebi.xlsx.build-ისთვის): სვეტებად კვირის დღეები; ძმის უჯრა ლურჯია, დის — წითელი (ორგანიზაციის ფერები). */
+  /** Excel-ის ფურცელი (Ubnebi.xlsx.build-ისთვის): სვეტებად კვირის დღეები; სახელის წინ წერტილია: ძმა ლურჯი, და წითელი. */
   function monthSheet(doc, year, month, keys) {
     const cols = columns(doc, year, month, keys);
     const by = new Map(doc.members.map((m) => [m.id, m]));
@@ -458,11 +520,6 @@
     const put = (r, c, cell) => {
       while (rows.length <= r) rows.push([]);
       rows[r][c] = cell;
-    };
-    const colLetter = (i) => {
-      let s = '';
-      for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
-      return s;
     };
     put(0, 0, { v: `${_t('სტენდის განრიგი')} — ${rangeTitle(year, month)}${doc.congregationName ? ` · ${doc.congregationName}` : ''}`, s: 'title' });
     let c0 = 0;
@@ -480,11 +537,11 @@
         for (const s of d.slots) {
           const who = s.memberIds.map((id) => by.get(id));
           put(r, c0, { v: `${s.from} - ${s.to}`, s: 'time' });
-          // ფერი მხოლოდ სახელზე: ძმა ლურჯი, და წითელი; ცვლაზე მეტი ადგილი — ნაცრისფერი
+          // ფერი მხოლოდ სახელის წერტილზეა; ცვლაზე მეტი ადგილი — ნაცრისფერი
           for (let i = 0; i < people; i++) {
             const m = who[i];
             const name = i < s.memberIds.length ? (m ? m.name : _t('(სიაში აღარ არის)')) : '';
-            put(r, c0 + 1 + i, { v: name, s: name ? (m && m.gender) || 'plain' : i < s.count ? 'plain' : 'na' });
+            put(r, c0 + 1 + i, { v: name, s: name ? (m && m.gender) || 'x' : i < s.count ? 'plain' : 'na' });
           }
           r++;
         }
@@ -492,6 +549,8 @@
       }
       c0 += width + 1;
     }
+    // სათაური მთელ სიგანეზე: ერთ ვიწრო უჯრაში იჭრება
+    if (c0) merges.push(`A1:${colLetter(c0 - 2)}1`);
     return { name: rangeTitle(year, month), cols: widths.map((w) => w || 10), rows, merges, landscape: cols.length > 2 };
   }
 
@@ -512,13 +571,96 @@
   }
   const groupHead = (g) => [g.name, ...g.times.map((t) => `${dayName(t.weekday)} ${t.time}`)].join(' · ');
 
-  /** ჯგუფების Excel-ის ფურცელი: თითო ჯგუფი — სვეტი, ზემოთ სახელი და შეხვედრის დრო. */
+  /** 0 → A, 26 → AA */
+  const colLetter = (i) => {
+    let s = '';
+    for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
+    return s;
+  };
+
+  /** A4-ის დასაბეჭდი სიგანე სვეტის სიმბოლოებში და სიმაღლე pt-ში (ველებს გარეთ, 100%-ზე) */
+  const A4 = { portrait: { w: 100, h: 765 }, landscape: { w: 145, h: 520 } };
+
+  /** სვეტის სიგანე, რომ ყველაზე გრძელი ტექსტი ერთ სტრიქონში ჩაეტიოს (ქართული ასო ციფრზე განიერია) */
+  const fitCol = (texts, min, max) => Math.max(min, Math.min(max, Math.ceil(Math.max(0, ...texts.map((t) => String(t || '').length)) * 1.2 + 2)));
+
+  /**
+   * ჯგუფების Excel-ის ფურცელი, ერთი A4: თითო ჯგუფი — სვეტი; ზემოთ სახელი, შეხვედრის დრო და ზედამხედველი.
+   * ფურცლის მობრუნება და ჯგუფების რიგები (ბევრი ჯგუფი ორ-სამ რიგად) ისე ირჩევა, რომ სახელები რაც შეიძლება მსხვილად დაიბეჭდოს.
+   */
   function groupsSheet(groups, members, title) {
     const board = groupBoard(groups, members);
-    const rows = [board.map((g) => ({ v: groupHead(g), s: g.id ? 'green' : 'head' }))];
-    const max = Math.max(0, ...board.map((g) => g.members.length));
-    for (let i = 0; i < max; i++) rows.push(board.map((g) => ({ v: g.members[i] ? g.members[i].name : '', s: 'plain' })));
-    return { name: title || _t('სამქადაგებლო ჯგუფები'), cols: board.map(() => 26), rows, merges: [], landscape: board.length > 3 };
+    const overseer = (id) => {
+      const g = (groups || []).find((x) => x.id === id);
+      const m = g && g.overseerId ? (members || []).find((x) => x.id === g.overseerId) : null;
+      return m ? `${_t('ზედამხ.')} ${m.name}` : '';
+    };
+    const heads = board.map((g) => [g.name, ...g.times.map((t) => `${dayName(t.weekday)} ${t.time}`), overseer(g.id)].filter(Boolean));
+    const n = board.length || 1;
+    const colW = fitCol(board.flatMap((g) => g.members.map((m) => m.name)), 20, 44);
+    // სათაური ვიწრო სვეტში ორ სტრიქონად იკეცება — ერთი სტრიქონი მარაგად
+    const headH = 15.5 * (Math.max(1, ...heads.map((h) => h.length)) + 1);
+    const [TITLE, GAP, ROW] = [28, 10, 16];
+    const plans = [];
+    for (let bands = 1; bands <= Math.min(3, n); bands++) {
+      const per = Math.ceil(n / bands);
+      const parts = [];
+      for (let i = 0; i < n; i += per) parts.push({ from: i, max: Math.max(0, ...board.slice(i, i + per).map((g) => g.members.length)) });
+      const fixed = TITLE + parts.length * headH + (parts.length - 1) * GAP;
+      const names = parts.reduce((sum, p) => sum + p.max, 0);
+      for (const side of ['portrait', 'landscape']) plans.push({ per, parts, fixed, names, side, scale: Math.min(1, A4[side].w / (per * colW), A4[side].h / (fixed + names * ROW)) });
+    }
+    const plan = plans.reduce((best, p) => (p.scale > best.scale + 0.01 ? p : best));
+    const page = A4[plan.side];
+    const rowH = Math.max(ROW, Math.min(24, Math.floor((page.h - plan.fixed) / Math.max(1, plan.names))));
+    const rows = [[{ v: title || _t('სამქადაგებლო ჯგუფები'), s: 'ctitle' }]];
+    const heights = { 0: TITLE };
+    const put = (row, h) => {
+      heights[rows.length] = h;
+      rows.push(row);
+    };
+    plan.parts.forEach((p, i) => {
+      const band = board.slice(p.from, p.from + plan.per);
+      if (i) put([], GAP);
+      put(band.map((g, k) => ({ v: heads[p.from + k].join('\n'), s: g.id ? 'green' : 'head' })), headH);
+      for (let r = 0; r < p.max; r++) put(band.map((g) => ({ v: g.members[r] ? g.members[r].name : '', s: 'plain' })), rowH);
+    });
+    return {
+      name: _t('სამქადაგებლო ჯგუფები'),
+      cols: Array.from({ length: plan.per }, () => Math.max(colW, Math.min(48, Math.floor(page.w / plan.per)))),
+      rows,
+      merges: plan.per > 1 ? [`A1:${colLetter(plan.per - 1)}1`] : [],
+      heights,
+      landscape: plan.side === 'landscape',
+      onePage: true,
+    };
+  }
+
+  /**
+   * მაუწყებლების სიის Excel-ის ფურცელი: სიგანე A4-ზე ეტევა, სათაური ყოველ გვერდზე მეორდება.
+   * list = [{ name, gender, group, phone, email, pioneer, active, terrs: [{ number }] }]
+   */
+  function membersSheet(list, title) {
+    const mail = list.some((x) => x.email);
+    const cols = [
+      [_t('სახელი'), fitCol(list.map((x) => x.name), 24, 44), (x) => x.name],
+      [_t('ჯგუფი'), fitCol(list.map((x) => x.group), 14, 36), (x) => x.group],
+      [_t('ტელეფონი'), fitCol(list.map((x) => x.phone), 16, 34), (x) => x.phone],
+      ...(mail ? [[_t('ელფოსტა'), fitCol(list.map((x) => x.email), 20, 40), (x) => x.email]] : []),
+      [_t('ძმა / და'), 9, (x) => (x.gender === 'm' ? _t('ძმა') : x.gender === 'f' ? _t('და') : ''), 'time'],
+      [_t('პიონერი'), 10, (x) => (x.pioneer ? _t('დიახ') : ''), 'time'],
+      [_t('სტენდი'), 9, (x) => (x.active ? _t('დგას') : ''), 'time'],
+      [_t('უბანი'), 12, (x) => (x.terrs || []).map((t) => `№${t.number}`).join(', '), 'time'],
+    ];
+    return {
+      name: _t('მაუწყებლები'),
+      cols: cols.map((c) => c[1]),
+      rows: [[{ v: title || _t('მაუწყებლები'), s: 'ctitle' }], cols.map((c) => ({ v: c[0], s: 'head' })), ...list.map((x) => cols.map((c) => ({ v: c[2](x) || '', s: c[3] || 'plain' })))],
+      merges: [`A1:${colLetter(cols.length - 1)}1`],
+      heights: { 0: 26, 1: 20 },
+      landscape: mail,
+      titleRows: 2,
+    };
   }
 
   /* ---------------- ვინ რომელ ცვლას ერგება ---------------- */
@@ -564,7 +706,7 @@
    * წესები: ცვლის „ვინ“ (ყველა / მხოლოდ პიონერები), ჯგუფის შეხვედრის დრო, ერთ დროს ორ ცვლაში არა,
    * თანაბარი რაოდენობა, იმავე დღეს მეორედ მხოლოდ უკიდურეს შემთხვევაში, ძმები და დები ცალ-ცალკე (rules.sameGender),
    * ადრე ერთად ნამსახურები წყვილი — ბოლოს. o.today: ამ დღიდან წაშლილის ან აღარ მდგომის ადგილი თავისუფალია და
-   * სხვით ივსება. აბრუნებს { filled, short }.
+   * სხვით ივსება, გასული დღეები კი არ იცვლება. აბრუნებს { filled, short }.
    */
   function autoAssign(doc, year, month, opts) {
     const o = opts || {};
@@ -591,6 +733,7 @@
     // ჯერ პიონერების ცვლები: იქ არჩევანი ვიწროა, დანარჩენი ცვლები კი მერე დატვირთვას ათანაბრებს
     const order = [...list.filter((s) => s.who === 'pioneers'), ...list.filter((s) => s.who !== 'pioneers')];
     for (const s of order) {
+      if (o.today && s.date < o.today) continue; // გასულ დღეს ხალხი აღარ ემატება
       const want = s.count || 2;
       const here = o.today ? serving(doc, s, o.today) : s.memberIds;
       if (here.length >= want) continue;
@@ -926,6 +1069,12 @@
     fillMonth,
     clearEmpty,
     clearAssigned,
+    clearAll,
+    aheadSlots,
+    approve,
+    unapprove,
+    approvedList,
+    approvedStatus,
     parts,
     columns,
     dayTitle,
@@ -933,6 +1082,7 @@
     groupBoard,
     groupHead,
     groupsSheet,
+    membersSheet,
     whyNot,
     autoAssign,
     serving,

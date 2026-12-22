@@ -2,21 +2,79 @@
 /* უბნების მენეჯერი — გაცემა და დაბრუნება. იერსახე: views/assignments.js. */
 
 /* ---------- assignments ---------- */
+/** ტელეფონზე openModal-ის ფოკუსი კლავიატურას გახსნიდა და სიას დაფარავდა */
+const blurOnPhone = () => terrNarrow.matches && document.activeElement && document.activeElement.blur();
+
+/** ვის შეიძლება მიეცეს უბანი: ჯერ ისინი, ვისაც ახლა უბანი არ აქვს */
+function assignPeople(q) {
+  const has = new Map();
+  for (const t of state.territories) if (t.current) has.set(t.current.memberId, [...(has.get(t.current.memberId) || []), `№${t.number}`]);
+  return state.members
+    .filter((m) => m.name.toLowerCase().includes(q))
+    .map((m) => ({ id: m.id, name: m.name, group: groupLabel(m.groupId), has: has.get(m.id) || [] }))
+    .sort((a, b) => !!a.has.length - !!b.has.length || a.name.localeCompare(b.name));
+}
+
+/** გაცემის ფანჯარა: სახელის არჩევა და შეცვლა, თარიღების გახსნა */
+function bindAssignForm(el, form) {
+  const search = $('#asgSearch', el);
+  const pick = (id) => {
+    const m = byId(state.members, id);
+    form.memberId.value = m ? m.id : '';
+    $('#asgName', el).textContent = m ? m.name : '';
+    $('#asgFind', el).hidden = !!m;
+    $('#asgRest', el).hidden = !m;
+    // კლავიატურით: სახელის შემდეგ Enter გასცემს, „სხვა სახელი“ ისევ ძებნაზე აბრუნებს
+    if (!terrNarrow.matches) (m ? $('[type=submit]', form) : search).focus();
+  };
+  search.addEventListener('input', () => {
+    const q = search.value.trim().toLowerCase();
+    $('#asgPeople', el).innerHTML = Views.assignments.people(assignPeople(q), !!q);
+  });
+  // Enter პირველ ნაპოვნს ირჩევს და ფორმას არ აგზავნის
+  search.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const q = search.value.trim().toLowerCase();
+    const first = q && assignPeople(q)[0];
+    if (first) pick(first.id);
+  });
+  $('#asgPeople', el).addEventListener('click', (e) => {
+    const b = e.target.closest('[data-member]');
+    if (b) pick(b.dataset.member);
+  });
+  $('#asgChange', el).addEventListener('click', () => pick(''));
+  $('#asgDates', el).addEventListener('click', () => {
+    $('#asgSum', el).hidden = true;
+    $('#asgDateBox', el).hidden = false;
+  });
+}
+
 function assignForm(territoryId) {
   const t = byId(state.territories, territoryId);
   if (!t) return;
   if (t.current) return toast(_t('ეს უბანი უკვე გაცემულია'), 'error');
-  const members = [...state.members];
-  if (!members.length) return toast(_t('ჯერ დაამატეთ კრების წევრები'), 'error');
-  const ctx = detailCtx;
+  if (!state.members.length) return toast(_t('ჯერ დაამატეთ კრების წევრები'), 'error');
+  const ctx = terrCtx(territoryId);
   const today = todayNow();
-  openModal({
+  const months = state.settings.defaultMonths;
+  terrModal(territoryId, {
     title: _t('უბნის გაცემა — {title}', { title: terrTitle(t) }),
-    body: Views.assignments.assignForm({ cardLost: !!t.cardLostAt, members, today, dueAt: addMonths(today, state.settings.defaultMonths) }),
+    body: Views.assignments.assignForm({
+      cardLost: !!t.cardLostAt,
+      issue: t.issue && t.issue.text,
+      dates: !terrNarrow.matches,
+      today,
+      dueAt: addMonths(today, months),
+      months,
+      people: Views.assignments.people(assignPeople('')),
+    }),
+    back: terrPanelOn() && !!ctx,
     onMount(el) {
       const form = $('#assignForm', el);
+      bindAssignForm(el, form);
       form.assignedAt.addEventListener('change', () => {
-        if (form.assignedAt.value) form.dueAt.value = addMonths(form.assignedAt.value, state.settings.defaultMonths);
+        if (form.assignedAt.value) form.dueAt.value = addMonths(form.assignedAt.value, months);
       });
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -35,15 +93,17 @@ function assignForm(territoryId) {
       });
     },
   });
+  blurOnPhone();
 }
 
 function returnForm(assignmentId) {
   const a = byId(state.assignments, assignmentId);
   if (!a || a.returnedAt) return toast(_t('ჩანაწერი ვერ მოიძებნა'), 'error');
-  const ctx = detailCtx;
-  openModal({
+  const ctx = terrCtx(a.territoryId);
+  terrModal(a.territoryId, {
     title: _t('უბნის დაბრუნება — №{number}', { number: a.territoryNumber }),
-    body: Views.assignments.returnForm({ a, today: todayNow() }),
+    body: Views.assignments.returnForm({ a, today: todayNow(), t: byId(state.territories, a.territoryId) }),
+    back: terrPanelOn() && !!ctx,
     onMount(el) {
       const form = $('#returnForm', el);
       form.addEventListener('submit', async (e) => {
@@ -59,6 +119,7 @@ function returnForm(assignmentId) {
       });
     },
   });
+  blurOnPhone();
 }
 
 /** უბნის ძებნით არჩევის ფანჯარა (დაფის სწრაფი მოქმედებები). kind = 'assign' | 'return'; იერსახე: Views.assignments.pickList. */
@@ -120,7 +181,7 @@ function assignmentForm(id) {
   const hasMember = members.some((m) => m.id === a.memberId);
   openModal({
     title: _t('ჩანაწერის რედაქტირება — №{number}', { number: a.territoryNumber }),
-    body: Views.assignments.editForm({ a, members, hasMember }),
+    body: Views.assignments.editForm({ a, members, hasMember, del: terrNarrow.matches }),
     onMount(el) {
       const form = $('#asgForm', el);
       form.addEventListener('submit', async (e) => {

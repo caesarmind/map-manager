@@ -178,6 +178,6 @@ document.addEventListener('keydown', (e) => {
   if ($('#modal-root .modal') || !$('#welcome').hidden) return;
   e.preventDefault();
   const inline = view === 'dashboard' && $('#view-dashboard .gsearch__input');
-  if (inline) inline.focus();
+  if (inline && inline.offsetParent) inline.focus(); // ტელეფონზე დაფის ველი დამალულია
   else openSearch();
 });

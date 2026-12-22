@@ -2,6 +2,12 @@
 /* უბნების მენეჯერი — დარბაზის დალაგების გრაფიკი: გვერდი, წესების ფორმა, ბეჭდვა, Excel.
    გრაფიკი არ ინახება — წესებიდან ითვლება (settings.cleaning; იხ. src/cleaning.js). */
 
+let clTab = 'days'; // 'days' — დღეები თვეებად, 'all' — მთლიანი ცხრილი
+let clGroup = ''; // არჩეული ჯგუფი: ჩანს მხოლოდ მისი დღეები (კომპიუტერზე სხვები მკრთალია)
+let clPast = false; // გასული დღეებიც ჩანს
+let clPick = ''; // ღია დღე (თარიღი)
+let clCols = 0; // მთლიან ცხრილში რამდენი დღეა ერთ ბლოკში
+
 const cleanCfg = () => state.settings.cleaning || {};
 const cleanGroups = () => state.settings.groups || [];
 /** გრაფიკს ცვლის ის, ვინც მაუწყებლებს (ჯგუფებს) ან პარამეტრებს მართავს. */
@@ -15,7 +21,7 @@ function cleanTable(p, long = false) {
   const today = Ubnebi.dates.localDate();
   const next = (p.dates.find((d) => d.date >= today) || {}).date;
   return {
-    dates: p.dates.map((d) => ({ date: d.date, label: long ? C.longDate(d.date) : C.shortDate(d.date), next: d.date === next })),
+    dates: p.dates.map((d) => ({ date: d.date, label: long ? C.longDate(d.date) : C.shortDate(d.date), next: d.date === next, past: d.date < today })),
     rows: p.order.map((g, i) => {
       const overseer = C.overseerOf(g, state.members);
       return { id: g.id, no: i + 1, name: overseer || g.name, sub: overseer ? g.name : '', cells: p.dates.map((d) => ({ on: d.groupId === g.id, deep: d.deep, moved: d.moved && d.groupId === g.id })) };
@@ -24,24 +30,188 @@ function cleanTable(p, long = false) {
 }
 const cleanSkipped = (p) => p.skipped.map((s) => ({ label: Ubnebi.cleaning.shortDate(s.date), note: s.note }));
 
+const cleanWeekday = (iso) => (new Date(`${iso}T00:00:00Z`).getUTCDay() + 6) % 7; // 0 = ორშაბათი
+
+/** დღეები თვეების მიხედვით, უქმეებიც თავის ადგილას (Views.cleaning.page → months). */
+function cleanMonths(p, phone) {
+  const C = Ubnebi.cleaning;
+  const today = Ubnebi.dates.localDate();
+  const next = (p.dates.find((d) => d.date >= today) || {}).date;
+  const monday = (iso) => Ubnebi.meetings.addDays(iso, -cleanWeekday(iso));
+  const names = new Map(p.order.map((g) => [g.id, g]));
+  const short = WEEKDAYS_SHORT();
+  const out = [];
+  let last = '';
+  for (const d of [...p.dates, ...p.skipped.map((s) => ({ ...s, off: true }))].sort((a, b) => a.date.localeCompare(b.date))) {
+    const other = !!clGroup && d.groupId !== clGroup;
+    if ((!clPast && d.date < today) || (phone && other)) continue;
+    const key = d.date.slice(0, 7);
+    let month = out[out.length - 1];
+    if (!month || month.key !== key) {
+      const title = C.longDate(d.date).replace(/^\d+\s*/, '');
+      out.push((month = { key, title: key.slice(0, 4) === today.slice(0, 4) ? title : `${title} ${key.slice(0, 4)}`, days: [] }));
+    }
+    const g = names.get(d.groupId);
+    month.days.push({
+      date: d.date,
+      day: +d.date.slice(8),
+      wd: short[cleanWeekday(d.date)],
+      week: month.days.length > 0 && monday(last) !== monday(d.date),
+      past: d.date < today,
+      next: d.date === next,
+      on: d.date === clPick,
+      dim: other,
+      off: !!d.off,
+      note: d.note || '',
+      name: g ? g.name : '',
+      sub: g ? C.overseerOf(g, state.members) : '',
+      deep: !!d.deep,
+      moved: !!d.moved,
+    });
+    last = d.date;
+  }
+  return out;
+}
+
+function cleanMenu(step) {
+  const edit = cleanCanEdit();
+  const phone = weekNarrow.matches;
+  return [
+    phone && { action: 'cl-print', icon: 'print', label: _t('ბეჭდვა') },
+    { action: 'cl-xlsx', icon: 'download', label: 'Excel' },
+    phone && edit && { action: 'cl-setup', icon: 'settings', label: _t('წესები') },
+    edit && { action: 'cl-next', icon: 'arrow-right', label: _t('შემდეგი პერიოდი') },
+    step && step.id && { action: 'appr-del', id: step.id, icon: 'undo', label: _t('დამტკიცების გაუქმება'), danger: true },
+  ].filter(Boolean);
+}
+
+/** რამდენი დღის სვეტი ეტევა გვერდის სიგანეზე: დანარჩენი ქვემოთ, შემდეგ ბლოკად იხატება და გვერდზე გადაწევა არ სჭირდება. */
+const cleanCols = () => Math.max(6, Math.min(Ubnebi.cleaning.BLOCK, Math.floor(($('#view-cleaning').clientWidth - 265) / 29)));
+
+function cleanModel() {
+  const C = Ubnebi.cleaning;
+  const missing = C.missing(cleanCfg(), cleanGroups());
+  const name = state.settings.congregationName || '';
+  const phone = weekNarrow.matches;
+  const base = { phone, canEdit: cleanCanEdit(), canGroups: can('groups') && !isViewer(), missing, sub: esc(name) };
+  if (missing) return base;
+  const p = cleanPlan();
+  const today = Ubnebi.dates.localDate();
+  if (!p.order.some((g) => g.id === clGroup)) clGroup = '';
+  const g = p.order.find((x) => x.id === clGroup);
+  const step = schedStep('cleaning');
+  return {
+    ...base,
+    sub: p.dates.length ? `${fmtDate(p.dates[0].date)} – ${fmtDate(p.end)}${name ? ` · ${esc(name)}` : ''}` : esc(name),
+    menu: cleanMenu(step),
+    tab: clTab,
+    step,
+    chips: p.order.map((x) => ({ id: x.id, name: x.name, on: x.id === clGroup })),
+    // მთლიან ცხრილში ყველა ჯგუფი ერთად ჩანს — არჩევა მხოლოდ დღეების სიას ეხება
+    group: g && clTab === 'days' ? { id: g.id, name: g.name, sub: C.overseerOf(g, state.members), n: C.datesOf(p, g.id).filter((d) => d.date >= today).length } : null,
+    past: { n: p.dates.filter((d) => d.date < today).length, open: clPast },
+    over: !p.dates.some((d) => d.date >= today),
+    months: cleanMonths(p, phone),
+    table: cleanTable(p),
+    cols: (clCols = cleanCols()),
+    skipped: cleanSkipped(p),
+    waiting: p.waiting.map((x) => x.name),
+  };
+}
+
 function renderCleaning() {
   const el = $('#view-cleaning');
   if (!el) return;
-  const miss = Ubnebi.cleaning.missing(cleanCfg(), cleanGroups());
-  const p = miss ? null : cleanPlan();
-  const name = state.settings.congregationName;
-  el.innerHTML = Views.cleaning.page({
-    canEdit: cleanCanEdit(),
-    canGroups: can('groups') && !isViewer(),
-    missing: miss,
-    sub: p && p.dates.length ? `${fmtDate(p.dates[0].date)} – ${fmtDate(p.end)}${name ? ` · ${name}` : ''}` : name || '',
-    table: p ? cleanTable(p) : null,
-    skipped: p ? cleanSkipped(p) : [],
-    waiting: p ? p.waiting.map((g) => g.name) : [],
-  });
+  if (clPick && (!cleanCanEdit() || !cleanDay(clPick))) closeModal(false);
+  const chips = $('.sp-chips', el);
+  const x = chips ? chips.scrollLeft : 0;
+  // გვერდი თავიდან იხატება — კლავიატურით მომუშავეს ადგილი არ უნდა დაეკარგოს
+  const a = document.activeElement;
+  const focus = a && el.contains(a) && a.dataset.action ? `[data-action="${a.dataset.action}"][data-id="${a.dataset.id || ''}"]` : '';
+  el.innerHTML = Views.cleaning.page(cleanModel());
+  const again = $('.sp-chips', el);
+  if (again) {
+    again.scrollLeft = x;
+    const on = $('[aria-pressed=true]', again);
+    const from = on.offsetLeft - again.offsetLeft;
+    if (from < again.scrollLeft || from + on.offsetWidth > again.scrollLeft + again.clientWidth) again.scrollLeft = from - 16;
+  }
+  const back = focus && $(focus, el);
+  if (back) back.focus({ preventScroll: true });
+  if (clPick) cleanPicker();
 }
+weekNarrow.addEventListener('change', () => {
+  if (view !== 'cleaning') return;
+  if (clPick) closeModal(false);
+  renderCleaning();
+});
+
+// ფანჯრის ზომა იცვლება ან გვერდითი პანელი იხსნება — ბლოკები სიგანეს უნდა მოერგოს
+new ResizeObserver(() => view === 'cleaning' && clTab === 'all' && clCols && !weekNarrow.matches && cleanCols() !== clCols && renderCleaning()).observe($('#view-cleaning'));
 
 const cleanSave = (patch, msg) => act(() => api('PUT', '/api/settings', { cleaning: Ubnebi.cleaning.pin({ ...cleanCfg(), ...patch }, cleanGroups()) }), msg);
+/* ცვლილებები რიგრიგობით ინახება: ყოველი შენახვა ყველა წესს წერს, ამიტომ მეორე წინას დასრულებას (და ახალ state-ს) ელოდება */
+let cleanQueue = Promise.resolve();
+const cleanQueued = (fn) => (cleanQueue = cleanQueue.then(() => fn()).catch(() => {}));
+
+/* ---------- ერთი დღე ---------- */
+const cleanDay = (date) => (Ubnebi.cleaning.missing(cleanCfg(), cleanGroups()) ? null : cleanPlan().dates.find((d) => d.date === date) || null);
+/** დღის გადაცემა სხვა ჯგუფისთვის; თავის რიგით ჯგუფზე დაბრუნება ხელით შეცვლას აუქმებს. */
+const cleanSwap = (date, gid) =>
+  cleanQueued(() => {
+    const d = cleanDay(date);
+    if (!cleanCanEdit() || !d || d.groupId === gid) return null;
+    const swaps = { ...(cleanCfg().swaps || {}) };
+    if (gid === d.baseGroupId) delete swaps[date];
+    else swaps[date] = gid;
+    return cleanSave({ swaps });
+  });
+const cleanDeep = (date, on) =>
+  cleanQueued(() => {
+    const d = cleanDay(date);
+    if (!cleanCanEdit() || !d || d.deep === on) return null;
+    const flip = new Set(cleanCfg().deepFlip || []);
+    if (flip.has(date)) flip.delete(date);
+    else flip.add(date);
+    return cleanSave({ deepFlip: [...flip].sort() });
+  });
+
+/** ხსნის დღის ფანჯარას ან, თუ უკვე ღიაა, შიგთავსს ცვლის. */
+function cleanPicker() {
+  const C = Ubnebi.cleaning;
+  const d = cleanDay(clPick);
+  const title = `${C.longDate(d.date)}, ${WEEKDAYS_LONG()[cleanWeekday(d.date)]}`;
+  const html = Views.cleaning.picker({
+    deep: d.deep,
+    groups: cleanPlan().order.map((g) => ({ id: g.id, name: g.name, sub: C.overseerOf(g, state.members), on: g.id === d.groupId, base: d.moved && g.id === d.baseGroupId })),
+  });
+  const open = $('#clSheet');
+  if (open) {
+    const a = document.activeElement;
+    const focus = a && open.contains(a) ? (a.id ? `#${a.id}` : a.dataset.id ? `[data-id="${a.dataset.id}"]` : '') : '';
+    $('.modal-head h2', open.closest('.modal')).textContent = title;
+    open.innerHTML = html;
+    if (focus && $(focus, open)) $(focus, open).focus({ preventScroll: true });
+    return;
+  }
+  openModal({
+    title,
+    body: `<div class="sp-sheet tp-sheet" id="clSheet">${html}</div>`,
+    side: !weekNarrow.matches,
+    focus: false,
+    onMount: (m) =>
+      m.addEventListener('change', (e) => {
+        modalTyped = false; // აქ ყველაფერი თავისით ინახება
+        if (e.target.id === 'clDeep') cleanDeep(clPick, e.target.checked);
+      }),
+    onClose: () => {
+      const row = $(`#view-cleaning [data-action="cl-day"][data-id="${clPick}"]`);
+      clPick = '';
+      $$('#view-cleaning .cl-d[aria-current]').forEach((x) => x.removeAttribute('aria-current'));
+      if (row) row.focus({ preventScroll: true });
+    },
+  });
+}
 
 function cleanForm() {
   const C = Ubnebi.cleaning;
@@ -136,28 +306,9 @@ function cleanForm() {
   });
 }
 
-/** უჯრაზე დაჭერა: საკუთარ (ნაცრისფერ) უჯრაზე — „ს“; სხვა ჯგუფის სტრიქონში — დღე ამ ჯგუფზე გადადის. */
-function cleanCell(key) {
-  if (!cleanCanEdit()) return;
-  const [date, gid] = String(key).split('|');
-  const d = cleanPlan().dates.find((x) => x.date === date);
-  if (!d) return;
-  const cfg = cleanCfg();
-  if (d.groupId === gid) {
-    const flip = new Set(cfg.deepFlip || []);
-    if (flip.has(date)) flip.delete(date);
-    else flip.add(date);
-    return cleanSave({ deepFlip: [...flip].sort() });
-  }
-  const swaps = { ...(cfg.swaps || {}) };
-  if (gid === d.baseGroupId) delete swaps[date];
-  else swaps[date] = gid;
-  return cleanSave({ swaps });
-}
-
-function cleanPaperModel(p) {
+/** cfg — საიდან აიღოს სათაური და მითითებები (დამტკიცებულ ცხრილს თავისი აქვს). */
+function cleanPaperModel(p, cfg = cleanCfg()) {
   const C = Ubnebi.cleaning;
-  const cfg = cleanCfg();
   return {
     title: cfg.title || C.DEFAULT_TITLE(),
     congregationName: state.settings.congregationName || '',
@@ -173,7 +324,28 @@ const cleaningActions = {
     memberTab = 'groups';
     switchView('members');
   },
-  'cl-cell': (key) => cleanCell(key),
+  'cl-menu': () => terrMenuModal(_t('მოქმედებები'), cleanModel().menu),
+  'cl-tab': (id) => {
+    if (clPick) closeModal(false);
+    clTab = id;
+    renderCleaning();
+  },
+  'cl-group': (id) => {
+    if (clPick) closeModal(false);
+    clGroup = id;
+    renderCleaning();
+  },
+  'cl-past': () => {
+    clPast = !clPast;
+    renderCleaning();
+  },
+  'cl-day': (date) => {
+    if (!cleanCanEdit() || !cleanDay(date)) return;
+    clPick = date;
+    renderCleaning();
+  },
+  'cl-swap': (gid) => clPick && cleanSwap(clPick, gid),
+  'cl-done': () => closeModal(false),
   'cl-print': () => {
     const p = cleanPlan();
     if (!p.dates.length) return;

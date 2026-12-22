@@ -11,10 +11,10 @@ function driveConfigModel() {
   return { clientId: c.clientId, apiKey: c.apiKey, appId: c.appId, fromBuild: !!window.UBNEBI_GOOGLE };
 }
 
-/** მოწვევის პირადი ბმული: საქაღალდე + ორი ფაილი (Picker მხოლოდ მათ აჩვენებს) + კრების სახელი. */
+/** მოწვევის პირადი ბმული: საქაღალდე + კრების ფაილები, სტენდის ცხრილიც (Picker მხოლოდ მათ აჩვენებს) + კრების სახელი. */
 function inviteLink(f, appUrl) {
   const q = new URLSearchParams({ join: f.id });
-  if (f.dbId && f.packId) q.set('f', `${f.dbId},${f.packId}`);
+  if (f.dbId && f.packId) q.set('f', [f.dbId, f.packId, state.settings.standFileId].filter(Boolean).join(','));
   if (state.settings.congregationName) q.set('n', state.settings.congregationName);
   return `${appUrl}?${q}`;
 }
@@ -509,7 +509,7 @@ async function loadDriveMembers(box) {
     if (el.isConnected) el.innerHTML = '';
     return;
   }
-  if (!el.isConnected) return;
+  if (!el.isConnected || !Drive.state.folder) return; // სანამ სია ჩამოვიდა, კრება შეიძლება გაითიშა
   const owner = Drive.state.folder.role === 'owner';
   const me = Drive.state.email;
   const roles = owner ? rolesToPick() : allRoles();

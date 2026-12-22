@@ -122,6 +122,15 @@
   }
 
   const filled = (week) => FIELDS.some((f) => week[f]);
+  /** ამ კვირაში კიდევ რომელ ველებშია ეს სახელი (fields — ველები, რომლებიც არ ითვლება). მომხსენებლის ლოცვა დამთხვევა არ არის. */
+  function othersOf(week, name, fields) {
+    const k = norm(name);
+    const pair = (f) => (f === 'prayer' && fields.includes('speaker')) || (f === 'speaker' && fields.includes('prayer'));
+    return k ? PEOPLE.filter((f) => !fields.includes(f) && !pair(f) && norm(week[f]) === k) : [];
+  }
+  /** ველის წაკითხვა და შეცვლა (იგივე სახელები src/midweek.js-შიც არის — app/weekplan.js ორივეს ერთნაირად იყენებს). */
+  const valOf = (week, field) => week[field] || '';
+  const setVal = (week, field, value) => ({ ...week, [field]: value });
 
   /* ---------- თარიღის წარწერები ---------- */
   const MONTHS = () => [_t('იანვარი'), _t('თებერვალი'), _t('მარტი'), _t('აპრილი'), _t('მაისი'), _t('ივნისი'), _t('ივლისი'), _t('აგვისტო'), _t('სექტემბერი'), _t('ოქტომბერი'), _t('ნოემბერი'), _t('დეკემბერი')];
@@ -183,5 +192,5 @@
     return { name: _t('შეხვედრები'), cols: [9, 26, 30, 13, 22], rows, merges, heights, landscape: false, onePage: true };
   }
 
-  return { clean, cleanWeek, emptyWeek, periodsOf, dateOf, endOf, current, nextPeriod, overlaps, put, remove, resize, clashes, filled, longDate, slashDate, rangeLabel, micsOf, sheet, addDays, validDate, DEFAULT_TITLE, LABEL, FIELDS, PEOPLE, MAX_WEEKS, MAX_PERIODS, DEFAULT_WEEKS };
+  return { clean, cleanWeek, emptyWeek, periodsOf, dateOf, endOf, current, nextPeriod, overlaps, put, remove, resize, clashes, filled, othersOf, valOf, setVal, norm, longDate, slashDate, rangeLabel, micsOf, sheet, addDays, validDate, DEFAULT_TITLE, LABEL, FIELDS, PEOPLE, MAX_WEEKS, MAX_PERIODS, DEFAULT_WEEKS };
 });

@@ -20,26 +20,40 @@ Views.assignments = {
       }<button type="button" class="btn primary" data-action="terr-share" data-id="${m.t.id}"${m.ready ? '' : ' disabled'}>${ico('send')}${_t('რუკის გაზიარება')}</button></div>
     </div>`,
 
-  /** გაცემის ფორმა. m = { members: [აქტიური წევრი { id, name, activeCount }], today, dueAt (ნაგულისხმევი ვადა) } */
-  assignForm: (m) => `<form id="assignForm" class="form">
+  /** გაცემა: ჯერ სახელი ძებნით, მერე დადასტურება. m = { cardLost, issue (ხარვეზის ტექსტი), dates (თარიღები თავიდანვე ჩანს), today, dueAt, months, people (Views.assignments.people) } */
+  assignForm: (m) => `<form id="assignForm" class="form sp-sheet tp-sheet" novalidate>
       ${m.cardLost ? `<div class="notification notification--warning">${ico('alert')}<div class="notification__body">${_t('ამ უბნის ქაღალდის ბარათი დაკარგულია. გაცემის შემდეგ რუკა ტელეფონზე გაუგზავნეთ, ან ჯერ ბარათი დაბეჭდეთ.')}</div></div>` : ''}
-      <label>${_t('წევრი')} *<select name="memberId" required><option value="">${_t('— აირჩიეთ წევრი —')}</option>${m.members
-        .map(
-          (mb) =>
-            `<option value="${mb.id}">${esc(mb.name)}${mb.activeCount ? ` (${_t('უკვე აქვს {n} უბანი', { n: mb.activeCount })})` : ''}</option>`
-        )
-        .join('')}</select></label>
-      <div class="row2">
-        <label>${_t('გაცემის თარიღი')} *<input type="date" name="assignedAt" value="${m.today}" required></label>
-        <label>${_t('დაბრუნების ვადა')} *<input type="date" name="dueAt" value="${m.dueAt}" required></label>
+      ${m.issue ? `<div class="notification notification--warning">${ico('alert')}<div class="notification__body">${_t('ხარვეზი: {text}', { text: esc(m.issue) })}</div></div>` : ''}
+      <input type="hidden" name="memberId">
+      <div id="asgFind">
+        <div class="toolbar"><label class="search"><span class="sr-only">${_t('ძებნა')}</span>${ico('search')}<input type="search" id="asgSearch" placeholder="${_t('ვის ვაძლევთ? სახელი…')}" autocomplete="off"></label></div>
+        <div id="asgPeople">${m.people}</div>
       </div>
-      <label>${_t('შენიშვნა')}<input name="notes" placeholder="${_t('არასავალდებულო')}"></label>
-      <div class="form-actions"><button type="button" class="btn" data-close>${_t('გაუქმება')}</button><button type="submit" class="btn primary">${ico('hand-out')}${_t('გაცემა')}</button></div>
+      <div id="asgRest" hidden>
+        <h3>${_t('ვის')}</h3>
+        <div class="sp-seat sp-seat--on"><b id="asgName"></b><button type="button" class="link-btn" id="asgChange">${_t('სხვა სახელი')}</button></div>
+        <div class="tp-sum" id="asgSum"${m.dates ? ' hidden' : ''}><span>${_t('გაიცემა დღეს')}<small>${_t('ვადა: {date}', { date: fmtDate(m.dueAt) })} (${_t('{n} თვე', { n: m.months })})</small></span><button type="button" class="link-btn" id="asgDates">${_t('თარიღის შეცვლა')}</button></div>
+        <div class="sp-two" id="asgDateBox"${m.dates ? '' : ' hidden'}>
+          <label>${_t('გაცემის თარიღი')}<input type="date" name="assignedAt" value="${m.today}" required></label>
+          <label>${_t('დაბრუნების ვადა')}<input type="date" name="dueAt" value="${m.dueAt}" required></label>
+        </div>
+        <label>${_t('შენიშვნა')}<input name="notes" placeholder="${_t('არასავალდებულო')}"></label>
+        <div class="form-actions"><button type="button" class="btn" data-close>${_t('გაუქმება')}</button><button type="submit" class="btn primary">${ico('hand-out')}${_t('გაცემა')}</button></div>
+      </div>
     </form>`,
 
-  /** დაბრუნების ფორმა. m = { a (ჩანაწერი), today } */
-  returnForm: (m) => `<form id="returnForm" class="form">
-      <p class="line">${ico('user')}<b>${esc(m.a.memberName)}</b> · ${_t('გაცემულია {assigned}, ვადა {due}', { assigned: fmtDate(m.a.assignedAt), due: fmtDate(m.a.dueAt) })}</p>
+  /** ვის შეიძლება მიეცეს. list = [{ id, name, group, has: ['№7', …] }]; first — პირველი მონიშნულია (Enter მას ირჩევს) */
+  people: (list, first = false) =>
+    list
+      .map((p, i) => {
+        const more = [p.has.length ? `<span class="c-dueSoon">${_t('უკვე აქვს {list}', { list: esc(p.has.join(', ')) })}</span>` : '', esc(p.group || '')].filter(Boolean).join(' · ');
+        return `<button type="button" class="sp-row${first && !i ? ' first' : ''}" data-member="${p.id}"><span class="sp-row__main">${esc(p.name)}${more ? `<small>${more}</small>` : ''}</span></button>`;
+      })
+      .join('') || `<p class="hint">${_t('ვერავინ მოიძებნა.')}</p>`,
+
+  /** დაბრუნების ფორმა. m = { a (ჩანაწერი), today, t (უბანი current-ით) } */
+  returnForm: (m) => `<form id="returnForm" class="form sp-sheet tp-sheet">
+      ${Views.territories.who(m.t)}
       <label>${_t('დაბრუნების თარიღი')} *<input type="date" name="returnedAt" value="${m.today}" min="${esc(m.a.assignedAt)}" required></label>
       <label>${_t('შენიშვნა')}<input name="notes" placeholder="${_t('მაგ. სრულად დამუშავდა')}"></label>
       <div class="form-actions"><button type="button" class="btn" data-close>${_t('გაუქმება')}</button><button type="submit" class="btn primary">${ico('return')}${_t('დაბრუნება')}</button></div>
@@ -77,7 +91,7 @@ Views.assignments = {
       : `<p class="empty">${_t('უბანი ვერ მოიძებნა')}</p>`;
   },
 
-  /** ისტორიის ჩანაწერის რედაქტირება. m = { a (ჩანაწერი), members: [{ id, name }], hasMember (წევრი ჯერ არსებობს) } */
+  /** ისტორიის ჩანაწერის რედაქტირება. m = { a (ჩანაწერი), members: [{ id, name }], hasMember (წევრი ჯერ არსებობს), del (წაშლის ღილაკიც) } */
   editForm: (m) => {
     const a = m.a;
     return `<form id="asgForm" class="form">
@@ -93,7 +107,7 @@ Views.assignments = {
       </div>
       <p class="hint">${_t('დაბრუნების თარიღი ცარიელი = უბანი ისევ გაცემულია.')}</p>
       <label>${_t('შენიშვნა')}<input name="notes" value="${esc(a.notes || '')}"></label>
-      <div class="form-actions"><button type="button" class="btn" data-close>${_t('გაუქმება')}</button><button type="submit" class="btn primary">${_t('შენახვა')}</button></div>
+      <div class="form-actions">${m.del ? `<button type="button" class="btn danger" data-action="asg-delete" data-id="${a.id}">${_t('წაშლა')}</button>` : ''}<button type="button" class="btn" data-close>${_t('გაუქმება')}</button><button type="submit" class="btn primary">${_t('შენახვა')}</button></div>
     </form>`;
   },
 };

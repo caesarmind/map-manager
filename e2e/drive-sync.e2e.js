@@ -563,10 +563,10 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     await viewer.eval(`(switchView('members'), true)`);
     await viewer.waitFor(`document.querySelector('[data-action="member-add"]')`);
     assert.equal(await viewer.eval(`getComputedStyle(document.querySelector('[data-action="member-add"]')).display`), 'none');
-    await viewer.clickEl('#memberTabs .subtab[data-tab="groups"]');
+    await viewer.clickEl('#memberTabs [data-tab="groups"]');
     await viewer.waitFor(`document.querySelector('[data-action="group-add"]')`);
     assert.notEqual(await viewer.eval(`getComputedStyle(document.querySelector('[data-action="group-add"]')).display`), 'none');
-    await viewer.clickEl('#memberTabs .subtab:not([data-tab="groups"])');
+    await viewer.clickEl('#memberTabs [data-tab="list"]');
     assert.equal((await syncRun(viewer, 'push')).status, 'pushed');
     const got = await syncRun(owner, 'pull');
     assert.ok(!got.report || !(got.report.rejected || []).length, 'მფლობელთან არაფერი უარყოფილა');
@@ -673,10 +673,10 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     await owner.waitFor(`!document.querySelector('#bellCount').hidden && +document.querySelector('#bellCount').textContent >= 1`, { message: 'ზარის მთვლელი' });
     await owner.clickEl('#bellBtn');
     await owner.waitFor(`document.querySelector('#remindersPanel details.send-menu')`, { message: 'გაგზავნის მენიუ' });
-    await owner.clickEl('details.send-menu summary');
-    await owner.waitFor(`document.querySelector('details.send-menu').open`);
+    await owner.clickEl('#remindersPanel details.send-menu summary');
+    await owner.waitFor(`document.querySelector('#remindersPanel details.send-menu').open`);
     await shot(owner, 'send-menu');
-    const links = await owner.eval(`[...document.querySelectorAll('details.send-menu .send-menu__list a')].map((a) => ({ t: a.textContent.trim(), href: a.getAttribute('href'), act: a.dataset.action || '' }))`);
+    const links = await owner.eval(`[...document.querySelectorAll('#remindersPanel details.send-menu .send-menu__list a')].map((a) => ({ t: a.textContent.trim(), href: a.getAttribute('href'), act: a.dataset.action || '' }))`);
     const wa = links.find((l) => l.t === 'WhatsApp');
     assert.match(wa.href, /^https:\/\/wa\.me\/995555123456\?text=/);
     assert.match(decodeURIComponent(wa.href.split('text=')[1]), /ტელეფონიანი/);
@@ -686,7 +686,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     assert.equal(await owner.eval(`phoneIntl('00995555123456')`), '995555123456');
     // გარეთ დაწკაპუნება მენიუს ხურავს
     await owner.click(5, 400);
-    assert.equal(await owner.eval(`!!document.querySelector('details.send-menu[open]')`), false);
+    assert.equal(await owner.eval(`!!document.querySelector('#remindersPanel details.send-menu[open]')`), false);
     await owner.eval(`(closeModal(false), true)`);
   });
 
@@ -765,7 +765,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     assert.ok(link, 'წერილის ტექსტში ბმულია');
     const url = new URL(link[1]);
     assert.equal(url.searchParams.get('join'), env.folder().id);
-    assert.equal(url.searchParams.get('f'), `${env.byName('db.json')[0].id},${env.byName('images.pack')[0].id}`);
+    assert.equal(url.searchParams.get('f'), ['db.json', 'images.pack', 'stand.json'].map((n) => env.byName(n)[0].id).join(','));
     await owner.fill('#drvInvite input[name=name]', 'სტუმარი ტესტი');
     await owner.fill('#drvInvite input[name=email]', GUEST);
     const before = env.folder().permissions.length;

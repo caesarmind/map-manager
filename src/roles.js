@@ -29,7 +29,7 @@
     settings: _t('პარამეტრები და იმპორტი'),
     stand: _t('სტენდის ცხრილი'),
     midweek: _t('შუა კვირის შეხვედრა'),
-    meetings: _t('კვირის შეხვედრის განრიგი'),
+    meetings: _t('საგუშაგო განრიგი'),
     cleaning: _t('დარბაზის დალაგება'),
     reports: _t('მსახურების ანგარიშები'),
   };
@@ -59,7 +59,7 @@
     { id: 'p-secretary', name: _t('მდივანი — მაუწყებლები და ანგარიშები'), caps: ['members', 'reports'], focus: 'secretary' },
     { id: 'p-groups', name: _t('სამქადაგებლო ჯგუფების პასუხისმგებელი'), caps: ['groups'], focus: 'groups' },
     { id: 'p-midweek', name: _t('შუა კვირის განრიგის პასუხისმგებელი'), caps: ['midweek'], focus: 'midweek' },
-    { id: 'p-weekend', name: _t('კვირის განრიგის პასუხისმგებელი'), caps: ['meetings'], focus: 'meetings' },
+    { id: 'p-weekend', name: _t('საგუშაგო განრიგის პასუხისმგებელი'), caps: ['meetings'], focus: 'meetings' },
     { id: 'p-meetings', name: _t('შეხვედრების განრიგის პასუხისმგებელი'), caps: ['meetings', 'midweek'], legacy: true },
     { id: 'p-cleaning', name: _t('დარბაზის დალაგების პასუხისმგებელი'), caps: ['cleaning'], focus: 'cleaning' },
   ];
@@ -115,8 +115,8 @@
     { id: 'create', name: _t('უბნების შექმნა'), caps: ['territories', 'cards', 'map'] },
     { id: 'secretary', name: _t('მდივანი — მაუწყებლები და ანგარიშები'), caps: ['members', 'reports'] },
     { id: 'stand', name: _t('სტენდი'), caps: ['stand'] },
-    { id: 'midweek', name: _t('შუა კვირის განრიგი'), caps: ['midweek'] },
-    { id: 'meetings', name: _t('კვირის შეხვედრის განრიგი'), caps: ['meetings'] },
+    { id: 'midweek', name: _t('შუა კვირის შეხვედრა'), caps: ['midweek'] },
+    { id: 'meetings', name: _t('საგუშაგო განრიგი'), caps: ['meetings'] },
     { id: 'cleaning', name: _t('დარბაზის დალაგება'), caps: ['cleaning'] },
     { id: 'groups', name: _t('სამქადაგებლო ჯგუფები'), caps: ['groups'] },
   ];

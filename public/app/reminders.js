@@ -271,7 +271,7 @@ function shareAfterAssign(territoryId, ctx) {
   const t = byId(state.territories, territoryId);
   if (!t || !t.current || (!t.imageUrl && !t.geometry)) return reopenDetail(ctx);
   const entry = mapEntry(t);
-  openModal({
+  terrModal(territoryId, {
     title: _t('უბანი გაიცა — {title}', { title: terrTitle(t) }),
     body: Views.assignments.shareAfter({ t, ready: !entry || entry.done, canShareFiles: canShareFiles(), canCopyImage: !!entry && !canShareFiles() && canCopyImage() }),
     onClose: () => reopenDetail(ctx),

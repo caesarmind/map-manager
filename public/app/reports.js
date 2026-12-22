@@ -7,7 +7,12 @@
 
 const reportsMode = () => !SERVER_MODE && !!window.LocalStore && !!LocalStore.meta.reports;
 const reportsOn = () => !SERVER_MODE && !!window.ReportsStore && (reportsMode() || (can('reports') && !isViewer()));
-const reportsView = { month: Ubnebi.reports.defaultMonth(), loaded: false, people: null, peopleBusy: false, peopleError: '' };
+// gid — რომელი ჯგუფია გახსნილი; left — „არ ჩაუბარებია“ ფილტრის სია (ჩაბარების მერე სტრიქონი თითის ქვეშ რომ არ გაქრეს); back — სიის ადგილი, საიდანაც ჯგუფი გაიხსნა
+const reportsView = { month: Ubnebi.reports.defaultMonth(), loaded: false, people: null, peopleBusy: false, peopleError: '', gid: '', left: null, back: 0 };
+
+/** ვიწრო ეკრანი: ჯგუფი მთელ ეკრანზე იხსნება, მაუწყებლის დეტალები — ქვემოდან ამოსულ ფანჯარაში */
+const repNarrow = matchMedia('(max-width: 640px)');
+repNarrow.addEventListener('change', () => view === 'reports' && renderReports());
 
 /** პასუხისმგებლის ბმული: ?reports=<სარჩევი>&f=<ჯგუფების ფაილები>&n=<კრება> — ერთ Google-ის ფანჯარაში ყველა ფაილი მოინიშნება. */
 const reportsLink = (id, files, name, only) => {
@@ -18,12 +23,65 @@ const reportsLink = (id, files, name, only) => {
   return `${location.origin + location.pathname}?${q}`;
 };
 const reportsCanEdit = () => reportsOn() && !ReportsStore.state.noAccess;
-const repGroupName = (g) => g.doc.groupName || (g.id === Ubnebi.reports.NO_GROUP ? _t('ჯგუფის გარეშე') : g.id);
+const repGroupName = (g) => groupLabel(g.id, g.doc.groupName || (g.id === Ubnebi.reports.NO_GROUP ? _t('ჯგუფის გარეშე') : g.id));
 /** ჯგუფები, რომლებიც ამ ხედში ჩანს („ჩემი საქმე“ — მხოლოდ ჩემი ჯგუფი). */
 function reportsShown(groups) {
   const only = focusReportGroups();
   return only ? groups.filter((g) => only.includes(g.id)) : groups;
 }
+
+/* ---------------- ვინ ავსებს და ვინ იღებს ----------------
+   ჯგუფს ზედამხედველი ავსებს და აგზავნის; დანარჩენებს (მდივანს) მხოლოდ გაგზავნილი უჩანს. „მე შევავსებ“ — მდივანი ამ ჯგუფს
+   ზედამხედველის ნაცვლად ავსებს. არჩევანი მხოლოდ ამ თვეზეა ('<თვე>|<ჯგუფი>', ამ მოწყობილობაზე): შემდეგ თვეში ზედამხედველის
+   შევსებული ისევ არ ჩანს, სანამ თვითონ არ გაგზავნის. */
+const REP_FILL_KEY = 'ubnebi.repFill';
+const repFillKey = () => (isDemo() ? `${REP_FILL_KEY}.demo` : REP_FILL_KEY);
+function repFillKeys() {
+  try {
+    const v = JSON.parse(localStorage.getItem(repFillKey()) || '[]');
+    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
+  } catch (e) {
+    return [];
+  }
+}
+const repFillIds = (month) => repFillKeys().filter((x) => x.startsWith(`${month}|`)).map((x) => x.slice(month.length + 1));
+/** ids — ყველა ჯგუფი, რომელსაც ამ თვეს მე ვავსებ */
+function repFillSet(month, ids) {
+  try {
+    const rest = repFillKeys().filter((x) => x.includes('|') && !x.startsWith(`${month}|`));
+    localStorage.setItem(repFillKey(), JSON.stringify([...rest, ...new Set(ids)].map((x) => (x.includes('|') ? x : `${month}|${x}`)).slice(-300)));
+  } catch (e) {
+    toast(_t('ბრაუზერმა არჩევანი ვერ შეინახა'), 'error');
+  }
+}
+/** ჩემი ჯგუფია: ამ მოწყობილობაზე მხოლოდ ის გაიხსნა, ან „ჩემს საქმეში“ ამ ჯგუფის ზედამხედველად ვარ მონიშნული. */
+const repMine = (gid) => (reportsMode() ? Array.isArray(LocalStore.meta.reports.only) : focusMyGroups().some((g) => g.id === gid));
+/** ამ ჯგუფს მე ვავსებ. „ჯგუფის გარეშე“ დარჩენილებს ზედამხედველი არ ჰყავთ. */
+const repFills = (gid, month) => repMine(gid) || gid === Ubnebi.reports.NO_GROUP || repFillIds(month).includes(gid);
+/** ვინ ვარ ამ ჯგუფისთვის: ზედამხედველი თუ მდივანი */
+const repBy = (gid) => (repMine(gid) ? 'ov' : 'sec');
+/** გაგზავნილს ახლა მე ვასწორებ (და არა მეორე) */
+const repEditing = (g, month) => Ubnebi.reports.sendState(g.doc, month) === 'edit' && repFills(g.id, month) && !Ubnebi.reports.editedByOther(g.doc, month, repBy(g.id));
+/** მხოლოდ ჩემს ჯგუფს ვუყურებ — ჯამიც ჩემი შევსებულისაა და არა გაგზავნილის. */
+const repOwnOnly = (scoped) => scoped || (reportsMode() && Array.isArray(LocalStore.meta.reports.only));
+/** ახლა ამ ჯგუფში ჩაწერა შემიძლია */
+function repWritable(g, month) {
+  const st = Ubnebi.reports.sendState(g.doc, month);
+  return st === 'old' || (st === 'draft' && repFills(g.id, month)) || repEditing(g, month);
+}
+/** ჯგუფის ფაილი, რომელიც ამ ადამიანს უჩანს. ჩაკეტილში გაგზავნილი ჩანს; ვინც არ ავსებს, მას გასწორების დროსაც წინა გაგზავნილი უჩანს. */
+function repSeenDoc(g, month) {
+  const st = Ubnebi.reports.sendState(g.doc, month);
+  return st === 'old' || st === 'draft' || repEditing(g, month) ? g.doc : Ubnebi.reports.sentDoc(g.doc, month);
+}
+/** ჯგუფის ფაილები ისე, როგორც ამ ხედში ითვლება: { docs, only } — summary-სა და summaryText-ისთვის. */
+function repCounted(groups, month) {
+  const shown = reportsShown(groups);
+  const scoped = shown !== groups;
+  if (repOwnOnly(scoped)) return { docs: groups.map((g) => g.doc), only: scoped ? shown.map((g) => g.doc) : null };
+  return { docs: groups.map((g) => Ubnebi.reports.sentDoc(g.doc, month)).filter(Boolean), only: null };
+}
+
 /** ბმული ერთი ჯგუფისთვის (gid), მოცემული ფაილებისთვის (fileIds) ან ყველა ჯგუფისთვის. */
 function reportsLinkFor(gid, fileIds) {
   const info = ReportsStore.info;
@@ -67,32 +125,72 @@ function reportsModel() {
   const docs = groups.filter((g) => !hiddenIds.has(g.fileId)).map((g) => g.doc);
   const shown = reportsShown(groups);
   const scoped = shown !== groups;
-  const sum = R.summary(docs, month, scoped ? shown.map((g) => g.doc) : null);
+  const own = repOwnOnly(scoped);
+  const counted = repCounted(groups.filter((g) => !hiddenIds.has(g.fileId)), month);
+  const sum = R.summary(counted.docs, month, counted.only);
   const names = new Map(docs.flatMap((d) => d.members.map((x) => [x.id, x.name])));
   const canEdit = reportsCanEdit();
+  // ჩაბარებულებიც იმით ითვლება, რაც ამ ადამიანს უჩანს: გასწორების შუალედი რიცხვი მდივანთან არ გამოდის
+  const seen = new Map(groups.filter((g) => !hiddenIds.has(g.fileId)).map((g) => [g.id, repSeenDoc(g, month)]));
   const list = shown.map((g) => {
     const hidden = hiddenIds.has(g.fileId);
+    const state = R.sendState(g.doc, month);
+    const fills = repFills(g.id, month);
+    const sent = state === 'old' ? null : R.sentOf(g.doc, month);
+    const doc = seen.get(g.id) || g.doc;
+    const waits = !hidden && state === 'draft' && !fills;
     const rows = hidden
       ? []
-      : R.groupMonth(g.doc, month, names).map((r) => {
+      : R.groupMonth(doc, month, names).map((r) => {
           const e = r.entry;
           return {
             id: r.member.id,
             name: r.member.name,
             gone: !!r.member.gone,
-            inactive: false,
-            pioneer: r.member.pioneer,
+            filled: !!e,
             shared: e ? e.shared : null,
+            hours: e ? e.hours : null,
             kind: r.kind,
+            kindLabel: reportsKind(r.kind),
             studies: e && e.studies !== null ? e.studies : '',
-            hours: e && e.hours !== null ? e.hours : '',
+            doneText: R.doneText(e),
             note: e ? e.note : '',
             done: R.reported(e),
           };
         });
-    const pr = R.progress(g.doc, month, docs);
-    return { id: g.id, name: g.doc.groupName || (g.id === R.NO_GROUP ? _t('ჯგუფის გარეშე') : g.id), hidden, rows, done: pr.done, total: pr.total };
+    const pr = R.progress(doc, month, [...seen.values()]);
+    const missing = new Set(pr.missing.map((x) => x.id));
+    for (const r of rows) r.elsewhere = !r.done && !r.gone && !missing.has(r.id); // სხვა ჯგუფში ჩააბარა
+    const overseer = solo ? null : repOverseer(g.id);
+    return {
+      id: g.id,
+      name: repGroupName(g),
+      hidden,
+      rows,
+      done: pr.done,
+      total: pr.total,
+      canEdit: canEdit && repWritable(g, month),
+      // გაგზავნა: null — ძველი თვე ან ცარიელი ჯგუფი
+      send:
+        state === 'old' || hidden || !rows.length
+          ? null
+          : {
+              state: state === 'draft' ? 'draft' : repEditing(g, month) ? 'edit' : 'sent',
+              waits,
+              bar: canEdit && (fills || state !== 'draft'),
+              other: R.editedByOther(g.doc, month, repBy(g.id)), // მეორე ახლა ასწორებს
+              mine: repMine(g.id),
+              canClose: fills && !repMine(g.id) && g.id !== R.NO_GROUP,
+              at: sent ? fmtWhen(sent.at, true) : '',
+              bySec: !!sent && sent.by === 'sec',
+              overseer: overseer ? overseer.name : '',
+              phone: overseer ? overseer.phone || '' : '',
+              changes: R.sentChanges(g.doc, month, repBy(g.id)).map(repChange),
+            },
+    };
   });
+  const parts = list.filter((g) => g.send);
+  const sending = own || !parts.length ? null : { sent: parts.filter((g) => g.send.state !== 'draft').length, total: parts.length, waits: canEdit ? parts.filter((g) => g.send.waits).length : 0 };
 
   let access = null;
   if (scoped) access = null; // წვდომა მთელი კრების საქმეა
@@ -103,8 +201,16 @@ function reportsModel() {
       : { ready: false, why: _t('მოსაწვევად ანგარიშები ჯერ Drive-ზე უნდა შეინახოს.'), canCreate: signedIn };
   }
 
+  // ზედამხედველი თავის ჯგუფს პირდაპირ ხედავს; მდივანი სიიდან ხსნის. ფართო ეკრანზე ერთი ჯგუფი ყოველთვის ღიაა: ჯერ ის, სადაც რამე გასწორდა
+  const phone = repNarrow.matches;
+  const single = own && list.length === 1;
+  let sel = list.find((g) => g.id === reportsView.gid) || null;
+  if (single) sel = list[0];
+  else if (phone) sel = sel && !(sel.send && sel.send.waits) ? sel : null;
+  else sel = sel || list.find((g) => g.send && g.send.changes.length) || list[0] || null;
+  const canSheet = canEdit && list.some((g) => g.canEdit && g.rows.length);
+
   return {
-    title: _t('მსახურების ანგარიშები'),
     sub: [ReportsStore.index.doc.congregationName || (solo ? LocalStore.meta.reports.name : state.settings.congregationName) || '', ...(scoped ? shown.map(repGroupName) : [])].filter(Boolean).join(' · '),
     scoped,
     month,
@@ -113,13 +219,82 @@ function reportsModel() {
     status,
     notice,
     sum,
+    sending,
+    own,
+    phone,
+    single,
+    sel,
+    left: reportsView.left,
+    menu: list.length || access
+      ? [
+          // ტელეფონზე ცხრილი არ ეტევა: იქ თითო მაუწყებელი ცალკე ივსება
+          canSheet && !phone && { action: 'rep-sheet', icon: 'grid', label: _t('ცხრილად შევსება (Excel)') },
+          list.length && { action: 'rep-copy', icon: 'copy', label: _t('ჯამის კოპირება') },
+          list.length && { action: 'rep-print', icon: 'print', label: _t('ბეჭდვა') },
+          access && { action: 'rep-access', icon: 'user', label: _t('ვინ ავსებს ანგარიშებს') },
+        ].filter(Boolean)
+      : [],
     groups: list,
     kinds: R.KINDS.map((k) => ({ value: k, label: reportsKind(k) })),
-    maxHours: R.MAX_HOURS,
     maxStudies: R.MAX_STUDIES,
     access,
     account: solo ? { email: Drive.state.email || LocalStore.meta.user || '', signedIn, langSelect: I18N.langSelect('repLang') } : null,
   };
+}
+
+/** ჯგუფის ზედამხედველი (წევრი), თუ მითითებულია */
+function repOverseer(gid) {
+  const g = memberGroups().find((x) => x.id === gid);
+  return g && g.overseerId ? byId(state.members, g.overseerId) : null;
+}
+/** ცვლილება გაგზავნილში → { name, a, b } სიტყვებით */
+function repChange(c) {
+  const R = Ubnebi.reports;
+  if (c.part === 'note') return { name: _t('{name}, შენიშვნა', { name: c.name }), a: (c.a && c.a.note) || '—', b: (c.b && c.b.note) || '—' };
+  if (c.part === 'studies') return { name: _t('{name}, შესწავლები', { name: c.name }), a: String((c.a && c.a.studies) || '—'), b: String((c.b && c.b.studies) || '—') };
+  const kinds = !!c.a && !!c.b && c.a.kind !== c.b.kind;
+  const say = (e) => {
+    const t = R.doneText(e) || '—';
+    return (e && e.hours && e.shared !== false ? _t('{n} სთ', { n: t }) : t) + (kinds ? ` (${reportsKind(e.kind)})` : '');
+  };
+  return { name: c.name, a: say(c.a), b: say(c.b) };
+}
+
+/** გაგზავნა: ვისაც არ ჩაუბარებია, წინასწარ ჩანს. */
+async function reportsSend(gid) {
+  const R = Ubnebi.reports;
+  const month = reportsView.month;
+  // ბოლო უჯრა შეიძლება ახლა ინახება: დაველოდოთ, თორემ ახლახან ჩაწერილი „არ ჩაუბარებიას“ სიაში მოხვდება
+  await ReportsStore.refresh();
+  const g = ReportsStore.groups().find((x) => x.id === gid);
+  if (!g) return;
+  const hidden = new Set(ReportsStore.state.needPick || []);
+  const { missing } = R.progress(g.doc, month, ReportsStore.groups().filter((x) => !hidden.has(x.fileId)).map((x) => x.doc));
+  if (missing.length) {
+    const names = missing.slice(0, 8).map((m) => m.name).join(', ') + (missing.length > 8 ? '…' : '');
+    if (!(await confirmDialog(_t('ჯერ არ ჩაუბარებია ({n}): {names}. როცა ჩააბარებს, „გასწორებით“ დაამატებთ და თავიდან გაგზავნით. მაინც გავგზავნო?', { n: missing.length, names }), { okLabel: _t('მაინც გაგზავნა') }))) return;
+  }
+  const r = await reportsDo(gid, (doc) => R.send(doc, month, { by: repBy(gid) }));
+  if (!r.ok) return;
+  toast(repMine(gid) ? _t('ანგარიში გაიგზავნა: მდივანი დაინახავს') : _t('ჯგუფის ანგარიში გაგზავნილად ჩაითვალა'));
+  reportsRepaint(true);
+  reportsSyncSoon(0);
+}
+
+/** მდივანი ავსებს ზედამხედველის ნაცვლად. თუ მას უკვე დაწყებული აქვს, ჯერ გვეკითხება — ორივემ რომ არ შეავსოს. */
+async function reportsFill(gids) {
+  const R = Ubnebi.reports;
+  const month = reportsView.month;
+  const started = ReportsStore.groups()
+    .filter((g) => gids.includes(g.id))
+    .map((g) => ({ name: repGroupName(g), ...R.progress(g.doc, month) }))
+    .filter((p) => p.done);
+  if (started.length) {
+    const list = started.map((p) => `${p.name} — ${p.done} / ${p.total}`).join('; ');
+    if (!(await confirmDialog(_t('უკვე შევსებულია: {list}. ჯობია ჯერ ზედამხედველს დაურეკოთ. მაინც თქვენ შეავსებთ?', { list }), { okLabel: _t('მე შევავსებ') }))) return;
+  }
+  repFillSet(month, [...repFillIds(month), ...gids]);
+  reportsRepaint(true);
 }
 
 function renderReports() {
@@ -137,14 +312,73 @@ function renderReports() {
       .catch((e) => toast(e.message, 'error'));
     return;
   }
-  const m = reportsModel();
-  el.innerHTML = Views.reports.page(m);
+  el.innerHTML = Views.reports.page(reportsModel());
   I18N.bindLangSelect($('#repLang', el));
+}
+
+/** „ვინ ავსებს ანგარიშებს“: მოწვევა და წვდომის მოხსნა */
+function reportsAccess() {
+  const { access } = reportsModel();
+  if (!access) return;
+  const el = openModal({ title: _t('ვინ ავსებს ანგარიშებს'), body: Views.reports.access(access) });
   const form = $('#repInviteForm', el);
   if (form) form.addEventListener('submit', (e) => (e.preventDefault(), reportsInvite(form)));
   const pick = $('#repInviteGroup', el);
   if (pick) pick.addEventListener('change', () => ($('#repLink', el).value = reportsLinkFor(pick.value)));
-  if (m.access && m.access.ready && reportsView.people === null) reportsLoadPeople();
+  if (access.ready && reportsView.people === null) reportsLoadPeople();
+}
+/** ღია ფანჯარაში სია ახლდება; აკრეფილი Gmail რჩება */
+function reportsAccessPaint() {
+  const box = $('#repPeople');
+  const { access } = box ? reportsModel() : {};
+  if (access) box.innerHTML = Views.reports.people(access);
+}
+
+/* ---------------- ერთი მაუწყებლის ფანჯარა ---------------- */
+let repPerson = null; // { g, m } — ვისი ფანჯარაა ღია
+let repTyped = null; // რაც ველში აკრიფეს და ჯერ არ შენახულა: { g, m, f, month, value }
+function repPersonModel({ g, m }) {
+  const model = reportsModel();
+  const group = model.groups.find((x) => x.id === g);
+  const i = group && group.canEdit ? group.rows.findIndex((r) => r.id === m) : -1;
+  if (i < 0) return null;
+  // შემდეგი, ვისაც ჯერ არ ჩაუბარებია: ამის ქვემოთ, მერე თავიდან
+  const next = [...group.rows.slice(i + 1), ...group.rows.slice(0, i)].find((r) => !r.done && !r.gone && !r.elsewhere);
+  return { gid: g, r: group.rows[i], kinds: model.kinds, next: next || null };
+}
+function repPersonOpen(g, m) {
+  const p = repPersonModel({ g, m });
+  if (!p) return;
+  const el = openModal({
+    title: p.r.name,
+    body: Views.reports.person(p),
+    onClose: () => {
+      repPerson = null;
+      repTypedSave(); // ფანჯარა ველიდან გაუსვლელად დაიხურა: აკრეფილი მაინც ინახება
+    },
+  });
+  repPerson = { g, m };
+  // მაუწყებელს ჯერ დიახ/არა სჭირდება: შენიშვნაზე ფოკუსი ტელეფონზე კლავიატურას ამოწევდა
+  const first = $('[data-f="done"]', el);
+  if (first) first.focus();
+  el.addEventListener('input', (e) => {
+    const t = e.target;
+    if (!t.dataset.f) return;
+    modalTyped = false; // აქ ყველაფერი თვითონ ინახება, დახურვისას გასაფრთხილებელი არაფერია
+    repTyped = { g: t.dataset.g, m: t.dataset.m, f: t.dataset.f, month: reportsView.month, value: t.value };
+  });
+}
+function repTypedSave() {
+  const t = repTyped;
+  repTyped = null;
+  if (t) reportsSave(t.g, t.m, { [t.f]: t.value }, t.month);
+}
+function repPersonPaint() {
+  const box = repPerson && $('#modal-root .rep-sheet');
+  if (!box) return;
+  const p = repPersonModel(repPerson);
+  if (!p) return closeModal(false); // ამასობაში ჩაიკეტა
+  repKeepFocus(box.parentNode, () => (box.outerHTML = Views.reports.person(p)));
 }
 
 /** ერთი ველის შენახვა (change): data-g — ჯგუფი, data-m — მაუწყებელი, data-f — ველი. */
@@ -153,18 +387,64 @@ function reportsField(input) {
   const id = input.dataset.m;
   const f = input.dataset.f;
   if (!g || !id || !f) return;
-  const value = input.type === 'checkbox' ? input.checked : input.value;
+  repTyped = null;
+  modalTyped = false;
+  input.dataset.saved = input.value;
+  reportsSave(g, id, { [f]: input.value });
+}
+/** body — ველები ან ფუნქცია, რომელიც მათ ახლანდელი ჩანაწერიდან ითვლის */
+function reportsSave(g, id, body, month = reportsView.month) {
   // თვე ახლავე ფიქსირდება: შენახვა ასინქრონულია და ამ დროს თვის ისარზე დაჭერა ჩანაწერს სხვა თვეში ჩაწერდა
-  const month = reportsView.month;
-  reportsDo(g, (doc) => Ubnebi.reports.setEntry(doc, month, id, { [f]: f === 'shared' ? (value === '' ? null : value) : value })).then((r) => {
-    // ტიპის შეცვლისას საათების ველი ჩაირთვება/გამოირთვება; „იმსახურა“ შეიძლება ავტომატურად მოინიშნა
+  const R = Ubnebi.reports;
+  return reportsDo(g, (doc) => R.checkOpen(doc, month, repBy(g)) && R.setEntry(doc, month, id, typeof body === 'function' ? body(doc.entries.find((e) => e.month === month && e.memberId === id)) : body)).then((r) => {
+    // ტიპის შეცვლისას უჯრა დიახ/არა-დან საათებზე გადადის; „იმსახურა“ შეიძლება ავტომატურად მოინიშნა
     if (r.ok) reportsRepaint(true);
   });
+}
+
+// ველიდან პირდაპირ ღილაკზე დაჭერისას ჯერ ველი ინახება: გვერდი თუ ამ დროს დაიხატა, ღილაკი თითის ქვეშ იცვლება და დაჭერა იკარგება
+let repPressed = false;
+let repLater = null;
+// მხოლოდ ღილაკებზე: ჩამოსაშლელი სია pointerup-ს ხშირად საერთოდ არ აგზავნის და გვერდი აღარ განახლდებოდა
+document.addEventListener('pointerdown', (e) => (repPressed = !!(e.target.closest && e.target.closest('#view-reports button, #view-reports a, #modal-root .rep-sheet button'))), true);
+function repRelease() {
+  repPressed = false;
+  if (repLater === null) return;
+  const force = repLater;
+  repLater = null;
+  reportsRepaint(force);
+}
+window.addEventListener('click', repRelease);
+// შეხებისას click pointerup-ზე გვიან მოდის; თუ საერთოდ არ მოვიდა (თითი გაცურდა), განახლება მაინც სრულდება
+for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, () => setTimeout(repRelease, 400), true);
+window.addEventListener('blur', repRelease);
+
+/** თავიდან ხატვა ისე, რომ ფოკუსი იმავე ველზე დარჩეს და იქ უკვე აკრეფილი არ დაიკარგოს */
+function repKeepFocus(root, draw) {
+  const a = document.activeElement;
+  const inside = a && root.contains(a) && a.dataset;
+  const d = inside ? a.dataset : {};
+  const q = (v) => CSS.escape(v || '');
+  const key = d.m ? `[data-g="${q(d.g)}"][data-m="${q(d.m)}"][data-f="${q(d.f)}"]` : d.action ? `[data-action="${q(d.action)}"]${d.id ? `[data-id="${q(d.id)}"]` : ''}` : '';
+  const input = inside && a.tagName === 'INPUT';
+  const typed = input && a.value !== a.defaultValue && a.value !== d.saved ? a.value : null;
+  const caret = input && a.type === 'text' ? [a.selectionStart, a.selectionEnd] : null;
+  draw();
+  const again = key && $(key, root);
+  if (!again) return;
+  if (typed !== null) again.value = typed;
+  again.focus({ preventScroll: true });
+  if (caret && again.tagName === 'INPUT') again.setSelectionRange(...caret);
 }
 
 /** ფონური განახლება: ველში წერისას გვერდი არ იხატება თავიდან — მხოლოდ მდგომარეობა და ჯამი. */
 function reportsRepaint(force) {
   if (view !== 'reports' || !reportsView.loaded) return;
+  if (repPressed) {
+    repLater = repLater || !!force;
+    return;
+  }
+  repPersonPaint();
   const el = $('#view-reports');
   const typing = el.contains(document.activeElement) && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName) && document.activeElement.type !== 'checkbox';
   if ($('details[open]', el) || (typing && !force)) {
@@ -175,15 +455,42 @@ function reportsRepaint(force) {
     if (sum) sum.outerHTML = Views.reports.summary(m);
     return;
   }
-  // ფოკუსი რჩება იმავე ველზე (Tab-ით გადასვლისას)
-  const a = document.activeElement;
-  const key = a && a.dataset && a.dataset.m ? `[data-g="${a.dataset.g}"][data-m="${a.dataset.m}"][data-f="${a.dataset.f}"]` : '';
-  renderReports();
-  if (key) {
-    const again = $(key, el);
-    if (again) again.focus();
-  }
+  repKeepFocus(el, renderReports);
 }
+/** ღილაკის მოქმედების შემდეგ: დაჭერა უკვე დამთავრდა, დახატვა აღარ იცდის */
+function repShow() {
+  repPressed = false;
+  repLater = null;
+  reportsRepaint(true);
+}
+
+/* ---------------- კლავიატურა ცხრილში ----------------
+   „დ“ და „ა“ პასუხობს და ქვემოთ გადადის, Enter და ↑↓ მაუწყებლებს შორისაა, ←→ „დიახსა“ და „არას“ შორის. */
+function repKeys(e) {
+  const t = e.target;
+  const tr = t.closest && t.closest('#view-reports .rep-table tr');
+  if (!tr || !t.dataset.f || e.ctrlKey || e.metaKey || e.altKey) return;
+  const yesNo = t.tagName === 'BUTTON';
+  const f = yesNo ? 'done' : t.dataset.f;
+  const move = (by) => {
+    const all = $$(`[data-f="${f}"]`, tr.closest('table'));
+    const to = all[all.indexOf($(`[data-f="${f}"]`, tr)) + by];
+    e.preventDefault();
+    if (!to) return;
+    to.focus();
+    if (to.select) to.select();
+  };
+  if (e.key === 'Enter' || e.key === 'ArrowDown') return move(e.key === 'Enter' && e.shiftKey ? -1 : 1);
+  if (e.key === 'ArrowUp') return move(-1);
+  if (!yesNo) return;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') return e.preventDefault(), $(`[data-f="${e.key === 'ArrowLeft' ? 'done' : 'done-no'}"]`, tr).focus();
+  const v = e.key === 'დ' || e.code === 'KeyD' ? 'yes' : e.key === 'ა' || e.code === 'KeyA' ? 'no' : '';
+  if (!v) return;
+  const { g, m } = t.dataset;
+  move(1);
+  reportsSave(g, m, { done: v });
+}
+document.addEventListener('keydown', repKeys);
 
 /* ---------------- სინქრონიზაცია ---------------- */
 let reportsTimer = null;
@@ -276,7 +583,7 @@ async function reportsLoadPeople() {
     reportsView.peopleError = _t('სია ვერ ჩამოვიდა: {error}', { error: e.message });
   }
   reportsView.peopleBusy = false;
-  reportsRepaint(false);
+  reportsAccessPaint();
 }
 
 /** სარჩევში ინახება, ვინ არის მოწვეული ყველა ჯგუფზე. ძველ სარჩევში (full არ არის) — ვისაც ახლა ყველა ფაილი აქვს. */
@@ -310,7 +617,10 @@ async function reportsInvite(form) {
     reportsSyncSoon(0);
     toast(_t('{email} მოწვეულია. გაუგზავნეთ ბმულიც.', { email }));
     reportsView.people = null;
-    renderReports();
+    form.elements.email.value = '';
+    btn.disabled = false;
+    reportsAccessPaint();
+    reportsLoadPeople();
   } catch (e) {
     toast(e.message, 'error');
     btn.disabled = false;
@@ -370,14 +680,13 @@ const repNameKey = (s) =>
     .join(' ');
 const REP_NUM = /^\d+([.,]\d+)?$/;
 // უჯრის ტექსტის გარჩევა — src/reports.js (ტესტებით)
-const repParseShared = Ubnebi.reports.parseShared;
 const repParseKind = Ubnebi.reports.parseKind;
 /** სათაურის უჯრა → ველი (ან null) */
 function repHeaderField(t) {
   const s = repNorm(t);
   if (!s) return null;
   if (/შენიშ|note|remark|комм|прим/.test(s)) return 'note';
-  if (/საათ|hour|час/.test(s)) return 'hours';
+  if (/საათ|hour|час/.test(s)) return /იმსახ|მსახურ|share|участ/.test(s) ? 'done' : 'hours';
   if (/შესწ|stud|изуч/.test(s)) return 'studies';
   if (/დამხ|aux|подсоб/.test(s)) return 'aux';
   if (/პიონ|pioneer|пионер|ამ თვეში|ვინ|type|статус/.test(s)) return 'kind';
@@ -392,77 +701,115 @@ function reportsSheetForm() {
   const R = Ubnebi.reports;
   const month = reportsView.month;
   const hidden = new Set(ReportsStore.state.needPick || []);
-  const groups = reportsShown(ReportsStore.groups()).filter((g) => !hidden.has(g.fileId));
+  // ყოველთვის ბოლო მონაცემი: ცხრილი ღიაა, სხვისი ცვლილება კი ამასობაში ჩამოდის
+  const files = () => reportsShown(ReportsStore.groups()).filter((g) => !hidden.has(g.fileId));
+  // მხოლოდ ის ჯგუფები, რომლებსაც ახლა მე ვავსებ: გაგზავნილი ჩაკეტილია, სხვისი კი ჯერ არ ჩანს
+  const open = new Set(files().filter((g) => repWritable(g, month)).map((g) => g.id));
+  const groupsNow = () => files().filter((g) => open.has(g.id));
+  const groups = groupsNow();
+  if (!groups.length && files().length) return toast(_t('ცხრილში ის ჯგუფები ჩანს, რომლებსაც თქვენ ავსებთ და ჯერ არ გაგიგზავნიათ.'), 'info');
   if (!groups.length) return toast(_t('მაუწყებლები ჯერ არ არის. ისინი „მაუწყებლების“ გვერდიდან ემატება.'), 'info');
-  const gName = (g) => g.doc.groupName || (g.id === R.NO_GROUP ? _t('ჯგუფის გარეშე') : g.id);
   let groupId = reportsView.sheetGroup && groups.some((g) => g.id === reportsView.sheetGroup) ? reportsView.sheetGroup : groups.length === 1 ? groups[0].id : '';
   let sheet = null;
-  let orig = new Map();
+  let all = []; // ყველა ჯგუფის სტრიქონები: { id, gid, values }
+  const orig = new Map(); // id → რა ეწერა, როცა სტრიქონი ცხრილში ჩაისვა
+  const drafts = new Map(); // შეცვლილი სტრიქონები (ყველა ტაბიდან): id → უჯრები
+  const clashes = new Map(); // id → რა ჩაწერა ამასობაში სხვამ
   let changes = [];
+  let unread = []; // სტრიქონები, რომლებიც ვერ წაიკითხა
   let missingNote = ''; // ბოლო ჩასმიდან სიაში ვერ ნაპოვნი სახელები
 
   const KINDS = R.KINDS.map((k) => ({ value: k, label: reportsKind(k) }));
   const colsFor = (all) => [
     ...(all ? [{ key: 'group', label: _t('ჯგუფი'), type: 'ro' }] : []),
     { key: 'name', label: _t('მაუწყებელი'), type: 'ro' },
-    { key: 'shared', label: _t('იმსახურა'), type: 'select', blank: '', options: [{ value: '', label: '—' }, { value: 'yes', label: _t('დიახ') }, { value: 'no', label: _t('არა') }], parse: repParseShared },
+    { key: 'done', label: _t('იმსახურა / საათები'), type: 'text', list: 'repDoneSheet' },
     { key: 'kind', label: _t('ამ თვეში'), type: 'select', options: KINDS, parse: repParseKind },
     { key: 'studies', label: _t('შესწავლები'), type: 'num' },
-    { key: 'hours', label: _t('საათები'), type: 'num' },
     { key: 'note', label: _t('შენიშვნა'), type: 'text' },
   ];
-  const rowsFor = () => {
-    orig = new Map();
-    const out = [];
-    for (const g of groups) {
-      if (groupId && g.id !== groupId) continue;
+  /** ბოლო მონაცემი ცხრილისთვის. შეცვლილ სტრიქონს საწყისი უჩერდება: შენახვისას ასე ჩანს, სხვამაც ხომ არ შეცვალა. */
+  const load = () => {
+    all = [];
+    for (const g of groupsNow()) {
       for (const r of R.groupMonth(g.doc, month)) {
         const e = r.entry;
         const values = {
-          group: gName(g),
+          group: repGroupName(g),
           name: r.member.name,
-          shared: e && e.shared === true ? 'yes' : e && e.shared === false ? 'no' : '',
+          done: R.doneText(e),
           kind: r.kind,
           studies: e && e.studies !== null ? String(e.studies) : '',
-          hours: e && e.hours !== null ? String(e.hours) : '',
           note: e ? e.note : '',
         };
         const id = `${g.id}|${r.member.id}`;
-        orig.set(id, { ...values, defaultKind: R.defaultKind(r.member), had: !!e });
-        out.push({ id, values });
+        if (!drafts.has(id)) orig.set(id, values);
+        all.push({ id, gid: g.id, values });
       }
     }
-    return out;
   };
 
   openModal({
     title: _t('ანგარიშები ცხრილად — {month}', { month: R.monthLabel(month) }),
     wide: true,
     onClose: () => sheet && sheet.destroy(),
-    body: Views.reports.sheetForm({ groups: groups.map((g) => ({ id: g.id, name: gName(g) })), groupId }),
+    body: Views.reports.sheetForm(),
     onMount(el) {
       const form = $('#repSheetForm', el);
       const submit = $('#repSheetSubmit', el);
       const summary = $('#repSheetSummary', el);
       const host = $('#sheetHost', el);
-      const pick = $('#repSheetGroup', el);
+      const tabsEl = $('#repSheetTabs', el);
 
+      /** უჯრა → რაც შეინახება: მაუწყებელთან ჩაწერილი საათები მას ამ თვეში დამხმარე პიონერად აქცევს */
+      const meant = (v) => {
+        const d = R.parseDone(v.done, v.kind);
+        return d && { shared: d.shared, hours: d.hours, kind: d.kind, studies: String(v.studies).trim(), note: String(v.note).trim() };
+      };
+      /** ცვლილების ან ჩასმის შემდეგ უჯრები ერთმანეთს ერგება: „კი“ → „დიახ“, მაუწყებელი + 30 → დამხმარე პიონერი */
+      const settle = (tr, kindChanged) => {
+        const done = $('[data-col="done"]', tr);
+        const kind = $('[data-col="kind"]', tr);
+        const d = R.parseDone(done.value, kind.value);
+        if (!d) return;
+        if (kindChanged && d.kind !== kind.value) done.value = _t('დიახ'); // მაუწყებლად გადაიყვანეს — საათები აღარ ეწერება
+        else {
+          done.value = R.doneText(d);
+          kind.value = d.kind;
+        }
+      };
+      host.addEventListener('change', (e) => {
+        const tr = e.target.closest('tbody tr');
+        if (tr && ['done', 'kind'].includes(e.target.dataset.col)) settle(tr, e.target.dataset.col === 'kind');
+      });
+      host.addEventListener('sheet-edit', () => {
+        sheet.rows().forEach((r) => settle(r.tr, false));
+        recompute();
+      });
+
+      const badNum = (v) => !!String(v.studies).trim() && !REP_NUM.test(String(v.studies).trim());
       const recompute = () => {
-        changes = [];
         sheet.rows().forEach((r, i) => {
-          const o = orig.get(r.id);
-          const v = r.values;
-          const keys = ['shared', 'kind', 'studies', 'hours', 'note'];
-          const changed = o && keys.some((k) => String(v[k]).trim() !== String(o[k]).trim());
+          const m = meant(r.values);
+          const changed = !m || JSON.stringify(m) !== JSON.stringify(meant(orig.get(r.id)));
+          if (changed) drafts.set(r.id, r.values);
+          else drafts.delete(r.id), clashes.delete(r.id);
           let status = '';
-          const bad = ['studies', 'hours'].filter((k) => String(v[k]).trim() && !REP_NUM.test(String(v[k]).trim()));
-          if (bad.length) status = `<span class="status-pill dueSoon">${_t('რიცხვი არ არის')}</span>`;
-          else if (v.kind === 'p' && String(v.hours).trim()) status = `<span class="status-pill">${_t('მაუწყებელს საათები არ ეწერება')}</span>`;
+          if (!m) status = `<span class="status-pill dueSoon">${_t('დიახ, არა ან საათები')}</span>`;
+          else if (badNum(r.values)) status = `<span class="status-pill dueSoon">${_t('რიცხვი არ არის')}</span>`;
+          else if (clashes.has(r.id)) status = `<span class="status-pill dueSoon">${esc(_t('სხვამ ჩაწერა: {value}', { value: clashes.get(r.id) }))}</span>`;
           else if (changed) status = `<span class="status-pill available">${_t('შეიცვლება')}</span>`;
-          if (changed && !bad.length) changes.push({ id: r.id, v, o });
-          r.tr.classList.toggle('sheet__row--changed', !!changed);
+          r.tr.classList.toggle('sheet__row--changed', changed);
           sheet.setStatus(i, status);
         });
+        // სხვა ტაბზე შეცვლილიც ითვლება და ინახება
+        changes = [];
+        unread = [];
+        for (const [id, v] of drafts) {
+          const m = meant(v);
+          if (!m || badNum(v)) unread.push(id);
+          else changes.push({ id, m, was: meant(orig.get(id)) });
+        }
         summary.innerHTML = (changes.length ? `<span class="status-pill available">${_t('{n} შეიცვლება', { n: changes.length })}</span>` : '') + missingNote;
         submit.disabled = !changes.length;
         submit.innerHTML = Views.memberImport.saveLabel(changes.length);
@@ -493,7 +840,10 @@ function reportsSheetForm() {
           if (best >= 0 && bestHits >= Math.max(1, Math.ceil(data.filter((r) => String(r[best] || '').trim()).length / 2))) nameCol = best;
         }
         if (nameCol < 0) return null; // სახელების გარეშე — ჩვეულებრივი ჩასმა ადგილიდან
-        const order = ['shared', 'kind', 'studies', 'hours', 'note'];
+        // სათაურის გარეშე: ძველი განლაგება (იმსახურა, ვინ, შესწავლები, საათები, შენიშვნა) თუ ახლანდელი (საათები „იმსახურა“-შია)
+        const fourth = data.map((r) => String(r[nameCol + 4] || '').trim()).filter(Boolean);
+        const old = rows[0].length - nameCol > 5 || (fourth.length > 0 && fourth.every((x) => REP_NUM.test(x)));
+        const order = old ? ['shared', 'kind', 'studies', 'hours', 'note'] : ['done', 'kind', 'studies', 'note'];
         const fields = hasHeader ? header : rows[0].map((_, j) => (j === nameCol ? 'name' : order[j > nameCol ? j - nameCol - 1 : -1] || null));
         const placed = [];
         const missing = [];
@@ -524,10 +874,16 @@ function reportsSheetForm() {
       };
 
       const mount = () => {
+        load();
+        const count = (gid) => all.filter((x) => x.gid === gid).length;
+        const tabs = groups.map((g) => ({ id: g.id, name: repGroupName(g), count: count(g.id) }));
+        if (tabs.length > 1) tabs.unshift({ id: '', name: _t('ყველა'), count: all.length });
+        tabsEl.innerHTML = Views.memberImport.groupTabs(tabs, groupId);
         if (sheet) sheet.destroy();
+        $('#sheetSel', el).textContent = '';
         sheet = Sheet.mount(host, {
           cols: colsFor(!groupId),
-          rows: rowsFor(),
+          rows: all.filter((x) => !groupId || x.gid === groupId).map((x) => ({ id: x.id, values: { ...x.values, ...drafts.get(x.id) } })),
           fixed: true,
           status: true,
           selInfo: $('#sheetSel', el),
@@ -536,20 +892,36 @@ function reportsSheetForm() {
         });
         recompute();
       };
-      pick.addEventListener('change', () => {
-        if (changes.length) {
-          pick.value = groupId;
-          return toast(_t('ჯერ შეინახეთ ან გააუქმეთ ცვლილებები'), 'warning');
-        }
-        groupId = pick.value;
-        reportsView.sheetGroup = groupId;
+      const show = (gid) => {
+        recompute(); // ამ ტაბზე შეცვლილი რჩება
+        groupId = gid;
+        reportsView.sheetGroup = gid;
+        missingNote = '';
         mount();
+      };
+      tabsEl.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-group]');
+        if (!b || b.dataset.group === groupId) return;
+        show(b.dataset.group);
+        $('.subtab.active', tabsEl).focus();
       });
+      const focusRow = (id) => {
+        const gid = id.split('|')[0];
+        if (groupId && gid !== groupId) show(gid);
+        sheet.focusCell(sheet.rows().findIndex((r) => r.id === id), groupId ? 1 : 2);
+      };
+      /** სხვისი ჩანაწერი სიტყვებით: მხოლოდ ის უჯრები, რომლებიც დაემთხვა */
+      const others = (v, parts) =>
+        parts.map((p) => (p === 'done' ? [v.done || '—', reportsKind(v.kind)].join(' · ') : p === 'studies' ? _t('შესწავლები: {n}', { n: v.studies || '—' }) : v.note || '—')).join(' · ');
 
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         recompute();
         const todo = changes.slice();
+        if (unread.length) {
+          focusRow(unread[0]);
+          return toast(_t('ჯერ გაასწორეთ მონიშნული უჯრები: {n}', { n: unread.length }), 'warning');
+        }
         if (!todo.length) return;
         submit.disabled = true;
         const byGroup = new Map();
@@ -559,19 +931,40 @@ function reportsSheetForm() {
           byGroup.get(gid).push({ mid, ...c });
         }
         try {
+          const hit = new Map(); // id → უჯრები, რომლებიც სხვამაც შეცვალა
           for (const [gid, list] of byGroup) {
             await ReportsStore.mutate(gid, (doc) => {
-              for (const { mid, v, o } of list) {
-                const empty = !v.shared && !String(v.studies).trim() && !String(v.hours).trim() && !String(v.note).trim() && v.kind === o.defaultKind;
-                if (empty) R.clearEntry(doc, month, mid);
-                else R.setEntry(doc, month, mid, { shared: v.shared || null, kind: v.kind, studies: v.studies, hours: v.hours, note: v.note });
+              R.checkOpen(doc, month, repBy(gid));
+              for (const { id, mid, m, was } of list) {
+                const r = R.saveRow(doc, month, mid, was, m);
+                if (r.clash) hit.set(id, r.clash);
+                else hit.delete(id);
               }
             });
           }
           reportsSyncSoon();
-          closeModal(false);
-          toast(_t('შეინახა: {n}', { n: todo.length }));
           reportsRepaint(true);
+          const saved = todo.length - hit.size;
+          if (!hit.size) {
+            closeModal(false);
+            return toast(_t('შეინახა: {n}', { n: saved }));
+          }
+          // დამთხვეული სტრიქონი ცხრილში რჩება: ჩემი უჯრა ისევ ჩემია, დანარჩენი — სხვისი ახალი; მეორე შენახვა ჩემსას წერს
+          const mine = new Map([...hit.keys()].map((id) => [id, { v: drafts.get(id), o: orig.get(id) }]));
+          drafts.clear();
+          clashes.clear();
+          load();
+          for (const [id, { v, o }] of mine) {
+            const cur = orig.get(id);
+            const a = meant(o);
+            const b = meant(v);
+            const doneEdited = ['shared', 'hours', 'kind'].some((k) => a[k] !== b[k]);
+            drafts.set(id, { done: doneEdited ? v.done : cur.done, kind: doneEdited ? v.kind : cur.kind, studies: a.studies !== b.studies ? v.studies : cur.studies, note: a.note !== b.note ? v.note : cur.note });
+            clashes.set(id, others(cur, hit.get(id)));
+          }
+          mount();
+          focusRow(mine.keys().next().value);
+          toast(_t('შეინახა: {n}. {m} სტრიქონი ამასობაში სხვამაც შეცვალა: შეადარეთ და თუ თქვენი სწორია, კიდევ ერთხელ შეინახეთ.', { n: saved, m: hit.size }), 'warning');
         } catch (err) {
           toast(err.message, 'error');
           submit.disabled = false;
@@ -586,23 +979,115 @@ function reportsSheetForm() {
 const reportsActions = {
   'rep-month': (d) => {
     reportsView.month = Ubnebi.reports.shiftMonth(reportsView.month, Number(d));
-    renderReports();
+    reportsView.left = null;
+    repShow();
+  },
+  /* ჯგუფის გახსნა და სია */
+  'rep-open': (gid) => {
+    reportsView.back = window.scrollY;
+    reportsView.gid = gid;
+    reportsView.left = null;
+    repShow();
+    if (repNarrow.matches) window.scrollTo(0, 0);
+    else if (matchMedia('(max-width: 1100px)').matches) $('#view-reports .rep-group').scrollIntoView({ block: 'start' }); // ჯგუფი სიის ქვემოთაა
+  },
+  'rep-back': () => {
+    reportsView.gid = '';
+    reportsView.left = null;
+    repShow();
+    window.scrollTo(0, reportsView.back);
+  },
+  'rep-left': (gid) => {
+    const g = gid && reportsModel().groups.find((x) => x.id === gid);
+    reportsView.left = g ? g.rows.filter((r) => !r.done && !r.gone && !r.elsewhere).map((r) => r.id) : null;
+    repShow();
+  },
+  'rep-wait': (gid) => {
+    const m = reportsModel();
+    const g = m.groups.find((x) => x.id === gid);
+    openModal({ title: g.name, body: Views.reports.wait({ id: gid, phone: g.send.phone, overseer: g.send.overseer, canEdit: m.canEdit }), onMount: (el) => el.addEventListener('click', (e) => e.target.closest('.sp-row') && closeModal(false)) });
+  },
+  'rep-menu': () => terrMenuModal(_t('მოქმედებები'), reportsModel().menu),
+  'rep-access': () => reportsAccess(),
+  /* შევსება */
+  'rep-done': (key) => {
+    const [g, id, v] = String(key).split('|');
+    reportsSave(g, id, { done: v });
+  },
+  'rep-step': (key) => {
+    const [g, id, d] = String(key).split('|');
+    // ახლანდელი რიცხვიდან: ზედიზედ სწრაფი დაჭერები ერთმანეთს არ კარგავს
+    reportsSave(g, id, (e) => ({ studies: Math.min(Ubnebi.reports.MAX_STUDIES, Math.max(0, ((e && e.studies) || 0) + Number(d))) || '' }));
+  },
+  'rep-kind': (key) => {
+    const [g, id, kind] = String(key).split('|');
+    reportsSave(g, id, { kind });
+  },
+  'rep-person': (key) => repPersonOpen(...String(key).split('|')),
+  'rep-close': () => closeModal(true),
+  'rep-goto': (id) => {
+    const el = $(`#view-reports .rep-table [data-m="${CSS.escape(id)}"][data-f="done"]`);
+    if (!el) return;
+    el.scrollIntoView({ block: 'center' });
+    el.focus({ preventScroll: true });
   },
   'rep-sync': () => reportsSync(true),
-  'rep-create': () => reportsSync(true),
+  'rep-create': async () => {
+    await reportsSync(true);
+    if ($('#repAccess')) reportsAccess();
+  },
   'rep-clear': async (key) => {
     const [g, id] = String(key).split('|');
     const month = reportsView.month; // ის თვე, რომელიც დადასტურების ფანჯრის გახსნისას ჩანდა
-    if (!(await confirmDialog(_t('ამ თვის ჩანაწერი გასუფთავდება. გავაგრძელო?'), { okLabel: _t('გასუფთავება'), danger: true }))) return;
-    const r = await reportsDo(g, (doc) => Ubnebi.reports.clearEntry(doc, month, id));
+    // ეს ღილაკი მაუწყებლის ფანჯარაშია: დადასტურება მას ცვლის, მერე ისევ იხსნება
+    if (await confirmDialog(_t('ამ თვის ჩანაწერი გასუფთავდება. გავაგრძელო?'), { okLabel: _t('გასუფთავება'), danger: true })) {
+      const r = await reportsDo(g, (doc) => Ubnebi.reports.checkOpen(doc, month, repBy(g)) && Ubnebi.reports.clearEntry(doc, month, id));
+      if (r.ok) reportsRepaint(true);
+    }
+    repPersonOpen(g, id);
+  },
+  'rep-send': (gid) => reportsSend(gid),
+  'rep-edit': async (gid) => {
+    const month = reportsView.month;
+    const by = repBy(gid);
+    const g = ReportsStore.groups().find((x) => x.id === gid);
+    const other = g && Ubnebi.reports.editedByOther(g.doc, month, by);
+    if (other) {
+      const text = other === 'sec' ? _t('ამ ანგარიშს ახლა მდივანი ასწორებს. ჯობია ჯერ დაურეკოთ. მაინც თქვენ გაასწორებთ?') : _t('ამ ანგარიშს ახლა ზედამხედველი ასწორებს. ჯობია ჯერ დაურეკოთ. მაინც თქვენ გაასწორებთ?');
+      if (!(await confirmDialog(text, { okLabel: _t('მე გავასწორებ') }))) return;
+    }
+    const r = await reportsDo(gid, (doc) => Ubnebi.reports.startEdit(doc, month, { by }));
+    if (!r.ok) return;
+    if (!repFills(gid, month)) repFillSet(month, [...repFillIds(month), gid]);
+    reportsRepaint(true);
+    reportsSyncSoon(0); // მეორემ მალე უნდა დაინახოს, რომ სწორდება
+  },
+  'rep-cancel': async (gid) => {
+    const month = reportsView.month;
+    if (!(await confirmDialog(_t('თქვენი შესწორებები წაიშლება და დარჩება ის, რაც უკვე გაგზავნილია. გავაგრძელო?'), { okLabel: _t('შესწორებების გაუქმება'), danger: true }))) return;
+    const r = await reportsDo(gid, (doc) => Ubnebi.reports.cancelEdit(doc, month));
     if (r.ok) reportsRepaint(true);
+  },
+  'rep-seen': async (gid) => {
+    const month = reportsView.month;
+    const r = await reportsDo(gid, (doc) => Ubnebi.reports.markSeen(doc, month, repBy(gid)));
+    if (r.ok) reportsRepaint(true);
+  },
+  'rep-fill': (gid) => reportsFill([gid]),
+  'rep-fill-all': () => reportsFill(reportsModel().groups.filter((g) => g.send && g.send.waits).map((g) => g.id)),
+  'rep-unfill': (gid) => {
+    const month = reportsView.month;
+    repFillSet(month, repFillIds(month).filter((x) => x !== gid));
+    reportsRepaint(true);
   },
   'rep-print': () => window.print(),
   'rep-sheet': () => reportsSheetForm(),
   'rep-copy': () => {
-    const groups = ReportsStore.groups();
-    const shown = reportsShown(groups);
-    reportsCopy(Ubnebi.reports.summaryText(groups.map((g) => g.doc), reportsView.month, reportsModel().sub, shown === groups ? null : shown.map((g) => g.doc)), _t('ტექსტი დაკოპირდა'));
+    const hidden = new Set(ReportsStore.state.needPick || []);
+    const { docs, only } = repCounted(ReportsStore.groups().filter((g) => !hidden.has(g.fileId)), reportsView.month);
+    const m = reportsModel();
+    const part = m.sending && m.sending.sent < m.sending.total ? `\n${_t('გაგზავნილია {a} ჯგუფი {b}-დან', { a: m.sending.sent, b: m.sending.total })}` : '';
+    reportsCopy(Ubnebi.reports.summaryText(docs, reportsView.month, m.sub, only) + part, _t('ტექსტი დაკოპირდა'));
   },
   'rep-copy-link': () => reportsCopy($('#repLink').value, _t('ბმული დაკოპირდა')),
   'rep-person-link': (pid) => {
@@ -610,7 +1095,7 @@ const reportsActions = {
     if (p) reportsCopy(p.all ? reportsLinkFor('') : reportsLinkFor(null, p.fileIds), _t('ბმული დაკოპირდა'));
   },
   'rep-revoke': async (pid) => {
-    if (!(await confirmDialog(_t('ამ ადამიანს ანგარიშებზე წვდომა მოეხსნება. გავაგრძელო?'), { okLabel: _t('მოხსნა'), danger: true }))) return;
+    if (!(await confirmDialog(_t('ამ ადამიანს ანგარიშებზე წვდომა მოეხსნება. გავაგრძელო?'), { okLabel: _t('მოხსნა'), danger: true }))) return reportsAccess();
     try {
       await reportsRevoke(pid);
       toast(_t('წვდომა მოიხსნა'));
@@ -618,7 +1103,7 @@ const reportsActions = {
       toast(e.message, 'error');
     }
     reportsView.people = null;
-    renderReports();
+    reportsAccess();
   },
   'rep-repick': async () => {
     try {
@@ -645,7 +1130,7 @@ const reportsActions = {
 /** ველების შენახვა — ერთი მსმენელი მთელ გვერდზე. */
 document.addEventListener('change', (e) => {
   const t = e.target;
-  if (t && t.closest && t.closest('#view-reports') && t.dataset && t.dataset.f) reportsField(t);
+  if (t && t.closest && t.closest('#view-reports, #modal-root .rep-sheet') && t.dataset && t.dataset.f) reportsField(t);
 });
 /** გვერდზე დაბრუნებისას — უახლესი ანგარიშები. */
 document.addEventListener('visibilitychange', () => {

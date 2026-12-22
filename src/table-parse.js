@@ -225,5 +225,42 @@
     return out;
   }
 
-  return { FIELDS, parse, guessMapping, memberHeaderKeys, toMembers, normalizePhone, parseActive, splitLine, detectDelimiter };
+  const PHONE = /[+(]?\d[\d\s()-]{5,}\d/;
+  const EMAIL = /[^\s,;<>()]+@[^\s,;<>()]+\.[^\s,;<>()]+/;
+  /** ერთი სტრიქონი თავისუფალი სიიდან → [სახელი, ტელეფონი, ელფოსტა, შენიშვნა]. ნომერი თავში („3.“) და პუნქტის ნიშანი იშლება. */
+  function listRow(line) {
+    let phone = '';
+    let email = '';
+    const text = [];
+    const bare = line.replace(/^\s*(?:[-–—•*]\s*|\d{1,3}\s*[.)]\s*|\d{1,3}\s+(?=[^\d\s+(]))/, '');
+    for (const cell of splitLine(bare, bare.includes('\t') ? '\t' : bare.includes(';') ? ';' : ',')) {
+      let c = cell;
+      const e = EMAIL.exec(c);
+      if (e && !email) (email = e[0]), (c = c.replace(e[0], ' '));
+      const p = PHONE.exec(c);
+      if (p && !phone) (phone = p[0].trim()), (c = c.replace(p[0], ' '));
+      if (!c.includes('(')) c = c.replace(/\)/g, ' '); // „(577 …)“: ნომრის შემდეგ მარტო ფრჩხილი რჩება
+      c = c.replace(/\s+/g, ' ').replace(/^[\s\-–—:,.()]+|[\s\-–—:,(]+$/g, '');
+      if (c) text.push(c);
+    }
+    // სახელი და გვარი ცალკე უჯრებში: „ნინო | ბერიძე“
+    if (text.length > 1 && !/\s/.test(text[0]) && !/\s/.test(text[1])) text.splice(0, 2, `${text[0]} ${text[1]}`);
+    return [text[0] || '', phone, email, text.slice(1).join('; ')];
+  }
+
+  /**
+   * ტელეფონზე ჩასმული სია (Excel-იდან, მესენჯერიდან, ჩანაწერიდან): თითო სტრიქონზე ერთი მაუწყებელი → იგივე, რაც toMembers.
+   * სათაურიანი ცხრილი სვეტებით იკითხება; დანარჩენი — სტრიქონ-სტრიქონ, ტელეფონი და ელფოსტა ტექსტში ამოიცნობა.
+   */
+  function parseList(text, existingNames) {
+    const clean = String(text || '').replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').replace(/\u00a0/g, ' ');
+    const { rows } = parse(clean);
+    if (!rows.length) return [];
+    const heads = memberHeaderKeys(rows[0]);
+    if (heads) return toMembers(rows, heads, true, existingNames).filter((m) => m.name || m.phone || m.email);
+    const lines = splitRows(clean.replace(/\r\n?/g, '\n')).filter((l) => l.trim());
+    return toMembers(lines.map(listRow), ORDER, false, existingNames);
+  }
+
+  return { FIELDS, parse, parseList, guessMapping, memberHeaderKeys, toMembers, normalizePhone, parseActive, splitLine, detectDelimiter };
 });

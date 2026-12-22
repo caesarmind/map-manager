@@ -1,0 +1,22 @@
+/* თარგმანები: „ცხრილები“ და განრიგების დამტკიცება. ქართული გასაღები → { ru, en }. იხ. public/i18n. */
+I18N.add({
+  'ცხრილები': { ru: 'Графики', en: 'Schedules' },
+  'გაზიარება': { ru: 'Поделиться', en: 'Share' },
+  'სურათი': { ru: 'Картинка', en: 'Picture' },
+  'ცხრილის სურათად ჩამოტვირთვა': { ru: 'Скачать график как картинку', en: 'Download the schedule as a picture' },
+  'ბეჭდვა / PDF': { ru: 'Печать / PDF', en: 'Print / PDF' },
+  'PDF-ად შესანახად ბეჭდვის ფანჯარაში აირჩიეთ „Save as PDF“': { ru: 'Чтобы сохранить PDF, выберите в окне печати «Сохранить как PDF»', en: 'To save a PDF, choose “Save as PDF” in the print window' },
+  'სტენდის ცხრილი რომ გამოჩნდეს, Google-ის ფანჯარაში ერთხელ მონიშნეთ ფაილი stand.json.': { ru: 'Чтобы появился график стенда, один раз отметьте файл stand.json в окне Google.', en: 'To see the cart schedule, select the file stand.json once in the Google window.' },
+  'დამტკიცებული ცხრილი ჯერ არ არის. როცა პასუხისმგებელი განრიგს დაამტკიცებს, აქ გამოჩნდება.': { ru: 'Утверждённых графиков пока нет. Когда ответственный утвердит график, он появится здесь.', en: 'There are no approved schedules yet. Once the person in charge approves one, it will appear here.' },
+  'დამტკიცება': { ru: 'Утвердить', en: 'Approve' },
+  'დამტკიცებულია': { ru: 'Утверждено', en: 'Approved' },
+  'ცხრილებში ნახვა': { ru: 'Открыть в «Графиках»', en: 'View in Schedules' },
+  'დამტკიცების გაუქმება': { ru: 'Отменить утверждение', en: 'Withdraw approval' },
+  'ცხრილი დამტკიცდა და „ცხრილებში“ ჩანს': { ru: 'График утверждён и виден в «Графиках»', en: 'The schedule is approved and visible in “Schedules”' },
+  'დამტკიცება გაუქმდა': { ru: 'Утверждение отменено', en: 'Approval withdrawn' },
+  'ეს ცხრილი „ცხრილებიდან“ და დაფიდან გაქრება. თავად განრიგი არ წაიშლება. გავაუქმო დამტკიცება?': { ru: 'График исчезнет из «Графиков» и с главной. Само расписание не удалится. Отменить утверждение?', en: 'The schedule will disappear from “Schedules” and the dashboard. The draft itself is not deleted. Withdraw the approval?' },
+  'სურათი ვერ შეიქმნა': { ru: 'Не удалось создать картинку', en: 'The picture could not be created' },
+  'არასწორი დამტკიცებული ცხრილი': { ru: 'Неверный утверждённый график', en: 'Invalid approved schedule' },
+  'დამტკიცებული ცხრილი ვერ მოიძებნა': { ru: 'Утверждённый график не найден', en: 'Approved schedule not found' },
+  'დამტკიცებული ცხრილი: {name}': { ru: 'Утверждённый график: {name}', en: 'Approved schedule: {name}' },
+});

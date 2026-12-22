@@ -130,7 +130,9 @@ function flushAutoPush() {
 const AUTO_PULL_EVERY = 5 * 60 * 1000;
 const AUTO_PULL_MIN_GAP = 60 * 1000;
 function userIsBusy() {
-  if (document.querySelector('#modal-root .overlay')) return true;
+  const open = document.querySelector('#modal-root .overlay');
+  // უბნის პანელი მხოლოდ საყურებელია და დიდხანს რჩება ღია — განახლებას არ აჩერებს (renderTerritories მასაც ანახლებს)
+  if (open && !(open.matches('.overlay--side') && open.querySelector('.tp-view'))) return true;
   if ((typeof editing !== 'undefined' && editing) || (typeof noteMode !== 'undefined' && noteMode)) return true;
   const a = document.activeElement;
   return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));

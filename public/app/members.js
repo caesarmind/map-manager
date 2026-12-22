@@ -3,27 +3,66 @@
 
 /* ---------- members ---------- */
 let memberTab = 'list'; // 'list' | 'groups'
+let memberFilter = 'all'; // 'all' | ჯგუფის id | 'none' (ჯგუფის გარეშე) | 'pio' (პიონერები)
+let memberSort = { k: 'name', d: 1 };
+let memberSel = null; // პანელში გახსნილი მაუწყებელი — სიაში მონიშნულია
+
+/** ვიწრო ეკრანი: ცხრილის ნაცვლად სტრიქონები და ქვემოდან ამოსული ფანჯრები */
+const memberNarrow = matchMedia('(max-width: 640px)');
+memberNarrow.addEventListener('change', () => view === 'members' && renderMembers());
+/** ბარათი და ფორმა გვერდით პანელში იხსნება: ფართო ეკრანი და მაუწყებლების გვერდი. სხვაგან ჩვეულებრივი ფანჯარაა. */
+const memberPanelOn = () => view === 'members' && !memberNarrow.matches;
+const markMember = () => $$('#memberList tr[data-id], #memberGroups li a[data-id]').forEach((r) => r.classList.toggle('on', r.dataset.id === memberSel));
+
+const xlsxLabel = () => `${_t('Excel ფაილი')} <span class="mb-n">${memberShown().length}</span>`;
+/** „⋯“: კომპიუტერზე ჩამოშლილი, ტელეფონზე ფანჯარა. ჯგუფების ღილაკები კომპიუტერზე თვითონ ჩანართშია. */
+function memberPageMenu() {
+  const wide = !memberNarrow.matches;
+  if (memberTab === 'groups')
+    return wide
+      ? []
+      : [
+          can('groups') && { action: 'group-add', icon: 'plus', label: _t('ჯგუფის დამატება') },
+          memberGroups().length && { action: 'group-print', icon: 'print', label: _t('ბეჭდვა') },
+          memberGroups().length && { action: 'group-xlsx', icon: 'download', label: _t('Excel ფაილი (A4)') },
+        ].filter(Boolean);
+  return [
+    can('members') && { action: 'member-import', icon: 'list', label: _t('სიის ჩასმა') },
+    can('members') && wide && { action: 'member-sheet', icon: 'grid', label: _t('ცხრილად რედაქტირება') },
+    state.members.length && { action: 'member-xlsx', icon: 'download', label: xlsxLabel() },
+  ].filter(Boolean);
+}
 
 function renderMembers() {
-  const ids = new Set(memberGroups().map((g) => g.id));
   $('#view-members').innerHTML = Views.members.page({
-    activeCount: state.members.filter((m) => m.active).length,
-    total: state.members.length,
-    search: memberSearch,
+    wide: !memberNarrow.matches,
     tab: memberTab,
-    looseCount: ids.size ? state.members.filter((m) => !ids.has(m.groupId)).length : 0,
+    total: state.members.length,
+    groupCount: memberGroups().length,
+    search: memberSearch,
+    menu: memberPageMenu(),
   });
-  $$('#memberTabs .subtab').forEach((b) =>
+  $$('#memberTabs [data-tab]').forEach((b) =>
     b.addEventListener('click', () => {
       memberTab = b.dataset.tab;
+      memberSearch = '';
+      memberFilter = 'all';
+      if ($('#modal-root .overlay--side')) closeModal(true);
       renderMembers();
     })
   );
+  // გვერდი განახლდა (მაგ. სხვამ შეცვალა) — ღია პანელმაც ახალი უნდა აჩვენოს
+  if (memberSel && $('#modal-root .overlay--side .mb-view')) {
+    if (byId(state.members, memberSel)) showMember(memberSel);
+    else closeModal(true);
+  }
   if (memberTab === 'groups') return renderMemberGroups();
-  $('#memberSearch').addEventListener('input', (e) => {
-    memberSearch = e.target.value;
-    renderMemberList();
-  });
+  const search = $('#memberSearch');
+  if (search)
+    search.addEventListener('input', (e) => {
+      memberSearch = e.target.value;
+      renderMemberList();
+    });
   renderMemberList();
 }
 
@@ -39,15 +78,45 @@ function groupOverseerTail(id) {
   return m ? ` · ${_t('ზედამხ.')} ${m.name}` : '';
 }
 
+/** ჯგუფი ისე, როგორც ხალხი იცნობს: ზედამხედველის გვარი და ჯგუფის სახელი („ბერიძე · ჯგუფი 1“). fallback — სახელი, თუ ჯგუფი აქ არ არის. */
+function groupLabel(id, fallback) {
+  const g = memberGroups().find((x) => x.id === id);
+  if (!g) return fallback || '';
+  const m = g.overseerId ? byId(state.members, g.overseerId) : null;
+  const surname = m ? String(m.name || '').trim().split(/\s+/).pop() : '';
+  return surname && !g.name.includes(surname) ? `${surname} · ${g.name}` : g.name;
+}
+
+/** „შაბათი 10:00, კვირა 11:00“. g — Ubnebi.stand.groupBoard-ის ჯგუფი */
+const groupWhen = (g) => g.times.map((t) => `${WEEKDAYS_LONG()[t.weekday - 1]} ${t.time}`).join(', ');
+
+/** ჯგუფი ტელეფონზე: ვინ არის და როდის იკრიბება. id '' — ჯგუფის გარეშე დარჩენილები */
+function showGroup(id) {
+  const g = Ubnebi.stand.groupBoard(memberGroups(), state.members).find((x) => x.id === id);
+  if (!g) return;
+  const o = (memberGroups().find((x) => x.id === id) || {}).overseerId;
+  openModal({
+    title: g.name,
+    extra: id && can('groups') ? `<button class="icon-btn tp-more" data-action="group-more" data-id="${esc(id)}">${ico('more', '', _t('მოქმედებები'))}</button>` : '',
+    body: Views.members.groupCard({ id, overseer: (o && (byId(state.members, o) || {}).name) || '', when: groupWhen(g), people: g.members, canEdit: can('groups') }),
+  });
+}
+
 /** ჯგუფების დაფა: თითო ჯგუფი — სვეტი, ზემოთ სახელი და შეხვედრის დრო; ბოლოს — ჯგუფის გარეშე დარჩენილები. */
-const groupBoardModel = () => Ubnebi.stand.groupBoard(memberGroups(), state.members).map((g) => ({ id: g.id, head: Ubnebi.stand.groupHead(g) + groupOverseerTail(g.id), names: g.members.map((m) => m.name) }));
+const groupBoardModel = () => Ubnebi.stand.groupBoard(memberGroups(), state.members).map((g) => ({ id: g.id, head: Ubnebi.stand.groupHead(g) + groupOverseerTail(g.id), people: g.members.map((m) => ({ id: m.id, name: m.name })) }));
 
 function renderMemberGroups() {
   const el = $('#memberGroups');
   if (!el || memberTab !== 'groups') return;
+  if (memberNarrow.matches) {
+    const list = memberGroups().length ? Ubnebi.stand.groupBoard(memberGroups(), state.members) : [];
+    el.innerHTML = Views.members.groupList({ list: list.map((g) => ({ id: g.id, label: groupLabel(g.id, g.name), when: groupWhen(g), count: g.members.length, loose: !g.id })), twice: twiceModel() });
+    return;
+  }
   const board = groupBoardModel();
   const loose = board.find((g) => !g.id);
-  el.innerHTML = Views.members.groups({ board, groupCount: memberGroups().length, looseCount: loose ? loose.names.length : 0, twice: twiceModel() });
+  el.innerHTML = Views.members.groups({ board, groupCount: memberGroups().length, looseCount: loose ? loose.people.length : 0, twice: twiceModel() });
+  markMember();
 }
 
 function groupForm(id) {
@@ -265,67 +334,196 @@ async function deleteGroup(id) {
   }, _t('ჯგუფი წაიშალა'));
 }
 
-/** სიიდან ერთი დაჭერით: ძმა → და → არ არის მითითებული; პიონერი კი / არა. */
+const congTitle = (t) => [t, state.settings.congregationName].filter(Boolean).join(' · ');
 const memberGroupActions = {
   'group-print': () => {
     const board = groupBoardModel();
-    printHtml(Views.members.groupsPaper({ title: `${_t('სამქადაგებლო ჯგუფები')}${state.settings.congregationName ? ` · ${state.settings.congregationName}` : ''}`, board }));
+    printHtml(Views.members.groupsPaper({ title: congTitle(_t('სამქადაგებლო ჯგუფები')), board }));
   },
-  'group-xlsx': () => saveXlsx([Ubnebi.stand.groupsSheet(memberGroups(), state.members)], _t('სამქადაგებლო ჯგუფები')),
+  'group-xlsx': () => saveXlsx([Ubnebi.stand.groupsSheet(memberGroups(), state.members, congTitle(_t('სამქადაგებლო ჯგუფები')))], _t('სამქადაგებლო ჯგუფები')),
+  'group-show': (id) => showGroup(id || ''),
+  'group-more': (id) => terrMenuModal(groupLabel(id), [{ action: 'group-delete', id, icon: 'trash', label: _t('ჯგუფის წაშლა'), danger: true }]),
   'group-add': () => groupForm(null),
   'group-sheet': () => groupSheetForm(),
   'group-edit': (id) => groupForm(id),
   'group-delete': (id) => deleteGroup(id),
-  'member-gender': (id) => {
+  'member-menu': () => terrMenuModal(_t('მოქმედებები'), memberPageMenu()),
+  'member-more': (id) => {
     const m = byId(state.members, id);
-    if (m) act(() => api('PUT', `/api/members/${id}`, { gender: m.gender === 'm' ? 'f' : m.gender === 'f' ? '' : 'm' }));
+    if (m) terrMenuModal(m.name, memberMenu(id));
   },
-  'member-pioneer': (id) => {
+  'member-filter': (id) => {
+    memberFilter = id;
+    renderMemberList();
+  },
+  'member-sort': (k) => {
+    memberSort = { k, d: memberSort.k === k ? -memberSort.d : 1 };
+    renderMemberList();
+    const b = $(`#memberList [data-action="member-sort"][data-id="${k}"]`);
+    if (b) b.focus();
+  },
+  'member-copy': async (id) => {
     const m = byId(state.members, id);
-    if (m) act(() => api('PUT', `/api/members/${id}`, { pioneer: !m.pioneer }));
+    if (!m) return;
+    try {
+      await navigator.clipboard.writeText(phoneMain(m.phone));
+      toast(_t('ნომერი დაკოპირდა'));
+    } catch (e) {
+      window.prompt(_t('დააკოპირეთ ტექსტი:'), phoneMain(m.phone));
+    }
   },
+  'member-xlsx': () => memberXlsx(),
 };
 
 /** სიაში ორჯერ ჩაწერილი აქტიური მაუწყებლები (ერთნაირი სახელით) და რომელ ჯგუფებში არიან. */
 const twiceModel = () => Ubnebi.stand.twice(state.members, memberGroups()).map((x) => ({ name: x.name, count: x.members.length, groups: x.groups }));
 
-function renderMemberList() {
-  const q = memberSearch.trim().toLowerCase();
-  const list = state.members.filter(
-    (m) => !q || m.name.toLowerCase().includes(q) || String(m.phone || '').includes(q) || (/^[+\d][\d\s()-]*$/.test(q) && String(m.phone || '').replace(/\D/g, '').includes(q.replace(/\D/g, '')))
-  );
-  const groupName = new Map(memberGroups().map((g) => [g.id, g.name]));
-  const overseer = new Map(memberGroups().map((g) => [g.id, g.overseerId ? (byId(state.members, g.overseerId) || {}).name || '' : '']));
-  $('#memberList').innerHTML = (q ? '' : Views.members.twice(twiceModel())) + Views.members.list({ members: list.map((m) => ({ ...m, groupName: groupName.get(m.groupId) || '', overseer: overseer.get(m.groupId) || '' })), hasAny: state.members.length > 0 });
+const memberMatches = (m, q) =>
+  m.name.toLowerCase().includes(q) || String(m.phone || '').includes(q) || (/^[+\d][\d\s()-]*$/.test(q) && String(m.phone || '').replace(/\D/g, '').includes(q.replace(/\D/g, '')));
+const MEMBER_FITS = {
+  all: () => true,
+  none: (m) => !memberGroups().some((g) => g.id === m.groupId),
+  pio: (m) => !!m.pioneer,
+};
+const memberFits = (m, f) => (MEMBER_FITS[f] ? MEMBER_FITS[f](m) : m.groupId === f);
+/** ფილტრები: ყველა, თითო ჯგუფი ზედამხედველის გვარით, ჯგუფის გარეშე, პიონერები. ცარიელი არ ჩანს. */
+function memberChips() {
+  const short = (g) => {
+    const o = g.overseerId ? byId(state.members, g.overseerId) : null;
+    return o ? o.name.trim().split(/\s+/).pop() : g.name;
+  };
+  const groups = memberGroups();
+  return [
+    { id: 'all', label: _t('ყველა') },
+    ...groups.map((g) => ({ id: g.id, label: short(g) })),
+    ...(groups.length ? [{ id: 'none', label: _t('ჯგუფის გარეშე') }] : []),
+    { id: 'pio', label: _t('პიონერები') },
+  ]
+    .map((c) => ({ ...c, n: state.members.filter((m) => memberFits(m, c.id)).length }))
+    .filter((c) => c.n);
 }
+const memberQuery = () => memberSearch.trim().toLowerCase();
+const MEMBER_KEYS = {
+  name: (x) => x.name,
+  group: (x) => x.group || '\uffff',
+  stand: (x) => (x.active ? '0' : '1'),
+  terr: (x) => String(999 - x.terrs.length),
+};
+/** რაც სიაში ახლა ჩანს (ფილტრი ან ძებნა, რიგი). ძებნა ყველა ჯგუფში ეძებს. Excel-შიც ეს მიდის. */
+function memberShown() {
+  const q = memberQuery();
+  const held = new Map();
+  for (const t of state.territories) {
+    if (!t.current) continue;
+    const left = t.current.daysLeft;
+    const x = { number: t.number, cls: `c-${t.status}`, left: left < 0 ? _t('{n} დღე გადაცდა', { n: -left }) : daysLeftText(left) };
+    held.set(t.current.memberId, [...(held.get(t.current.memberId) || []), x]);
+  }
+  const sort = memberNarrow.matches ? { k: 'name', d: 1 } : memberSort;
+  const key = MEMBER_KEYS[sort.k];
+  return state.members
+    .filter((m) => (q ? memberMatches(m, q) : memberFits(m, memberFilter)))
+    .map((m) => ({ ...m, group: groupLabel(m.groupId), terrs: held.get(m.id) || [] }))
+    .sort((a, b) => sort.d * key(a).localeCompare(key(b), undefined, { numeric: true }) || a.name.localeCompare(b.name));
+}
+
+function renderMemberList() {
+  const el = $('#memberList');
+  if (!el || memberTab === 'groups') return;
+  const q = memberQuery();
+  const chips = memberChips();
+  // ფილტრი დაცარიელდა (მაგ. ბოლო ჯგუფგარეშე ჯგუფში ჩაწერეს) — მთელი სია ჩანს
+  if (!chips.some((c) => c.id === memberFilter)) memberFilter = 'all';
+  const items = memberShown();
+  const bar = $('#memberChips');
+  if (bar) bar.innerHTML = Views.members.chips({ found: q ? items.length : null, active: memberFilter, chips });
+  el.innerHTML = (q ? '' : Views.members.twice(twiceModel())) + Views.members.list({ items, total: state.members.length, sort: memberNarrow.matches ? null : memberSort });
+  $$('#view-members .mb-n').forEach((n) => (n.textContent = items.length));
+  markMember();
+}
+
+/** ნაჩვენები სია Excel-ად, A4 ფურცელზე */
+function memberXlsx() {
+  const items = memberShown();
+  if (!items.length) return toast(_t('მაუწყებელი ვერ მოიძებნა'), 'error');
+  const chip = !memberQuery() && memberFilter !== 'all' && memberChips().find((c) => c.id === memberFilter);
+  const name = [_t('მაუწყებლები'), chip && chip.label].filter(Boolean).join(' · ');
+  saveXlsx([Ubnebi.stand.membersSheet(items, congTitle(name))], name.replace(/[\\/:*?"<>|]/g, ' '));
+}
+
+/** ბარათი ან ფორმა: მაუწყებლების გვერდზე ფართო ეკრანზე გვერდითი პანელია. back — „გაუქმება“ უკან, ბარათზე აბრუნებს. */
+function memberModal(id, { back = false, onMount, ...opts }) {
+  const side = memberPanelOn();
+  openModal({
+    ...opts,
+    side,
+    onMount(m) {
+      if (back) $$('.modal-body [data-close]', m).forEach((b) => b.addEventListener('click', () => showMember(id)));
+      if (onMount) onMount(m);
+    },
+    onClose() {
+      memberSel = null;
+      markMember();
+    },
+  });
+  memberSel = side ? id : null;
+  markMember();
+}
+
+const memberMenu = (id) => [{ action: 'member-delete', id, icon: 'trash', label: _t('სიიდან წაშლა'), danger: true }];
 
 function showMember(id) {
   const m = byId(state.members, id);
   if (!m) return;
-  detailCtx = { type: 'member', id };
-  const current = state.territories.filter((t) => t.current && t.current.memberId === id);
-  const history = state.assignments
-    .filter((a) => a.memberId === id)
-    .sort((a, b) => b.assignedAt.localeCompare(a.assignedAt));
-  openModal({
+  const narrow = memberNarrow.matches;
+  memberModal(id, {
     title: m.name,
-    wide: true,
+    extra: !can('members')
+      ? ''
+      : narrow
+        ? `<button class="icon-btn tp-more" data-action="member-more" data-id="${id}">${ico('more', '', _t('მოქმედებები'))}</button>`
+        : Views.territories.dropMenu(memberMenu(id), 'icon-btn tp-more'),
     body: Views.members.detail({
       member: m,
-      current: current.map((t) => ({ territory: t, statusLabel: STATUS[t.status].label })),
-      history,
+      narrow,
+      group: groupLabel(m.groupId),
+      intl: m.phone ? phoneIntl(m.phone) : '',
+      current: state.territories.filter((t) => t.current && t.current.memberId === id),
+      history: state.assignments.filter((a) => a.memberId === id && a.returnedAt).sort((a, b) => b.returnedAt.localeCompare(a.returnedAt)),
+      canEdit: can('members'),
+      canHistory: can('history'),
     }),
   });
+  detailCtx = { type: 'member', id };
 }
+
+const nameKey = (s) => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
 
 function memberForm(m) {
   const isEdit = !!m;
   const ctx = detailCtx;
-  openModal({
-    title: isEdit ? _t('წევრის რედაქტირება — {name}', { name: m.name }) : _t('ახალი წევრი'),
-    body: Views.members.form(m, memberGroups()),
+  const back = isEdit && !!ctx && ctx.type === 'member' && ctx.id === m.id;
+  const inGroup = !isEdit && view === 'members' && memberTab === 'list' && !memberQuery() && !MEMBER_FITS[memberFilter] ? memberFilter : '';
+  memberModal(isEdit ? m.id : null, {
+    back,
+    focus: !isEdit || !memberNarrow.matches, // ტელეფონზე შესწორებისას კლავიატურა ფორმას არ ფარავს
+    title: isEdit ? _t('რედაქტირება') : _t('ახალი მაუწყებელი'),
+    body: Views.members.form(m, memberGroups().map((g) => ({ ...g, name: groupLabel(g.id) })), inGroup),
     onMount(el) {
       const form = $('#memberForm', el);
+      form.name.addEventListener('input', () => {
+        const key = nameKey(form.name.value);
+        $('#memberTwin', el).hidden = !key || !state.members.some((x) => (!isEdit || x.id !== m.id) && nameKey(x.name) === key);
+      });
+      // მონიშნულზე მეორე დაჭერა მონიშვნას ხსნის
+      const sexes = $$('[data-sex]', form);
+      sexes.forEach((b) =>
+        b.addEventListener('click', () => {
+          form.gender.value = form.gender.value === b.dataset.sex ? '' : b.dataset.sex;
+          sexes.forEach((x) => x.setAttribute('aria-pressed', x.dataset.sex === form.gender.value));
+          markModalDirty();
+        })
+      );
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const body = {
@@ -338,16 +536,19 @@ function memberForm(m) {
           pioneer: form.pioneer.checked,
           groupId: form.groupId.value,
         };
+        let made = null;
         const ok = await act(async () => {
           if (isEdit) await api('PUT', `/api/members/${m.id}`, body);
-          else await api('POST', '/api/members', body);
+          else made = await api('POST', '/api/members', body);
           closeModal(false);
         }, _t('წევრი შენახულია'));
         if (ok && isEdit && m.active && !body.active) {
           const shifts = await standUpcoming(m.id);
           if (shifts.length) toast(_t('{name} სტენდის {n} მომავალ ცვლაშია ჩაწერილი ({list}). ეს ადგილები ახლა თავისუფლად ითვლება — ცხრილში სხვა ჩაწერეთ.', { name: body.name, n: shifts.length, list: standSlotList(shifts) }), 'error');
         }
-        if (ok) reopenDetail(ctx);
+        if (!ok) return;
+        if (made && made.id && view === 'members') showMember(made.id);
+        else reopenDetail(ctx);
       });
     },
   });
@@ -378,19 +579,104 @@ const memberCols = () => ({
     label: _t('ჯგუფი'),
     type: 'select',
     blank: '',
-    options: [{ value: '', label: '—' }, ...memberGroups().map((g) => ({ value: g.id, label: g.name }))],
+    options: [{ value: '', label: '—' }, ...memberGroups().map((g) => ({ value: g.id, label: groupLabel(g.id) }))],
+    // Excel-იდან ჩასმისას მარტო ჯგუფის სახელიც გამოდგება
+    parse: (t) => (memberGroups().find((g) => g.name.trim().toLowerCase() === String(t).trim().toLowerCase()) || {}).id,
   },
   active: { key: 'active', label: _t('სტენდი'), type: 'check', blank: true },
 });
 /** სათაურის სტრიქონი Excel-იდან (სახელი / ტელეფონი / …) → სვეტების გასაღებები, ან null */
 const memberHeaderKeys = (row) => Ubnebi.tableParse.memberHeaderKeys(row);
 
+const importStatus = () => ({ ok: '', empty: _t('სახელი ცარიელია'), exists: _t('უკვე არსებობს'), duplicate: _t('სიაში ორჯერაა') });
+
+/** სიის შენახვა სათითაოდ. existing-ს დამატებული სახელები ემატება — გამეორებისას ისინი აღარ იგზავნება. */
+async function saveImported(list, existing, submit, again) {
+  submit.disabled = true;
+  let done = 0;
+  const success = await act(async () => {
+    for (const m of list) {
+      submit.innerHTML = Views.memberImport.progress(done + 1, list.length);
+      await api('POST', '/api/members', { name: m.name, phone: m.phone, email: m.email, notes: m.notes, active: m.active });
+      existing.push(m.name);
+      done++;
+    }
+    closeModal(false);
+  }, _t('დაემატა {n} წევრი', { n: list.length }));
+  if (success) return;
+  again(); // უკვე დამატებულები „უკვე არსებობს“ ხდება
+  if (done) toast(_t('დაემატა {n}, დანარჩენი ვერა — შეასწორეთ და სცადეთ ისევ', { n: done }), 'warning');
+}
+
+/** ტელეფონზე ცხრილი არ ეტევა: ერთი ველი ჩასასმელად და ქვემოთ სია — ვინ დაემატება და ვინ არა. */
+function memberPasteForm() {
+  const TP = Ubnebi.tableParse;
+  const existing = state.members.map((m) => m.name);
+  const LABEL = importStatus();
+  let members = [];
+  const el = openModal({
+    title: _t('წევრების სიის ჩასმა'),
+    body: Views.memberImport.pasteForm({ canPaste: !!(navigator.clipboard && navigator.clipboard.readText) }),
+    onMount(el) {
+      const form = $('#pasteForm', el);
+      const submit = $('#pasteSubmit', el);
+      const recompute = () => {
+        const all = TP.parseList(form.list.value, existing);
+        members = all.filter((m) => m.status === 'ok');
+        $('#pasteList', el).innerHTML = Views.memberImport.pasteList({
+          ok: members.map((m) => ({ name: m.name, sub: [m.phone, m.email, m.notes].filter(Boolean).join(' · ') })),
+          skip: all.filter((m) => m.status !== 'ok').map((m) => ({ name: m.name || m.phone || m.email || m.notes || '—', sub: LABEL[m.status] })),
+        });
+        submit.disabled = !members.length;
+        submit.innerHTML = Views.memberImport.submitLabel(members.length);
+      };
+      const put = (text) => {
+        if (!String(text || '').trim()) return toast(_t('ჩასასმელი ტექსტი არ არის. ჯერ სია დააკოპირეთ.'), 'info');
+        const had = form.list.value.trimEnd();
+        form.list.value = (had ? had + '\n' : '') + String(text).replace(/\r\n?/g, '\n').trimEnd();
+        markModalDirty();
+        recompute();
+      };
+      form.list.addEventListener('input', recompute);
+      const paste = $('#pasteBtn', el);
+      if (paste)
+        paste.addEventListener('click', async () => {
+          let text;
+          try {
+            text = await navigator.clipboard.readText();
+          } catch {
+            // ბრაუზერმა ბუფერი არ მისცა — ველში ხელით ჩაისმება
+            form.list.focus();
+            return toast(_t('დააჭირეთ ველს დიდხანს და აირჩიეთ „ჩასმა“'), 'info');
+          }
+          put(text);
+        });
+      form.file.addEventListener('change', async () => {
+        const f = form.file.files[0];
+        if (!f) return;
+        const text = await f.text();
+        form.file.value = '';
+        put(text);
+      });
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        recompute();
+        if (members.length) saveImported(members.slice(), existing, submit, recompute);
+      });
+    },
+  });
+  // კლავიატურა მაშინვე არ ამოდის: ჯერ „ჩასმა“ ჩანს
+  if ($('#pasteBtn', el)) $('#pasteBtn', el).focus();
+  else document.activeElement.blur();
+}
+
 function memberImportForm() {
   const TP = window.Ubnebi && Ubnebi.tableParse;
+  if (TP && memberNarrow.matches) return memberPasteForm();
   if (!TP || !window.Sheet) return toast(_t('სიის გარჩევის მოდული ვერ ჩაიტვირთა'), 'error');
   const C = memberCols();
   const COLS = [C.name, C.phone, C.email, C.notes, C.active];
-  const STATUS_LABEL = { ok: '', empty: _t('სახელი ცარიელია'), exists: _t('უკვე არსებობს'), duplicate: _t('სიაში ორჯერაა') };
+  const STATUS_LABEL = importStatus();
   const MIN_ROWS = 8;
   const existing = state.members.map((m) => m.name);
   let members = [];
@@ -478,33 +764,16 @@ function memberImportForm() {
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         recompute();
-        const ok = members.slice();
-        if (!ok.length) return;
-        submit.disabled = true;
-        let done = 0;
-        const success = await act(async () => {
-          for (const m of ok) {
-            submit.innerHTML = Views.memberImport.progress(done + 1, ok.length);
-            await api('POST', '/api/members', { name: m.name, phone: m.phone, email: m.email, notes: m.notes, active: m.active });
-            existing.push(m.name); // გამეორებისას ეს სტრიქონი „უკვე არსებობს“ იქნება
-            done++;
-          }
-          closeModal(false);
-        }, _t('დაემატა {n} წევრი', { n: ok.length }));
-        if (!success) {
-          recompute(); // უკვე დამატებულები „უკვე არსებობს“ ხდება და გამეორებისას აღარ იგზავნება
-          submit.innerHTML = Views.memberImport.submitLabel(members.length);
-          if (done) toast(_t('დაემატა {n}, დანარჩენი ვერა — შეასწორეთ და სცადეთ ისევ', { n: done }), 'warning');
-        }
+        if (members.length) await saveImported(members.slice(), existing, submit, recompute);
       });
       recompute();
-      countEl.focus();
-      countEl.select();
+      sheet.focusCell(0, 0); // Ctrl+V მაშინვე მუშაობს
     },
   });
 }
 
 /** ყველა წევრი ერთ ცხრილში (Excel-ის რეჟიმი): შეცვლა აკრეფით ან Excel-იდან ჩასმით; ინახება მხოლოდ შეცვლილი სტრიქონები. */
+let memberSheetGroup = ''; // ცხრილში ბოლოს არჩეული ჯგუფის ტაბი
 function memberSheetForm() {
   if (!window.Sheet || !window.Ubnebi || !Ubnebi.tableParse) return toast(_t('სიის გარჩევის მოდული ვერ ჩაიტვირთა'), 'error');
   if (!state.members.length) return toast(_t('ჯერ არცერთი წევრი არ არის დამატებული. დააჭირეთ „+ წევრის დამატება“.'), 'info');
@@ -523,6 +792,10 @@ function memberSheetForm() {
   );
   const sameKey = (a, b, k) => (typeof a[k] === 'boolean' ? a[k] === b[k] : String(a[k]).trim() === String(b[k]).trim());
   const same = (a, b) => KEYS.every((k) => sameKey(a, b, k));
+  const NONE = '_none';
+  const drafts = new Map(); // შეცვლილი სტრიქონები (ყველა ტაბიდან): id → მნიშვნელობები
+  const nowOf = (id) => drafts.get(id) || orig.get(id);
+  const tabOf = (id) => nowOf(id).groupId || NONE;
   let sheet = null;
   let changes = [];
 
@@ -537,27 +810,28 @@ function memberSheetForm() {
       const summary = $('#importSummary', el);
       const recompute = () => {
         const rows = sheet.rows();
+        rows.forEach((r) => (same(orig.get(r.id), r.values) ? drafts.delete(r.id) : drafts.set(r.id, r.values)));
         const names = new Map();
-        rows.forEach((r) => {
-          const k = r.values.name.trim().toLowerCase();
+        list.forEach((m) => {
+          const k = nowOf(m.id).name.trim().toLowerCase();
           if (k) names.set(k, (names.get(k) || 0) + 1);
         });
+        // სხვა ტაბზე შეცვლილიც ითვლება და ინახება
         changes = [];
         let bad = 0;
+        for (const [id, v] of drafts) {
+          const o = orig.get(id);
+          if (!v.name.trim()) bad++;
+          // მხოლოდ შეცვლილი სვეტები იგზავნება (სახელი — ყოველთვის)
+          else changes.push({ id, body: Object.fromEntries(KEYS.filter((k) => k === 'name' || !sameKey(o, v, k)).map((k) => [k, k === 'name' ? v.name.trim() : v[k]])) });
+        }
         rows.forEach((r, i) => {
-          const o = orig.get(r.id);
           const v = r.values;
-          const changed = o && !same(o, v);
+          const changed = drafts.has(r.id);
           let status = '';
-          if (!v.name.trim()) {
-            status = Views.memberImport.status({ ok: false, label: _t('სახელი ცარიელია') });
-            bad++;
-          } else if (names.get(v.name.trim().toLowerCase()) > 1) status = Views.memberImport.status({ ok: false, label: _t('სიაში ორჯერაა'), warn: true });
-          if (changed && v.name.trim()) {
-            // მხოლოდ შეცვლილი სვეტები იგზავნება (სახელი — ყოველთვის)
-            changes.push({ id: r.id, body: Object.fromEntries(KEYS.filter((k) => k === 'name' || !sameKey(o, v, k)).map((k) => [k, k === 'name' ? v.name.trim() : v[k]])) });
-            if (!status) status = `<span class="status-pill available">${_t('შეიცვლება')}</span>`;
-          }
+          if (!v.name.trim()) status = Views.memberImport.status({ ok: false, label: _t('სახელი ცარიელია') });
+          else if (names.get(v.name.trim().toLowerCase()) > 1) status = Views.memberImport.status({ ok: false, label: _t('სიაში ორჯერაა'), warn: true });
+          else if (changed) status = `<span class="status-pill available">${_t('შეიცვლება')}</span>`;
           r.tr.classList.toggle('sheet__row--changed', !!changed);
           sheet.setStatus(i, status);
         });
@@ -566,14 +840,34 @@ function memberSheetForm() {
         submit.disabled = !changes.length;
         submit.innerHTML = Views.memberImport.saveLabel(changes.length);
       };
-      sheet = Sheet.mount($('#sheetHost', el), {
-        cols: COLS,
-        fixed: true,
-        status: true,
-        rows: list.map((m) => ({ id: m.id, values: orig.get(m.id) })),
-        selInfo: $('#sheetSel', el),
-        headerKeys: memberHeaderKeys,
-        onChange: recompute,
+      const tabsEl = $('#memberSheetTabs', el);
+      const mount = () => {
+        const count = (id) => list.filter((m) => tabOf(m.id) === id).length;
+        const tabs = [...memberGroups().map((g) => ({ id: g.id, name: groupLabel(g.id), count: count(g.id) })), { id: NONE, name: _t('ჯგუფის გარეშე'), count: count(NONE) }].filter((t) => t.count);
+        if (!tabs.some((t) => t.id === memberSheetGroup)) memberSheetGroup = '';
+        tabsEl.hidden = tabs.length < 2;
+        if (tabsEl.hidden) memberSheetGroup = '';
+        tabsEl.innerHTML = Views.memberImport.groupTabs([{ id: '', name: _t('ყველა'), count: list.length }, ...tabs], memberSheetGroup);
+        if (sheet) sheet.destroy();
+        $('#sheetSel', el).textContent = '';
+        sheet = Sheet.mount($('#sheetHost', el), {
+          cols: COLS,
+          fixed: true,
+          status: true,
+          rows: list.filter((m) => !memberSheetGroup || tabOf(m.id) === memberSheetGroup).map((m) => ({ id: m.id, values: nowOf(m.id) })),
+          selInfo: $('#sheetSel', el),
+          headerKeys: memberHeaderKeys,
+          onChange: recompute,
+        });
+        recompute();
+      };
+      tabsEl.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-group]');
+        if (!b || b.dataset.group === memberSheetGroup) return;
+        recompute(); // ამ ტაბზე შეცვლილი რჩება
+        memberSheetGroup = b.dataset.group;
+        mount();
+        $('.subtab.active', tabsEl).focus();
       });
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -596,7 +890,7 @@ function memberSheetForm() {
           if (done) toast(_t('შეიცვალა {n}, დანარჩენი ვერა — შეასწორეთ და სცადეთ ისევ', { n: done }), 'warning');
         }
       });
-      recompute();
+      mount();
       sheet.focusCell(0, 0);
     },
   });
@@ -613,7 +907,7 @@ async function deleteMember(id) {
     okLabel: _t('წაშლა'),
     danger: true,
   });
-  if (!ok) return;
+  if (!ok) return reopenDetail(detailCtx);
   detailCtx = null;
   await act(() => api('DELETE', `/api/members/${id}`), _t('წევრი წაიშალა'));
 }
