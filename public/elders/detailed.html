@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>უბნების მენეჯერი — დეტალური სქემა</title>
+<title>კრების მენეჯერი — დეტალური სქემა</title>
 <link rel="stylesheet" href="../fonts.css">
 <link rel="stylesheet" href="hub.css">
 <script>/* თემა — იგივე, რაც პროგრამაში (localStorage "theme": auto | light | dark) */try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
 
-<div class="topnav"><a class="tile" href="../?lang=ka" aria-label="მთავარი გვერდი"><svg width="24" height="24" viewBox="12 10 26 28" aria-hidden="true"><path d="M12 14l7-3 10 3 7-3v22l-7 3-10-3-7 3z M19 11v22 M29 14v22" fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg></a><a class="tt" href="../?lang=ka">უბნების მენეჯერი</a><nav class="lang" aria-label="ენა"><a href="detailed.html" aria-current="page" lang="ka">ქართული</a><a href="en-detailed.html" lang="en">English</a><a href="ru-detailed.html" lang="ru">Русский</a></nav><a class="open" href="../?lang=ka"><span class="full">პროგრამის გახსნა</span><span class="short">გახსნა</span> →</a></div>
+<div class="topnav"><a class="tile" href="../?lang=ka" aria-label="მთავარი გვერდი"><svg width="32" height="32" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 21 24 9l17 12"/><path d="M16.5 38.5V37a7.5 7.5 0 0 1 15 0v1.5M7.5 38.5v-1a6 6 0 0 1 5.5-6M40.5 38.5v-1a6 6 0 0 0-5.5-6"/><g fill="currentColor" stroke="none"><circle cx="24" cy="23" r="4"/><circle cx="12.5" cy="26.5" r="3"/><circle cx="35.5" cy="26.5" r="3"/></g></svg></a><a class="tt" href="../?lang=ka">კრების მენეჯერი</a><nav class="lang" aria-label="ენა"><a href="detailed.html" aria-current="page" lang="ka">ქართული</a><a href="en-detailed.html" lang="en">English</a><a href="ru-detailed.html" lang="ru">Русский</a></nav><a class="open" href="../?lang=ka"><span class="full">პროგრამის გახსნა</span><span class="short">გახსნა</span> →</a></div>
 
 <header class="band">
   <div class="in">
@@ -89,7 +89,7 @@
     </figure>
     <div class="cols">
       <div><h3>ტელეფონი</h3><p>მუშაობა ყოველთვის ტელეფონის ასლზე მიდის, ამიტომ ინტერნეტი მხოლოდ გამოქვეყნებისა და განახლებისთვის სჭირდება. ბრაუზერის მონაცემების წაშლა ამ ასლსაც შლის — ამიტომ მნიშვნელოვანია, ცვლილებები დროულად გამოქვეყნდეს.</p></div>
-      <div><h3>Drive-ის საქაღალდე</h3><p>ეს არის „მთავარი ასლი“. ვინ რას ხედავს და ცვლის, Drive-ის გაზიარება წყვეტს. პროგრამას Drive-ში მხოლოდ ამ საქაღალდის ფაილებზე აქვს წვდომა — დანარჩენ დოკუმენტებს ვერ ხედავს.</p></div>
+      <div><h3>Drive-ის საქაღალდე</h3><p>ეს არის „მთავარი ასლი“. ვინ რას ხედავს და ცვლის, Drive-ის გაზიარება წყვეტს. პროგრამას Drive-ში მხოლოდ ამ საქაღალდის ფაილებზე აქვს წვდომა — დანარჩენ დოკუმენტებს ვერ ხედავს. შეხვედრები და დალაგება db.json-შია; სტენდს თავისი ფაილი აქვს (stand.json), ანგარიშებს კი reports.json და თითო ფაილი ჯგუფზე.</p></div>
       <div><h3>ვებგვერდი</h3><p>ჩვეულებრივი სტატიკური გვერდია: იძლევა პროგრამას და მეტს არაფერს. მონაცემები ტელეფონიდან პირდაპირ Google-ში მიდის, შუაში არცერთი სხვა სერვერი არ დგას.</p></div>
     </div>
   </div>
@@ -98,7 +98,7 @@
 <section class="band alt" id="flow">
   <div class="in">
     <h2>როგორ მიდის ცვლილება ერთი ტელეფონიდან მეორეზე</h2>
-    <p>ავტომატურად მხოლოდ <b>განახლება</b> ხდება — პროგრამის გახსნისას. <b>გამოქვეყნება</b> ღილაკით ხდება, რომ ადამიანმა იცოდეს, როდის გავიდა მისი ცვლილება.</p>
+    <p><b>გამოქვეყნება</b> და <b>განახლება</b> თავისით ხდება: ცვლილება რამდენიმე წამში იგზავნება, სხვისი კი პროგრამის გახსნისას ჩამოდის. „გამოქვეყნების“ ღილაკი მაშინ გჭირდებათ, როცა ინტერნეტი არ იყო ან Google-ის შესვლას ვადა გაუვიდა.</p>
     <figure class="wide">
       <svg viewBox="0 0 1100 560" role="img" aria-label="ძმა ა უბანს გასცემს, ცვლილება ტელეფონში ინახება, გამოქვეყნებისას პროგრამა ამოწმებს Drive-ის ვერსიას 7, წერს ვერსიას 8; ძმა ბ პროგრამას ხსნის, ხედავს ვერსია 8-ს და ჩამოტვირთავს.">
         <defs>
@@ -217,6 +217,6 @@
   </div>
 </section>
 
-<footer class="band"><div class="in"><p>მარტივი ვერსია — <a href="index.html">„უბნების მენეჯერი — უხუცესებისთვის“</a>. ეს გვერდი აღწერს პროგრამის მიმდინარე ვერსიას (დეკემბერი 2026).</p></div></footer>
+<footer class="band"><div class="in"><p>მარტივი ვერსია — <a href="index.html">„კრების მენეჯერი — უხუცესებისთვის“</a>. ეს გვერდი აღწერს პროგრამის მიმდინარე ვერსიას (დეკემბერი 2026).</p></div></footer>
 </body>
 </html>

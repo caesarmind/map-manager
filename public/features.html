@@ -3,12 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>უბნების მენეჯერი — შესაძლებლობები</title>
-  <meta name="description" content="რას აკეთებს უბნების მენეჯერი: უბნების დახაზვა რუკაზე, გაცემა და დაბრუნება, ბარათების ბეჭდვა, სტატისტიკა და ერთად მუშაობა.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' fill='%23e36600'/%3E%3Cpath d='M12 14l7-3 10 3 7-3v22l-7 3-10-3-7 3z M19 11v22 M29 14v22' fill='none' stroke='%23fff' stroke-width='2.5' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <title>კრების მენეჯერი — შესაძლებლობები</title>
+  <meta name="description" content="რას აკეთებს კრების მენეჯერი: უბნები, შეხვედრების განრიგი, სტენდი, მსახურების ანგარიშები, დარბაზის დალაგება და მაუწყებლების სია.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' fill='%23e36600'/%3E%3Cpath d='M6 21 24 8l18 13M15 42v-3a9 9 0 0 1 18 0v3' fill='none' stroke='%23fff' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cg fill='%23fff'%3E%3Ccircle cx='24' cy='24' r='5'/%3E%3Ccircle cx='9' cy='32' r='4'/%3E%3Ccircle cx='39' cy='32' r='4'/%3E%3C/g%3E%3C/svg%3E">
   <meta name="theme-color" content="#373433">
   <link rel="stylesheet" href="fonts.css">
   <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="site.css">
   <script>
     (function () {
       try {
@@ -17,203 +18,129 @@
       } catch (e) {}
     })();
   </script>
-  <style>
-    :root { --accent: #e36600; }
-    * { box-sizing: border-box; }
-    body { margin: 0; font-family: var(--font-family, 'Noto Sans Georgian', system-ui, sans-serif); background: var(--bg-page, #f7f7f7); color: var(--text-default, #222); line-height: 1.6; font-size: 1rem; }
-    a { color: var(--text-link, #4a6da7); }
-    .top { background: var(--bg-top-nav, #373433); color: #fff; }
-    .top__in, main, footer .in { max-width: 860px; margin: 0 auto; padding: 0 1.25rem; }
-    .top__in { display: flex; align-items: center; gap: .75rem; height: 56px; }
-    .top__logo { width: 32px; height: 32px; background: var(--accent); display: grid; place-items: center; flex: none; }
-    .top__name { font-weight: 700; flex: 1; }
-    .top__en { font-weight: 400; opacity: .8; }
-    @media (max-width: 600px) { .top__en { display: none; } }
-    .top a { color: #fff; text-decoration: none; font-size: .9375rem; }
-    .lang-sel { font: inherit; font-size: .875rem; color: #fff; background: transparent; border: 1px solid rgba(255,255,255,.45); padding: .2rem .35rem; cursor: pointer; }
-    .lang-sel option { color: #222; background: #fff; }
-    .hero { padding: 3rem 0 2rem; }
-    .hero h1 { font-size: 2rem; line-height: 1.25; margin: 0 0 .75rem; }
-    .hero p { font-size: 1.125rem; color: var(--text-subdued, #555); margin: 0 0 1.5rem; max-width: 40rem; }
-    .btns { display: flex; flex-wrap: wrap; gap: .75rem; }
-    .btn { display: inline-block; padding: .7rem 1.25rem; text-decoration: none; font-weight: 500; border: 1px solid var(--border-input, #aaa); color: var(--text-default, #222); background: var(--bg-card, #fff); }
-    .btn.primary { background: var(--button-primary, #4a6da7); border-color: transparent; color: #fff; }
-    .notice { border-left: 4px solid var(--accent); background: var(--bg-card, #fff); padding: 1rem 1.25rem; margin: 0 0 2rem; }
-    .notice p { margin: .25rem 0; }
-    nav.toc { background: var(--bg-card, #fff); border: 1px solid var(--border-card, #ddd); padding: 1rem 1.25rem; margin-bottom: 2rem; }
-    nav.toc ol { margin: .25rem 0 0; padding-left: 1.25rem; columns: 2; column-gap: 2rem; }
-    nav.toc li { break-inside: avoid; }
-    section { margin: 0 0 2.5rem; scroll-margin-top: 1rem; }
-    h2 { font-size: 1.375rem; margin: 0 0 .75rem; padding-top: .5rem; border-top: 1px solid var(--border-subtle, #ddd); }
-    h3 { font-size: 1.0625rem; margin: 1.25rem 0 .25rem; }
-    ul.plain { padding-left: 1.25rem; }
-    ul.plain li { margin: .25rem 0; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
-    .card { background: var(--bg-card, #fff); border: 1px solid var(--border-card, #ddd); padding: 1rem 1.125rem; }
-    .card h3 { margin-top: 0; }
-    .card p { margin: 0; color: var(--text-subdued, #555); font-size: .9375rem; }
-    .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; background: var(--bg-card, #fff); font-size: .9375rem; }
-    th, td { text-align: left; vertical-align: top; padding: .6rem .75rem; border: 1px solid var(--border-card, #ddd); }
-    th { background: var(--bg-control, #eee); font-weight: 600; }
-    .muted { color: var(--text-subdued, #555); }
-    .small { font-size: .875rem; }
-    details { background: var(--bg-card, #fff); border: 1px solid var(--border-card, #ddd); padding: .75rem 1rem; margin: .5rem 0; }
-    summary { cursor: pointer; font-weight: 500; }
-    details p { margin: .5rem 0 0; }
-    .fill { background: #fff3cd; color: #5c4400; padding: 0 .25rem; }
-    footer { border-top: 1px solid var(--border-subtle, #ddd); padding: 1.5rem 0 3rem; font-size: .875rem; }
-    @media (max-width: 600px) {
-      .top__in { gap: .5rem; }
-      .top a { font-size: .875rem; }
-      .hero h1 { font-size: 1.5rem; }
-      nav.toc ol { columns: 1; }
-      /* ცხრილი — ბარათებად: სტრიქონი ერთ ბლოკში, პირველი უჯრა სათაურად */
-      table, tbody, tr, td { display: block; }
-      thead { display: none; }
-      table { background: none; }
-      tr { background: var(--bg-card, #fff); border: 1px solid var(--border-card, #ddd); margin: 0 0 .5rem; padding: .5rem .75rem; }
-      td { border: 0; padding: .125rem 0; }
-      td:first-child { font-weight: 600; }
-      td:nth-child(3) { color: var(--text-subdued, #555); font-size: .875rem; }
-      td:empty { display: none; }
-    }
-    @media print { .top, .lang-sel, .btns, nav.toc { display: none; } body { background: #fff; } }
-    /* ტელეფონის ეკრანის სურათი (1:2) — მარცხნივ, ვიწროდ; ბარათები მარჯვნივ */
-    .split { display: grid; grid-template-columns: 220px 1fr; gap: 1.25rem; align-items: start; }
-    .split .grid { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
-    .shot-wide { margin: 0 0 1rem; }
-    .shot-wide img { display: block; width: 100%; max-width: 760px; height: auto; border: 1px solid var(--border-card, #ddd); box-shadow: 0 2px 10px rgba(0,0,0,.15); }
-    .shot-wide figcaption { font-size: .8125rem; color: var(--text-subdued, #555); margin-top: .35rem; }
-    .shot { margin: 0; }
-    .shot img { display: block; width: 100%; height: auto; border: 1px solid var(--border-card, #ddd); }
-    .shot figcaption { font-size: .8125rem; color: var(--text-subdued, #555); margin-top: .35rem; }
-    @media (max-width: 700px) { .split { grid-template-columns: 1fr; } .shot { max-width: 240px; margin: 0 auto; } }
-  </style>
   <script src="version.js"></script>
   <script src="i18n.js"></script>
   <script src="i18n/common.js"></script>
   <script src="i18n/features.js"></script>
 </head>
-<body>
-  <header class="top">
-    <div class="top__in">
-      <div class="top__logo" aria-hidden="true"><svg width="20" height="20" viewBox="12 10 26 28"><path d="M12 14l7-3 10 3 7-3v22l-7 3-10-3-7 3z M19 11v22 M29 14v22" fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg></div>
-      <span class="top__name">უბნების მენეჯერი <span class="top__en" lang="en">· Territory Manager</span></span>
+<body class="site-page site">
+  <header class="site-top">
+    <div class="site-in">
+      <a class="site-brand" href="./"><span class="site-logo" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 21 24 9l17 12"/><path d="M16.5 38.5V37a7.5 7.5 0 0 1 15 0v1.5M7.5 38.5v-1a6 6 0 0 1 5.5-6M40.5 38.5v-1a6 6 0 0 0-5.5-6"/><g fill="currentColor" stroke="none"><circle cx="24" cy="23" r="4"/><circle cx="12.5" cy="26.5" r="3"/><circle cx="35.5" cy="26.5" r="3"/></g></svg></span>კრების მენეჯერი</a>
+      <nav aria-label="საიტის გვერდები"><a href="features.html" aria-current="page">შესაძლებლობები</a><a href="about.html">შესახებ</a></nav>
       <span id="langPick"></span>
-      <a href="./">პროგრამის გახსნა →</a>
     </div>
   </header>
 
-  <main>
-    <div class="hero">
+  <main class="site-in">
+    <div class="site-head">
       <h1>რას აკეთებს პროგრამა</h1>
-      <p>ყველაფერი, რაც უბნების აღრიცხვას სჭირდება: რუკიდან დაბეჭდილ ბარათამდე. უფასოა, მუშაობს ტელეფონზე და კომპიუტერზე, ანგარიში ჩვენთან არ სჭირდება.</p>
-      <div class="btns">
-        <a class="btn primary" href="./">პროგრამის გახსნა</a>
-        <a class="btn" href="about.html">პროგრამის შესახებ</a>
-      </div>
+      <p>ნაწილები ერთმანეთზეა მიბმული: მაუწყებელს ერთხელ წერთ და მის სახელს უბნებში, განრიგში, სტენდსა და ანგარიშებში ირჩევთ.</p>
+      <nav class="site-jump" aria-label="ნაწილები"><a href="#territories">უბნები</a><a href="#meetings">შეხვედრები</a><a href="#stand">სტენდი</a><a href="#reports">მსახურების ანგარიშები</a><a href="#cleaning">დარბაზის დალაგება</a><a href="#publishers">მაუწყებლები და ჯგუფები</a><a href="#together">ერთად მუშაობა</a></nav>
     </div>
 
-    <nav class="toc" aria-label="შინაარსი">
-      <b>შინაარსი</b>
-      <ol>
-        <li><a href="#map">რუკა და უბნები</a></li>
-        <li><a href="#assign">გაცემა და დაბრუნება</a></li>
-        <li><a href="#cards">ბარათები და ბეჭდვა</a></li>
-        <li><a href="#records">ჟურნალი და სტატისტიკა</a></li>
-        <li><a href="#together">ერთად მუშაობა</a></li>
-        <li><a href="#everywhere">ყველგან</a></li>
-      </ol>
-    </nav>
-
-    <section id="map">
-      <h2>რუკა და უბნები</h2>
-      <div class="split">
-      <figure class="shot"><img data-shot="map" src="elders/img/ka-map.jpg" alt="უბნები რუკაზე, ფერით მათი მდგომარეობის მიხედვით" loading="lazy"><figcaption>უბნები რუკაზე, ფერით მათი მდგომარეობის მიხედვით</figcaption></figure>
-      <div class="grid">
-        <div class="card"><h3>საზღვრების დახაზვა</h3><p>თითოეული უბნის საზღვარი რუკაზე იხაზება და შემდეგ იცვლება. ერთ უბანს რამდენიმე ნაწილი შეიძლება ჰქონდეს.</p></div>
-        <div class="card"><h3>ფერები მდგომარეობით</h3><p>ერთი შეხედვით ჩანს: მწვანე გასაცემია, ლურჯი გაცემული, ნარინჯისფერს ვადა უახლოვდება, წითელს გადაცილებული აქვს.</p></div>
-        <div class="card"><h3>KML ფაილები და კრების ტერიტორია</h3><p>საზღვრები შეიძლება KML ფაილიდან შემოიტანოთ. მთელი კრების ტერიტორიაც ცალკე იხაზება.</p></div>
-        <div class="card"><h3>შენიშვნები რუკაზე</h3><p>რუკაზე დასმული შენიშვნა ან მონიშნული ხარვეზი, მაგალითად არასწორად დახაზული საზღვარი.</p></div>
-        <div class="card"><h3>ფონის რუკა</h3><p>OpenStreetMap, Google ან Yandex, ჩვეულებრივი რუკა, სატელიტი ან ორივე ერთად.</p></div>
+    <section class="site-feat" id="territories">
+      <div>
+        <h2>უბნები</h2>
+        <ul>
+          <li>უბნის საზღვარი რუკაზე იხაზება ან KML ფაილიდან შემოდის. ფერი აჩვენებს, თავისუფალია, გაცემული თუ ვადაგადაცილებული.</li>
+          <li>გაცემისას მაუწყებელს სახელით ეძებთ და ჩანს, რომელი უბანი აქვს უკვე.</li>
+          <li>შეხსენება მზა ტექსტით იგზავნება WhatsApp-ით, Viber-ით ან SMS-ით.</li>
+          <li>უბნის ბარათი QR კოდით A4-ზე ორ-ორად იბეჭდება.</li>
+          <li>ჟურნალი აჩვენებს, რა არ გადაგიტანიათ ჯერ ქაღალდზე (S-13).</li>
+        </ul>
       </div>
-      </div>
+      <div class="site-pair"><img data-shot="ph-map" src="site/ka-ph-map.jpg" width="480" height="960" alt="" loading="lazy"><img data-shot="ph-territories" src="site/ka-ph-territories.jpg" width="480" height="960" alt="" loading="lazy"></div>
     </section>
-    <section id="assign">
-      <h2>გაცემა და დაბრუნება</h2>
-      <div class="split">
-      <figure class="shot"><img data-shot="assign" src="elders/img/ka-assign.jpg" alt="უბნის გაცემა ორ შეხებაში" loading="lazy"><figcaption>უბნის გაცემა ორ შეხებაში</figcaption></figure>
-      <div class="grid">
-        <div class="card"><h3>გაცემა და დაბრუნება</h3><p>ვის აქვს რომელი უბანი და როდიდან. ვადა თავად ითვლება, ნაგულისხმევად ოთხი თვე.</p></div>
-        <div class="card"><h3>დაფა</h3><p>ვადაგადაცილებული და ვადამოახლოებული უბნები, და ისინი, რომლებიც დიდხანს არავის გაუცია.</p></div>
-        <div class="card"><h3>შეხსენება</h3><p>მზა ტექსტით WhatsApp-ში, Viber-ში ან SMS-ით, ერთი შეხებით. პროგრამა იმახსოვრებს, ვის შეახსენეთ.</p></div>
-        <div class="card"><h3>უბნის ისტორია</h3><p>ვინ, როდის აიღო და დააბრუნა, ქაღალდის ჩანაწერის მსგავსად.</p></div>
-        <div class="card"><h3>წევრების სია</h3><p>მთელი სია ერთბაშად ჩაისმება, მაგალითად Excel-იდან დაკოპირებით.</p></div>
+    <section class="site-feat" id="meetings">
+      <div>
+        <h2>შეხვედრები</h2>
+        <ul>
+          <li>ერთდროულად ერთი კვირა ივსება. ზემოთ ჩანს, რომელ კვირას რამდენი ადგილი აკლია.</li>
+          <li>სახელების სიაში ზემოთ ის დგას, ვისაც ეს დავალება დიდხანს არ ჰქონია.</li>
+          <li>დამტკიცებულ ცხრილს ყველა მოწვეული ხედავს. იბეჭდება, იგზავნება სურათად ან Excel-ად.</li>
+        </ul>
       </div>
-      </div>
+      <div><img data-shot="pc-midweek" src="site/ka-pc-midweek.jpg" width="1200" height="750" alt="" loading="lazy" class="wide-only"><img data-shot="ph-midweek" src="site/ka-ph-midweek.jpg" width="480" height="960" alt="" loading="lazy" class="phone-only"></div>
     </section>
-    <section id="cards">
-      <h2>ბარათები და ბეჭდვა</h2>
-      <figure class="shot-wide"><img src="features/card-zugdidi.jpg" width="1748" height="1122" alt="ბარათის მაგალითი: ფოთის ქუჩა, ზუგდიდი. ზომა 148×95 მმ, A4-ზე ორი ეტევა." loading="lazy"><figcaption>ბარათის მაგალითი: ფოთის ქუჩა, ზუგდიდი. ზომა 148×95 მმ, A4-ზე ორი ეტევა.</figcaption></figure>
-      <div class="grid">
-        <div class="card"><h3>ბარათის რედაქტორი</h3><p>ქუჩები და სახლები OpenStreetMap-იდან, საკუთარი ხაზები და წარწერები, სატელიტის „რენტგენი“ დასახაზად.</p></div>
-        <div class="card"><h3>კორპუსის სქემა და QR</h3><p>მრავალსართულიანისთვის სართულებისა და სადარბაზოების სქემა. QR კოდი უბანს ტელეფონის რუკაზე ხსნის.</p></div>
-        <div class="card"><h3>ბარათები ყველასთვის</h3><p>ყველა უბანს, რომელსაც საზღვარი აქვს, ბარათი ავტომატურად ეძლევა. შემდეგ რედაქტორში შეიძლება დაიხვეწოს.</p></div>
-        <div class="card"><h3>ბეჭდვა</h3><p>ბარათები A4-ზე ორ-ორად, PDF-ად ან ქაღალდზე. ბარათი JPG სურათადაც ინახება.</p></div>
+    <section class="site-feat" id="stand">
+      <div>
+        <h2>სტენდი</h2>
+        <ul>
+          <li>ავტომატური განაწილება თანაბარია: ძმა ძმასთან დგას, და დასთან, და წინა წყვილები არ მეორდება.</li>
+          <li>ითვალისწინებს სამქადაგებლო ჯგუფების დროს და პიონერების ცვლებს.</li>
+          <li>თითოეულს თავისი ცვლები ეგზავნება. მთელი ცხრილი ერთ A4-ზე ეტევა.</li>
+        </ul>
       </div>
+      <div><img data-shot="pc-stand" src="site/ka-pc-stand.jpg" width="1200" height="750" alt="" loading="lazy" class="wide-only"><img data-shot="ph-stand" src="site/ka-ph-stand.jpg" width="480" height="960" alt="" loading="lazy" class="phone-only"></div>
     </section>
-    <section id="records">
-      <h2>ჟურნალი და სტატისტიკა</h2>
-      <div class="split">
-      <figure class="shot"><img data-shot="journal" src="elders/img/ka-journal.jpg" alt="ჟურნალი: გაცემები ქაღალდის ჩანაწერში გადასატანად" loading="lazy"><figcaption>ჟურნალი: გაცემები ქაღალდის ჩანაწერში გადასატანად</figcaption></figure>
-      <div class="grid">
-        <div class="card"><h3>ქაღალდის ჩანაწერისთვის</h3><p>გაცემები და დაბრუნებები თარიღებით, S-13-ში გადასატანად. გადატანილი ინიშნება და შემდეგ ჯერზე მხოლოდ ახალი ჩანს.</p></div>
-        <div class="card"><h3>ყველა ქმედება</h3><p>ვინ რა შეცვალა და როდის. ფილტრი ადამიანით, თარიღით და ძებნით, ბეჭდვა და Excel.</p></div>
-        <div class="card"><h3>სტატისტიკა</h3><p>რამდენი უბანი დამუშავდა, საშუალო ვადები, ვინ რამდენი დაასრულა, შედარება წინა პერიოდთან. ზედამხედველისთვის იბეჭდება.</p></div>
+    <section class="site-feat" id="reports">
+      <div>
+        <h2>მსახურების ანგარიშები</h2>
+        <ul>
+          <li>მაუწყებელს „დიახ“ ან „არა“ ეწერება, პიონერს საათები. ცალკე ჩანს, ვის არ ჩაუბარებია.</li>
+          <li>გაგზავნამდე მდივანს რიცხვები არ უჩანს. მერე შეცვლილს ხედავს, რა იყო და რა გახდა.</li>
+          <li>ზედამხედველის ცხრილი პირდაპირ Excel-იდან ჩაისმება.</li>
+        </ul>
       </div>
-      </div>
+      <div><img data-shot="pc-reports" src="site/ka-pc-reports.jpg" width="1200" height="750" alt="" loading="lazy" class="wide-only"><img data-shot="ph-reports" src="site/ka-ph-reports.jpg" width="480" height="960" alt="" loading="lazy" class="phone-only"></div>
     </section>
-    <section id="together">
-      <h2>ერთად მუშაობა</h2>
-      <div class="split">
-      <figure class="shot"><img data-shot="dashboard" src="elders/img/ka-dashboard.jpg" alt="დაფა: ყველაფერი, რაც დღეს ყურადღებას საჭიროებს" loading="lazy"><figcaption>დაფა: ყველაფერი, რაც დღეს ყურადღებას საჭიროებს</figcaption></figure>
-      <div class="grid">
-        <div class="card"><h3>კრება Google Drive-ზე</h3><p>მონაცემები ინახება კრების მფლობელის Google Drive-ზე, არა ჩვენთან. ცვლილებები თავისით ქვეყნდება და სხვების ცვლილებებს ერწყმის.</p></div>
-        <div class="card"><h3>მოწვევა და როლები</h3><p>მფლობელი იწვევს რედაქტორებს და მნახველებს და უთითებს, ვის რისი შეცვლა შეუძლია.</p></div>
-        <div class="card"><h3>მფლობელობის გადაცემა</h3><p>თუ პასუხისმგებელი იცვლება, კრება მთლიანად გადაეცემა სხვას, ისტორიითა და ასლებით.</p></div>
-        <div class="card"><h3>ყოველდღიური ასლი</h3><p>დღეში ერთხელ კრების საქაღალდეში ასლი ინახება. შეცდომით წაშლილი აღდგება.</p></div>
-        <div class="card"><h3>სტენდის ცხრილი</h3><p>თვის ცხრილი თავისით ნაწილდება: ითვალისწინებს სამქადაგებლო ჯგუფების დროს, პიონერებს და ძმებს დებისგან ცალკე აწყვილებს. პასუხისმგებელს პროგრამაში მხოლოდ ეს გვერდი უჩანს, უბნები არა.</p></div>
-        <div class="card"><h3>დროებითი ბმული</h3><p>სარაიონო ზედამხედველს უბნების სანახავად ბმული ეგზავნება, რომელიც თავისით იწურება. ტელეფონები მასში არ ხვდება.</p></div>
+    <section class="site-feat" id="cleaning">
+      <div>
+        <h2>დარბაზის დალაგება</h2>
+        <ul>
+          <li>წერთ შეხვედრის დღეებსა და ჯგუფების რიგს, გრაფიკი თვითონ დგება.</li>
+          <li>კონგრესის კვირას თუ გამოტოვებთ, დანარჩენი თავისით გადაიწევს.</li>
+          <li>საფუძვლიანი დალაგება ცალკე აღინიშნება. ჯგუფის დღეები ტექსტად კოპირდება ზედამხედველისთვის.</li>
+        </ul>
       </div>
-      </div>
+      <div><img data-shot="pc-cleaning" src="site/ka-pc-cleaning.jpg" width="1200" height="750" alt="" loading="lazy" class="wide-only"><img data-shot="ph-cleaning" src="site/ka-ph-cleaning.jpg" width="480" height="960" alt="" loading="lazy" class="phone-only"></div>
     </section>
-    <section id="everywhere">
-      <h2>ყველგან</h2>
-      <div class="grid">
-        <div class="card"><h3>ტელეფონი და კომპიუტერი</h3><p>ერთი პროგრამა ყველა მოწყობილობაზე. ტელეფონზე მთავარ ეკრანზე ემატება და აპლიკაციასავით იხსნება.</p></div>
-        <div class="card"><h3>ინტერნეტის გარეშე</h3><p>მუშაობს ინტერნეტის გარეშეც. ცვლილებები ინახება და კავშირის აღდგენისას ქვეყნდება.</p></div>
-        <div class="card"><h3>სამი ენა</h3><p>ქართული, რუსული და ინგლისური, ღია და მუქი თემით.</p></div>
+    <section class="site-feat" id="publishers">
+      <div>
+        <h2>მაუწყებლები და ჯგუფები</h2>
+        <ul>
+          <li>სია ერთბაშად ჩაისმება Excel-იდან ან შეტყობინებიდან.</li>
+          <li>ჯგუფებად დაყოფილი სია A4-ზე იბეჭდება.</li>
+          <li>ტელეფონი სავალდებულო არ არის: მხოლოდ დასარეკად და შეხსენებისთვის გჭირდებათ.</li>
+        </ul>
       </div>
+      <div><img data-shot="pc-members" src="site/ka-pc-members.jpg" width="1200" height="750" alt="" loading="lazy" class="wide-only"><img data-shot="ph-members" src="site/ka-ph-members.jpg" width="480" height="960" alt="" loading="lazy" class="phone-only"></div>
+    </section>
+    <section class="site-feat site-feat--text" id="together">
+        <h2>ერთად მუშაობა</h2>
+        <ul>
+          <li>დაფა იმით იწყება, რაც მოსაგვარებელია: ვადაგადაცილებული უბნები, შეუვსებელი ცვლები, ჩაუბარებელი ანგარიშები.</li>
+          <li>რამდენიმე ძმის ცვლილებები ერთმანეთს ერწყმის. ჟურნალში ჩანს, ვინ რა შეცვალა.</li>
+          <li>თუ პასუხისმგებელი იცვლება, კრება ისტორიიანად სხვას გადაეცემა.</li>
+          <li>სარაიონო ზედამხედველს დროებითი ბმული ეგზავნება, რომელიც თავისით იწურება.</li>
+          <li>ქართულად, რუსულად და ინგლისურად, ღია და მუქი ფონით.</li>
+        </ul>
     </section>
 
-    <div class="notice">
-      <p><b>სცადეთ ანგარიშის გარეშე</b></p>
-      <p>პროგრამის გახსნისას დააჭირეთ „სადემონსტრაციო ვერსიის ნახვას“: გაიხსნება გამოგონილი კრება, სადაც ყველაფრის ცდა შეიძლება. არაფერი ინახება და არსად იგზავნება.</p>
+    <div class="site-note" style="margin-bottom:64px">
+      <h2>სცადეთ ანგარიშის გარეშე</h2>
+      <p style="margin:8px 0 16px">მთავარ გვერდზე დააჭირეთ „სადემონსტრაციო კრების ნახვას“. გაიხსნება გამოგონილი კრება, სადაც ყველაფერი შეგიძლიათ სცადოთ. არაფერი ინახება და არსად იგზავნება.</p>
+      <a class="btn primary" href="./">პროგრამის გახსნა</a>
     </div>
   </main>
 
-  <footer><div class="in"><a href="about.html">პროგრამის შესახებ</a></div></footer>
+  <footer class="site-foot">
+    <div class="site-in">
+      <p>კრების მენეჯერი: უფასო, არაოფიციალური პროგრამა</p>
+      <a href="./">პროგრამის გახსნა</a><a href="features.html">შესაძლებლობები</a><a href="about.html">შესახებ</a><a href="about.html#privacy">კონფიდენციალურობა</a><a href="elders/" data-elders>უხუცესებისთვის</a>
+    </div>
+  </footer>
 
   <script>
-    // ეკრანის სურათები არჩეულ ენაზე (elders/img/{ka,ru,en}-*.jpg)
-    document.querySelectorAll('img[data-shot]').forEach(function (i) { i.src = 'elders/img/' + (I18N.lang || 'ka') + '-' + i.dataset.shot + '.jpg'; });
-    if (I18N.lang === 'en') document.querySelectorAll('.top__en').forEach(function (e) { e.remove(); });
+    // ეკრანის სურათები არჩეულ ენაზე: site/{ka,ru,en}-*.jpg (tools/elder-shots.js)
+    document.querySelectorAll('img[data-shot]').forEach(function (i) { i.src = 'site/' + (I18N.lang || 'ka') + '-' + i.dataset.shot + '.jpg'; });
+    document.querySelectorAll('a[data-elders]').forEach(function (a) { a.href = 'elders/' + ({ ru: 'ru.html', en: 'en.html' }[I18N.lang] || ''); });
     document.getElementById('langPick').innerHTML = I18N.langSelect('langSel');
     I18N.bindLangSelect(document.getElementById('langSel'));
     (function () {
-      var a = window.UBNEBI_APP, f = document.querySelector('footer .in');
-      if (a && f) f.insertAdjacentHTML('beforeend', ' · <a href="' + a.changelog + '" target="_blank" rel="noopener">v' + a.version + '</a> · © ' + a.year);
+      var a = window.UBNEBI_APP, f = document.querySelector('.site-foot .site-in');
+      if (a && f) f.insertAdjacentHTML('beforeend', '<a href="' + a.changelog + '" target="_blank" rel="noopener">v' + a.version + '</a><span>© ' + a.year + '</span>');
       var m = document.querySelector('meta[name="description"]');
       if (m) m.content = _t(m.content);
     })();

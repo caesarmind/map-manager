@@ -45,8 +45,8 @@ function render() {
     : repSolo
       ? ReportsStore.index.doc.congregationName || LocalStore.meta.reports.name
       : state.settings.congregationName;
-  $('#congName').textContent = name ? `${name} — ${onStand ? _t('სტენდი') : repSolo ? _t('ანგარიშები') : _t('უბნები')}` : _t('უბნების მენეჯერი');
-  document.title = name ? `${name} — ${_t('უბნების მენეჯერი')}` : _t('უბნების მენეჯერი');
+  $('#congName').textContent = name ? name + (onStand ? ` — ${_t('სტენდი')}` : repSolo ? ` — ${_t('ანგარიშები')}` : '') : _t('კრების მენეჯერი');
+  document.title = name ? `${name} — ${_t('კრების მენეჯერი')}` : _t('კრების მენეჯერი');
   const foot = $('#footerText');
   if (foot) foot.innerHTML = Views.footerText({ name, app: APP, build: window.UBNEBI_VERSION });
   const terrAlerts = seesTerrAlerts();

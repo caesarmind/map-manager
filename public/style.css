@@ -79,7 +79,7 @@ body.welcome-mode .top-nav__bell, body.welcome-mode #searchBtn { display: none; 
   display: inline-flex; align-items: center; justify-content: center; flex: none;
   width: 48px; height: 48px; margin-right: 1rem; background: var(--brand-orange); color: #fff;
 }
-.top-nav__brand .ico { width: 26px; height: 26px; }
+.top-nav__brand .ico { width: 42px; height: 42px; }
 .top-nav__brand:hover, .top-nav__brand:focus-visible { text-decoration: none; color: #fff; outline-offset: -4px; }
 .top-nav__title {
   font-size: 1rem; font-weight: 400; color: var(--text-on-top-nav);
@@ -1287,7 +1287,7 @@ body.welcome-mode .layout__content, body.welcome-mode #syncBar, body.welcome-mod
 .welcome { min-height: calc(100vh - 56px); background: var(--bg-page); display: flex; justify-content: center; padding: 2rem 1rem 3rem; box-sizing: border-box; }
 .welcome__inner { width: 100%; max-width: 760px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: .25rem; }
 .welcome__brand { width: 64px; height: 64px; display: grid; place-items: center; background: #e36600; color: #fff; margin: 1.5rem 0 .75rem; }
-.welcome__brand .ico { width: 36px; height: 36px; }
+.welcome__brand .ico { width: 56px; height: 56px; stroke-width: 2.8; }
 .welcome__title { font-size: 1.75rem; margin: 0 0 .5rem; }
 .welcome__lead { font-size: 1.125rem; color: var(--text-default); margin: 0 0 1.5rem; display: flex; align-items: center; gap: .75rem; justify-content: center; }
 .welcome__note { max-width: 30rem; color: var(--text-subdued); margin: 1.25rem 0 0; }

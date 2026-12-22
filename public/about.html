@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="google-site-verification" content="sUEtqdKfk1d6n4ZsrADapAGUpVc-mKpeA6OHzvMfE-Q">
-  <title>უბნების მენეჯერი — პროგრამის შესახებ და კონფიდენციალურობა</title>
-  <meta name="description" content="კრების უბნების, გაცემა/დაბრუნების და უბნის ბარათების პროგრამა. რა ინფორმაცია ინახება, სად და ვინ ხედავს.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' fill='%23e36600'/%3E%3Cpath d='M12 14l7-3 10 3 7-3v22l-7 3-10-3-7 3z M19 11v22 M29 14v22' fill='none' stroke='%23fff' stroke-width='2.5' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <title>კრების მენეჯერი — პროგრამის შესახებ და კონფიდენციალურობა</title>
+  <meta name="description" content="კრების უბნების, განრიგების, სტენდისა და მსახურების ანგარიშების პროგრამა. რა ინფორმაცია ინახება, სად და ვინ ხედავს.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' fill='%23e36600'/%3E%3Cpath d='M6 21 24 8l18 13M15 42v-3a9 9 0 0 1 18 0v3' fill='none' stroke='%23fff' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cg fill='%23fff'%3E%3Ccircle cx='24' cy='24' r='5'/%3E%3Ccircle cx='9' cy='32' r='4'/%3E%3Ccircle cx='39' cy='32' r='4'/%3E%3C/g%3E%3C/svg%3E">
   <meta name="theme-color" content="#373433">
   <link rel="stylesheet" href="fonts.css">
   <link rel="stylesheet" href="tokens.css">
@@ -18,41 +18,26 @@
       } catch (e) {}
     })();
   </script>
+  <link rel="stylesheet" href="site.css">
   <style>
-    :root { --accent: #e36600; }
-    * { box-sizing: border-box; }
-    body { margin: 0; font-family: var(--font-family, 'Noto Sans Georgian', system-ui, sans-serif); background: var(--bg-page, #f7f7f7); color: var(--text-default, #222); line-height: 1.6; font-size: 1rem; }
-    a { color: var(--text-link, #4a6da7); }
-    .top { background: var(--bg-top-nav, #373433); color: #fff; }
-    .top__in, main, footer .in { max-width: 860px; margin: 0 auto; padding: 0 1.25rem; }
-    .top__in { display: flex; align-items: center; gap: .75rem; height: 56px; }
-    .top__logo { width: 32px; height: 32px; background: var(--accent); display: grid; place-items: center; flex: none; }
-    .top__name { font-weight: 700; flex: 1; }
-    .top__en { font-weight: 400; opacity: .8; }
-    @media (max-width: 600px) { .top__en { display: none; } }
-    .top a { color: #fff; text-decoration: none; font-size: .9375rem; }
-    .lang-sel { font: inherit; font-size: .875rem; color: #fff; background: transparent; border: 1px solid rgba(255,255,255,.45); padding: .2rem .35rem; cursor: pointer; }
-    .lang-sel option { color: #222; background: #fff; }
-    .hero { padding: 3rem 0 2rem; }
-    .hero h1 { font-size: 2rem; line-height: 1.25; margin: 0 0 .75rem; }
-    .hero p { font-size: 1.125rem; color: var(--text-subdued, #555); margin: 0 0 1.5rem; max-width: 40rem; }
-    .btns { display: flex; flex-wrap: wrap; gap: .75rem; }
-    .btn { display: inline-block; padding: .7rem 1.25rem; text-decoration: none; font-weight: 500; border: 1px solid var(--border-input, #aaa); color: var(--text-default, #222); background: var(--bg-card, #fff); }
-    .btn.primary { background: var(--button-primary, #4a6da7); border-color: transparent; color: #fff; }
-    .notice { border-left: 4px solid var(--accent); background: var(--bg-card, #fff); padding: 1rem 1.25rem; margin: 0 0 2rem; }
-    .notice p { margin: .25rem 0; }
-    nav.toc { background: var(--bg-card, #fff); border: 1px solid var(--border-card, #ddd); padding: 1rem 1.25rem; margin-bottom: 2rem; }
-    nav.toc ol { margin: .25rem 0 0; padding-left: 1.25rem; columns: 2; column-gap: 2rem; }
-    nav.toc li { break-inside: avoid; }
+    /* ამ გვერდის საკუთარი ნაწილები; საერთო სტილი site.css-შია */
+    .site nav.toc { background: var(--bg-card, #fff); border: 1px solid var(--border-card, #ddd); padding: 1rem 1.25rem; margin: 1.5rem 0 2.5rem; }
+    .site nav.toc ol { margin: .25rem 0 0; padding-left: 1.25rem; columns: 2; column-gap: 2rem; }
+    .site nav.toc li { break-inside: avoid; padding: .125rem 0; }
+    .site section > h2 { padding-top: 1.5rem; margin-bottom: .75rem; border-top: 1px solid var(--border-default); }
+    .site section > h3 { margin: 1.25rem 0 .25rem; }
+    .site section > p, .site section li { max-width: 48rem; }
+    .site section > p { margin: .75rem 0; }
+    .site .card h3 { margin: 0 0 .25rem; }
+    .site details p { margin: .5rem 0 0; max-width: 48rem; }
     section { margin: 0 0 2.5rem; scroll-margin-top: 1rem; }
-    h2 { font-size: 1.375rem; margin: 0 0 .75rem; padding-top: .5rem; border-top: 1px solid var(--border-subtle, #ddd); }
-    h3 { font-size: 1.0625rem; margin: 1.25rem 0 .25rem; }
-    ul.plain { padding-left: 1.25rem; }
+    .site ul.plain { padding-left: 1.25rem; }
     ul.plain li { margin: .25rem 0; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
     .card { background: var(--bg-card, #fff); border: 1px solid var(--border-card, #ddd); padding: 1rem 1.125rem; }
     .card h3 { margin-top: 0; }
-    .card p { margin: 0; color: var(--text-subdued, #555); font-size: .9375rem; }
+    .site .card p + p { margin-top: .5rem; }
+    .site .card p { color: var(--text-subdued, #555); font-size: .9375rem; }
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; background: var(--bg-card, #fff); font-size: .9375rem; }
     th, td { text-align: left; vertical-align: top; padding: .6rem .75rem; border: 1px solid var(--border-card, #ddd); }
@@ -63,13 +48,9 @@
     summary { cursor: pointer; font-weight: 500; }
     details p { margin: .5rem 0 0; }
     .fill { background: #fff3cd; color: #5c4400; padding: 0 .25rem; }
-    footer { border-top: 1px solid var(--border-subtle, #ddd); padding: 1.5rem 0 3rem; font-size: .875rem; }
     @media (max-width: 600px) {
-      .top__in { gap: .5rem; }
-      .top a { font-size: .875rem; }
-      .hero h1 { font-size: 1.5rem; }
-      nav.toc ol { columns: 1; }
       /* ცხრილი — ბარათებად: სტრიქონი ერთ ბლოკში, პირველი უჯრა სათაურად */
+      .site nav.toc ol { columns: 1; }
       table, tbody, tr, td { display: block; }
       thead { display: none; }
       table { background: none; }
@@ -79,38 +60,35 @@
       td:nth-child(3) { color: var(--text-subdued, #555); font-size: .875rem; }
       td:empty { display: none; }
     }
-    @media print { .top, .lang-sel, .btns, nav.toc { display: none; } body { background: #fff; } }
+    @media print { .site nav.toc { display: none; } body { background: #fff; } }
   </style>
   <script src="version.js"></script>
   <script src="i18n.js"></script>
   <script src="i18n/common.js"></script>
+  <script src="i18n/features.js"></script>
   <script src="i18n/about.js"></script>
 </head>
-<body>
-  <header class="top">
-    <div class="top__in">
-      <div class="top__logo" aria-hidden="true"><svg width="20" height="20" viewBox="12 10 26 28"><path d="M12 14l7-3 10 3 7-3v22l-7 3-10-3-7 3z M19 11v22 M29 14v22" fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg></div>
-      <span class="top__name">უბნების მენეჯერი <span class="top__en" lang="en">· Territory Manager</span></span>
+<body class="site-page site">
+  <header class="site-top">
+    <div class="site-in">
+      <a class="site-brand" href="./"><span class="site-logo" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 21 24 9l17 12"/><path d="M16.5 38.5V37a7.5 7.5 0 0 1 15 0v1.5M7.5 38.5v-1a6 6 0 0 1 5.5-6M40.5 38.5v-1a6 6 0 0 0-5.5-6"/><g fill="currentColor" stroke="none"><circle cx="24" cy="23" r="4"/><circle cx="12.5" cy="26.5" r="3"/><circle cx="35.5" cy="26.5" r="3"/></g></svg></span>კრების მენეჯერი</a>
+      <nav aria-label="საიტის გვერდები"><a href="features.html">შესაძლებლობები</a><a href="about.html" aria-current="page">შესახებ</a></nav>
       <span id="langPick"></span>
-      <a href="./">პროგრამის გახსნა →</a>
     </div>
   </header>
 
-  <main>
-    <div class="hero">
-      <h1>კრების უბნები, გაცემა-დაბრუნება და უბნის ბარათები — ერთ ადგილას</h1>
-      <p>უფასო პროგრამა უბნებზე პასუხისმგებელი ძმებისთვის. მუშაობს ტელეფონზე, პლანშეტსა და კომპიუტერზე, ინტერნეტის გარეშეც. კრების მონაცემები ინახება კრების საკუთარ Google Drive-ზე — არა ჩვენთან.</p>
-      <div class="btns">
-        <a class="btn primary" href="./">პროგრამის გახსნა</a>
-        <a class="btn" href="features.html">შესაძლებლობები</a>
-        <a class="btn" href="#privacy">კონფიდენციალურობის პოლიტიკა</a>
+  <main class="site-in">
+    <div class="site-head">
+      <h1>პროგრამის შესახებ</h1>
+      <p>რა ინფორმაცია ინახება, სად და ვინ ხედავს.</p>
+      <div class="site-btns">
+        <a class="btn primary" href="#privacy">კონფიდენციალურობის პოლიტიკა</a>
         <a class="btn" href="#source">წყარო კოდი</a>
-        <a class="btn" href="elders/" data-elders>პრეზენტაცია</a>
       </div>
     </div>
 
-    <div class="notice">
-      <p data-i18n><b>ეს არ არის jw.org-ის ან Watch Tower-ის ოფიციალური პროგრამა.</b> ის შექმნა მოხალისემ კრების უბნების აღრიცხვის გასამარტივებლად; არც ორგანიზაციასთანაა დაკავშირებული და არც მისი მოწონება აქვს.</p>
+    <div class="site-note">
+      <p data-i18n><b>ეს არ არის jw.org-ის ან Watch Tower-ის ოფიციალური პროგრამა.</b> ის შექმნა მოხალისემ კრების საქმეების გასამარტივებლად; არც ორგანიზაციასთანაა დაკავშირებული და არც მისი მოწონება აქვს.</p>
       <p>პროგრამა ქაღალდის ჩანაწერს არ ცვლის — ის ეხმარება მის წარმოებას. გამოიყენეთ კრების უხუცესთა საბჭოს გადაწყვეტილებით და ორგანიზაციის მითითებების შესაბამისად, მათ შორის პირადი ინფორმაციის დაცვის მითითებების.</p>
     </div>
 
@@ -134,13 +112,14 @@
     <section id="what">
       <h2>1. რას აკეთებს პროგრამა</h2>
       <div class="grid">
-        <div class="card"><h3>უბნები რუკაზე</h3><p>საზღვრების დახაზვა ან KML-ით შემოტანა, კრების ტერიტორია, შენიშვნები რუკაზე.</p></div>
-        <div class="card"><h3>გაცემა და დაბრუნება</h3><p>ვის აქვს რომელი უბანი, რამდენი ხანია, რომელი არ დამუშავებულა დიდხანს. შეხსენება SMS-ით, WhatsApp-ით ან Viber-ით.</p></div>
-        <div class="card"><h3>ქაღალდის ჩანაწერისთვის</h3><p>ჟურნალი აჩვენებს ყველა გაცემა-დაბრუნებას თარიღებით — ქაღალდის ჩანაწერში (მაგ. S-13) გადასატანად. გადატანილი ინიშნება, შემდეგ ჯერზე მხოლოდ ახალი ჩანს.</p></div>
-        <div class="card"><h3>უბნის ბარათები</h3><p>ბარათის დამხაზველი: ქუჩები და სახლები OSM-იდან, ხაზები, წარწერები; ბეჭდვისთვის მზა ბარათი (დაახლ. 148×95 მმ) QR-კოდით.</p></div>
-        <div class="card"><h3>სტატისტიკა</h3><p>დამუშავებული უბნები, საშუალო ვადები, შედარება წინა პერიოდთან, ამონაბეჭდი ზედამხედველისთვის.</p></div>
+        <div class="card"><h3>უბნები</h3><p>საზღვრები რუკაზე, გაცემა და დაბრუნება, შეხსენება, დასაბეჭდი ბარათები და ჟურნალი ქაღალდზე გადასატანად.</p></div>
+        <div class="card"><h3>შეხვედრების განრიგი</h3><p>შუა კვირის შეხვედრა, საჯარო მოხსენება და „საგუშაგო კოშკის“ შესწავლა. დამტკიცებულს ყველა მოწვეული ხედავს.</p></div>
+        <div class="card"><h3>სტენდი</h3><p>თვის ცვლები, ავტომატური განაწილება და თითოეულისთვის თავისი ცვლების გაგზავნა.</p></div>
+        <div class="card"><h3>მსახურების ანგარიშები</h3><p>ზედამხედველი თავის ჯგუფს ავსებს და აგზავნის, მდივანი კრების ჯამს ხედავს.</p></div>
+        <div class="card"><h3>დარბაზის დალაგება</h3><p>ჯგუფების რიგი შეხვედრის დღეების მიხედვით.</p></div>
         <div class="card"><h3>ერთობლივი მუშაობა</h3><p>რამდენიმე ძმა ერთ კრებაზე: ცვლილებები ერწყმის, ჟურნალი აჩვენებს ვინ რა შეცვალა და როდის.</p></div>
       </div>
+      <p><a href="features.html">ყველა შესაძლებლობა</a></p>
     </section>
 
     <section id="roles">
@@ -165,6 +144,10 @@
             <tr><td>გაცემა/დაბრუნება</td><td>რომელი უბანი, ვის, როდის გაიცა და დაბრუნდა</td><td>ქაღალდის ჩანაწერის ციფრული ასლი</td></tr>
             <tr><td>უბნის ბარათები</td><td>რუკის ჩარჩო, ხაზები, წარწერები, სახლის ნომრები</td><td></td></tr>
             <tr><td>შენიშვნები რუკაზე</td><td>„ძაღლი“, „არ დააკაკუნოთ“ და მისთ.</td><td>ფრთხილად: არ ჩაწეროთ ზედმეტი პირადი ინფორმაცია</td></tr>
+            <tr><td>შეხვედრების განრიგი</td><td>ვის რომელ დღეს რა დავალება აქვს</td><td>მნახველს პროგრამა მხოლოდ დამტკიცებულს აჩვენებს</td></tr>
+            <tr><td>დარბაზის დალაგება</td><td>შეხვედრის დღეები და ჯგუფების რიგი</td><td>მნახველს პროგრამა მხოლოდ დამტკიცებულს აჩვენებს</td></tr>
+            <tr><td>სტენდის ცხრილი</td><td>ცვლები, სახელები და ტელეფონები</td><td>ცალკე ფაილია; სტენდის პასუხისმგებელს უბნები არ უჩანს</td></tr>
+            <tr><td>მსახურების ანგარიშები</td><td>იმსახურა თუ არა, პიონერის საათები, შესწავლები, შენიშვნა</td><td>ცალკე ფაილებია; ხედავს მფლობელი და ვინც მან ანგარიშებზე მოიწვია</td></tr>
             <tr><td>ჟურნალი</td><td>ვინ (Google-ის ელფოსტა), როდის, რა შეცვალა</td><td>ბოლო 5000 ჩანაწერი</td></tr>
             <tr><td>პარამეტრები და როლები</td><td>კრების სახელი, რედაქტორების ელფოსტები და მათი უფლებები</td><td></td></tr>
           </tbody>
@@ -237,8 +220,8 @@
 
     <section id="privacy">
       <h2>9. კონფიდენციალურობის პოლიტიკა</h2>
-      <p class="muted small">ბოლო განახლება: 2026 წლის 15 დეკემბერი</p>
-      <p data-i18n><b>ვინ ვართ.</b> „უბნების მენეჯერი“ არის უფასო, არაკომერციული პროგრამა, რომელიც შექმნა მოხალისემ. ის არ არის დაკავშირებული jw.org-თან ან Watch Tower Bible and Tract Society-სთან.</p>
+      <p class="muted small">ბოლო განახლება: 2026 წლის 22 დეკემბერი</p>
+      <p data-i18n><b>ვინ ვართ.</b> „კრების მენეჯერი“ არის უფასო, არაკომერციული პროგრამა, რომელიც შექმნა მოხალისემ. ის არ არის დაკავშირებული jw.org-თან ან Watch Tower Bible and Tract Society-სთან.</p>
       <p data-i18n><b>რა მონაცემებს ამუშავებს პროგრამა.</b> კრების მიერ შეყვანილ მონაცემებს (<a href="#data">სექცია 3</a>) და შესული მომხმარებლის Google-ის ელფოსტასა და სახელს.</p>
       <p data-i18n><b>სად ინახება.</b> მომხმარებლის მოწყობილობაზე და კრების მფლობელის Google Drive-ზე. პროგრამის ავტორი ამ მონაცემებზე წვდომას არ იღებს. ავტორს ეგზავნება მხოლოდ კრების სახელი, ანონიმური კოდი, პროგრამის ვერსია და აქტივობის თარიღი — კრებების სტატისტიკისთვის.</p>
       <p data-i18n><b>Google-ის მომხმარებლის მონაცემები.</b> პროგრამა იყენებს მხოლოდ <code>drive.file</code>, <code>email</code>, <code>profile</code> და <code>openid</code> უფლებებს. მათით მიღებული მონაცემები გამოიყენება მხოლოდ პროგრამის ფუნქციებისთვის (კრების ფაილების წაკითხვა/ჩაწერა, ჟურნალი, მოწვევა), არ იყიდება, არ გადაეცემა მესამე პირს, არ გამოიყენება რეკლამისთვის და არ გამოიყენება ხელოვნური ინტელექტის მოდელების გასაწვრთნელად. პროგრამა შეესაბამება Google API Services User Data Policy-ს, მათ შორის Limited Use მოთხოვნებს.</p>
@@ -273,8 +256,11 @@
     </section>
   </main>
 
-  <footer>
-    <div class="in muted"><span data-i18n>უბნების მენეჯერი · არაოფიციალური, არაკომერციული პროგრამა · <a href="./">პროგრამის გახსნა</a> · <a href="#privacy">კონფიდენციალურობა</a></span></div>
+  <footer class="site-foot">
+    <div class="site-in">
+      <p>კრების მენეჯერი: უფასო, არაოფიციალური პროგრამა</p>
+      <a href="./">პროგრამის გახსნა</a><a href="features.html">შესაძლებლობები</a><a href="about.html">შესახებ</a><a href="about.html#privacy">კონფიდენციალურობა</a><a href="elders/" data-elders>უხუცესებისთვის</a>
+    </div>
   </footer>
   <script>
     // ელფოსტა HTML-ში შებრუნებული ნაწილებით წერია, რომ ბოტებმა ადვილად ვერ ამოიკითხონ; ბრაუზერში იკრიბება.
@@ -285,15 +271,11 @@
       a.href = 'mai' + 'lto:' + m;
     });
     document.querySelectorAll('a[data-elders]').forEach(function (a) { a.href = 'elders/' + ({ ru: 'ru.html', en: 'en.html' }[I18N.lang] || ''); });
-    (function () {
-      var a = window.UBNEBI_APP, f = document.querySelector('footer .in');
-      if (a && f) f.insertAdjacentHTML('beforeend', ' · <a href="' + a.changelog + '" target="_blank" rel="noopener">v' + a.version + '</a> · © ' + a.year);
-    })();
-    // ინგლისური სახელი ქართულ და რუსულ ვერსიაში ჩანს; ინგლისურში სათაური ისედაც Territory Manager-ია
-    if (I18N.lang === 'en') document.querySelectorAll('.top__en').forEach(function (e) { e.remove(); });
     document.getElementById('langPick').innerHTML = I18N.langSelect('langSel');
     I18N.bindLangSelect(document.getElementById('langSel'));
     (function () {
+      var a = window.UBNEBI_APP, f = document.querySelector('.site-foot .site-in');
+      if (a && f) f.insertAdjacentHTML('beforeend', '<a href="' + a.changelog + '" target="_blank" rel="noopener">v' + a.version + '</a><span>© ' + a.year + '</span>');
       var m = document.querySelector('meta[name="description"]');
       if (m) m.content = _t(m.content);
     })();

@@ -207,6 +207,38 @@
     }
     domain.settings.update(data, { midweek: { periods: [{ start: mwStart, weeks: mwWeeks }] } }, at(mwStart));
 
+    // დემოს მომხმარებელი მფლობელიცაა და თავისი საქმეც აქვს (უბნები, პირველი ჯგუფი) — „ჩემი საქმე / მთელი კრება“ მაშინვე მუშაობს
+    domain.settings.update(data, { focus: { demo: ['service', 'group:demo-g1'] } }, at(mwStart));
+
+    // საგუშაგო განრიგი (კვირა) და დარბაზის დალაგება — შევსებული და დამტკიცებული, რომ „ცხრილების“ გვერდიც ჩანდეს
+    const weStart = addDays(mwStart, 5);
+    const talks = ['როგორ დავამყაროთ მშვიდობა ოჯახში', 'რას გვასწავლის ქმნილება', 'ნამდვილი მეგობრობა', 'რატომ შეგვიძლია ვენდოთ ბიბლიას', 'იმედი რთულ დროს'];
+    const weekend = {
+      start: weStart,
+      weeks: talks.map((talk, w) => ({
+        chairman: br(w + 3), song: String(21 + w * 17), speaker: br(w + 18), talk: t(talk), conductor: br(1),
+        reader: br(w + 24), mic1: br(w + 31), mic2: br(w + 37), prayer: br(w + 12),
+      })),
+    };
+    const cleaning = {
+      weekdays: [2, 7], start: mwStart, mode: 'week', cycles: 3, order: data.settings.groups.map((g) => g.id), skip: [],
+      off: [], deep: { auto: 'month', n: 4 }, deepFlip: [], swaps: {}, title: '', notes: null,
+    };
+    domain.settings.update(data, { meetings: { periods: [weekend] }, cleaning }, at(mwStart));
+    const U = root.Ubnebi || {};
+    if (U.schedules && U.meetings && U.cleaning) {
+      const ok = { at: `${mwStart}T09:00:00.000Z`, by: 'demo' };
+      const plan = U.cleaning.plan(data.settings.cleaning, data.settings.groups);
+      domain.settings.update(
+        data,
+        {
+          approvedMeetings: U.schedules.put(null, { ...U.schedules.ofPeriod(U.meetings, data.settings.meetings.periods[0]), ...ok }),
+          approvedCleaning: U.schedules.put(null, { ...U.schedules.ofCleaning(plan, data.settings.cleaning, (g) => U.cleaning.overseerOf(g, data.members) || g.name), ...ok }),
+        },
+        at(mwStart)
+      );
+    }
+
     return data;
   }
 
@@ -253,5 +285,5 @@
   }
 
   // VERSION: შეცვლისას ადრე გახსნილი დემოც თავიდან იქმნება (store.js)
-  root.UbnebiDemo = { seed, PEOPLE, VERSION: 6, stand, reports };
+  root.UbnebiDemo = { seed, PEOPLE, VERSION: 8, stand, reports };
 })(typeof self !== 'undefined' ? self : this);

@@ -512,7 +512,8 @@ footer p{max-width:none}
 .btn-cta{display:inline-block;padding:12px 20px;background:var(--brand-blue,#386195);color:#fff;border-radius:var(--radius-sm);font-weight:500;text-decoration:none}
 .btn-cta:hover{filter:brightness(1.1);text-decoration:none}
 @media print{.shots{grid-template-columns:repeat(4,minmax(0,1fr))}.shots-cta{display:none}}
-.topnav .tile svg{width:24px;height:24px;flex:none}
+.topnav .tile svg{width:42px;height:42px;flex:none;color:#fff}
+#more + #where{border-top:1px solid var(--border-subtle)}
 .topnav .open .short{display:none}
 @media(max-width:600px){
   .topnav .tile{margin-right:8px}

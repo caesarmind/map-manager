@@ -430,7 +430,7 @@ app.use((err, req, res, next) => {
 
 app.listen(PORT, HOST, () => {
   const url = `http://localhost:${PORT}`;
-  console.log(`უბნების მენეჯერი გაშვებულია: ${url}`);
+  console.log(`კრების მენეჯერი გაშვებულია: ${url}`);
   console.log(`მონაცემები: ${db.DATA_DIR}`);
   const overdue = snapshot().territories.filter((t) => t.status === 'overdue');
   if (overdue.length) {

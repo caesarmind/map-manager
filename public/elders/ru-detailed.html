@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Менеджер участков — подробная схема</title>
+<title>Менеджер собрания — подробная схема</title>
 <link rel="stylesheet" href="../fonts.css">
 <link rel="stylesheet" href="hub.css">
 <script>/* თემა — იგივე, რაც პროგრამაში (localStorage "theme": auto | light | dark) */try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
 
-<div class="topnav"><a class="tile" href="../?lang=ru" aria-label="Главная страница"><svg width="24" height="24" viewBox="12 10 26 28" aria-hidden="true"><path d="M12 14l7-3 10 3 7-3v22l-7 3-10-3-7 3z M19 11v22 M29 14v22" fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg></a><a class="tt" href="../?lang=ru">Менеджер участков</a><nav class="lang" aria-label="Язык"><a href="detailed.html" lang="ka">ქართული</a><a href="en-detailed.html" lang="en">English</a><a href="ru-detailed.html" aria-current="page" lang="ru">Русский</a></nav><a class="open" href="../?lang=ru"><span class="full">Открыть программу</span><span class="short">Открыть</span> →</a></div>
+<div class="topnav"><a class="tile" href="../?lang=ru" aria-label="Главная страница"><svg width="32" height="32" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 21 24 9l17 12"/><path d="M16.5 38.5V37a7.5 7.5 0 0 1 15 0v1.5M7.5 38.5v-1a6 6 0 0 1 5.5-6M40.5 38.5v-1a6 6 0 0 0-5.5-6"/><g fill="currentColor" stroke="none"><circle cx="24" cy="23" r="4"/><circle cx="12.5" cy="26.5" r="3"/><circle cx="35.5" cy="26.5" r="3"/></g></svg></a><a class="tt" href="../?lang=ru">Менеджер собрания</a><nav class="lang" aria-label="Язык"><a href="detailed.html" lang="ka">ქართული</a><a href="en-detailed.html" lang="en">English</a><a href="ru-detailed.html" aria-current="page" lang="ru">Русский</a></nav><a class="open" href="../?lang=ru"><span class="full">Открыть программу</span><span class="short">Открыть</span> →</a></div>
 
 <header class="band">
   <div class="in">
@@ -89,7 +89,7 @@
     </figure>
     <div class="cols">
       <div><h3>Телефон</h3><p>Работа всегда идёт с копией в телефоне, поэтому интернет нужен только для публикации и обновления. Если очистить данные браузера, эта копия тоже сотрётся. Поэтому важно вовремя публиковать изменения.</p></div>
-      <div><h3>Папка на Drive</h3><p>Это «главная копия». Кто что видит и может менять, решают настройки доступа в Drive. Программа видит на Drive только файлы этой папки, а остальных документов не видит.</p></div>
+      <div><h3>Папка на Drive</h3><p>Это «главная копия». Кто что видит и может менять, решают настройки доступа в Drive. Программа видит на Drive только файлы этой папки, а остальных документов не видит. Встречи и уборка лежат в db.json; у стенда свой файл (stand.json), у отчётов — reports.json и по файлу на группу.</p></div>
       <div><h3>Сайт</h3><p>Это обычная статическая страница: она отдаёт программу, и больше ничего. Данные идут из телефона прямо в Google, никакого другого сервера посередине нет.</p></div>
     </div>
   </div>
@@ -98,7 +98,7 @@
 <section class="band alt" id="flow">
   <div class="in">
     <h2>Как изменение попадает с одного телефона на другой</h2>
-    <p>Само по себе происходит только <b>обновление</b>, когда открывается программа. <b>Публикация</b> делается кнопкой, чтобы человек знал, когда его изменение ушло.</p>
+    <p><b>Публикация</b> и <b>обновление</b> происходят сами: изменение отправляется через несколько секунд, а чужие изменения приходят при открытии программы. Кнопка «Опубликовать» нужна, если не было интернета или истёк вход в Google.</p>
     <figure class="wide">
       <svg viewBox="0 0 1100 560" role="img" aria-label="Брат А выдаёт участок, изменение сохраняется в телефоне; при публикации программа проверяет версию 7 на Drive и записывает версию 8; брат Б открывает программу, видит версию 8 и загружает её.">
         <defs>
@@ -217,6 +217,6 @@
   </div>
 </section>
 
-<footer class="band"><div class="in"><p>Простая версия — <a href="ru.html">«Менеджер участков — для старейшин»</a>. Эта страница описывает текущую версию программы (декабрь 2026).</p></div></footer>
+<footer class="band"><div class="in"><p>Простая версия — <a href="ru.html">«Менеджер собрания — для старейшин»</a>. Эта страница описывает текущую версию программы (декабрь 2026).</p></div></footer>
 </body>
 </html>

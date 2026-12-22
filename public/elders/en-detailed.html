@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Territory Manager: Detailed Diagram</title>
+<title>Congregation Manager: Detailed Diagram</title>
 <link rel="stylesheet" href="../fonts.css">
 <link rel="stylesheet" href="hub.css">
 <script>/* თემა — იგივე, რაც პროგრამაში (localStorage "theme": auto | light | dark) */try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
 
-<div class="topnav"><a class="tile" href="../?lang=en" aria-label="Home page"><svg width="24" height="24" viewBox="12 10 26 28" aria-hidden="true"><path d="M12 14l7-3 10 3 7-3v22l-7 3-10-3-7 3z M19 11v22 M29 14v22" fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg></a><a class="tt" href="../?lang=en">Territory Manager</a><nav class="lang" aria-label="Language"><a href="detailed.html" lang="ka">ქართული</a><a href="en-detailed.html" aria-current="page" lang="en">English</a><a href="ru-detailed.html" lang="ru">Русский</a></nav><a class="open" href="../?lang=en"><span class="full">Open the app</span><span class="short">Open</span> →</a></div>
+<div class="topnav"><a class="tile" href="../?lang=en" aria-label="Home page"><svg width="32" height="32" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 21 24 9l17 12"/><path d="M16.5 38.5V37a7.5 7.5 0 0 1 15 0v1.5M7.5 38.5v-1a6 6 0 0 1 5.5-6M40.5 38.5v-1a6 6 0 0 0-5.5-6"/><g fill="currentColor" stroke="none"><circle cx="24" cy="23" r="4"/><circle cx="12.5" cy="26.5" r="3"/><circle cx="35.5" cy="26.5" r="3"/></g></svg></a><a class="tt" href="../?lang=en">Congregation Manager</a><nav class="lang" aria-label="Language"><a href="detailed.html" lang="ka">ქართული</a><a href="en-detailed.html" aria-current="page" lang="en">English</a><a href="ru-detailed.html" lang="ru">Русский</a></nav><a class="open" href="../?lang=en"><span class="full">Open the app</span><span class="short">Open</span> →</a></div>
 
 <header class="band">
   <div class="in">
@@ -89,7 +89,7 @@
     </figure>
     <div class="cols">
       <div><h3>Phone</h3><p>All work is done on the phone's copy, so internet is needed only to publish and to update. Clearing the browser's data also deletes this copy. That is why it matters to publish changes promptly.</p></div>
-      <div><h3>Drive folder</h3><p>This is the "main copy." Drive's sharing settings decide who can see and change what. In Drive, the app can reach only the files in this folder. It cannot see any other documents.</p></div>
+      <div><h3>Drive folder</h3><p>This is the "main copy." Drive's sharing settings decide who can see and change what. In Drive, the app can reach only the files in this folder. It cannot see any other documents. Meetings and cleaning are in db.json; the cart has its own file (stand.json), and reports have reports.json plus one file per group.</p></div>
       <div><h3>Website</h3><p>It is an ordinary static page. It delivers the app and nothing more. Data goes from the phone straight to Google, with no other server in between.</p></div>
     </div>
   </div>
@@ -98,7 +98,7 @@
 <section class="band alt" id="flow">
   <div class="in">
     <h2>How a change travels from one phone to another</h2>
-    <p>Only <b>Update</b> happens automatically, when the app is opened. <b>Publish</b> is done with a button, so that the person knows when his change went out.</p>
+    <p><b>Publish</b> and <b>Update</b> happen by themselves: a change is sent within a few seconds, and other people’s changes arrive when the app is opened. The Publish button is for when there was no internet or the Google sign-in has expired.</p>
     <figure class="wide">
       <svg viewBox="0 0 1100 560" role="img" aria-label="Brother A assigns a territory. The change is saved on his phone. When he publishes, the app checks that Drive has version 7, then writes version 8. Brother B opens the app, sees version 8, and downloads it.">
         <defs>
@@ -217,6 +217,6 @@
   </div>
 </section>
 
-<footer class="band"><div class="in"><p>Simple version: <a href="en.html">"Territory Manager for Elders"</a>. This page describes the current version of the app (December 2026).</p></div></footer>
+<footer class="band"><div class="in"><p>Simple version: <a href="en.html">"Congregation Manager for Elders"</a>. This page describes the current version of the app (December 2026).</p></div></footer>
 </body>
 </html>

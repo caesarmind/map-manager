@@ -24,12 +24,14 @@ const focusIds = () => {
   const ids = Ubnebi.domain.focusOf(state.settings, focusEmail());
   return focusGroupsOn() ? ids : ids.filter((id) => !id.startsWith('group:'));
 };
+/** დემოს არჩევანი მხოლოდ ამ ჩანართშია — ნამდვილი კრების ხედს არ ცვლის. */
+const focusStorage = () => (isDemo() ? sessionStorage : localStorage);
 /** 'mine' — მხოლოდ ჩემი პასუხისმგებლობები; 'all' — მთელი კრება. ბოლო არჩევანი ამ მოწყობილობაზე ინახება. */
 function focusMode() {
   if (!focusWide()) return 'all';
   let v = '';
   try {
-    v = localStorage.getItem(FOCUS_MODE_KEY) || '';
+    v = focusStorage().getItem(FOCUS_MODE_KEY) || '';
   } catch (e) {
     /* რაც არის */
   }
@@ -125,7 +127,7 @@ function focusReportGroups() {
 function setFocusMode(mode) {
   if (mode === 'mine' && !focusIds().length) return focusPick();
   try {
-    localStorage.setItem(FOCUS_MODE_KEY, mode);
+    focusStorage().setItem(FOCUS_MODE_KEY, mode);
   } catch (e) {
     /* რაც არის */
   }
@@ -152,7 +154,7 @@ function focusPick() {
         for (const k of Object.keys(all)) if (Ubnebi.domain.canonEmail(k) === Ubnebi.domain.canonEmail(key)) delete all[k];
         if (ids.length) all[key] = ids;
         try {
-          localStorage.setItem(FOCUS_MODE_KEY, ids.length ? 'mine' : 'all');
+          focusStorage().setItem(FOCUS_MODE_KEY, ids.length ? 'mine' : 'all');
         } catch (err) {
           /* რაც არის */
         }

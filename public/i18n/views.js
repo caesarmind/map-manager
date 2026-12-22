@@ -2,9 +2,9 @@
 /* index.html, journal.js, stats.js, stats-calc.js, drive.js, store.js, sync.js, mapkit.js */
 I18N.add({
   /* ---------------- index.html ---------------- */
-  'უბნების მენეჯერი': { ru: 'Менеджер участков', en: 'Territory Manager' },
+  'კრების მენეჯერი': { ru: 'Менеджер собрания', en: 'Congregation Manager' },
   'მენიუ': { ru: 'Меню', en: 'Menu' },
-  'უბნების მენეჯერი — საწყისი': { ru: 'Менеджер участков — главная', en: 'Territory Manager — home' },
+  'კრების მენეჯერი — საწყისი': { ru: 'Менеджер собрания — главная', en: 'Congregation Manager — home' },
   'პროგრამის შესახებ — რა ინფორმაცია ინახება და სად': { ru: 'О программе — какие данные хранятся и где', en: 'About — what data is stored and where' },
   'პროგრამის შესახებ': { ru: 'О программе', en: 'About' },
   'მუქი/ნათელი თემა': { ru: 'Тёмная/светлая тема', en: 'Dark/light theme' },
@@ -472,8 +472,8 @@ I18N.add({
     ru: 'Если что-то не получается или работает странно, скопируйте этот текст и отправьте владельцу собрания. В нём видны версия программы, устройство, состояние синхронизации и последние ошибки. Данных собрания (имён, телефонов) и паролей в нём нет.',
     en: 'If something doesn\'t work or behaves oddly, copy this text and send it to the congregation owner. It shows the app version, the device, the sync state and recent errors. It contains no congregation data (names, phone numbers) and no passwords.',
   },
-  'უბნების მენეჯერი — ტექნიკური ინფორმაცია': {
-    ru: 'Менеджер участков — техническая информация',
+  'კრების მენეჯერი — ტექნიკური ინფორმაცია': {
+    ru: 'Менеджер собрания — техническая информация',
     en: 'Territory manager — technical info',
   },
   'დაკოპირდა — ჩასვით წერილში და გაუგზავნეთ კრების მფლობელს': {

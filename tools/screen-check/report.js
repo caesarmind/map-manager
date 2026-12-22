@@ -12,7 +12,7 @@ function writeReport(dir, meta, results) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ეკრანების შემოწმება — უბნების მენეჯერი</title>
+<title>ეკრანების შემოწმება — კრების მენეჯერი</title>
 <style>
 :root { color-scheme: light dark; --bg: #f6f6f5; --fg: #1d1c1b; --muted: #6b6866; --card: #fff; --line: #dddbd8; --err: #d4351c; --warn: #e08a00; --ok: #2e7d32; --info: #3b6fb6; }
 @media (prefers-color-scheme: dark) { :root { --bg: #111; --fg: #eee; --muted: #a29d9a; --card: #1c1b1b; --line: #333; } }

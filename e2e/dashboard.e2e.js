@@ -139,6 +139,26 @@ describe('დაფა', { concurrency: false }, () => {
     assert.deepEqual(await page.eval(`[view, journalTab]`), ['journal', 'moves']);
   });
 
+  run('დემო: მფლობელს თავისი საქმეც აქვს, გადამრთველი მაშინვე მუშაობს და ნამდვილ კრებას არ ეხება', async () => {
+    const saved = await page.eval(`localStorage.getItem('ubnebi.focusMode')`);
+    await page.eval(`(LocalStore.enterDemo(), true)`).catch(() => {});
+    await page.waitFor(`window.LocalStore && LocalStore.demo && state.members.length > 10 && document.querySelector('#focusNav .focus-switch')`, { timeout: 20000, message: 'დემო' });
+    const nav = () => page.eval(`[...document.querySelectorAll('#sideNav .tab[data-view]')].filter((b) => !b.closest('[hidden]')).map((b) => b.dataset.view)`);
+    const all = await nav();
+    assert.ok(all.includes('stand') && all.includes('territories'));
+    assert.equal(await page.eval(`focusMode()`), 'all');
+    await page.clickEl('#focusNav [data-id="mine"]');
+    assert.equal(await page.eval(`focusMode()`), 'mine');
+    assert.equal(await page.eval(`!!document.querySelector('#focusForm')`), false, 'მოსანიშნი ფანჯარა არ იხსნება');
+    const mine = await nav();
+    assert.ok(mine.includes('territories') && mine.includes('reports') && !mine.includes('stand') && !mine.includes('midweek'), mine.join());
+    assert.deepEqual(await page.eval(`focusReportGroups()`), ['demo-g1']);
+    await page.clickEl('#focusNav [data-id="all"]');
+    assert.deepEqual(await nav(), all);
+    await page.clickEl('#focusNav [data-id="mine"]');
+    assert.equal(await page.eval(`localStorage.getItem('ubnebi.focusMode')`), saved);
+  });
+
   run('კონსოლში შეცდომა არ არის', async () => {
     assert.deepEqual(page.consoleErrors.filter((x) => !/Failed to load|net::/.test(x)), []);
   });

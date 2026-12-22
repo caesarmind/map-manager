@@ -18,7 +18,7 @@ function checkNotifications(force = false) {
       .slice(0, 5)
       .map((t) => `№${t.number} (${t.current.memberName})`)
       .join(', ');
-    new Notification(_t('უბნების მენეჯერი — შეხსენება'), {
+    new Notification(_t('კრების მენეჯერი — შეხსენება'), {
       body: `${_t('{n} უბანი ვადაგადაცილებულია და უნდა დაბრუნდეს: {list}', { n: overdue.length, list })}${overdue.length > 5 ? '…' : ''}`,
     });
   } catch (e) {

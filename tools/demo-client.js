@@ -102,7 +102,7 @@
   /** ანგარიშის არჩევა → (პირველად) თანხმობა. */
   function chooseAccount(done) {
     const list = accounts();
-    const s = modal(`<header>${logo}<h3>ანგარიშის არჩევა</h3><p class="sub">„უბნების მენეჯერში“ გადასასვლელად</p></header>
+    const s = modal(`<header>${logo}<h3>ანგარიშის არჩევა</h3><p class="sub">„კრების მენეჯერში“ გადასასვლელად</p></header>
       <div class="body">
         ${list.map((a) => `<button class="demo-acc" data-acc="${esc(a)}"><span class="demo-ava">${esc(a[0].toUpperCase())}</span><span>${esc(a)}</span></button>`).join('')}
         <form><input type="email" required placeholder="${list.length ? 'სხვა ანგარიში — ელფოსტა' : 'ელფოსტა, მაგ. giorgi@gmail.com'}"><div style="text-align:right"><button class="demo-btn primary">შემდეგი</button></div></form>
@@ -129,7 +129,7 @@
     setTimeout(() => s.querySelector('input').focus(), 0);
   }
   function consent(email, done) {
-    const s = modal(`<header>${logo}<h3>„უბნების მენეჯერს“ სურს წვდომა თქვენს Google-ის ანგარიშზე</h3><p class="sub">${esc(email)}</p></header>
+    const s = modal(`<header>${logo}<h3>„კრების მენეჯერს“ სურს წვდომა თქვენს Google-ის ანგარიშზე</h3><p class="sub">${esc(email)}</p></header>
       <div class="body">
         <label class="demo-perm"><input type="checkbox" checked><span>Google Drive-ის მხოლოდ იმ ფაილების ნახვა, რედაქტირება, შექმნა და წაშლა, რომლებსაც ამ აპით იყენებთ</span></label>
         <p class="sub">აპი თქვენს სხვა ფაილებს ვერ ხედავს — მხოლოდ კრების საქაღალდეს, რომელსაც თავად შექმნის ან თქვენ აირჩევთ.</p>

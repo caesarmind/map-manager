@@ -1,9 +1,10 @@
 'use strict';
 
 /**
- * უხუცესების პრეზენტაციის სურათები (public/elders/img/): პროგრამის ეკრანები ტელეფონზე,
- * სადემონსტრაციო (გამოგონილი) მონაცემებით, სამ ენაზე.
- *   npm run build && node tools/elder-shots.js
+ * პროგრამის ეკრანების სურათები სადემონსტრაციო (გამოგონილი) მონაცემებით, სამ ენაზე:
+ *   public/elders/img/ — უხუცესების პრეზენტაცია (ტელეფონი),
+ *   public/site/       — მთავარი გვერდი და features.html (pc-* 1200×750, ph-* 480×960).
+ *   npm run build && node tools/elder-shots.js [dist-ის საქაღალდე]
  * სჭირდება Chrome/Edge (როგორც e2e ტესტებს). რუკის ფილები ნამდვილი იტვირთება.
  */
 const fs = require('fs');
@@ -13,9 +14,14 @@ const { spawn } = require('child_process');
 const { launchBrowser, freePort, waitHttp, rmTmp, sleep, ROOT } = require('../e2e/harness');
 
 const OUT = path.join(ROOT, 'public', 'elders', 'img');
+const SITE = path.join(ROOT, 'public', 'site');
 const LANGS = ['ka', 'ru', 'en'];
 const W = 390;
 const H = 780;
+const SITE_VIEWS = {
+  pc: ['dashboard', 'map', 'midweek', 'stand', 'reports', 'cleaning', 'members'],
+  ph: ['map', 'territories', 'midweek', 'stand', 'reports', 'cleaning', 'members'],
+};
 
 async function realTile(url) {
   if (!/tile|arcgisonline|openstreetmap|\/vt\//.test(url)) return null;
@@ -24,16 +30,49 @@ async function realTile(url) {
   return { status: 200, headers: { 'Content-Type': r.headers.get('content-type') || 'image/png' }, body: Buffer.from(await r.arrayBuffer()).toString('base64') };
 }
 
-async function save(page, name) {
+async function save(page, name, dir = OUT) {
   const { data } = await page.send('Page.captureScreenshot', { format: 'jpeg', quality: 82 });
-  fs.writeFileSync(path.join(OUT, `${name}.jpg`), Buffer.from(data, 'base64'));
+  fs.writeFileSync(path.join(dir, `${name}.jpg`), Buffer.from(data, 'base64'));
   console.log('  ', name);
 }
 
+/** დემო კრება გახსნილი, დემოს ზოლის გარეშე. */
+async function openDemo(browser, base, lang, width, height, scale, mobile) {
+  const page = await browser.newPage({ isolated: true, route: realTile });
+  await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile });
+  await page.send('Emulation.setLocaleOverride', { locale: { ka: 'ka-GE', ru: 'ru-RU', en: 'en-GB' }[lang] });
+  await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
+  await page.addInitScript(`try { localStorage.setItem('ubnebi.lang', ${JSON.stringify(lang)}); localStorage.setItem('theme', 'light'); sessionStorage.setItem('ubnebi.demo', '1'); } catch (e) {}`);
+  await page.goto(base);
+  await page.waitFor(`window.LocalStore && LocalStore.demo && LocalStore.data.members.length > 10 && document.querySelector('#demoBar')`, { timeout: 30000, message: 'დემო' });
+  await page.eval(`(document.querySelector('#demoBar').remove(), document.body.classList.remove('demo-mode'), true)`);
+  await sleep(600);
+  return page;
+}
+
+async function closePage(page) {
+  if (page.consoleErrors.length) console.log('  console:', page.consoleErrors.slice(0, 3));
+  await page.browser.send('Target.closeTarget', { targetId: page.targetId }).catch(() => {});
+}
+
+/** საიტის სურათები: თითო ეკრანი კომპიუტერზე და ტელეფონზე. */
+async function siteShots(browser, base, lang) {
+  for (const [kind, w, h, scale] of [['pc', 1280, 800, 1200 / 1280], ['ph', W, H, 480 / W]]) {
+    const page = await openDemo(browser, base, lang, w, h, scale, kind === 'ph');
+    for (const v of SITE_VIEWS[kind]) {
+      await page.eval(`(switchView('${v}'), window.scrollTo(0, 0), true)`);
+      await sleep(v === 'map' ? 3500 : 900);
+      await save(page, `${lang}-${kind}-${v}`, SITE);
+    }
+    await closePage(page);
+  }
+}
+
 (async () => {
-  const dist = path.join(ROOT, 'dist');
+  const dist = process.argv[2] ? path.resolve(process.argv[2]) : path.join(ROOT, 'dist');
   if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error('ჯერ: npm run build');
   fs.mkdirSync(OUT, { recursive: true });
+  fs.mkdirSync(SITE, { recursive: true });
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ubnebi-shots-'));
   const browser = await launchBrowser(tmp);
   if (!browser) throw new Error('Chrome/Edge ვერ მოიძებნა');
@@ -42,18 +81,9 @@ async function save(page, name) {
   const base = `http://localhost:${port}/`;
   try {
     await waitHttp(base, () => '');
-    for (const lang of LANGS) {
-      console.log(lang);
-      const page = await browser.newPage({ isolated: true, route: realTile });
-      await page.send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 2, mobile: true });
-      await page.send('Emulation.setLocaleOverride', { locale: { ka: 'ka-GE', ru: 'ru-RU', en: 'en-GB' }[lang] });
-      await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
-      await page.addInitScript(`try { localStorage.setItem('ubnebi.lang', ${JSON.stringify(lang)}); localStorage.setItem('theme', 'light'); sessionStorage.setItem('ubnebi.demo', '1'); } catch (e) {}`);
-      await page.goto(base);
-      await page.waitFor(`window.LocalStore && LocalStore.demo && LocalStore.data.members.length === 3 && document.querySelector('#demoBar')`, { timeout: 20000, message: 'დემო' });
-      // დემოს ზოლი სურათზე არ გვჭირდება
-      await page.eval(`(document.querySelector('#demoBar').remove(), document.body.classList.remove('demo-mode'), true)`);
-      await sleep(600);
+    await Promise.all(LANGS.map(async (lang) => {
+      await siteShots(browser, base, lang);
+      const page = await openDemo(browser, base, lang, W, H, 2, true);
 
       await page.eval(`(switchView('dashboard'), window.scrollTo(0, 0), true)`);
       await sleep(500);
@@ -83,9 +113,8 @@ async function save(page, name) {
       await sleep(500);
       await save(page, `${lang}-journal`);
 
-      if (page.consoleErrors.length) console.log('  console:', page.consoleErrors.slice(0, 3));
-      await page.browser.send('Target.closeTarget', { targetId: page.targetId }).catch(() => {});
-    }
+      await closePage(page);
+    }));
   } finally {
     await browser.close();
     server.kill();

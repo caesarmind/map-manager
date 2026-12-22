@@ -1,20 +1,16 @@
 {
-  "name": "უბნების მენეჯერი",
-  "short_name": "უბნები",
-  "description": "კრების უბნების განაწილება, რუკა და შეხსენებები",
+  "name": "კრების მენეჯერი",
+  "short_name": "კრება",
+  "description": "უბნები, შეხვედრების განრიგი, სტენდი, დარბაზის დალაგება და მსახურების ანგარიშები",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f1f5f9",
-  "theme_color": "#1e293b",
+  "background_color": "#f8f8f7",
+  "theme_color": "#373433",
   "lang": "ka",
   "icons": [
-    { "src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png", "purpose": "any" },
-    {
-      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%231e293b'/%3E%3Ctext x='50' y='72' font-size='60' text-anchor='middle'%3E📍%3C/text%3E%3C/svg%3E",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
-    }
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

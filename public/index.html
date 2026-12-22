@@ -4,19 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="google-site-verification" content="sUEtqdKfk1d6n4ZsrADapAGUpVc-mKpeA6OHzvMfE-Q">
-  <title>უბნების მენეჯერი</title>
-  <meta name="description" content="კრების უბნები, გაცემა-დაბრუნება და უბნის ბარათები — უფასო, არაოფიციალური პროგრამა. მონაცემები ინახება კრების საკუთარ Google Drive-ზე.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' fill='%23e36600'/%3E%3Cpath d='M12 14l7-3 10 3 7-3v22l-7 3-10-3-7 3z M19 11v22 M29 14v22' fill='none' stroke='%23fff' stroke-width='2.5' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <title>კრების მენეჯერი</title>
+  <meta name="description" content="უბნები, შეხვედრების განრიგი, სტენდი, დარბაზის დალაგება და მსახურების ანგარიშები — უფასო, არაოფიციალური პროგრამა. მონაცემები ინახება კრების საკუთარ Google Drive-ზე.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' fill='%23e36600'/%3E%3Cpath d='M6 21 24 8l18 13M15 42v-3a9 9 0 0 1 18 0v3' fill='none' stroke='%23fff' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cg fill='%23fff'%3E%3Ccircle cx='24' cy='24' r='5'/%3E%3Ccircle cx='9' cy='32' r='4'/%3E%3Ccircle cx='39' cy='32' r='4'/%3E%3C/g%3E%3C/svg%3E">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="უბნები">
+  <meta name="apple-mobile-web-app-title" content="კრება">
   <meta name="theme-color" content="#373433">
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="vendor/geoman/leaflet-geoman.css">
   <link rel="stylesheet" href="fonts.css">
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="site.css">
   <script>
     // თემა: localStorage "theme" — auto (სისტემის მიხედვით, ნაგულისხმევი) | light | dark; ?theme=… ბმულიდანაც ირჩევა და ინახება.
     // ფერები tokens.css-შია: მუქი თემა prefers-color-scheme-ით ან data-theme="dark"-ით ირთვება.
@@ -43,6 +44,7 @@
   <script src="version.js"></script>
   <script src="diag.js"></script>
   <script src="i18n.js"></script>
+  <script src="i18n/features.js"></script>
   <script src="i18n/stand.js"></script>
   <script src="i18n/reports.js"></script>
   <script src="i18n/cleaning.js"></script>
@@ -58,21 +60,22 @@
   <header class="top-nav">
     <div class="top-nav__start">
       <button type="button" class="top-nav__hamburger" id="navToggle" aria-label="მენიუ" aria-expanded="true" aria-controls="sideNav"><svg class="ico"><use href="#i-menu"/></svg></button>
-      <a class="top-nav__brand" href="./" aria-label="უბნების მენეჯერი — საწყისი"><svg class="ico"><use href="#i-map"/></svg></a>
-      <span class="top-nav__title" id="congName">უბნების მენეჯერი</span>
+      <a class="top-nav__brand" href="./" aria-label="კრების მენეჯერი — საწყისი"><svg class="ico"><use href="#i-logo"/></svg></a>
+      <span class="top-nav__title" id="congName">კრების მენეჯერი</span>
     </div>
     <div class="top-nav__end">
+      <nav class="top-nav__site" aria-label="საიტის გვერდები"><a href="features.html">შესაძლებლობები</a><a href="about.html">შესახებ</a></nav>
       <div id="syncBar" class="sync-bar" hidden></div>
       <button type="button" class="top-nav__icon-btn" id="searchBtn" data-action="search" title="ძებნა" aria-label="ძებნა"><svg class="ico"><use href="#i-search"/></svg></button>
       <button type="button" class="top-nav__icon-btn top-nav__bell" id="bellBtn" data-action="reminders" title="შეხსენებები" aria-label="შეხსენებები"><svg class="ico"><use href="#i-bell"/></svg><span class="top-nav__count" id="bellCount" hidden></span></button>
-      <a class="top-nav__icon-btn" href="about.html" title="პროგრამის შესახებ — რა ინფორმაცია ინახება და სად" aria-label="პროგრამის შესახებ"><svg class="ico"><use href="#i-info"/></svg></a>
+      <a class="top-nav__icon-btn top-nav__about" href="about.html" title="პროგრამის შესახებ — რა ინფორმაცია ინახება და სად" aria-label="პროგრამის შესახებ"><svg class="ico"><use href="#i-info"/></svg></a>
       <button type="button" class="top-nav__icon-btn top-nav__lang" id="langBtn" aria-haspopup="dialog" title="აირჩიე ენა" aria-label="აირჩიე ენა"><svg class="ico"><use href="#i-language"/></svg></button>
       <button type="button" class="top-nav__icon-btn" data-theme-toggle title="მუქი/ნათელი თემა"></button>
     </div>
   </header>
 
   <noscript>
-    <p style="padding:1.5rem;max-width:40rem">„უბნების მენეჯერს“ JavaScript სჭირდება. პროგრამის შესახებ, რა ინფორმაცია ინახება და სად: <a href="about.html">პროგრამის შესახებ</a> · <a href="about.html#privacy">კონფიდენციალურობის პოლიტიკა</a></p>
+    <p style="padding:1.5rem;max-width:40rem">„კრების მენეჯერს“ JavaScript სჭირდება. პროგრამის შესახებ, რა ინფორმაცია ინახება და სად: <a href="about.html">პროგრამის შესახებ</a> · <a href="about.html#privacy">კონფიდენციალურობის პოლიტიკა</a></p>
   </noscript>
   <div id="welcome" class="welcome" hidden></div>
 
@@ -177,7 +180,7 @@
         <section id="view-settings" class="view" hidden></section>
       </main>
       <footer class="layout__footer">
-        <span id="footerText">უბნების მენეჯერი</span>
+        <span id="footerText">კრების მენეჯერი</span>
         <span class="layout__footer-links"><a href="about.html">პროგრამის შესახებ</a> · <a href="about.html#privacy">კონფიდენციალურობა</a> · <a href="#" data-view="settings" class="tab-link">პარამეტრები</a></span>
       </footer>
     </div>

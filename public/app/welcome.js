@@ -125,7 +125,9 @@ function renderWelcome() {
     app: APP,
     build: window.UBNEBI_VERSION,
     inApp: inAppBrowser(),
+    lang: window.I18N ? I18N.lang : 'ka',
   });
+  el.classList.toggle('welcome--site', !!$('.site', el));
   bindWelcome(el);
   if (Drive.signedIn() && welcome.list === null && !welcome.busy && !pendingInvite()) loadWelcomeList();
 }
@@ -208,6 +210,28 @@ function bindWelcome(el) {
     renderSync();
   });
   on('#wcLocal', 'click', () => LocalStore.enterDemo());
+  // მთავარი გვერდის ბოლოს იგივე ორი ღილაკი მეორდება
+  $$('[data-wc-same]', el).forEach((b) => b.addEventListener('click', () => $('#' + b.dataset.wcSame, el).click()));
+  // „თითოეული თავის საქმეს ხედავს“: არჩეული პასუხისმგებლობის ეკრანი
+  const roles = $$('.site-roles [role=tab]', el);
+  const pickRole = (n, focus) => {
+    roles.forEach((b, i) => {
+      b.setAttribute('aria-selected', String(i === n));
+      b.tabIndex = i === n ? 0 : -1;
+    });
+    $('#wcRoleShot', el).setAttribute('aria-labelledby', roles[n].id);
+    $('#wcRoleShot img', el).src = roles[n].dataset.shot;
+    if (focus) roles[n].focus();
+  };
+  roles.forEach((b, i) => {
+    b.addEventListener('click', () => pickRole(i));
+    b.addEventListener('keydown', (e) => {
+      const d = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      if (!d) return;
+      e.preventDefault();
+      pickRole((i + d + roles.length) % roles.length, true);
+    });
+  });
   on('#wcSwitch', 'click', () => {
     Drive.signOut();
     Sync.configure(null);

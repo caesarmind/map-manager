@@ -27,7 +27,7 @@ Views.lightbox = (m) => `<div class="lb-bar">
     <div class="lb-hint">${m.touch ? _t('შეეხეთ სურათს დასაახლოებლად · ორი თითით — მასშტაბი') : _t('დააწკაპუნეთ სურათზე დასაახლოებლად · გადაათრიეთ გადასაადგილებლად · Esc — დახურვა')}</div>`;
 
 /** ქვედა ზოლის ტექსტი. m = { name (კრება), app (APP), build } */
-Views.footerText = (m) => `${_t('უბნების მენეჯერი')}${m.name ? ' · ' + esc(m.name) : ''}${appVersionHtml(m.app, m.build)}`;
+Views.footerText = (m) => `${_t('კრების მენეჯერი')}${m.name ? ' · ' + esc(m.name) : ''}${appVersionHtml(m.app, m.build)}`;
 
 /** მონაცემები ვერ ჩაიტვირთა (პირველი ჩატვირთვა). m = { title, error } */
 Views.loadError = (m) => `<p class="empty">${m.title}: ${esc(m.error)}</p>`;

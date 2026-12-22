@@ -934,7 +934,7 @@ function bindDiag(root) {
       // ტექსტი გახსნისას უკვე აიწყო — share დაწკაპუნებისთანავე უნდა გაეშვას (iPhone-ზე ლოდინის მერე უარყოფს)
       const t = text || (await fill());
       try {
-        await navigator.share({ title: _t('უბნების მენეჯერი — ტექნიკური ინფორმაცია'), text: t });
+        await navigator.share({ title: _t('კრების მენეჯერი — ტექნიკური ინფორმაცია'), text: t });
       } catch (e) {
         if (e && e.name !== 'AbortError') copy();
       }

@@ -25,6 +25,7 @@ const SHELL = [
   'features.html',
   'tokens.css',
   'style.css',
+  'site.css',
   'icons.js',
   'theme.js',
   'views/common.js',
