@@ -15,7 +15,7 @@ Views.midweek = {
       !m.weeks
         ? `<div class="notification notification--info">${ico('info')}<div class="notification__body">${
             m.canEdit
-              ? _t('განრიგი ჯერ არ არის. დააჭირეთ „ახალ პერიოდს", მიუთითეთ პირველი შეხვედრის თარიღი და კვირების რაოდენობა.')
+              ? _t('განრიგი ჯერ არ არის. დააჭირეთ „ახალ პერიოდს“, მიუთითეთ პირველი შეხვედრის თარიღი და კვირების რაოდენობა.')
               : _t('განრიგი ჯერ არ არის შედგენილი.')
           }</div></div>`
         : `${
@@ -23,7 +23,7 @@ Views.midweek = {
               ? `<label class="mt-pick">${_t('პერიოდი')}<select id="mwPeriod">${m.periods.map((p) => `<option value="${p.start}"${p.selected ? ' selected' : ''}>${esc(p.label)}</option>`).join('')}</select></label>`
               : ''
           }
-          ${m.canEdit && m.noBrothers ? `<p class="hint">${ico('info')} ${_t('სახელების მინიშნება რომ გამოჩნდეს, მაუწყებლების გვერდზე ძმებს მიუთითეთ „ძმა".')}</p>` : ''}
+          ${m.canEdit && m.noBrothers ? `<p class="hint">${ico('info')} ${_t('სახელების მინიშნება რომ გამოჩნდეს, მაუწყებლების გვერდზე ძმებს მიუთითეთ „ძმა“.')}</p>` : ''}
           <datalist id="mwBrothers">${m.brothers.map((n) => `<option value="${esc(n)}"></option>`).join('')}</datalist>
           <datalist id="mwAll">${m.all.map((n) => `<option value="${esc(n)}"></option>`).join('')}</datalist>
           <div class="mt-weeks">${m.weeks.map((w) => Views.midweek.week(w, m.canEdit)).join('')}</div>
@@ -111,7 +111,7 @@ Views.midweek = {
 
   form: (f) => `<form id="mwForm" class="form">
       <div class="form-row">
-        <label>${_t('პირველი შეხვედრის თარიღი')} *<input type="date" name="start" required value="${esc(f.start)}"></label>
+        <label>${_t('პირველი შეხვედრის თარიღი')}&nbsp;*<input type="date" name="start" required value="${esc(f.start)}"></label>
         <label>${_t('რამდენი კვირა')}<input type="number" name="weeks" min="1" max="${f.max}" step="1" required value="${f.weeks}"></label>
       </div>
       <p class="hint">${_t('შემდეგი შეხვედრები ყოველ მეშვიდე დღეს ითვლება. კვირების შემცირებისას ბოლო კვირების ჩანაწერები იშლება.')}</p>

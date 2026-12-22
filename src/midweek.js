@@ -108,6 +108,15 @@
     };
   }
 
+  /** კვირის ორშაბათი */
+  const mondayOf = (iso) => addDays(iso, -((new Date(toMs(iso)).getUTCDay() + 6) % 7));
+  /** პერიოდი, რომელსაც period-თან ერთი კვირა მაინც ემთხვევა (oldStart — თვითონ ის, რომელიც იცვლება), ან null. */
+  function overlaps(cfg, period, oldStart) {
+    const weeksOf = (p) => p.weeks.map((w, i) => mondayOf(dateOf(p, i)));
+    const mine = new Set(weeksOf(period));
+    return periodsOf(cfg).find((p) => p.start !== oldStart && weeksOf(p).some((w) => mine.has(w))) || null;
+  }
+
   function put(cfg, period, oldStart) {
     const rest = periodsOf(cfg).filter((p) => p.start !== period.start && p.start !== oldStart);
     return clean({ periods: [...rest, period] });
@@ -269,7 +278,7 @@
   }
 
   return {
-    clean, cleanWeek, emptyWeek, periodsOf, dateOf, endOf, current, nextPeriod,
+    clean, cleanWeek, emptyWeek, periodsOf, dateOf, endOf, current, nextPeriod, overlaps,
     put, remove, resize,
     addMinistry, removeMinistry, addLiving, removeLiving,
     clashes, filled, allPeople,

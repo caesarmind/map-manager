@@ -34,6 +34,16 @@ function fmtWhen(iso, full = false) {
   return `${isToday ? _t('დღეს') : date} ${time}`;
 }
 
+/** დასარეკი ნომერი: ველში ორი ნომერი ან მინაწერიც შეიძლება ეწეროს („599…, 577…“, „599… (დედა 2)“) — პირველი აიღება. */
+function phoneMain(phone) {
+  const raw = String(phone || '').trim();
+  const digits = (s) => s.replace(/\D/g, '').length;
+  const first = raw.split(/[,;/|]|\((?![+\d])|\s{2,}|[a-zа-яა-ჰ]+/i).map((p) => p.trim()).find((p) => digits(p) >= 9) || raw;
+  if (digits(first) <= 15) return first;
+  const m = /(?:\+?995[\s-]*)?5(?:[\s-]*\d){8}/.exec(first); // ორი ნომერი გამყოფის გარეშე
+  return m ? m[0] : first;
+}
+
 function daysLeftText(n) {
   if (n < 0) return _t('{n} დღით გადაცილებული', { n: -n });
   if (n === 0) return _t('ვადა დღეს იწურება');

@@ -52,7 +52,9 @@
    *  legacy — ძველი გაერთიანებული როლი: ვისაც უკვე აქვს, რჩება, ახალ არჩევანში კი აღარ ჩანს (შუა კვირისა და კვირის
    *  განრიგი ხშირად სხვადასხვა ადამიანს აბარია — ცალ-ცალკე ირჩევა). focus — შესაბამისი პასუხისმგებლობა (FOCUS), მოკლე სახელისთვის. */
   const PRESET_ROLES = [
-    { id: 'p-territory', name: _t('უბნების მომსახურე'), caps: ['assign', 'history', 'territories', 'cards', 'map'], focus: 'territory' },
+    { id: 'p-territory', name: _t('უბნების მომსახურე'), caps: ['assign', 'history', 'territories', 'cards', 'map'], legacy: true },
+    { id: 'p-service', name: _t('უბნების მომსახურე — გაცემა და ისტორია'), caps: ['assign', 'history'], focus: 'service' },
+    { id: 'p-create', name: _t('უბნების შემქმნელი — საზღვრები, ბარათები, რუკა'), caps: ['territories', 'cards', 'map'], focus: 'create' },
     { id: 'p-stand', name: _t('სტენდის პასუხისმგებელი'), caps: ['stand'], focus: 'stand' },
     { id: 'p-secretary', name: _t('მდივანი — მაუწყებლები და ანგარიშები'), caps: ['members', 'reports'], focus: 'secretary' },
     { id: 'p-groups', name: _t('სამქადაგებლო ჯგუფების პასუხისმგებელი'), caps: ['groups'], focus: 'groups' },
@@ -80,12 +82,14 @@
     const parts = id.slice(2).split('-').map((code) => PRESET_ROLES.find((p) => COMBO_CODE(p.id) === code));
     return parts.every(Boolean) && comboId(parts.map((p) => p.id)) === id ? parts.map((p) => p.id) : null;
   }
+  /** ძველი გაერთიანებული როლი → რა ნაწილებად დაიყო. */
+  const LEGACY_PARTS = { 'p-meetings': ['p-midweek', 'p-weekend'], 'p-territory': ['p-service', 'p-create'] };
   /** მზა როლები ახალი არჩევანისთვის (ძველი გაერთიანებულის გარეშე). */
   const pickablePresets = () => PRESET_ROLES.filter((p) => !p.legacy);
   /** ახლანდელი როლის ნაწილები ჩექბოქსებისთვის: ძველი გაერთიანებული როლის ნაცვლად მისი ორი ახალი ნაწილი. */
   function comboChecked(roleId) {
     const parts = comboParts(roleId) || [];
-    return [...new Set(parts.flatMap((id) => (id === 'p-meetings' ? ['p-midweek', 'p-weekend'] : [id])))];
+    return [...new Set(parts.flatMap((id) => LEGACY_PARTS[id] || [id]))];
   }
   /** კომბინაციის როლი შესანახად: { id, name, caps } (უფლებები — ნაწილების გაერთიანება); არასწორ id-ზე null. */
   function comboRole(roleId) {
@@ -105,7 +109,10 @@
   }
   /** პასუხისმგებლობები ხედისთვის: რა უჩანს მენიუში, დაფაზე და შეხსენებებში. caps — უფლებები, რომელთა გვერდებიც ჩანს. */
   const FOCUS = [
-    { id: 'territory', name: _t('უბნები'), caps: ['assign', 'history', 'territories', 'cards', 'map'] },
+    // legacy: ვისაც „უბნები“ უკვე მონიშნული აქვს, ისევ ყველაფერს ხედავს; ახალ არჩევანში ორად იყოფა
+    { id: 'territory', name: _t('უბნები'), caps: ['assign', 'history', 'territories', 'cards', 'map'], legacy: ['service', 'create'] },
+    { id: 'service', name: _t('უბნების გაცემა'), caps: ['assign', 'history'] },
+    { id: 'create', name: _t('უბნების შექმნა'), caps: ['territories', 'cards', 'map'] },
     { id: 'secretary', name: _t('მდივანი — მაუწყებლები და ანგარიშები'), caps: ['members', 'reports'] },
     { id: 'stand', name: _t('სტენდი'), caps: ['stand'] },
     { id: 'midweek', name: _t('შუა კვირის განრიგი'), caps: ['midweek'] },
@@ -138,6 +145,11 @@
     const c = canonEmail(key);
     for (const [k, list] of Object.entries(all)) if (canonEmail(k) === c) return list;
     return [];
+  }
+  /** ასარჩევი პასუხისმგებლობები მოსანიშნებით: ძველი „უბნები“ თავის ორ ნაწილად ჩანს. */
+  function focusItems(ids) {
+    const on = new Set(ids.flatMap((id) => (FOCUS.find((x) => x.id === id) || {}).legacy || [id]));
+    return FOCUS.filter((x) => !x.legacy).map((x) => ({ id: x.id, name: x.name, on: on.has(x.id) }));
   }
   /** ჯგუფის ზედამხედველი: „group:<ჯგუფის id>“ — თავისი ჯგუფის ანგარიშები. */
   const FOCUS_GROUP = /^group:[\w.-]{1,80}$/;
@@ -218,6 +230,7 @@
     FOCUS_GROUP,
     focusGroups,
     focusCaps,
+    focusItems,
     viewCapsOf,
     canonEmail,
     roleIdOf,

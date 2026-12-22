@@ -12,12 +12,13 @@
   const MAX_DAYS = 30;
 
   /**
-   * ასლში მიდის მხოლოდ ის, რაც სანახავად საჭიროა: ტელეფონები, ელფოსტები, სურათები,
-   * ბარათები, როლები და „ვინ შეცვალა“ არ მიდის.
+   * ასლში მიდის მხოლოდ ის, რასაც view.html აჩვენებს: ტელეფონები, ელფოსტები, სურათები, ბარათები, როლები,
+   * „ვინ შეცვალა“, უბნის აღწერა და შენიშვნები, რუკის შენიშვნები და ისინი, ვისაც უბანი არასდროს ჰქონია, არ მიდის.
    */
   function buildPayload(data, opts) {
     const o = opts || {};
     const s = data.settings || {};
+    const holders = new Set((data.assignments || []).map((a) => a.memberId));
     return {
       v: VERSION,
       createdAt: o.now || new Date().toISOString(),
@@ -27,13 +28,11 @@
         rev: data.rev,
         updatedAt: data.updatedAt,
         settings: { congregationName: s.congregationName || '', warnDays: s.warnDays, defaultMonths: s.defaultMonths },
-        members: (data.members || []).map((m) => ({ id: m.id, name: m.name, active: m.active })),
+        members: (data.members || []).filter((m) => holders.has(m.id)).map((m) => ({ id: m.id, name: m.name, active: m.active })),
         territories: (data.territories || []).map((t) => ({
           id: t.id,
           number: t.number,
           name: t.name,
-          description: t.description,
-          notes: t.notes,
           geometry: t.geometry,
           createdAt: t.createdAt,
         })),
@@ -46,10 +45,9 @@
           assignedAt: a.assignedAt,
           dueAt: a.dueAt,
           returnedAt: a.returnedAt,
+          autoReturned: a.autoReturned,
         })),
-        notes: (data.notes || [])
-          .filter((n) => !n.resolvedAt)
-          .map((n) => ({ id: n.id, type: n.type, text: n.text, lat: n.lat, lng: n.lng, territoryId: n.territoryId, createdAt: n.createdAt })),
+        notes: [],
         congregation: (Array.isArray(data.congregation) ? data.congregation : []).map((c) => ({ id: c.id, name: c.name, geometry: c.geometry })),
         cards: [],
         images: [],

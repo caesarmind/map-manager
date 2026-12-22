@@ -50,9 +50,16 @@ test('უქმე დღე: ერთი დღე — ჯგუფი იმ 
 });
 
 test('რიგი, ამოღებული ჯგუფი და ახალი ჯგუფი', () => {
-  const p = C.plan({ ...base, mode: 'meeting', order: ['g3', 'g1'], skip: ['g2'] }, groups);
-  assert.deepEqual(p.order.map((g) => g.id), ['g3', 'g1', 'g4', 'g5']);
-  assert.equal(short(p), '12-12:3 12-16:1 12-19:4 12-23:5');
+  const p = C.plan({ ...base, mode: 'meeting', order: ['g3', 'g1'], skip: ['g2'], pinned: true }, groups);
+  // წესების შენახვის შემდეგ შექმნილი ჯგუფები (g4, g5) უკვე დარიგებულ დღეებს არ ცვლის — შემდეგ პერიოდს ელოდება
+  assert.deepEqual(p.order.map((g) => g.id), ['g3', 'g1']);
+  assert.deepEqual(p.waiting.map((g) => g.id), ['g4', 'g5']);
+  assert.equal(short(p), '12-12:3 12-16:1');
+  const saved = { ...base, order: ['g1', 'g2', 'g3', 'g4'], pinned: true };
+  assert.equal(short(C.plan(saved, groups)), short(C.plan(saved, groups.slice(0, 4))));
+  // შემდეგ პერიოდში (რიგს ემატება) ახალი ჯგუფი ბოლოშია; წესები თუ არასოდეს შენახულა — ყველა ჯგუფი შედის
+  assert.deepEqual(C.plan({ ...base, order: ['g3', 'g1', 'g4', 'g5'], skip: ['g2'], pinned: true }, groups).order.map((g) => g.id), ['g3', 'g1', 'g4', 'g5']);
+  assert.deepEqual(C.plan(base, groups).waiting, []);
   // წაშლილი ჯგუფის id რიგში — იგნორირდება
   assert.deepEqual(C.orderOf({ order: ['x', 'g2'] }, groups.slice(0, 2)).map((g) => g.id), ['g2', 'g1']);
 });
@@ -152,4 +159,18 @@ test('domain: settings.cleaning იწმინდება, ჯგუფის 
     deep: { auto: 'nth', n: 30 }, deepFlip: ['2026-12-12'], swaps: { '2026-12-16': 'g2' }, title: '5', notes: 'ა\nბ',
   });
   assert.equal(domain.cleanSettings({ cleaning: 'x' }).cleaning, undefined);
+});
+
+test('ძველი ვერსიით შენახული წესები: განახლება უკვე დაბეჭდილ გრაფიკს არ ცვლის', () => {
+  // ადრე მოგვიანებით შექმნილი ჯგუფი (g5) რიგის ბოლოში თვითონ ემატებოდა
+  const old = { ...base, mode: 'meeting', order: ['g1', 'g2', 'g3', 'g4'] };
+  assert.equal(short(C.plan(old, groups)), '12-12:1 12-16:2 12-19:3 12-23:4 12-26:5');
+  assert.deepEqual(C.plan(old, groups).waiting, []);
+  // პირველივე შენახვა ახლანდელ რიგს აფიქსირებს: შემდეგი ახალი ჯგუფი უკვე ელოდება
+  const now = C.pin(old, groups);
+  const more = [...groups, { id: 'g6', name: 'ჯ6' }];
+  assert.equal(short(C.plan(now, more)), short(C.plan(old, groups)));
+  assert.deepEqual(C.plan(now, more).waiting.map((g) => g.id), ['g6']);
+  assert.equal(domain.cleanSettings({ cleaning: now }).cleaning.pinned, true);
+  assert.equal('pinned' in domain.cleanSettings({ cleaning: old }).cleaning, false);
 });

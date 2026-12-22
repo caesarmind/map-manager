@@ -3,7 +3,7 @@
    1. უბნების მოძრაობა: გაცემა/დაბრუნება ქაღალდის ჩანაწერში გადასატანად (ქრონოლოგიურად ან
       უბნების მიხედვით), „ქაღალდზე გადატანილია“ ნიშნით — შემდეგ ჯერზე მხოლოდ ახალი ჩანს.
    2. ყველა ქმედება: ვინ, როდის, რა შეცვალა (domain.js-ის ჟურნალი, /api/log).
-   ლოგიკა: მონაცემები, ფილტრები, CSV, ღილაკები; HTML — views/journal.js (Views.journal). app/*.js-ის გლობალურებს იყენებს.
+   ლოგიკა: მონაცემები, ფილტრები, Excel, ღილაკები; HTML — views/journal.js (Views.journal). app/*.js-ის გლობალურებს იყენებს.
    ========================================================= */
 'use strict';
 
@@ -81,7 +81,9 @@ const FIELD_LABEL = {
 
 const isDay = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
 const isStamp = (v) => /^\d{4}-\d{2}-\d{2}T/.test(v || '');
-const fmtVal = (v) => (isDay(v) ? fmtDate(v) : isStamp(v) ? fmtWhen(v, true) : v);
+/** თარიღი და დრო ფაილისა და ბეჭდვისთვის: „დღეს“ იქ ხვალვე აღარაფერს ნიშნავს */
+const fmtStamp = (iso) => `${fmtDate(Ubnebi.dates.localDate(new Date(iso)))} ${fmtWhen(iso).slice(-5)}`;
+const fmtVal = (v, field) => (field === 'groupId' ? (memberGroups().find((g) => g.id === v) || { name: _t('(წაშლილი ჯგუფი)') }).name : isDay(v) ? fmtDate(v) : isStamp(v) ? fmtWhen(v, true) : v);
 
 /** სამსახურებრივი წელი: 1 სექტემბერი — 31 აგვისტო. offset 0 — მიმდინარე, -1 — წინა. */
 function serviceYear(offset) {
@@ -101,9 +103,15 @@ function moveEvents() {
   return out;
 }
 
+/** ეს მოძრაობა ქაღალდიდანაა შემოტანილი — იქ უკვე წერია და გადატანა არ სჭირდება.
+    დაბრუნება, რომელიც შემოტანის შემდეგ პროგრამაში ჩაიწერა, ამაში არ შედის. */
+const fromPaper = (e) => e.a.source === 'paper' && (e.kind === 'out' || Math.abs(Date.parse(e.rec) - Date.parse(e.a.createdAt)) < 5000);
+/** mark-ის შემდეგ ჩაწერილი და ქაღალდზე გადასატანი */
+const toPaper = (e, mark) => (!mark || e.rec > mark) && !fromPaper(e);
+
 function movesRange() {
   const mark = state.settings.paperMarkAt;
-  if (movesPeriod === 'since') return { since: mark, label: mark ? _t('ბოლო გადატანის ({date}) შემდეგ', { date: fmtWhen(mark, true) }) : _t('ყველა') };
+  if (movesPeriod === 'since') return { since: mark, label: mark ? _t('ბოლო გადატანის ({date}) შემდეგ', { date: fmtStamp(mark) }) : _t('ყველა') };
   if (movesPeriod === 'sy') {
     const y = serviceYear(0);
     return { from: y.from, to: y.to, label: _t('სამსახურებრივი წელი {y}', { y: y.label }) };
@@ -115,7 +123,7 @@ function movesRange() {
   return { label: _t('მთელი ისტორია') };
 }
 
-const inRange = (ev, r) => (r.since ? ev.rec > r.since : (!r.from || ev.date >= r.from) && (!r.to || ev.date <= r.to));
+const inRange = (ev, r) => (r.since ? toPaper(ev, r.since) : (!r.from || ev.date >= r.from) && (!r.to || ev.date <= r.to));
 const terrNo = (a) => {
   const t = state.territories.find((x) => x.id === a.territoryId);
   return t ? t.number : a.territoryNumber;
@@ -133,7 +141,7 @@ function renderMoves(box) {
   const events = moveEvents()
     .filter((e) => inRange(e, r))
     .sort((x, y) => (x.date + x.rec).localeCompare(y.date + y.rec));
-  const isNew = (e) => !mark || e.rec > mark;
+  const isNew = (e) => toPaper(e, mark);
   const newCount = moveEvents().filter(isNew).length;
 
   const ev = (e) => ({
@@ -215,9 +223,9 @@ function changesText(changes) {
         if (c.from === null && c.to === '') return `${f}: ${_t('მოიხსნა')}`;
         return `${f}: ${_t('შეიცვალა')}`;
       }
-      if (c.from === '') return `${f}: ${fmtVal(c.to)}`;
-      if (c.to === '') return `${f}: ${fmtVal(c.from)} → ${_t('(ცარიელი)')}`;
-      return `${f}: ${fmtVal(c.from)} → ${fmtVal(c.to)}`;
+      if (c.from === '') return `${f}: ${fmtVal(c.to, c.field)}`;
+      if (c.to === '') return `${f}: ${fmtVal(c.from, c.field)} → ${_t('(ცარიელი)')}`;
+      return `${f}: ${fmtVal(c.from, c.field)} → ${fmtVal(c.to, c.field)}`;
     })
     .join('; ');
 }
@@ -226,7 +234,7 @@ function filteredLog() {
   const f = logFilter;
   const q = f.q.trim().toLowerCase();
   return (journalLog || []).filter((e) => {
-    if (f.by && (e.by || '') !== f.by) return false;
+    if (f.by && (e.by || '') !== (f.by === UNKNOWN_BY ? '' : f.by)) return false;
     if (f.col && (e.collection || '') !== f.col) return false;
     const day = e.at ? Ubnebi.dates.localDate(new Date(e.at)) : ''; // ადგილობრივი თარიღი (ცხრილიც ასე აჩვენებს), არა UTC
     if (f.from && day < f.from) return false;
@@ -287,9 +295,9 @@ async function renderLog(box) {
   draw();
 }
 
-/* ---------------- CSV (Excel-ისთვის) ---------------- */
-function journalCsv() {
-  const cell = (v) => `"${String(v === undefined || v === null ? '' : v).replace(/"/g, '""')}"`;
+/* ---------------- Excel ----------------
+   CSV აღარ: ქართული Windows-ის Excel მძიმეს გამყოფად არ თვლის და ყველაფერს ერთ სვეტში ხსნიდა. */
+function journalXlsx() {
   let rows;
   let name;
   if (journalTab === 'moves') {
@@ -303,19 +311,13 @@ function journalCsv() {
     name = 'ubnebis-modzraoba';
   } else {
     rows = [[_t('როდის'), _t('ვინ'), _t('ქმედება'), _t('რა'), _t('დეტალები')]].concat(
-      filteredLog().map((e) => [fmtWhen(e.at, true), e.by || '', ACTION_LABEL[e.action] || e.action, e.label, changesText(e.changes)])
+      filteredLog().map((e) => [e.at ? fmtStamp(e.at) : '', e.by || '', ACTION_LABEL[e.action] || e.action, e.label, changesText(e.changes)])
     );
     name = 'jurnali';
   }
-  const csv = '﻿' + rows.map((r) => r.map(cell).join(',')).join('\r\n');
-  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${name}-${Ubnebi.dates.localDate()}.csv`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const cells = rows.map((r, i) => r.map((v) => ({ v: v === undefined || v === null ? '' : String(v), s: i ? 'plain' : 'head' })));
+  const cols = journalTab === 'moves' ? [12, 14, 10, 28, 28] : [18, 28, 16, 40, 70];
+  saveXlsx([{ name: _t('ჟურნალი'), cols, rows: cells }], `${name}-${Ubnebi.dates.localDate()}`);
 }
 
 /* ---------------- ხედი ---------------- */
@@ -329,7 +331,7 @@ function renderJournal() {
     })
   );
   $('#journalPrint', root).addEventListener('click', () => window.print());
-  $('#journalCsv', root).addEventListener('click', journalCsv);
+  $('#journalXlsx', root).addEventListener('click', journalXlsx);
   const body = $('#journalBody', root);
   if (journalTab === 'moves') renderMoves(body);
   else {

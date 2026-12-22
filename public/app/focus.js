@@ -47,8 +47,10 @@ const sees = (...caps) => {
   return !s || caps.some((c) => s.includes(c));
 };
 const TERR_CAPS = ['assign', 'history', 'territories', 'cards', 'map'];
-/** უბნების შეხსენებები (ვადები, ქაღალდი): უბნებზე მომუშავეს და მას, ვინც მთელ კრებაზე აგებს პასუხს. */
-const seesTerrAlerts = () => focusWide() || sees(...TERR_CAPS);
+/** ვინც უბნებს გასცემს და იბარებს (არა მხოლოდ ხაზავს) — ვადები და ქაღალდი მისი საქმეა. */
+const seesTerrDue = () => sees('assign', 'history');
+/** უბნების შეხსენებები (ვადები, ქაღალდი): უბნების გამცემს და მას, ვინც მთელ კრებაზე აგებს პასუხს. */
+const seesTerrAlerts = () => focusWide() || seesTerrDue();
 
 /* ---------------- მენიუ ---------------- */
 const NAV_CAPS = {
@@ -80,8 +82,15 @@ function applyFocusNav() {
     else if (el && sel.startsWith('a')) el.closest('li').hidden = false;
   };
   hideIf('[data-action="cong-manage"]', !sees('map'));
-  hideIf('a[href="print.html"]', !sees('cards'));
+  // დაბეჭდვა გამცემსაც სჭირდება; ახალი ბარათი და QR-ები — უბნების შემქმნელს, ქაღალდის ისტორია — მომსახურეს
+  hideIf('a[href="print.html"]', !sees('cards', 'history'));
   hideIf('a[href^="card.html"]', !sees('cards'));
+  const showLi = (sel, on) => {
+    const el = $(sel, nav);
+    if (el) el.closest('li').hidden = !on;
+  };
+  showLi('[data-action="paper-import"]', sees('history'));
+  showLi('[data-action="qr-scan"]', sees('territories'));
   const tools = $('[data-group="tools"]', nav);
   if (tools) tools.hidden = !sees('cards', 'history', 'territories');
   $$('.side-nav__more', nav).forEach((box) => (box.hidden = $$('li', box).every((li) => li.hidden)));
@@ -121,7 +130,7 @@ function focusPick() {
   openModal({
     title: _t('ჩემი საქმე'),
     body: Views.focusPick({
-      items: Ubnebi.domain.FOCUS.map((f) => ({ id: f.id, name: _t(f.name), on: mine.includes(f.id) })),
+      items: Ubnebi.domain.focusItems(mine).map((f) => ({ ...f, name: _t(f.name) })),
       groups: !focusGroupsOn() ? [] : (state.settings.groups || []).map((g) => ({ id: `group:${g.id}`, name: g.name + groupOverseerTail(g.id), on: mine.includes(`group:${g.id}`) })),
     }),
     onMount: () => {
@@ -250,7 +259,7 @@ function focusStandBlock() {
     const lead = _t('მომდევნო {w} კვირაზე ცვლები არ არის შედგენილი', { w: FOCUS_WEEKS });
     return { ...base, tone: 'warn', lead, alert: `${title}: ${lead}` };
   }
-  const short = slots.filter((s) => s.memberIds.length < (s.count || 1));
+  const short = slots.filter((s) => S.isShort(doc, s, today));
   const place = new Map(S.live(doc.places || []).map((p) => [p.id, p.name]));
   const who = new Map((doc.members || []).map((m) => [m.id, m.name]));
   const lead = short.length ? _t('{n} ცვლიდან {k} შეუვსებელია', { n: slots.length, k: short.length }) : _t('{n} ცვლა, ყველა შევსებულია', { n: slots.length });
@@ -260,8 +269,8 @@ function focusStandBlock() {
     lead,
     rows: (short.length ? short : slots).slice(0, 4).map((s) => ({
       title: `${Ubnebi.meetings.longDate(s.date)}, ${s.from}–${s.to}${place.get(s.placeId) ? ` · ${place.get(s.placeId)}` : ''}`,
-      meta: s.memberIds.map((id) => who.get(id)).filter(Boolean).join(', ') || _t('ცარიელია'),
-      warn: s.memberIds.length < (s.count || 1),
+      meta: S.serving(doc, s, today).map((id) => who.get(id)).filter(Boolean).join(', ') || _t('ცარიელია'),
+      warn: S.isShort(doc, s, today),
     })),
     alert: short.length ? _t('სტენდი: მომდევნო {w} კვირაში {k} ცვლა შეუვსებელია', { w: FOCUS_WEEKS, k: short.length }) : '',
   };
@@ -278,12 +287,11 @@ function focusReportsBlock() {
   const name = new Map((state.settings.groups || []).map((g) => [g.id, g.name]));
   const groups = ReportsStore.groups().filter((g) => !hidden.has(g.fileId));
   if (!groups.length) return { ...base, lead: _t('ანგარიშები ჯერ არ არის გახსნილი') };
-  let total = 0;
-  let missing = 0;
+  const docs = groups.map((g) => g.doc);
+  const { total, missing } = R.summary(docs, month); // მაუწყებელი ერთხელ ითვლება, ჯგუფის შეცვლის თვეშიც
   const rows = groups.map((g) => {
-    const s = R.summary([g.doc], month);
-    total += s.total;
-    missing += s.missing;
+    const p = R.progress(g.doc, month, docs);
+    const s = { total: p.total, missing: p.missing.length };
     return { title: (name.get(g.id) || (g.id === R.NO_GROUP ? _t('ჯგუფის გარეშე') : g.id)) + groupOverseerTail(g.id), meta: _t('ჩააბარა {a} / {b}', { a: s.total - s.missing, b: s.total }), miss: s.missing };
   });
   // თვე დასრულდა (ან ბოლო დღეებია) და ვიღაცას ჯერ არ ჩაუბარებია — შეხსენება
@@ -307,14 +315,14 @@ function focusMyGroupBlock(g) {
   const month = R.defaultMonth(today);
   const file = ReportsStore.groups().find((x) => x.id === g.id);
   if (!file || (ReportsStore.state.needPick || []).includes(file.fileId)) return { ...base, lead: _t('ანგარიშები ჯერ არ არის გახსნილი') };
-  const rows = R.groupMonth(file.doc, month).filter((r) => !r.member.gone);
-  const missing = rows.filter((r) => !R.reported(r.entry));
+  const hidden = new Set(ReportsStore.state.needPick || []);
+  const { total, done, missing } = R.progress(file.doc, month, ReportsStore.groups().filter((x) => !hidden.has(x.fileId)).map((x) => x.doc));
   const late = month < today.slice(0, 7) || today.slice(8, 10) >= '28';
   return {
     ...base,
     tone: missing.length ? (late ? 'warn' : '') : 'ok',
-    lead: `${R.monthLabel(month)}: ${_t('ჩააბარა {a} / {b}', { a: rows.length - missing.length, b: rows.length })}`,
-    rows: missing.slice(0, 12).map((r) => ({ title: r.member.name, meta: _t('ჯერ არ ჩაუბარებია'), warn: late })),
+    lead: `${R.monthLabel(month)}: ${_t('ჩააბარა {a} / {b}', { a: done, b: total })}`,
+    rows: missing.slice(0, 12).map((m) => ({ title: m.name, meta: _t('ჯერ არ ჩაუბარებია'), warn: late })),
     alert: missing.length && late ? _t('{group}, {month}: {n} მაუწყებელს ჯერ არ ჩაუბარებია', { group: g.name, month: R.monthLabel(month), n: missing.length }) : '',
   };
 }

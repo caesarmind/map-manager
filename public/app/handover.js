@@ -22,12 +22,15 @@ function handoverDialog(email) {
   });
 }
 
+/** ანგარიშები როლით ეკუთვნის — გაუქმებული შეთავაზება ფაილებს არ ართმევს. */
+const reportsByRole = (email) => Ubnebi.domain.capsOf(state.settings, email).includes('reports');
+
 async function offerHandover(email, box) {
   const keep = await handoverDialog(email);
   if (keep === null) return;
   try {
-    await Drive.offerOwnership(email, true);
-    await api('PUT', '/api/settings', { handover: { from: Drive.state.email, to: email, keep, at: new Date().toISOString() } });
+    const had = await Drive.offerOwnership(email, true, { role: reportsByRole(email) });
+    await api('PUT', '/api/settings', { handover: { from: Drive.state.email, to: email, keep, at: new Date().toISOString(), had } });
     await refresh();
     await runSync('push');
     toast(_t('შეთავაზება გაიგზავნა. {email} პროგრამაში შესვლისას დაინახავს და დაადასტურებს.', { email: personName(email) }));
@@ -42,7 +45,7 @@ async function cancelHandover(btn, box) {
   if (!h) return;
   btn.disabled = true;
   try {
-    await Drive.offerOwnership(h.to, false);
+    await Drive.offerOwnership(h.to, false, { had: h.had, role: reportsByRole(h.to) });
     await api('PUT', '/api/settings', { handover: null });
     await refresh();
     await runSync('push');
@@ -127,7 +130,8 @@ async function acceptHandover(btn) {
     await api('PUT', '/api/settings', body);
     await refresh();
     await runSync('push');
-    toast(_t('ახლა თქვენ ხართ კრების მფლობელი'));
+    if (got.left && got.left.length) toast(_t('ახლა თქვენ ხართ კრების მფლობელი. {from}-ის Drive-ზე დარჩა: {list}. სთხოვეთ, ეს ფაილები Drive-ში ცალკე გადმოგცეთ.', { from: personName(h.from), list: got.left.join(', ') }), 'error');
+    else toast(_t('ახლა თქვენ ხართ კრების მფლობელი'));
   } catch (e) {
     const child = /child file/i.test(e.message || '');
     toast(

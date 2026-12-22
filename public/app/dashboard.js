@@ -25,9 +25,9 @@ function remindersModel() {
   const T = state.territories;
   const byDays = (a, b) => a.current.daysLeft - b.current.daysLeft;
   // ვადაგადაცილებული უბნები მასაც მოსდის, ვინც მთელ კრებაზე აგებს პასუხს („ჩემი საქმის“ ხედშიც);
-  // ვადამოახლოებული და ქაღალდზე გადასატანი — მხოლოდ უბნებზე მომუშავეს
+  // ვადამოახლოებული და ქაღალდზე გადასატანი — მხოლოდ მას, ვინც უბნებს გასცემს
   const terr = seesTerrAlerts();
-  const full = sees(...TERR_CAPS);
+  const full = seesTerrDue();
   return {
     terr,
     tasks: focusAlerts(),
@@ -40,7 +40,7 @@ function remindersModel() {
 /** ქაღალდზე გადასატანი: გაცემა/დაბრუნება, რომელიც ბოლო „ქაღალდზე გადატანილია“ ნიშნის შემდეგ ჩაიწერა — უბნების მიხედვით. */
 function paperModel() {
   const mark = state.settings.paperMarkAt || null;
-  const fresh = moveEvents().filter((e) => !mark || e.rec > mark);
+  const fresh = moveEvents().filter((e) => toPaper(e, mark));
   const by = new Map();
   for (const e of fresh) {
     const cur = by.get(e.a.territoryId);
@@ -67,7 +67,7 @@ function paperModel() {
 function paperCount() {
   const mark = state.settings.paperMarkAt;
   if (!mark) return 0;
-  return new Set(moveEvents().filter((e) => e.rec > mark).map((e) => e.a.territoryId)).size;
+  return new Set(moveEvents().filter((e) => toPaper(e, mark)).map((e) => e.a.territoryId)).size;
 }
 
 /** „ქაღალდზე გადატანილია“ შეხსენებების ფანჯრიდან — იგივე, რაც ჟურნალში. */
@@ -119,6 +119,7 @@ function dashboardModel() {
     // „სალამი, ლევან!“ — თუ მფლობელმა ჩემი სახელი მიუთითა
     hello: SERVER_MODE ? null : Ubnebi.domain.firstName(state.settings, (window.Drive && Drive.state.email) || (window.LocalStore && LocalStore.meta.user)),
     a2hs: needsA2hs(),
+    search: searchBoxModel(),
     // მკაცრი რეჟიმი და ჩემთვის როლი ვერ მოიძებნა — რატომ ვერაფერს ვცვლი
     noRole:
       !SERVER_MODE && !isViewer() && !!state.settings.strictRoles && LocalStore.meta.role !== 'owner' && !LocalStore.capabilities().length
@@ -167,5 +168,17 @@ function coverageModel() {
 }
 
 function renderDashboard() {
-  $('#view-dashboard').innerHTML = Views.dashboard(dashboardModel());
+  const root = $('#view-dashboard');
+  // აკრეფილი მოთხოვნა განახლებისას (მაგ. სინქრონიზაცია) არ უნდა დაიკარგოს
+  const old = $('.gsearch__input', root);
+  const typed = old ? { q: old.value, focus: document.activeElement === old } : null;
+  root.innerHTML = Views.dashboard(dashboardModel());
+  const box = $('.gsearch', root);
+  if (!box) return;
+  bindSearch(box);
+  if (typed && typed.q) {
+    const input = $('.gsearch__input', box);
+    input.value = typed.q;
+    if (typed.focus) input.focus();
+  }
 }

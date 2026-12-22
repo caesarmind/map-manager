@@ -12,14 +12,13 @@
   const R = window.Ubnebi.reports;
   const KEY = 'reports';
   const FILE0 = { doc: null, fileId: null, sig: null, dirty: false };
-  const fresh = () => ({ index: { ...FILE0, doc: R.emptyIndex() }, groups: {}, syncedAt: null, of: null });
+  const fresh = () => ({ index: { ...FILE0, doc: R.emptyIndex() }, groups: {}, syncedAt: null, of: null, holders: [], unshared: [], offered: null });
   let rec = fresh();
-  let ver = 0; // ლოკალური ცვლილებების მთვლელი — სინქრონიზაციის დროს გაკეთებული ცვლილება რომ არ დაიკარგოს
   // needPick — ფაილები, რომლებიც Drive-ზეა, მაგრამ ამ აპს ჯერ არ უჩანს (Picker-ით უნდა მოინიშნოს)
   const state = { busy: false, error: null, needPick: [], noAccess: false };
   const listeners = new Set();
   const notify = () => listeners.forEach((fn) => { try { fn(); } catch (e) { /* */ } });
-  const locked = (fn) => (navigator.locks ? navigator.locks.request('ubnebi-reports', () => fn()) : fn());
+  const locked = LocalStore.lock('ubnebi-reports');
   const clone = (x) => JSON.parse(JSON.stringify(x));
 
   const solo = () => !!LocalStore.meta.reports;
@@ -38,6 +37,10 @@
     r.of = saved.of || null;
     r.dirOf = saved.dirOf || null;
     r.capSig = saved.capSig || null;
+    // ვის მიეცა ფაილები როლით (ელფოსტები). ძველ ასლში ცალკე არ ეწერა — capSig-ის პირველი ნაწილია
+    r.holders = Array.isArray(saved.holders) ? saved.holders : String(saved.capSig || '').split('|')[0].split(',').filter(Boolean);
+    r.unshared = Array.isArray(saved.unshared) ? saved.unshared : []; // ახალი ჯგუფების ფაილები, რომლებიც ჯერ არ გაზიარებულა
+    r.offered = saved.offered || null; // მფლობელობის გადაცემისას უკვე შეთავაზებული ფაილები
     return r;
   }
 
@@ -57,6 +60,16 @@
     }
   }
   const save = () => LocalStore.kv.put(KEY, { ...rec, of: rec.of || owner() });
+  /** ჩაწერა ბლოკში, უახლეს ასლზე. Drive-ის პასუხის ლოდინისას rec შეიძლება მთლიანად შეიცვალოს (ცვლილება ამ ან სხვა
+      ჩანართში), ამიტომ სინქრონიზაცია ლოდინის შემდეგ ჩანაწერს ყოველთვის აქედან იღებს და ძველ ობიექტში არ წერს. */
+  const commit = (fn) =>
+    locked(async () => {
+      await load();
+      mirror();
+      const out = fn();
+      await save();
+      return out;
+    });
   const ready = LocalStore.ready.then(load);
 
   /** მთავარ პროგრამაში: ჯგუფები და მაუწყებლები კრების მონაცემებიდან → ფაილების სარკე და სარჩევი. აბრუნებს, შეიცვალა თუ არა. */
@@ -116,7 +129,6 @@
         const out = fn(draft);
         g.doc = draft;
         g.dirty = true;
-        ver++;
         await save();
         notify();
         return out;
@@ -128,50 +140,62 @@
   const isOwner = () => !solo() && !!Drive.state.folder && Drive.state.folder.role === 'owner';
   const anyEntries = () => Object.values(rec.groups).some((g) => g.doc.entries.some((e) => !R.blank(e)));
 
-  /** მფლობელი: სარჩევი და ჯგუფების ფაილები Drive-ზე იქმნება (პირველი ჩანაწერისას ან ხელით). ახალ ფაილს იგივე ხალხი ხედავს, ვინც სარჩევს. */
+  /** მფლობელი: სარჩევი და ჯგუფების ფაილები Drive-ზე იქმნება (პირველი ჩანაწერისას ან ხელით). გაზიარება — shareNew. */
   async function ensureFiles(manual) {
     if (!isOwner()) return;
     if (!indexId() && !manual && !anyEntries()) return;
     // სარჩევი Drive-ზე უკვე არის, მაგრამ აქ ჯერ არ წაკითხულა (ახალი მოწყობილობა ან ახლახან მიღებული მფლობელობა):
     // ჯგუფების ფაილების id-ები იქ წერია — ჯერ ის იკითხება, თორემ ფაილები მეორედ შეიქმნებოდა
     if (!rec.index.sig && LocalStore.reportsHint()) {
-      rec.index.fileId = rec.index.fileId || LocalStore.reportsHint();
+      await commit(() => (rec.index.fileId = rec.index.fileId || LocalStore.reportsHint()));
       return;
     }
-    let created = false;
-    for (const [gid, g] of Object.entries(rec.groups)) {
-      if (g.fileId) continue;
-      g.fileId = await Drive.reports.create(Drive.reports.groupName(gid), g.doc);
-      g.sig = null;
-      g.dirty = true;
-      created = true;
+    for (const gid of Object.keys(rec.groups)) {
+      if (!rec.groups[gid] || rec.groups[gid].fileId) continue;
+      const id = await Drive.reports.create(Drive.reports.groupName(gid), rec.groups[gid].doc);
+      await commit(() => {
+        const g = rec.groups[gid];
+        if (!g || g.fileId) return;
+        Object.assign(g, { fileId: id, sig: null, dirty: true });
+        if (!rec.unshared.includes(gid)) rec.unshared.push(gid);
+      });
     }
     if (!rec.index.fileId) {
       const hint = LocalStore.reportsHint();
-      if (hint) rec.index.fileId = hint;
-      else {
-        indexBuild();
-        rec.index.fileId = await Drive.reports.create(Drive.reports.INDEX, rec.index.doc);
-        rec.index.sig = null;
-        rec.index.dirty = true;
-      }
-    }
-    if (created && rec.index.fileId) {
-      // ყველა ჯგუფზე მოწვეულებს ახალი ჯგუფის ფაილზეც ეძლევათ უფლება; ერთ ჯგუფზე მოწვეულს — არა
-      try {
-        const full = rec.index.doc.full;
-        const people = (await Drive.reports.people(rec.index.fileId)).filter((p) => !full || full.includes(p.id));
-        for (const [, g] of Object.entries(rec.groups)) {
-          const have = new Set((await Drive.reports.people(g.fileId)).map((p) => p.id));
-          for (const p of people) if (p.emailAddress && !have.has(p.id)) await Drive.reports.share(g.fileId, p.emailAddress, 'writer', false);
-        }
-      } catch (e) {
-        /* შემდეგ სინქრონიზაციაზე */
-      }
+      const id = hint || (await Drive.reports.create(Drive.reports.INDEX, { ...rec.index.doc, full: rec.index.doc.full || [] }));
+      await commit(() => {
+        rec.index.fileId = id;
+        if (!hint) Object.assign(rec.index, { sig: null, dirty: true });
+      });
     }
     await isolate();
-    indexBuild();
-    await save();
+    await commit(() => indexBuild());
+  }
+
+  /** ახალი ჯგუფის ფაილი ეძლევა მხოლოდ მას, ვინც ყველა ჯგუფზეა მოწვეული (full). სარჩევის წაკითხვის შემდეგ ეშვება:
+      ახალ მოწყობილობაზე ეს სია ჯერ ცნობილი არ არის. უკვე არსებული ფაილების უფლებებს არ ეხება. */
+  async function shareNew() {
+    const gids = rec.unshared.filter((gid) => rec.groups[gid] && rec.groups[gid].fileId);
+    if (!isOwner() || !rec.index.fileId || !rec.index.sig || !gids.length) return;
+    try {
+      const full = rec.index.doc.full;
+      let people = (await Drive.reports.people(rec.index.fileId)).filter((p) => p.emailAddress);
+      if (full) people = people.filter((p) => full.includes(p.id));
+      else {
+        // ძველი სარჩევი, სადაც სია არ წერია: „ყველაზე მოწვეული“ ისაა, ვისაც ყველა ადრინდელი ფაილი აქვს (ერთი ფაილით ამას ვერ გავიგებთ)
+        const old = Object.entries(rec.groups).filter(([gid, g]) => g.fileId && !gids.includes(gid));
+        const lists = old.length > 1 ? await Promise.all(old.map(async ([, g]) => new Set((await Drive.reports.people(g.fileId)).map((p) => p.id)))) : [];
+        people = lists.length ? people.filter((p) => lists.every((have) => have.has(p.id))) : [];
+      }
+      for (const gid of gids) {
+        const fid = rec.groups[gid].fileId;
+        const have = new Set((await Drive.reports.people(fid)).map((p) => p.id));
+        for (const p of people) if (!have.has(p.id)) await Drive.reports.share(fid, p.emailAddress, 'writer', false);
+      }
+      await commit(() => (rec.unshared = rec.unshared.filter((gid) => !gids.includes(gid))));
+    } catch (e) {
+      /* შემდეგ სინქრონიზაციაზე */
+    }
   }
 
   /** ვის აქვს როლით ანგარიშების უფლება (მაგ. მდივანი) — კრების პარამეტრებიდან. */
@@ -183,30 +207,47 @@
       .sort();
   }
 
+  /** როლს ანგარიშების უფლება მოეხსნა: ფაილებზე წვდომაც იხსნება. ცალკე, ყველა ჯგუფზე მოწვეულს (full) და ახალ მფლობელს
+      (გადაცემა მიდის) წვდომა რჩება. */
+  async function dropAccess(emails) {
+    const c = window.Ubnebi.domain.canonEmail;
+    const h = ((LocalStore.data && LocalStore.data.settings) || {}).handover;
+    const lost = emails.filter((e) => !(h && c(h.to) === c(e)));
+    if (!lost.length || !rec.index.fileId) return;
+    await Drive.reports.dropEmails(lost, rec.index.doc.full || [], [rec.index.fileId, ...Object.values(rec.groups).map((g) => g.fileId)].filter(Boolean));
+  }
+
   /** მფლობელი: ფაილები კრების საქაღალდის გარეთ, ცალკე საქაღალდეშია — კრების ყველა მოწვეულს რომ არ უჩანდეს.
       ძველი ვერსიით შექმნილი ფაილები ერთხელ გადადის; ვისაც როლით ანგარიშები ეკუთვნის, ცალკე ეზიარება. */
   async function isolate() {
     if (!rec.index.fileId) return;
     const ids = [rec.index.fileId, ...Object.values(rec.groups).map((g) => g.fileId)].filter(Boolean);
     const me = Drive.state.email || '';
+    const c = window.Ubnebi.domain.canonEmail;
+    const handover = ((LocalStore.data && LocalStore.data.settings) || {}).handover || null;
     try {
       // ხელმოწერაში ფაილებიც შედის: სარჩევიდან მოგვიანებით გაგებული ჯგუფის ფაილიც გადადის
       const where = `${me}|${ids.join(',')}`;
       if (rec.dirOf !== where) {
         await Drive.reports.relocate(ids);
-        rec.dirOf = where;
-        rec.capSig = null;
+        await commit(() => Object.assign(rec, { dirOf: where, capSig: null }));
       }
       const emails = capHolders();
       const sig = `${emails.join(',')}|${ids.join(',')}`;
       if (sig !== rec.capSig) {
+        await dropAccess(rec.holders.filter((e) => !emails.some((x) => c(x) === c(e))));
         // როლების სიაში დარჩენილი, მაგრამ კრებიდან უკვე ამოღებული (ან მნახველად გადაყვანილი) ადამიანი ფაილებს აღარ იღებს
-        const c = window.Ubnebi.domain.canonEmail;
         const editors = new Set((emails.length ? await Drive.members() : []).filter((p) => p.role === 'writer' || p.role === 'owner').map((p) => c(p.emailAddress || '')));
         const allowed = emails.filter((e) => editors.has(c(e)));
         await Drive.reports.grant(ids, allowed);
         // ვინც ჯერ კრებაში არ არის (მოწვევა ახლა იგზავნება), შემდეგ სინქრონიზაციაზე ისევ მოწმდება
-        rec.capSig = allowed.length === emails.length ? sig : null;
+        await commit(() => Object.assign(rec, { capSig: allowed.length === emails.length ? sig : null, holders: emails }));
+      }
+      // მფლობელობის შეთავაზების შემდეგ შექმნილი ფაილიც ახალ მფლობელს უნდა შესთავაზდეს, თორემ მიღება ამ ფაილზე ჩერდება
+      const offer = handover && c(handover.from) === c(me) ? `${handover.to}|${ids.join(',')}` : null;
+      if (offer !== rec.offered) {
+        if (offer) await Drive.offerFiles(ids, handover.to);
+        await commit(() => (rec.offered = offer));
       }
     } catch (e) {
       /* შემდეგ სინქრონიზაციაზე */
@@ -215,18 +256,20 @@
 
   /** ერთი ჯგუფის ფაილი: ჩამოტვირთვა → შერწყმა → (თუ რამე შეიცვალა) ატვირთვა. 'hidden' — ფაილი ამ აპს არ უჩანს. */
   async function syncGroup(gid) {
+    const from = { membersFrom: solo() ? 'remote' : 'local' };
     for (let attempt = 0; attempt < 3; attempt++) {
-      const g = rec.groups[gid];
-      const id = g.fileId;
+      if (!rec.groups[gid]) return 'same';
+      const id = rec.groups[gid].fileId;
       const head = await Drive.reports.head(id);
       if (!head) return 'hidden';
-      const startVer = ver;
+      const known = rec.groups[gid];
+      const remote = !known || !known.sig || head.sig !== known.sig ? R.normalizeGroup(await Drive.reports.fetch(id)) : null;
+      // აქედან ატვირთვამდე ლოდინი არ არის: g უახლესი ასლია, start კი აჩვენებს, რა ვერსიიდან აიგო merged
+      const g = rec.groups[gid];
+      if (!g) return 'same';
+      const start = JSON.stringify(g.doc);
       let merged = R.normalizeGroup(clone(g.doc));
-      let remote = null;
-      if (head.sig !== g.sig || !g.sig) {
-        remote = R.normalizeGroup(await Drive.reports.fetch(id));
-        merged = R.mergeGroup(merged, remote, { membersFrom: solo() ? 'remote' : 'local' });
-      }
+      if (remote) merged = R.mergeGroup(merged, remote, from);
       const pulled = !!remote && !R.sameGroup(merged, g.doc);
       const push = g.dirty || (remote && !R.sameGroup(merged, remote));
       let sig = head.sig;
@@ -239,13 +282,14 @@
           throw e;
         }
       } else merged.rev = head.rev;
-      await locked(async () => {
+      await commit(() => {
         const cur = rec.groups[gid];
-        const during = ver !== startVer;
-        cur.doc = during ? R.mergeGroup(cur.doc, merged, { membersFrom: solo() ? 'remote' : 'local' }) : merged;
-        cur.dirty = during;
+        if (!cur) return;
+        // ლოდინისას (ამ ან სხვა ჩანართში) გაკეთებული ცვლილება რჩება და შემდეგ ჯერზე აიტვირთება
+        const during = JSON.stringify(cur.doc) !== start;
+        cur.doc = during ? R.mergeGroup(cur.doc, merged, from) : merged;
+        cur.dirty = during && !R.sameGroup(cur.doc, merged);
         cur.sig = sig;
-        await save();
       });
       return pulled ? 'pulled' : push ? 'pushed' : 'same';
     }
@@ -258,43 +302,44 @@
     for (let attempt = 0; attempt < 3; attempt++) {
       const head = await Drive.reports.head(id);
       if (!head) return 'hidden';
-      let remote = null;
-      if (head.sig !== rec.index.sig || !rec.index.sig) remote = R.normalizeIndex(await Drive.reports.fetch(id));
-      // ერთ ჯგუფზე მოწვეულს სხვა ჯგუფების ფაილები არ ეძლევა: სარჩევიდან მხოლოდ მისი ჯგუფები რჩება
-      const only = solo() && Array.isArray(LocalStore.meta.reports.only) ? new Set(LocalStore.meta.reports.only) : null;
-      const whole = remote || rec.index.doc;
-      const known = only ? { ...whole, groups: whole.groups.filter((x) => only.has(x.fileId)) } : whole;
-      // სხვა მოწყობილობაზე შექმნილი ჯგუფის ფაილი — აქაც ის გამოიყენება (ორჯერ რომ არ შეიქმნას)
-      for (const x of known.groups) {
-        const g = rec.groups[x.id];
-        if (!g) rec.groups[x.id] = { ...FILE0, doc: R.emptyGroup(x.id, x.name), fileId: x.fileId };
-        else if (!g.fileId) g.fileId = x.fileId;
-        else if (solo() && g.fileId !== x.fileId) Object.assign(g, { ...FILE0, doc: R.emptyGroup(x.id, x.name), fileId: x.fileId });
-      }
-      if (solo()) {
-        // სარჩევიდან ამოღებული ჯგუფი (პასუხისმგებლის მოწყობილობაზე) — აღარ ჩანს
-        const live = new Set(known.groups.map((x) => x.id));
-        for (const gid of Object.keys(rec.groups)) if (!live.has(gid)) delete rec.groups[gid];
-        rec.index = { ...rec.index, doc: known, fileId: id, sig: head.sig, dirty: false };
-        await save();
-        return remote ? 'pulled' : 'same';
-      }
-      rec.index.fileId = id;
-      if (remote && !rec.index.dirty) rec.index.doc.full = remote.full; // სხვა მოწყობილობიდან მოწვეულები
-      mirror();
-      const differs = remote ? !R.sameIndex(rec.index.doc, remote) : rec.index.dirty;
-      if (!differs) {
-        rec.index.sig = head.sig;
-        rec.index.dirty = false;
+      const remote = !rec.index.sig || head.sig !== rec.index.sig ? R.normalizeIndex(await Drive.reports.fetch(id)) : null;
+      const doc = await commit(() => {
+        // ერთ ჯგუფზე მოწვეულს სხვა ჯგუფების ფაილები არ ეძლევა: სარჩევიდან მხოლოდ მისი ჯგუფები რჩება
+        const only = solo() && Array.isArray(LocalStore.meta.reports.only) ? new Set(LocalStore.meta.reports.only) : null;
+        const whole = remote || rec.index.doc;
+        const known = only ? { ...whole, groups: whole.groups.filter((x) => only.has(x.fileId)) } : whole;
+        // სხვა მოწყობილობაზე შექმნილი ჯგუფის ფაილი — აქაც ის გამოიყენება (ორჯერ რომ არ შეიქმნას)
+        for (const x of known.groups) {
+          const g = rec.groups[x.id];
+          if (!g) rec.groups[x.id] = { ...FILE0, doc: R.emptyGroup(x.id, x.name), fileId: x.fileId };
+          else if (!g.fileId) g.fileId = x.fileId;
+          else if (solo() && g.fileId !== x.fileId) Object.assign(g, { ...FILE0, doc: R.emptyGroup(x.id, x.name), fileId: x.fileId });
+        }
+        if (solo()) {
+          // სარჩევიდან ამოღებული ჯგუფი (პასუხისმგებლის მოწყობილობაზე) — აღარ ჩანს
+          const live = new Set(known.groups.map((x) => x.id));
+          for (const gid of Object.keys(rec.groups)) if (!live.has(gid)) delete rec.groups[gid];
+          rec.index = { ...rec.index, doc: known, fileId: id, sig: head.sig, dirty: false };
+          return null;
+        }
+        rec.index.fileId = id;
+        // ვინ არის ყველა ჯგუფზე მოწვეული — Drive-იდან, თუ სია ამ მოწყობილობაზე არ შეცვლილა (setFull). dirty აქ არ გამოდგება:
+        // ახალ მოწყობილობაზე სარჩევი წაკითხვამდეც „შეცვლილია“ და ცარიელი სია საერთოს გადაფარავდა
+        if (remote && !rec.index.fullEdit) rec.index.doc.full = remote.full;
+        mirror();
+        if (remote ? !R.sameIndex(rec.index.doc, remote) : rec.index.dirty) return { ...clone(rec.index.doc), rev: head.rev + 1 };
+        Object.assign(rec.index, { sig: head.sig, dirty: false, fullEdit: false });
         rec.index.doc.rev = head.rev;
-        await save();
-        return 'same';
-      }
-      const doc = { ...rec.index.doc, rev: head.rev + 1 };
+        return null;
+      });
+      if (!doc) return solo() && remote ? 'pulled' : 'same';
       try {
         const saved = await Drive.reports.store(id, doc, head.rev);
-        rec.index = { ...rec.index, doc, sig: saved.sig, dirty: false };
-        await save();
+        await commit(() => {
+          const now = rec.index.doc;
+          const fullSame = JSON.stringify(now.full) === JSON.stringify(doc.full);
+          rec.index = { ...rec.index, doc: { ...now, rev: doc.rev }, sig: saved.sig, dirty: !R.sameIndex(now, doc), fullEdit: !fullSame };
+        });
         return 'pushed';
       } catch (e) {
         if (e instanceof Drive.reports.Conflict) continue;
@@ -323,10 +368,7 @@
     state.error = null;
     notify();
     try {
-      await locked(async () => {
-        await load();
-        mirror();
-      });
+      await commit(() => {});
       await ensureFiles(manual);
       if (!indexId()) return { skipped: true, noFile: true };
       const idx = await syncIndex();
@@ -337,13 +379,15 @@
       }
       state.noAccess = false;
       await ensureFiles(false); // სარჩევიდან გაიგო ფაილები — დანარჩენი (ახალი ჯგუფი) იქმნება
+      await shareNew();
       let pulled = idx === 'pulled' && solo();
       let pushed = idx === 'pushed';
       const hidden = [];
       for (const gid of Object.keys(rec.groups)) {
-        if (!rec.groups[gid].fileId) continue;
+        const fid = rec.groups[gid] && rec.groups[gid].fileId;
+        if (!fid) continue;
         const r = await syncGroup(gid);
-        if (r === 'hidden') hidden.push(rec.groups[gid].fileId);
+        if (r === 'hidden') hidden.push(fid);
         if (r === 'pulled') pulled = true;
         if (r === 'pushed') pushed = true;
       }
@@ -351,9 +395,7 @@
       if (!solo() && rec.index.dirty) {
         if ((await syncIndex()) === 'pushed') pushed = true;
       }
-      rec.syncedAt = new Date().toISOString();
-      rec.of = owner();
-      await save();
+      await commit(() => Object.assign(rec, { syncedAt: new Date().toISOString(), of: owner() }));
       return hidden.length ? { needPick: hidden, pulled, pushed } : { pulled, pushed };
     } catch (e) {
       state.error = e.message || String(e);
@@ -396,6 +438,40 @@
         if (mirror()) await save();
       });
     },
+    /** ამ მოწყობილობის ანგარიშები (ახალ კრებაში გადასატანად) ან null, თუ არაფერი წერია. */
+    copy: () => ready.then(() => locked(load)).then(() => (anyEntries() ? Object.fromEntries(Object.entries(rec.groups).map(([gid, g]) => [gid, clone(g.doc)])) : null)),
+    /** ანგარიშები ახალ კრებას ეკუთვნის: Drive-ის ფაილები ჯერ არ აქვს. */
+    adopt: (docs) =>
+      ready.then(() =>
+        locked(async () => {
+          rec = fresh();
+          rec.of = owner();
+          for (const [gid, doc] of Object.entries(docs)) rec.groups[gid] = { ...FILE0, doc: R.normalizeGroup({ ...doc, rev: 0 }), dirty: true };
+          mirror();
+          await save();
+          notify();
+        })
+      ),
+    /** დღის ასლის აღდგენა: { ჯგუფის id: დოკუმენტი } (src/reports.js → restore). */
+    restore: (docs) =>
+      ready.then(() =>
+        locked(async () => {
+          await load();
+          mirror();
+          const now = new Date().toISOString();
+          for (const [gid, doc] of Object.entries(docs)) {
+            const clean = R.normalizeGroup(doc);
+            if (!rec.groups[gid]) rec.groups[gid] = { ...FILE0, doc: R.emptyGroup(gid, clean.groupName) };
+            const g = rec.groups[gid];
+            const draft = R.normalizeGroup(clone(g.doc));
+            R.restore(draft, clean, now);
+            g.doc = draft;
+            g.dirty = true;
+          }
+          await save();
+          notify();
+        })
+      ),
     mutate,
     /** ვინ არის მოწვეული ყველა ჯგუფზე (permission id-ები): მხოლოდ მათ ეძლევათ ახალი ჯგუფის ფაილი. */
     setFull(ids) {
@@ -407,6 +483,7 @@
           if (JSON.stringify(next) === JSON.stringify(rec.index.doc.full)) return;
           rec.index.doc.full = next;
           rec.index.dirty = true;
+          rec.index.fullEdit = true;
           await save();
           notify();
         })
@@ -422,6 +499,7 @@
         })
       );
     },
+    dropAccess,
     sync,
     solo,
     onChange: (fn) => (listeners.add(fn), () => listeners.delete(fn)),

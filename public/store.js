@@ -99,8 +99,9 @@
   // lastPullAt / lastPushAt — ბოლო სინქრონიზაცია ამ მოწყობილობაზე (ჩვენებისთვის)
   // remoteSig — Drive-ის db.json-ის ვერსია (headRevisionId), რომელიც ბოლოს ვნახეთ: თუ არ შეცვლილა, ფაილს აღარ ვტვირთავთ
   // dataOf — რომელი კრების (Drive-ის საქაღალდის) მონაცემებია ამ მოწყობილობაზე; null — არცერთის (ახალი ან ლოკალური).
+  // ownerSeen — კრების მფლობელი, რომელიც ამ მოწყობილობამ ბოლოს ნახა: მფლობელობის გადაცემისას ამით იცნობს ძველ მფლობელს
   //   სხვა კრებასთან დაკავშირებისას მონაცემები არ ერწყმის — იცვლება (მომხმარებლის თანხმობით, sync.js / app.js)
-  const META0 = { dirty: false, user: null, role: 'editor', drive: null, lastPullAt: null, lastPushAt: null, remoteSig: null, dataOf: null, stand: null, reports: null };
+  const META0 = { dirty: false, user: null, role: 'editor', drive: null, lastPullAt: null, lastPushAt: null, remoteSig: null, dataOf: null, stand: null, reports: null, ownerSeen: null, ownerMoved: null };
   let meta = { ...META0 };
   const urls = new Map(); // image id → blob URL
 
@@ -110,12 +111,21 @@
      მეხსიერებიდან აღდგენილი ძველი გვერდი). ძველმა ასლმა ახალი რომ არ გადაფაროს:
        - ყოველი ჩაწერა ახალ შემთხვევით ნიშანს (stamp) წერს იმავე ტრანზაქციაში;
        - ყოველი წაკითხვის/ჩაწერის წინ ნიშანი მოწმდება — თუ სხვამ შეცვალა, ჯერ თავიდან ვტვირთავთ (fresh);
-       - ჩაწერა ერთ ჯერზე მხოლოდ ერთ გვერდს შეუძლია (navigator.locks; ძველ ბრაუზერში — მის გარეშე). */
+       - ჩაწერა ერთ ჯერზე მხოლოდ ერთ გვერდს შეუძლია (navigator.locks). ძველ ბრაუზერში ის არ არის და
+         ჩაწერები მხოლოდ ამ გვერდის შიგნით დგება რიგში. */
   let stamp = null;
   const changeListeners = new Set();
   const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('ubnebi-store') : null;
   const newStamp = () => (self.crypto && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
-  const locked = (fn) => (navigator.locks ? navigator.locks.request('ubnebi-store', () => fn()) : fn());
+  const queues = {};
+  /** lock(name)(fn): ერთი სახელით ერთ ჯერზე ერთი fn სრულდება. */
+  const lock = (name) => (fn) => {
+    if (navigator.locks) return navigator.locks.request(name, () => fn());
+    const run = (queues[name] || Promise.resolve()).then(() => fn());
+    queues[name] = run.catch(() => {});
+    return run;
+  };
+  const locked = lock('ubnebi-store');
 
   let persistAsked = false;
   /** ბრაუზერმა მოწყობილობის მონაცემები (განსაკუთრებით გამოუქვეყნებელი) ადგილის ნაკლებობისას თავად არ წაშალოს. */
@@ -307,6 +317,7 @@
       data = domain.normalize(next);
       meta.dirty = false;
       meta.dataOf = folderId || null;
+      meta.ownerSeen = meta.ownerMoved = null;
       meta.lastWid = null;
       meta.remoteSig = sig || null;
       meta.lastPullAt = new Date().toISOString();
@@ -322,7 +333,15 @@
       data.rev = pushed.rev;
       data.wid = pushed.wid;
       data.wids = [...(pushed.wids || [])];
+      // წინა კრების როლები, გადაცემა და ფაილების id-ები აქ აღარ მოქმედებს (domain.forNewCongregation)
+      const settings = { ...data.settings, congregationName: pushed.settings.congregationName };
+      for (const k of domain.ROLE_KEYS) {
+        if (pushed.settings[k] === undefined) delete settings[k];
+        else settings[k] = clone(pushed.settings[k]);
+      }
+      data.settings = settings;
       meta.dataOf = folderId;
+      meta.ownerSeen = meta.ownerMoved = null;
       meta.lastWid = pushed.wid || null;
       meta.remoteSig = null;
       meta.dirty = true;
@@ -338,6 +357,23 @@
     async noteRemote(sig) {
       if ((meta.remoteSig || null) === (sig || null)) return;
       meta.remoteSig = sig || null;
+      await commit({ meta });
+    },
+
+    /** ვინ არის ახლა კრების მფლობელი (Drive-ით). ახალი მფლობელი იწერება მაშინ, როცა ძველი უკვე „ყოფილებშია“:
+        მანამდე ძველის ვერსიებიც მფლობელისად ითვლება (sync.js → verifyRemote). */
+    async noteOwner(email) {
+      const c = domain.canonEmail;
+      if (!email || (meta.ownerSeen === email && !meta.ownerMoved)) return;
+      const former = (data.settings.formerOwners || []).map((o) => c(o.email));
+      if (meta.ownerSeen && c(meta.ownerSeen) !== c(email) && !former.includes(c(meta.ownerSeen))) {
+        // „ყოფილებში“ შეიძლება არასოდეს ჩაიწეროს (გადაცემა პირდაპირ Drive-ში): ამის შემდეგ ძველს აღარ ვენდობით
+        if (meta.ownerMoved === email) return;
+        meta.ownerMoved = email;
+      } else {
+        meta.ownerSeen = email;
+        meta.ownerMoved = null;
+      }
       await commit({ meta });
     },
 
@@ -781,6 +817,7 @@
 
   window.LocalStore = {
     ready,
+    lock,
     request,
     exportFile,
     /** მონაცემების ასლი (დროებითი ბმულისთვის — share-core.js ფილტრავს). */
@@ -794,8 +831,9 @@
     standHint: () => (data && data.settings.standFileId) || null,
     /** ანგარიშებისთვის (reports-store.js): სარჩევის id და მაუწყებლების სარკის წყარო. */
     reportsHint: () => (data && data.settings.reportsFileId) || null,
+    // ქაღალდის ისტორიიდან შემოტანილი სახელი (ვინც ოდესღაც უბანი წაიღო) ანგარიშებში მაუწყებლად არ ითვლება, სანამ ჯგუფს არ მიეკუთვნება
     reportsSource: () => ({
-      members: (data ? data.members : []).map((m) => ({ id: m.id, name: m.name, active: m.active, pioneer: m.pioneer, groupId: m.groupId })),
+      members: (data ? data.members : []).filter((m) => m.groupId || !domain.paperOnly(m)).map((m) => ({ id: m.id, name: m.name, active: m.active, pioneer: m.pioneer, groupId: m.groupId })),
       groups: (data && data.settings.groups) || [],
       name: data ? data.settings.congregationName : '',
     }),

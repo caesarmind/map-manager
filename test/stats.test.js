@@ -104,3 +104,22 @@ test('„ახლა აქვს“ და „ვადაგადაც.“ 
   assert.deepEqual([a.open, a.overdue], [1, 1]);
   assert.deepEqual(s.people.filter((p) => !p.memberId).map((p) => p.name).sort(), ['ძველი ერთი', 'ძველი ორი']);
 });
+
+test('ლოდინი: იმავე დღეს გაცემა-დაბრუნება თავისივე დაბრუნებას არ ითვლის (0 დღე)', () => {
+  const s = S.compute(
+    {
+      ...input,
+      assignments: [A('y1', 't1', 'a', '2026-03-10', '2026-03-10'), A('y2', 't1', 'b', '2026-07-01', '2026-07-01')],
+    },
+    { today: '2026-12-01' }
+  );
+  // y2 07-01-ს გაიცა და დაბრუნდა; წინა დაბრუნება 03-10-ია — 113 დღე, არა 0
+  assert.equal(s.cur.avgIdleDays, 113);
+});
+
+test('სინქრონიზაციამ დახურული ორმაგი გაცემა უბნის დამუშავებად არ ითვლება', () => {
+  const extra = { ...A('dup', 't4', 'b', '2026-10-01', '2026-10-02'), autoReturned: true };
+  const run = (assignments) => JSON.stringify(S.compute({ ...input, assignments }, '2026-12-01'));
+  assert.equal(run([...input.assignments, extra]), run(input.assignments));
+  assert.notEqual(run([...input.assignments, { ...extra, autoReturned: false }]), run(input.assignments));
+});

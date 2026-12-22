@@ -95,10 +95,36 @@ function undoEditStep() {
 /** წერტილების რედაქტირების ხელახლა ჩართვა (საჭიროების შემთხვევაში — გამეორებით). */
 function reenableVertexEdit(ed, retries) {
   try {
-    ed.layer.pm.enable({ allowSelfIntersection: false });
+    ed.layer.pm.enable(VERTEX_OPTS);
   } catch (e) {
     if (retries > 0) setTimeout(() => (editing === ed ? reenableVertexEdit(ed, retries - 1) : null), 60);
   }
+}
+
+/** წერტილების რედაქტირება: 3 წერტილზე ნაკლებამდე წაშლა არ შეიძლება (Geoman-ს ნაგულისხმევად მთელი ფენა
+    მიაქვს და საზღვარი ცარიელი — [[]] — ინახებოდა). */
+const VERTEX_OPTS = { allowSelfIntersection: false, removeLayerBelowMinVertexCount: false };
+
+/**
+ * საზღვრის შენახვა: ჯერ სერვერი/საცავი, მერე რედაქტირების დასრულება. შეცდომაზე ნახაზი რუკაზე რჩება და
+ * „შენახვა“ შეიძლება ხელახლა სცადოთ. done — დასრულება (მხოლოდ წარმატებაზე), msg — შეტყობინება.
+ */
+async function saveGeometryThen(ed, method, url, body, done, msg) {
+  if (ed.saving) return false;
+  ed.saving = true;
+  try {
+    await api(method, url, body);
+  } catch (e) {
+    toast(e.message, 'error');
+    return false;
+  } finally {
+    ed.saving = false;
+  }
+  if (editing === ed) editing = null;
+  done();
+  updateMapToolbar();
+  await act(async () => {}, msg);
+  return true;
 }
 
 /** დახაზვის დასრულება პირველ წერტილზე დაწკაპუნების გარეშე. */
@@ -160,6 +186,7 @@ function dropLayer(layer) {
 
 /** უბნის დახაზვის სესიის დაწყება (ნაწილები ინახება „შენახვამდე“). */
 function beginPartsDraw(id, seed) {
+  cancelNoteMode(); // თორემ პირველი წერტილი შენიშვნის ფორმას გახსნიდა
   const ed = { kind: 'terr', id, mode: 'draw', parts: [], layers: [] };
   editing = ed;
   (seed || []).forEach((c) => stagePart(ed, c));
@@ -193,18 +220,27 @@ async function onPolygonCreated(e) {
     toast(_t('ნაწილი დახაზულია (სულ {count}) — დახაზეთ შემდეგი ან დააჭირეთ „შენახვა“', { count: ed.parts.length }));
     return;
   }
-  map.removeLayer(layer);
-  editing = null;
   map.pm.disableDraw();
-  updateMapToolbar();
-  if (!ed) return;
-  if (ed.kind === 'cong') {
-    if (ed.id) await act(() => api('PUT', `/api/congregation/${ed.id}`, { geometry }), _t('საზღვარი შენახულია'));
-    else await act(() => api('POST', '/api/congregation', { ...ed.part, geometry }), _t('„{name}“ დაემატა', { name: ed.part.name }));
+  if (!ed || (ed.kind !== 'cong' && !ed.id)) {
+    map.removeLayer(layer);
+    editing = null;
+    updateMapToolbar();
     return;
   }
-  if (!ed.id) return;
-  await act(() => api('PUT', `/api/territories/${ed.id}/geometry`, { geometry }), _t('საზღვარი შენახულია'));
+  // შენახვამდე დახაზული ფენა რუკაზე რჩება წერტილების რედაქტირების რეჟიმში: შეცდომაზე არ იკარგება
+  const next = { kind: ed.kind, id: ed.id, part: ed.part, mode: 'edit', layer };
+  beginVertexEdit(next);
+  const [method, url, body, msg] =
+    ed.kind === 'cong'
+      ? ed.id
+        ? ['PUT', `/api/congregation/${ed.id}`, { geometry }, _t('საზღვარი შენახულია')]
+        : ['POST', '/api/congregation', { ...ed.part, geometry }, _t('„{name}“ დაემატა', { name: ed.part.name })]
+      : ['PUT', `/api/territories/${ed.id}/geometry`, { geometry }, _t('საზღვარი შენახულია')];
+  const ok = await saveGeometryThen(next, method, url, body, () => {
+    pmDisable(layer);
+    map.removeLayer(layer);
+  }, msg);
+  if (!ok) toast(_t('საზღვარი არ შენახულა — შეასწორეთ ან დააჭირეთ „შენახვა“ ხელახლა'), 'error');
 }
 
 /** გეომეტრიის ასლი ისტორიისთვის. */
@@ -218,10 +254,11 @@ function geomSnapshot(layer) {
 
 /** წერტილების რედაქტირების ჩართვა undo-ისტორიით. */
 function beginVertexEdit(ed) {
+  cancelNoteMode();
   editing = ed;
   ed.history = [];
   ed.snapshot = geomSnapshot(ed.layer);
-  ed.layer.pm.enable({ allowSelfIntersection: false });
+  ed.layer.pm.enable(VERTEX_OPTS);
   ed.layer.on('pm:change pm:markerdragend pm:vertexadded pm:vertexremoved', () => recordEditStep(ed));
   updateMapToolbar();
 }
@@ -244,6 +281,7 @@ function startEdit() {
   const id = $('#mapSel').value;
   const layer = layerById[id];
   if (!layer) return toast(_t('ამ უბანს საზღვარი არ აქვს — ჯერ დახაზეთ'), 'error');
+  congFitPending = false;
   map.closePopup();
   map.fitBounds(layer.getBounds(), { padding: [40, 40], maxZoom: 17 });
   setHighlight(id);
@@ -262,33 +300,52 @@ function addGeometryPart() {
 }
 
 async function saveEdit() {
-  if (!editing) return;
-  if (editing.mode === 'draw') return saveDrawnParts();
-  const { kind, id, layer } = editing;
+  const ed = editing;
+  if (!ed) return;
+  if (ed.mode === 'draw') return saveDrawnParts();
+  const { kind, id, layer } = ed;
   const geometry = layer.toGeoJSON().geometry;
-  pmDisable(layer);
-  editing = null;
-  setHighlight(null);
-  if (kind === 'cong') map.removeLayer(layer);
-  updateMapToolbar();
-  const url = kind === 'cong' ? `/api/congregation/${id}` : `/api/territories/${id}/geometry`;
-  await act(() => api('PUT', url, { geometry }), _t('საზღვარი შენახულია'));
+  const isNew = kind === 'cong' && !id; // ახალი ნაწილი, რომლის პირველი შენახვა ვერ მოხერხდა
+  const url = kind === 'cong' ? (isNew ? '/api/congregation' : `/api/congregation/${id}`) : `/api/territories/${id}/geometry`;
+  await saveGeometryThen(
+    ed,
+    isNew ? 'POST' : 'PUT',
+    url,
+    isNew ? { ...ed.part, geometry } : { geometry },
+    () => {
+      pmDisable(layer);
+      setHighlight(null);
+      if (kind === 'cong') map.removeLayer(layer);
+    },
+    isNew ? _t('„{name}“ დაემატა', { name: ed.part.name }) : _t('საზღვარი შენახულია')
+  );
 }
 
 /** დახაზული ნაწილების შენახვა (ერთი — Polygon, რამდენიმე — MultiPolygon). */
 async function saveDrawnParts() {
   const ed = editing;
   if (!ed || ed.mode !== 'draw' || ed.kind !== 'terr') return;
+  // დაუსრულებელი ნაწილიც უნდა შეინახოს: „შენახვა“ ჯერ მას ხურავს
+  const d = drawHandler();
+  const open = d && d.enabled() && d._layer && d._layer.getLatLngs ? d._layer.getLatLngs().length : 0;
+  if (open >= 3) {
+    const before = ed.parts.length;
+    finishDrawing();
+    if (ed.parts.length === before) return toast(_t('ბოლო ნაწილი ვერ დაიხურა: ხაზები ერთმანეთს კვეთს. გაასწორეთ „უკან“-ით და სცადეთ თავიდან'), 'error');
+  }
   if (!ed.parts.length) return toast(_t('ჯერ დახაზეთ საზღვარი'), 'error');
   const geometry = partsToGeometry(ed.parts);
   const n = ed.parts.length;
-  editing = null;
-  setHighlight(null);
-  map.pm.disableDraw();
-  clearPending(ed);
-  updateMapToolbar();
-  await act(
-    () => api('PUT', `/api/territories/${ed.id}/geometry`, { geometry }),
+  await saveGeometryThen(
+    ed,
+    'PUT',
+    `/api/territories/${ed.id}/geometry`,
+    { geometry },
+    () => {
+      setHighlight(null);
+      map.pm.disableDraw();
+      clearPending(ed);
+    },
     n > 1 ? _t('საზღვარი შენახულია ({n} ნაწილი)', { n }) : _t('საზღვარი შენახულია')
   );
 }
@@ -332,6 +389,7 @@ function focusTerritory(id) {
   map.invalidateSize();
   const layer = layerById[id];
   if (layer) {
+    congFitPending = false; // პირველ გახსნაზე მთელი კრების ჩვენება ამ უბანს არ უნდა გადაფაროს
     map.fitBounds(layer.getBounds(), { padding: [40, 40], maxZoom: 17 });
     setTimeout(() => layer.openPopup(), 250);
   } else {

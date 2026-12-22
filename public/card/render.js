@@ -409,7 +409,7 @@
     ctx.fillText(numText, bx + bw - 30, H / 2 + 2);
     // შუა — დასახლება
     if (card.locality) {
-      ctx.font = `400 44px ${FONT}`;
+      fitFont(ctx, mtavruli(card.locality), 44, bx - 425 - 30);
       ctx.textAlign = 'center';
       ctx.fillText(mtavruli(card.locality), (425 + bx) / 2, H / 2 + 2);
     }
@@ -441,8 +441,8 @@
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2;
     ctx.stroke();
-    // ჩრდილოეთი ეკრანზე: −bearing
-    const north = -frame.bearing;
+    // რუკა ბარათზე საათის ისრის მიმართულებით ბრუნავს bearing-ით (mapTransform) — ჩრდილოეთიც ასევე იწევს
+    const north = frame.bearing;
     const nx = cx + (r + 16) * Math.sin(north * RAD);
     const ny = cy - (r + 16) * Math.cos(north * RAD);
     ctx.font = `700 20px ${FONT}`;
@@ -452,7 +452,7 @@
     ctx.fillText('N', nx, ny);
     if (target) {
       const geo = CardModel.bearingTo([frame.lat, frame.lng], [target.lat, target.lng]);
-      const angle = geo - frame.bearing;
+      const angle = geo + frame.bearing;
       ctx.translate(cx, cy);
       ctx.rotate(angle * RAD);
       // ისარი: მარჯვენა ნახევარი შავი, მარცხენა თეთრი, შავი კონტურით (როგორც ძველ ბარათებზე)
@@ -536,14 +536,15 @@
     // სართულები ქვემოდან ზემოთ
     const rowGap = Math.min(51, (bottom - 95 - (top + 40)) / Math.max(1, floors - 1));
     const winW = Math.min(40, (bw - 40) / entrances - 24);
-    const winH = 28;
+    // ბევრ სართულზე (22+) ფანჯრები და ნომრები ერთმანეთს ეფარებოდა — ზომა სართულის სიმაღლეს მიჰყვება
+    const winH = Math.min(28, rowGap * 0.7);
     const colGap = (bw - 40) / entrances;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     for (let fl = 1; fl <= floors; fl++) {
       const cy = bottom - 95 - (fl - 1) * rowGap;
       ctx.fillStyle = '#111';
-      ctx.font = `400 ${floors > 16 ? 26 : 38}px ${FONT}`;
+      ctx.font = `400 ${Math.min(floors > 16 ? 26 : 38, Math.floor(rowGap * 0.95))}px ${FONT}`;
       ctx.fillText(String(fl), bx - 22, cy);
       for (let en = 1; en <= entrances; en++) {
         const cx = bx + 20 + colGap * (en - 0.5);
@@ -579,7 +580,7 @@
     ctx.fillText(CardModel.ordinal(entrance), tx, 585);
     fitFont(ctx, mtavruli(_t('სადარბაზო')), 40, CARD.W - tx - 20);
     ctx.fillText(mtavruli(_t('სადარბაზო')), tx, 635);
-    const floorText = from === to ? _t('{n}-ე სართული', { n: from }) : _t('{from}–{to} სართული', { from, to });
+    const floorText = from === to ? (from === 1 ? _t('1-ლი სართული') : _t('{n}-ე სართული', { n: from })) : _t('{from}–{to} სართული', { from, to });
     fitFont(ctx, floorText, 34, CARD.W - tx - 20);
     ctx.fillStyle = '#444';
     ctx.fillText(floorText, tx, 700);

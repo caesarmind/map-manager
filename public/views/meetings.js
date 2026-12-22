@@ -87,7 +87,7 @@ Views.meetings = {
   /** პერიოდის ფორმა. f = { isNew, start, weeks, max, canDelete } */
   form: (f) => `<form id="mtForm" class="form">
       <div class="form-row">
-        <label>${_t('პირველი შეხვედრის თარიღი')} *<input type="date" name="start" required value="${esc(f.start)}"></label>
+        <label>${_t('პირველი შეხვედრის თარიღი')}&nbsp;*<input type="date" name="start" required value="${esc(f.start)}"></label>
         <label>${_t('რამდენი კვირა')}<input type="number" name="weeks" min="1" max="${f.max}" step="1" required value="${f.weeks}"></label>
       </div>
       <p class="hint">${_t('შემდეგი შეხვედრები ყოველ მეშვიდე დღეს ითვლება. კვირების შემცირებისას ბოლო კვირების ჩანაწერები იშლება.')}</p>

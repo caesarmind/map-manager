@@ -83,7 +83,7 @@ function reportsModel() {
             done: R.reported(e),
           };
         });
-    const pr = R.progress(g.doc, month);
+    const pr = R.progress(g.doc, month, docs);
     return { id: g.id, name: g.doc.groupName || (g.id === R.NO_GROUP ? _t('ჯგუფის გარეშე') : g.id), hidden, rows, done: pr.done, total: pr.total };
   });
 

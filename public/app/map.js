@@ -225,6 +225,8 @@ function refreshMapLayers() {
     } catch (e) {
       continue;
     }
+    // ადრე შენახული ცარიელი საზღვარი ([[]]) — fitBounds-ს ამტვრევს, რუკაზე არ ჩანს
+    if (!layer.getBounds().isValid()) continue;
     const worst = ts.reduce((a, b) => (STATUS_RANK[b.status] > STATUS_RANK[a.status] ? b : a));
     layer._baseStyle = styleFor(worst);
     layer.setStyle(layer._baseStyle);
@@ -250,6 +252,11 @@ function renderMap() {
   const prev = sel.value;
   sel.innerHTML = Views.map.selectOptions(state.territories);
   if (prev && byId(state.territories, prev)) sel.value = prev;
+  // სინქრონიზაციამ მოიტანა წაშლა: რასაც ვხაზავთ, აღარ არსებობს
+  if (editing && editing.id && !byId(editing.kind === 'cong' ? congParts() : state.territories, editing.id)) {
+    cancelEditing();
+    toast(_t('ეს უბანი ან ნაწილი სხვამ წაშალა — ხატვა შეჩერდა'), 'error');
+  }
   refreshCongLayers();
   refreshNoteLayers();
   updateMapToolbar();
@@ -264,7 +271,8 @@ function renderMap() {
 }
 
 function updateMapToolbar() {
-  const id = $('#mapSel').value;
+  // ხატვისას ზოლი იმ უბანს ეხება, რომელიც იხაზება, და არა სიაში არჩეულს
+  const id = editing && editing.kind === 'terr' ? editing.id : $('#mapSel').value;
   const t = id ? byId(state.territories, id) : null;
   const has = !!(t && t.geometry);
   $('#mapTools').hidden = !!editing;
@@ -293,7 +301,7 @@ function updateMapToolbar() {
   $('#mapNoteIssue').classList.toggle('active', !!noteMode && noteMode.type === 'issue');
   if (editing) {
     const part = editing.kind === 'cong' ? editing.part || byId(congParts(), editing.id) : null;
-    const what = editing.kind === 'cong' ? (part ? part.name : _t('კრების ტერიტორია')) : terrTitle(t);
+    const what = editing.kind === 'cong' ? (part ? part.name : _t('კრების ტერიტორია')) : t ? terrTitle(t) : '';
     const drawing = editing.mode === 'draw';
     const staging = drawing && editing.kind === 'terr';
     const n = staging ? editing.parts.length : 0;

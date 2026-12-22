@@ -167,7 +167,7 @@ Views.members = {
             (x) => `<tr>
           <td><a href="#" data-action="member-show" data-id="${x.id}"><b>${esc(x.name)}</b></a>
             <div class="member-tags"><button type="button" class="tag-btn${x.gender ? ` tag-btn--${x.gender}` : ''}" data-action="member-gender" data-id="${x.id}" title="${_t('დააჭირეთ შესაცვლელად: ძმა → და → არ არის მითითებული')}">${x.gender === 'm' ? _t('ძმა') : x.gender === 'f' ? _t('და') : _t('ძმა / და?')}</button><button type="button" class="tag-btn${x.pioneer ? ' tag-btn--on' : ''}" data-action="member-pioneer" data-id="${x.id}" aria-pressed="${x.pioneer ? 'true' : 'false'}" title="${_t('დააჭირეთ, თუ პიონერია')}">${_t('პიონერი')}</button></div></td>
-          <td>${x.phone ? `<a href="tel:${esc(x.phone)}">${esc(x.phone)}</a>` : '<span class="muted">—</span>'}</td>
+          <td>${x.phone ? `<a href="tel:${esc(phoneMain(x.phone))}">${esc(x.phone)}</a>` : '<span class="muted">—</span>'}</td>
           <td>${x.groupName ? `${esc(x.groupName)}${x.overseer ? `<div class="small muted">${_t('ზედამხ.')} ${esc(x.overseer)}</div>` : ''}` : '<span class="muted">—</span>'}</td>
           <td>${x.activeCount || '<span class="muted">0</span>'}${
             x.overdueCount ? ` <span class="pill overdue">${_t('{n} ვადაგადაცილებული', { n: x.overdueCount })}</span>` : ''
@@ -185,7 +185,7 @@ Views.members = {
    */
   detail: ({ member: m, current, history }) => `
       <div class="member-info">
-        ${m.phone ? `<div class="line">${ico('phone')}<a href="tel:${esc(m.phone)}" class="nowrap">${esc(m.phone)}</a></div>` : ''}
+        ${m.phone ? `<div class="line">${ico('phone')}<a href="tel:${esc(phoneMain(m.phone))}" class="nowrap">${esc(m.phone)}</a></div>` : ''}
         ${m.email ? `<div class="line">${ico('mail')}<a href="mailto:${esc(m.email)}">${esc(m.email)}</a></div>` : ''}
         ${m.notes ? `<div class="muted line">${ico('note')}${esc(m.notes)}</div>` : ''}
         <div class="muted">${m.active ? _t('სტენდზე დგას') : _t('სტენდზე არ დგას')}</div>

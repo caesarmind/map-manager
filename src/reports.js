@@ -6,8 +6,10 @@
  *   reports-<ჯგუფი>.json — თითო სამქადაგებლო ჯგუფს თავისი ფაილი:
  *     { v, rev, kind: 'group', groupId, groupName, congregationName,
  *       members: [{ id, name, active, pioneer }]                                   ← სარკე db.json-იდან (მხოლოდ ამ ჯგუფის)
+ *       gone: [{ id, name }]                                                       ← ვინც ჯგუფში აღარ არის, მაგრამ ანგარიში აქვს (სახელისთვის)
  *       entries: [{ id: '<თვე>|<მაუწყებელი>', month: 'YYYY-MM', memberId,
  *                   shared (true | false | null — ჯერ არ ჩაუბარებია), kind ('p' მაუწყებელი | 'ap' დამხმარე პიონერი | 'rp' პიონერი),
+ *                   kindSet (true — სახეობა ხელით აირჩიეს, მაუწყებლის ნიშნისგან განსხვავებული),
  *                   studies (ბიბლიის შესწავლები | null), hours (საათები | null), note, updatedAt }] }
  *
  * ჯგუფი ცალკე ფაილშია, რომ შემდგომ ჯგუფის ზედამხედველს მხოლოდ თავისი ჯგუფის ფაილზე მიეცეს წვდომა.
@@ -52,13 +54,18 @@
 
   /** full — ყველა ჯგუფზე მოწვეულების Drive-ის permission id-ები (null — ძველი სარჩევი: ყველა მოწვეული ასეთად ითვლება) */
   const emptyIndex = () => ({ v: VERSION, rev: 0, kind: 'index', congregationName: '', groups: [], full: null });
-  const emptyGroup = (groupId, groupName) => ({ v: VERSION, rev: 0, kind: 'group', groupId: groupId || NO_GROUP, groupName: groupName || '', congregationName: '', members: [], entries: [] });
+  const emptyGroup = (groupId, groupName) => ({ v: VERSION, rev: 0, kind: 'group', groupId: groupId || NO_GROUP, groupName: groupName || '', congregationName: '', members: [], gone: [], entries: [] });
 
   function cleanMember(m) {
     if (!isObj(m) || !safeId(m.id)) return null;
     const name = str(m.name, 120);
     if (!name) return null;
     return { id: m.id, name, active: m.active !== false, pioneer: m.pioneer === true };
+  }
+
+  function cleanGone(m) {
+    const name = isObj(m) && safeId(m.id) ? str(m.name, 120) : '';
+    return name ? { id: m.id, name } : null;
   }
 
   function cleanEntry(x) {
@@ -71,6 +78,7 @@
       memberId: x.memberId,
       shared: x.shared === true ? true : x.shared === false ? false : null,
       kind: KINDS.includes(x.kind) ? x.kind : 'p',
+      ...(x.kindSet === true ? { kindSet: true } : {}),
       studies: count(x.studies, MAX_STUDIES),
       hours: count(x.hours, MAX_HOURS),
       note: str(x.note, 200),
@@ -99,6 +107,15 @@
     return d;
   }
 
+  /** წასულების სახელები: მხოლოდ ისინი, ვინც ჯგუფში აღარ არის და შევსებული ანგარიში აქვს. */
+  function goneFor(doc, list) {
+    const here = new Set(doc.members.map((m) => m.id));
+    const filled = new Set(doc.entries.filter((e) => !blank(e)).map((e) => e.memberId));
+    return uniq(list.map(cleanGone), (m) => m.id)
+      .filter((m) => !here.has(m.id) && filled.has(m.id))
+      .sort((a, b) => a.id.localeCompare(b.id));
+  }
+
   function normalizeGroup(x) {
     if (!isObj(x)) return emptyGroup();
     const d = emptyGroup(safeId(x.groupId) ? x.groupId : NO_GROUP, str(x.groupName, 60));
@@ -113,18 +130,26 @@
       if (!had || e.updatedAt > had.updatedAt) map.set(e.id, e);
     }
     d.entries = [...map.values()];
+    d.gone = goneFor(d, Array.isArray(x.gone) ? x.gone : []);
     return d;
   }
 
   /* ---------------- ჩანაწერები ---------------- */
   const entryOf = (doc, month, memberId) => doc.entries.find((e) => e.id === entryId(month, memberId)) || null;
   /** ჩანაწერი ცარიელია (არაფერი წერია) */
-  const blank = (e) => !e || (e.shared === null && e.studies === null && e.hours === null && !e.note && e.kind !== 'ap');
+  const blank = (e) => !e || (e.shared === null && e.studies === null && e.hours === null && !e.note && e.kind !== 'ap' && !e.kindSet);
   /** ჩაბარებულია: „იმსახურა“ — დიახ ან არა მონიშნულია */
   const reported = (e) => !!e && e.shared !== null;
 
   /** პიონერი (მაუწყებლის ნიშნიდან) — თუ თვეს ჯერ ჩანაწერი არ აქვს */
   const defaultKind = (member) => (member && member.pioneer ? 'rp' : 'p');
+
+  /** ცვლილების დრო: წინაზე ყოველთვის გვიანი. სხვა მოწყობილობის საათი წინ თუ მიდის, შესწორება მაინც ბოლო უნდა იყოს. */
+  function stampAfter(prev, now) {
+    const t = now || new Date().toISOString();
+    const p = prev && prev >= t ? Date.parse(prev) : NaN;
+    return Number.isFinite(p) ? new Date(p + 1).toISOString() : t;
+  }
 
   /**
    * ჩანაწერის შეცვლა. body: { shared, kind, studies, hours, note } — მხოლოდ გადმოცემული ველები იცვლება.
@@ -137,18 +162,25 @@
     const had = entryOf(doc, m, memberId);
     if (!member && !had) fail(_t('მაუწყებელი ამ ჯგუფში არ არის'));
     const b = isObj(body) ? body : {};
-    const next = had ? { ...had } : { id: entryId(m, memberId), month: m, memberId, shared: null, kind: defaultKind(member), studies: null, hours: null, note: '', updatedAt: '' };
+    // გასუფთავებულ ჩანაწერში ძველი სახეობა რჩება: მას შემდეგ მაუწყებელი შეიძლება პიონერი გახდა
+    const next = had ? { ...had, kind: blank(had) ? defaultKind(member) : had.kind } : { id: entryId(m, memberId), month: m, memberId, shared: null, kind: defaultKind(member), studies: null, hours: null, note: '', updatedAt: '' };
     if ('shared' in b) next.shared = b.shared === true || b.shared === 'yes' || b.shared === 'true' ? true : b.shared === false || b.shared === 'no' || b.shared === 'false' ? false : null;
-    if ('kind' in b) next.kind = KINDS.includes(b.kind) ? b.kind : next.kind;
+    if ('kind' in b && KINDS.includes(b.kind)) {
+      next.kind = b.kind;
+      if (b.kind !== defaultKind(member)) next.kindSet = true;
+      else delete next.kindSet;
+    }
     if ('studies' in b) next.studies = count(b.studies, MAX_STUDIES);
     if ('hours' in b) next.hours = count(b.hours, MAX_HOURS);
     if ('note' in b) next.note = str(b.note, 200);
     if (next.kind === 'p') next.hours = null;
     // საათები ან შესწავლა ჩაწერა — ესე იგი იმსახურა
     if (next.shared === null && ((next.hours || 0) > 0 || (next.studies || 0) > 0)) next.shared = true;
-    next.updatedAt = (ctx && ctx.now) || new Date().toISOString();
-    if (had) Object.assign(had, next);
-    else doc.entries.push(next);
+    next.updatedAt = stampAfter(had && had.updatedAt, ctx && ctx.now);
+    if (had) {
+      if (!next.kindSet) delete had.kindSet;
+      Object.assign(had, next);
+    } else doc.entries.push(next);
     return next;
   }
 
@@ -157,8 +189,23 @@
     const e = entryOf(doc, month, memberId);
     if (!e) return null;
     const member = doc.members.find((x) => x.id === memberId);
-    Object.assign(e, { shared: null, kind: defaultKind(member), studies: null, hours: null, note: '', updatedAt: (ctx && ctx.now) || new Date().toISOString() });
+    delete e.kindSet;
+    Object.assign(e, { shared: null, kind: defaultKind(member), studies: null, hours: null, note: '', updatedAt: stampAfter(e.updatedAt, ctx && ctx.now) });
     return e;
+  }
+
+  /** დღის ასლიდან აღდგენა: ასლის ანგარიშები ბრუნდება (ახალი დროით, რომ შერწყმისას მოიგოს), ასლის შემდეგ ჩაწერილი რჩება. */
+  function restore(doc, backup, now) {
+    const b = normalizeGroup(backup);
+    for (const e of b.entries) {
+      if (blank(e)) continue;
+      const cur = entryOf(doc, e.month, e.memberId);
+      if (cur && JSON.stringify({ ...cur, updatedAt: '' }) === JSON.stringify({ ...e, updatedAt: '' })) continue;
+      const next = { ...e, updatedAt: stampAfter(cur && cur.updatedAt, now) };
+      if (cur) doc.entries[doc.entries.indexOf(cur)] = next;
+      else doc.entries.push(next);
+    }
+    doc.gone = goneFor(doc, [...doc.gone, ...b.gone, ...b.members]);
   }
 
   /* ---------------- სარკე (მთავარი პროგრამა) ---------------- */
@@ -182,8 +229,11 @@
     const prev = [...doc.members].sort((a, b) => a.id.localeCompare(b.id));
     const name = str(congregationName, 120);
     const gname = str(group.name, 60);
-    if (JSON.stringify(prev) === JSON.stringify(next) && doc.congregationName === name && doc.groupName === gname && doc.groupId === group.id) return false;
+    // ჯგუფიდან წასულის (წაშლილი ან სხვა ჯგუფში გადაყვანილი) სახელი მის ანგარიშებთან რჩება
+    const gone = goneFor({ members: next, entries: doc.entries }, [...prev, ...(doc.gone || [])]);
+    if (JSON.stringify(prev) === JSON.stringify(next) && JSON.stringify(gone) === JSON.stringify(doc.gone || []) && doc.congregationName === name && doc.groupName === gname && doc.groupId === group.id) return false;
     doc.members = next;
+    doc.gone = gone;
     doc.congregationName = name;
     doc.groupName = gname;
     doc.groupId = group.id;
@@ -208,6 +258,8 @@
       if (!r || e.updatedAt > r.updatedAt) map.set(e.id, e);
     }
     out.entries = [...map.values()];
+    // წასულების სახელები ორივე მხრიდან; ვინც ერთ მხარეს ჯერ კიდევ სიაშია, მისი სახელიც გამოდგება
+    out.gone = goneFor(out, [...R.gone, ...L.gone, ...R.members, ...L.members]);
     return out;
   }
 
@@ -248,7 +300,8 @@
       if (e.month !== month || known.has(e.memberId) || blank(e)) continue;
       // names (id → სახელი, სხვა ჯგუფების სიებიდან): სხვა ჯგუფში გადაყვანილი მაუწყებელი სახელით ჩანს
       const elsewhere = names && names.get(e.memberId);
-      rows.push({ member: { id: e.memberId, name: elsewhere || _t('(სიაში აღარ არის)'), active: false, pioneer: false, gone: true, moved: !!elsewhere }, entry: e, kind: e.kind });
+      const left = (doc.gone || []).find((m) => m.id === e.memberId);
+      rows.push({ member: { id: e.memberId, name: elsewhere || (left && left.name) || _t('(სიაში აღარ არის)'), active: false, pioneer: false, gone: true, moved: !!elsewhere }, entry: e, kind: e.kind });
     }
     return rows.sort((a, b) => a.member.name.localeCompare(b.member.name));
   }
@@ -295,10 +348,13 @@
     return out;
   }
 
-  /** ჯგუფის მოკლე მდგომარეობა თვეში: { total, done } */
-  function progress(doc, month) {
+  /** ჯგუფის მოკლე მდგომარეობა თვეში: { total, done, missing: [მაუწყებელი] }. docs — ყველა ხელმისაწვდომი ჯგუფი:
+      სხვა ჯგუფიდან ამ თვეს გადმოყვანილი, რომელმაც იქ უკვე ჩააბარა, ჩაბარებულად ითვლება (როგორც summary-ში). */
+  function progress(doc, month, docs) {
+    const elsewhere = new Set((docs || []).filter((d) => d !== doc).flatMap((d) => d.entries.filter((e) => e.month === month && reported(e)).map((e) => e.memberId)));
     const rows = groupMonth(doc, month).filter((r) => !r.member.gone);
-    return { total: rows.length, done: rows.filter((r) => reported(r.entry)).length };
+    const missing = rows.filter((r) => !reported(r.entry) && !elsewhere.has(r.member.id)).map((r) => r.member);
+    return { total: rows.length, done: rows.length - missing.length, missing };
   }
 
   /* ---------------- ტექსტი ---------------- */
@@ -386,6 +442,7 @@
     MAX_HOURS,
     MAX_STUDIES,
     ReportsError,
+    restore,
     emptyIndex,
     emptyGroup,
     normalizeIndex,

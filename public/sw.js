@@ -60,6 +60,7 @@ const SHELL = [
   'app/focus.js',
   'app/welcome.js',
   'app/shell.js',
+  'app/search.js',
   'app/dashboard.js',
   'app/territories.js',
   'app/assignments.js',
@@ -122,6 +123,7 @@ const SHELL = [
   'src/cleaning.js',
   'src/meetings.js',
   'src/midweek.js',
+  'src/search.js',
   'src/xlsx-lite.js',
   'vendor/leaflet/leaflet.css',
   'vendor/leaflet/leaflet.js',
@@ -139,7 +141,8 @@ self.addEventListener('install', (e) => {
   e.waitUntil(
     caches
       .open(CACHE)
-      .then((c) => c.addAll(SHELL))
+      // cache: 'reload' — ბრაუზერის ჩვეულებრივი ქეშიდან ძველი ფაილი ახალ ვერსიაში არ მოხვდება
+      .then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' }))))
       .then(() => self.skipWaiting())
   );
 });
@@ -153,7 +156,19 @@ self.addEventListener('activate', (e) => {
   );
 });
 
-/* ქსელი პირველია (ყოველთვის ახალი ფაილები), ქეში — მხოლოდ ოფლაინ. რუკის ფილები და Google API არ იჭერს. */
+/* „გარსი“ (SHELL) ყოველთვის ერთი აწყობიდანაა: ფაილები ამ ვერსიის ქეშიდან მოდის, ახალი ვერსია კი ფონურად მთლიანად
+   ჩამოდის და მერე ერთიანად ცვლის ძველს. ადრე თითო ფაილი ცალ-ცალკე ქსელიდან იკითხებოდა და სუსტი ინტერნეტისას
+   (ან გამოქვეყნების მომენტში) გვერდზე ძველი და ახალი კოდი ერთმანეთს ერეოდა.
+   დანარჩენი ფაილები: ქსელი პირველია, ქეში — ოფლაინ. რუკის ფილებს და Google API-ს არ ეხება. */
+const SHELL_PATHS = new Set(SHELL.map((u) => new URL(u, self.registration.scope).pathname));
+
+/** ქეშიდან პასუხი; გადამისამართებულ პასუხს ბრაუზერი გვერდის გახსნისას არ იღებს — ასლი კეთდება. */
+async function fromShell(req) {
+  const hit = await (await caches.open(CACHE)).match(req, { ignoreSearch: true });
+  if (!hit || !hit.redirected) return hit;
+  return new Response(hit.body, { status: hit.status, statusText: hit.statusText, headers: hit.headers });
+}
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
@@ -161,6 +176,10 @@ self.addEventListener('fetch', (e) => {
   // /api/ (დროებითი ბმულები და სხვა) ქეშში არ ინახება: გაუქმებული ბმული ოფლაინ არ უნდა იხსნებოდეს,
   // ignoreSearch-ით კი ერთი ბმულის პასუხი მეორისად ჩაითვლებოდა
   if (url.origin !== self.location.origin || url.pathname.includes('/__remote/') || url.pathname.includes('/api/')) return;
+  if (SHELL_PATHS.has(url.pathname)) {
+    e.respondWith(fromShell(url.href).then((hit) => hit || fetch(req)));
+    return;
+  }
   e.respondWith(
     fetch(req)
       .then((res) => {
@@ -173,7 +192,7 @@ self.addEventListener('fetch', (e) => {
       .catch(async () => {
         const hit = await caches.match(req, { ignoreSearch: true });
         if (hit) return hit;
-        if (req.mode === 'navigate') return caches.match(new Request('index.html'));
+        if (req.mode === 'navigate') return (await fromShell('index.html')) || Response.error();
         return Response.error();
       })
   );

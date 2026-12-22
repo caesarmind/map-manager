@@ -40,6 +40,7 @@ function drivePanelModel() {
     base: baseInfo,
     lastPullAt: LocalStore.meta.lastPullAt,
     lastPushAt: LocalStore.meta.lastPushAt,
+    backup: owner ? { ...(Drive.backupState() || {}), paused: !!state.settings.handover } : null,
     dirty: !!LocalStore.meta.dirty,
     pending: pendingCount,
     filesMissing: Drive.filesMissing(),
@@ -341,6 +342,28 @@ async function setAppRole(email, roleId, prevEmail) {
   return true;
 }
 
+/** სტენდის ან ანგარიშების დღის ასლის აღდგენა (Drive → „ასლები“): რაც ასლში წერია, ბრუნდება; მას შემდეგ დამატებული რჩება. */
+async function restorePart(b) {
+  const stand = b.ubnebiBackup === 'stand';
+  if (SERVER_MODE || !(stand ? b.doc : b.ubnebiBackup === 'reports' && b.groups)) return toast(_t('ფაილი ვერ წაიკითხა — არასწორი JSON'), 'error');
+  if (isViewer() || !can(stand ? 'stand' : 'reports')) return toast(_t('თქვენს როლს ეს არ შეუძლია (საჭიროა: {cap})', { cap: Ubnebi.domain.CAPS[stand ? 'stand' : 'reports'] }), 'error');
+  const ok = await confirmDialog(
+    stand
+      ? _t('სტენდის ცხრილში აღდგება ის, რაც ამ ასლში წერია. ასლის შემდეგ დამატებული ცვლები დარჩება. გავაგრძელოთ?')
+      : _t('აღდგება ანგარიშები, რომლებიც ამ ასლში წერია. ასლის შემდეგ დამატებული ანგარიშები დარჩება. გავაგრძელოთ?'),
+    { okLabel: _t('აღდგენა'), danger: true }
+  );
+  if (!ok) return;
+  try {
+    await (stand ? StandStore.restore(b.doc) : ReportsStore.restore(b.groups));
+    toast(_t('მონაცემები აღდგენილია'));
+    if (stand) standAfterMainSync();
+    else reportsAfterMainSync();
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
 function renderRolesEditor(el) {
   const custom = state.settings.roles || [];
   el.innerHTML = Views.settings.rolesEditor({ caps: Ubnebi.domain.CAPS, builtin: Ubnebi.domain.BUILTIN_ROLES, custom, strict: !!state.settings.strictRoles });
@@ -371,10 +394,21 @@ function renderRolesEditor(el) {
       name: $('.role-name', c).value,
       caps: $$('input[data-cap]:checked', c).filter((i) => !i.dataset.auto).map((i) => i.dataset.cap),
     }));
+  const reporters = () => {
+    const s = state.settings;
+    return Object.keys(s.roleOf || {}).filter((e) => Ubnebi.domain.capsOf(s, e).includes('reports'));
+  };
   const save = async (roles, msg) => {
+    const before = reporters();
     try {
       await api('PUT', '/api/settings', { roles });
       await refresh();
+      // ვისაც ანგარიშების უფლება მოეხსნა, ფაილებზე წვდომაც ახლავე ეხსნება (თუ ვერ მოხერხდა, სინქრონიზაცია ისევ ცდის)
+      const after = reporters();
+      const lost = before.filter((e) => !after.includes(e));
+      if (lost.length && window.ReportsStore && ReportsStore.info.online && Drive.state.folder.role === 'owner') {
+        await ReportsStore.dropAccess(lost).catch((e) => toast(_t('ანგარიშების ფაილებზე წვდომა ვერ მოიხსნა: {error}. შემდეგ სინქრონიზაციაზე თავიდან ვცდით.', { error: e.message }), 'error'));
+      }
       if (view === 'settings') renderSettings();
       toast(msg);
       if (hasSync()) runSync('push');
@@ -820,6 +854,7 @@ function renderSettings() {
     } catch (err) {
       return toast(_t('ფაილი ვერ წაიკითხა — არასწორი JSON'), 'error');
     }
+    if (parsed && parsed.ubnebiBackup) return restorePart(parsed);
     const ok = await confirmDialog(
       SERVER_MODE
         ? _t('იმპორტი ჩაანაცვლებს ყველა არსებულ მონაცემს (წევრები, უბნები, ისტორია). არსებული მონაცემების ასლი შეინახება data/backups-ში. გავაგრძელოთ?')

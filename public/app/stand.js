@@ -148,7 +148,7 @@ function standModel() {
     cols,
     slotCount: list.length,
     emptyCount: list.filter((s) => !s.memberIds.length).length,
-    shortCount: list.filter((s) => s.memberIds.length < s.count).length,
+    shortCount: list.filter((s) => S.isShort(doc, s, Ubnebi.dates.localDate())).length,
     pattern: S.live(doc.pattern)
       .sort((a, b) => a.weekday - b.weekday || a.from.localeCompare(b.from))
       .map((p) => ({
@@ -265,6 +265,16 @@ async function standEnsureFile(manual) {
   scheduleAutoPush(500);
 }
 
+/** ცვლების მოკლე ჩამონათვალი: „5.01 10:00, 7.01 12:00 …“ */
+const standSlotList = (slots) => slots.slice(0, 5).map((s) => `${s.date.slice(8, 10)}.${s.date.slice(5, 7)} ${s.from}`).join(', ') + (slots.length > 5 ? ' …' : '');
+
+/** მაუწყებლის მომავალი ცვლები სტენდის ცხრილიდან (თუ ამ მოწყობილობას ცხრილი აქვს). */
+async function standUpcoming(memberId) {
+  if (!window.StandStore) return [];
+  await StandStore.ready;
+  return Ubnebi.stand.upcoming(StandStore.doc, memberId, Ubnebi.dates.localDate());
+}
+
 async function standSync(manual) {
   if (!standOn() || isDemo() || !standView.loaded) return null;
   let r = null;
@@ -272,6 +282,7 @@ async function standSync(manual) {
     await standEnsureFile(manual);
     r = await StandStore.sync();
     standLastSync = Date.now();
+    if (r.crowded) toast(_t('ერთ ცვლაში ორმა ერთდროულად ჩაწერა და ადგილებზე მეტი ადამიანი გამოვიდა: {list}. შეამოწმეთ.', { list: standSlotList(r.crowded.map((id) => Ubnebi.stand.byId(StandStore.doc.slots, id)).filter(Boolean)) }), 'error');
     if (manual && r.skipped) toast(StandStore.info.online ? _t('ცხრილი Drive-ზე ჯერ არ არის') : _t('ჯერ შედით Google-ით'), 'info');
     else if (manual && r.pushed) toast(_t('ცხრილი გაიგზავნა'));
     else if (manual && !r.needPick && !r.noAccess) toast(r.pulled ? _t('ცხრილი განახლდა') : _t('უკვე უახლესი ცხრილი გაქვთ'));
@@ -569,7 +580,14 @@ function standAssignForm(id) {
       $('#standAssignForm', modal).addEventListener('submit', async (e) => {
         e.preventDefault();
         const fd = new FormData(e.target);
-        const r = await standDo((d) => S.slots.update(d, slot.id, { memberIds: fd.getAll('m'), notes: fd.get('notes') || '' }));
+        // ფანჯრის გახსნის შემდეგ ამ ცვლაში სხვაც შეიძლება ჩაეწერა: იგზავნება მხოლოდ ის, რაც აქ შეიცვალა
+        const picked = fd.getAll('m');
+        const notes = String(fd.get('notes') || '');
+        const r = await standDo((d) => {
+          const now = S.byId(d.slots, slot.id);
+          const kept = ((now && now.memberIds) || []).filter((x) => picked.includes(x) || !slot.memberIds.includes(x));
+          return S.slots.update(d, slot.id, { memberIds: [...new Set([...kept, ...picked.filter((x) => !slot.memberIds.includes(x))])], ...(notes !== (slot.notes || '') ? { notes } : {}) });
+        });
         if (r.ok) closeModal(false);
       });
     },
@@ -671,7 +689,7 @@ const standActions = {
   },
   'stand-assign': (id) => standAssignForm(id),
   'stand-auto': async () => {
-    const r = await standDo((doc) => Ubnebi.stand.autoAssign(doc, standRange()));
+    const r = await standDo((doc) => Ubnebi.stand.autoAssign(doc, standRange(), null, { today: Ubnebi.dates.localDate() }));
     if (!r.ok) return;
     const { filled, short } = r.value;
     if (short) toast(_t('{filled} ცვლა შეივსო, {short} ცვლას შესაფერისი ადამიანი არ ეყო — შეავსეთ ხელით', { filled, short }), 'info');

@@ -14,6 +14,7 @@
   // სახელების დალაგება ინტერფეისის ენით
   const LOC = (typeof self !== 'undefined' && self.I18N && self.I18N.LOCALE) || 'ka';
 
+  const domain = typeof module === 'object' && module.exports ? require('../src/domain') : self.Ubnebi.domain;
   const DAY = 86400000;
   const toMs = (d) => Date.parse(`${String(d).slice(0, 10)}T00:00:00Z`);
   const toDay = (ms) => new Date(ms).toISOString().slice(0, 10);
@@ -37,10 +38,10 @@
   const pct = (a, b) => (b ? (100 * a) / b : null);
   const inWin = (day, w) => !!day && day > w.from && day <= w.to;
 
-  /** უბნის ბოლო დასრულება (დაბრუნება) მოცემულ დღემდე ჩათვლით. */
-  function lastDoneBefore(byTerr, tid, day) {
+  /** უბნის ბოლო დაბრუნება day-მდე (ჩათვლით); skip — თვითონ ეს გაცემა არ ითვლება (იმავე დღეს გაცემა-დაბრუნება). */
+  function lastDoneBefore(byTerr, tid, day, skip) {
     let best = null;
-    for (const a of byTerr.get(tid) || []) if (a.returnedAt && a.returnedAt <= day && (!best || a.returnedAt > best)) best = a.returnedAt;
+    for (const a of byTerr.get(tid) || []) if (a !== skip && a.returnedAt && a.returnedAt <= day && (!best || a.returnedAt > best)) best = a.returnedAt;
     return best;
   }
 
@@ -65,7 +66,7 @@
     // ლოდინი: დაბრუნებიდან იმავე უბნის შემდეგ გაცემამდე
     const idle = [];
     for (const a of assigns) {
-      const prev = lastDoneBefore(byTerr, a.territoryId, a.assignedAt);
+      const prev = lastDoneBefore(byTerr, a.territoryId, a.assignedAt, a);
       if (prev) idle.push(days(prev, a.assignedAt));
     }
     const onTime = returns.filter((a) => a.dueAt && a.returnedAt <= a.dueAt).length;
@@ -88,7 +89,8 @@
       stale,
       avgIdleDays: avg(idle),
       participants,
-      participationPct: pct(participants, activeMembers),
+      // წაშლილი წევრი სიაში აღარ ითვლება, ამიტომ პროცენტშიც არ შედის (თორემ 100%-ს გადააჭარბებდა)
+      participationPct: pct(members.filter((m) => assigns.some((a) => a.memberId === m.id)).length, activeMembers),
       // მთელი ტერიტორიის დაფარვა ამ ტემპით (თვე)
       fullCoverMonths: doneCount ? (existing.length / doneCount) * months : null,
     };
@@ -123,7 +125,8 @@
     const seriesMonths = o.seriesMonths || 12;
     const data = {
       territories: input.territories || [],
-      assignments: input.assignments || [],
+      // სინქრონიზაციამ დახურული ორმაგი გაცემა უბნის დამუშავება არ არის
+      assignments: (input.assignments || []).filter((a) => !domain.isAutoReturned(a)),
       members: input.members || [],
       notes: input.notes || [],
     };

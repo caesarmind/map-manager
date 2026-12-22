@@ -74,7 +74,7 @@ svg.ico { width: 20px; height: 20px; flex: none; vertical-align: -.25em; pointer
   font-size: .72rem; font-weight: 700; line-height: 19px; text-align: center; pointer-events: none;
 }
 .top-nav__bell.has-overdue .top-nav__count { background: var(--red-600); }
-body.welcome-mode .top-nav__bell { display: none; }
+body.welcome-mode .top-nav__bell, body.welcome-mode #searchBtn { display: none; }
 .top-nav__brand {
   display: inline-flex; align-items: center; justify-content: center; flex: none;
   width: 48px; height: 48px; margin-right: 1rem; background: var(--brand-orange); color: #fff;
@@ -261,6 +261,8 @@ select { -webkit-appearance: none; appearance: none; padding-right: 2rem; backgr
 .form label.check, label.check { flex-direction: row; align-items: center; gap: .25rem; font-weight: 400; font-size: 1rem; color: var(--text-default); cursor: pointer; }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: end; }
 .row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+/* რამდენი ველიც ეტევა; გრძელი წარწერა ორ ხაზზე თუ გადავიდა, ველები მაინც ერთ სიმაღლეზეა */
+.form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .75rem; align-items: end; }
 .form-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .5rem; margin-top: .25rem; }
 .img-preview img { max-width: 100%; max-height: 220px; border: 1px solid var(--border-subtle); display: block; margin-bottom: .5rem; }
 .hint { font-size: .875rem; color: var(--text-subdued); }
@@ -1265,7 +1267,6 @@ body.welcome-mode .layout__content, body.welcome-mode #syncBar, body.welcome-mod
 .cl-cell--moved::after { content: ''; position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--brand-orange); }
 .cl-btn { display: block; width: 100%; height: 100%; min-height: 2.25rem; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; padding: 0; }
 .cl-btn:hover, .cl-btn:focus-visible { box-shadow: inset 0 0 0 2px var(--link); outline: none; }
-#cleanForm .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .75rem; }
 .cl-days { display: flex; flex-wrap: wrap; gap: .25rem 1rem; }
 .cl-order { list-style: decimal; margin: 0; padding-left: 1.75rem; }
 .cl-order__row { padding: .25rem 0; border-bottom: 1px solid var(--border-subtle); }
@@ -1316,7 +1317,6 @@ body.welcome-mode .layout__content, body.welcome-mode #syncBar, body.welcome-mod
 .mt-val { font-size: .9375rem; color: var(--text-default); min-height: 1.4em; }
 .mt-pair .mt-val + .mt-val::before { content: '/ '; color: var(--text-subdued); }
 .mt-val--clash { text-decoration: underline wavy var(--orange-700, #b85c00); }
-#mtForm .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .75rem; }
 @media (max-width: 520px) {
   .mt-week { flex-direction: column; }
   .mt-date { width: auto; flex-direction: row; gap: .5rem; border-right: 0; border-bottom: 1px solid var(--border-default); }
@@ -1388,7 +1388,7 @@ body.welcome-mode .layout__content, body.welcome-mode #syncBar, body.welcome-mod
 @media (min-width: 900px) { html:not(.nav-collapsed) .focus-bar { display: none; } }
 .side-nav__focus { display: flex; flex-direction: column; align-items: stretch; gap: .25rem; padding: .75rem .75rem .5rem; }
 .side-nav__focus .focus-switch { display: flex; }
-.side-nav__focus .focus-switch__btn { flex: 1 1 0; min-width: 0; justify-content: center; padding: .4rem .25rem; font-size: .8125rem; }
+.side-nav__focus .focus-switch__btn { flex: 1 1 auto; min-width: 0; justify-content: center; padding: .4rem .25rem; font-size: .8125rem; white-space: normal; text-align: center; }
 .side-nav__focus .focus-switch__btn .ico { display: none; }
 .side-nav__focus .focus-mine { font-size: .75rem; }
 .focus-checks { display: flex; flex-direction: column; gap: .5rem; margin: 1rem 0; }
@@ -1399,3 +1399,46 @@ body.welcome-mode .layout__content, body.welcome-mode #syncBar, body.welcome-mod
 .rem-tasks { margin-bottom: 1rem; }
 .rem-tasks .rem-row__title { display: inline-flex; align-items: center; gap: .4rem; }
 .rem-tasks .ico { width: 1rem; height: 1rem; flex: none; }
+
+/* ---------------- საერთო ძებნა (დაფა და ზედა ზოლის ფანჯარა) ---------------- */
+.gsearch { position: relative; margin: 0 0 1.5rem; }
+.gsearch__box { display: flex; align-items: center; gap: .625rem; padding: 0 1rem; height: 3rem; cursor: text;
+  background: var(--bg-input); border: 1px solid var(--border-input); border-radius: var(--radius-md); box-shadow: var(--shadow-search); }
+.gsearch__box:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.gsearch__box > .ico { width: 20px; height: 20px; color: var(--text-subdued); flex: none; }
+.gsearch__box input.gsearch__input { flex: 1; min-width: 0; width: auto; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; outline: none;
+  color: var(--text-default); font: inherit; font-size: 1rem; }
+.gsearch__key { flex: none; font: inherit; font-size: .75rem; color: var(--text-subdued); border: 1px solid var(--border-default); border-radius: var(--radius-xs); padding: 0 .375rem; }
+.gsearch__chips { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin: .625rem .25rem 0; }
+.gsearch__chips a { color: var(--link-nav); text-decoration: none; font-size: .9375rem; }
+.gsearch__chips a:hover { text-decoration: underline; }
+.gsearch__drop { position: absolute; z-index: 20; left: 0; right: 0; top: calc(3rem + .375rem); max-height: min(70vh, 32rem); overflow: auto; padding: .5rem 0;
+  background: var(--bg-popover); border: 1px solid var(--border-default); border-radius: var(--radius-md); box-shadow: var(--shadow-popover); }
+.gsearch__group { padding: .5rem 1rem .25rem; font-size: .75rem; font-weight: 700; letter-spacing: .02em; color: var(--text-section); text-transform: uppercase; }
+.gsearch__item { display: flex; align-items: center; gap: .75rem; padding: .5rem 1rem; cursor: pointer; }
+.gsearch__item:hover, .gsearch__item.is-active { background: var(--bg-hover); }
+.gsearch__item > .ico { width: 18px; height: 18px; color: var(--text-subdued); flex: none; }
+.gsearch__main { flex: 1; min-width: 0; }
+.gsearch__title { color: var(--text-heading); font-weight: 600; overflow-wrap: anywhere; }
+.gsearch__title mark { background: none; color: var(--link); }
+.gsearch__meta { font-size: .8125rem; color: var(--text-subdued); }
+.gsearch__meta.is-late { color: var(--status-error); }
+.gsearch__item .btn { flex: none; }
+.gsearch__empty { padding: .75rem 1rem; color: var(--text-subdued); }
+.gsearch__foot { border-top: 1px solid var(--border-subtle); margin-top: .5rem; padding: .5rem 1rem 0; font-size: .75rem; color: var(--text-subdued); }
+/* ფანჯარაში შედეგები ველის ქვეშ, ჩვეულებრივ ნაკადში დგას (ფანჯარა თვითონ იზრდება) */
+.gsearch--modal { margin: 0; min-height: 4rem; }
+.gsearch--modal .gsearch__drop { position: static; margin-top: .5rem; max-height: none; box-shadow: none; }
+@media (hover: none) { .gsearch__key, .gsearch__foot { display: none; } }
+
+/* „კრების საქმეები“: რაც რიგზეა, ერთ გასაშლელ სტრიქონად */
+.focus-calm { margin-top: .5rem; }
+.focus-calm > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: .5rem; padding: .625rem 1rem; color: var(--link-nav);
+  border: 1px solid var(--border-card); border-radius: var(--radius-md); background: var(--bg-card); }
+.focus-calm > summary::-webkit-details-marker { display: none; }
+.focus-calm > summary .ico { width: 18px; height: 18px; flex: none; }
+.focus-calm > summary .ico:first-child { color: var(--status-success); }
+.focus-calm[open] > summary .ico:last-child { transform: rotate(180deg); }
+.focus-calm > .link-block { margin-top: .5rem; }
+/* ტელეფონზე ზედა ზოლში ძებნას ადგილი სჭირდება: „პროგრამის შესახებ“ მენიუშიც არის (პროექტი) */
+@media (max-width: 480px) { .top-nav__end > a.top-nav__icon-btn[href="about.html"] { display: none; } }

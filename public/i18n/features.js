@@ -48,7 +48,7 @@ I18N.add({
   'ქაღალდის ჩანაწერისთვის': { ru: 'Для бумажной записи', en: 'For the paper record' },
   'გაცემები და დაბრუნებები თარიღებით, S-13-ში გადასატანად. გადატანილი ინიშნება და შემდეგ ჯერზე მხოლოდ ახალი ჩანს.': { ru: 'Выдачи и сдачи с датами, для переноса в S-13. Перенесённое отмечается, и в следующий раз видно только новое.', en: 'Assignments and returns with dates, ready to copy into the S-13. Mark what you have copied, and next time only new entries show.' },
   'ყველა ქმედება': { ru: 'Все действия', en: 'Every change' },
-  'ვინ რა შეცვალა და როდის. ფილტრი ადამიანით, თარიღით და ძებნით, ბეჭდვა და CSV.': { ru: 'Кто что изменил и когда. Фильтр по человеку, дате и поиск, печать и CSV.', en: 'Who changed what, and when. Filter by person or date, search, print, export to CSV.' },
+  'ვინ რა შეცვალა და როდის. ფილტრი ადამიანით, თარიღით და ძებნით, ბეჭდვა და Excel.': { ru: 'Кто что изменил и когда. Фильтр по человеку, дате и поиск, печать и Excel.', en: 'Who changed what, and when. Filter by person or date, search, print, export to Excel.' },
   'სტატისტიკა': { ru: 'Статистика', en: 'Statistics' },
   'რამდენი უბანი დამუშავდა, საშუალო ვადები, ვინ რამდენი დაასრულა, შედარება წინა პერიოდთან. ზედამხედველისთვის იბეჭდება.': { ru: 'Сколько участков обработано, средние сроки, кто сколько завершил, сравнение с прошлым периодом. Печатается для надзирателя.', en: 'How many territories were covered, average times, who finished how many, compared with the previous period. Prints for the overseer.' },
   'ერთად მუშაობა': { ru: 'Совместная работа', en: 'Working together' },

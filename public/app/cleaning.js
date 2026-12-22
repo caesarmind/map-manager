@@ -37,15 +37,18 @@ function renderCleaning() {
     sub: p && p.dates.length ? `${fmtDate(p.dates[0].date)} – ${fmtDate(p.end)}${name ? ` · ${name}` : ''}` : name || '',
     table: p ? cleanTable(p) : null,
     skipped: p ? cleanSkipped(p) : [],
+    waiting: p ? p.waiting.map((g) => g.name) : [],
   });
 }
 
-const cleanSave = (patch, msg) => act(() => api('PUT', '/api/settings', { cleaning: { ...cleanCfg(), ...patch } }), msg);
+const cleanSave = (patch, msg) => act(() => api('PUT', '/api/settings', { cleaning: Ubnebi.cleaning.pin({ ...cleanCfg(), ...patch }, cleanGroups()) }), msg);
 
 function cleanForm() {
   const C = Ubnebi.cleaning;
   const cfg = cleanCfg();
-  const skip = new Set(cfg.skip || []);
+  // ახალი ჯგუფი ამ გრაფიკში ჯერ არ არის: მოუნიშნავი ჩანს, რომ სხვა წესის შეცვლამ დარიგებული დღეები არ გადაანაცვლოს
+  const waiting = new Set(C.split(cfg, cleanGroups()).waiting.map((g) => g.id));
+  const skip = new Set([...(cfg.skip || []), ...waiting]);
   const groups = [...C.orderOf({ order: cfg.order }, cleanGroups())];
   openModal({
     title: _t('დალაგების გრაფიკის წესები'),
@@ -117,8 +120,8 @@ function cleanForm() {
             start: fd.get('start'),
             mode: fd.get('mode') === 'meeting' ? 'meeting' : 'week',
             cycles: Number(fd.get('cycles')) || 1,
-            order,
-            skip: order.filter((id) => !on.has(id)),
+            order: order.filter((id) => on.has(id) || !waiting.has(id)),
+            skip: order.filter((id) => !on.has(id) && !waiting.has(id)),
             off,
             deep: { auto: fd.get('deepAuto'), n: Number(fd.get('deepN')) || 4 },
             // ნაგულისხმევ ტექსტს არ ვინახავთ: ენის შეცვლისას ის თარგმნილი დარჩება
@@ -200,6 +203,8 @@ const cleaningActions = {
     if (!start) return;
     const ok = await confirmDialog(_t('ახალი გრაფიკი დაიწყება {date}-დან, იმავე წესებით და რიგით. ახლანდელი გრაფიკი ეკრანიდან გაქრება — თუ გჭირდებათ, ჯერ დაბეჭდეთ. გავაგრძელო?', { date: fmtDate(start) }), { okLabel: _t('შემდეგი პერიოდი') });
     if (!ok) return;
-    await cleanSave(Ubnebi.cleaning.prune({ ...cleanCfg(), start }), _t('გრაფიკი შედგა'));
+    const cfg = cleanCfg();
+    const order = [...p.order, ...p.waiting].map((g) => g.id); // ელოდებოდა ახალი ჯგუფი — ამ პერიოდიდან ისიც შედის
+    await cleanSave(Ubnebi.cleaning.prune({ ...cfg, start, order: [...order, ...(cfg.skip || []).filter((id) => !order.includes(id))] }), _t('გრაფიკი შედგა'));
   },
 };

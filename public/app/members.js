@@ -71,7 +71,7 @@ function groupForm(id) {
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const fd = new FormData(form);
-        const gid = group ? group.id : crypto.randomUUID();
+        const gid = group ? group.id : Ubnebi.domain.makeCtx().uuid(); // crypto.randomUUID http-ზე (LAN) არ არის
         const next = {
           id: gid,
           name: String(fd.get('name') || '').trim(),
@@ -104,8 +104,8 @@ function groupSheetForm() {
   const cols = groups.map((g, i) => ({ key: `g${i}`, label: g.name, type: 'text' }));
   const board = S.groupBoard(groups, state.members).filter((g) => g.id);
   const max = Math.max(0, ...board.map((g) => g.members.length));
-  const byKey = new Map();
-  for (const m of state.members) if (!byKey.has(S.nameKey(m.name))) byKey.set(S.nameKey(m.name), m);
+  const byKey = new Map(); // სახელის გასაღები → მაუწყებლები (ერთი სახელი ორს შეიძლება ერქვას)
+  for (const m of state.members) byKey.set(S.nameKey(m.name), [...(byKey.get(S.nameKey(m.name)) || []), m]);
   const groupIds = new Set(groups.map((g) => g.id));
   const lower = (s) => String(s || '').trim().toLowerCase();
   const asNew = new Set(); // სახელის გასაღებები, რომლებიც ახალ მაუწყებლად დაემატება
@@ -150,12 +150,18 @@ function groupSheetForm() {
         const placed = new Map(); // მაუწყებლის id → ჯგუფის id
         const used = new Set(where.keys());
         for (const [key, list] of where) {
-          const m = byKey.get(key);
+          const same = byKey.get(key) || [];
           const gname = groups[list[0].c].name;
-          if (list.length > 1) {
+          if (list.length > Math.max(1, same.length)) {
             twice.push({ name: list[0].name, groups: list.map((x) => groups[x.c].name) });
             list.forEach((x) => (x.td.className = 'sheet__cell--bad', x.td.title = _t('ორჯერ წერია')));
-          } else if (m) placed.set(m.id, groups[list[0].c].id);
+          } else if (same.length) {
+            // ჯერ ის, ვინც ამ ჯგუფში უკვეა; მერე — ვინც სხვა ჯგუფიდან გადმოვიდა; ბოლოს — უჯგუფო
+            const left = same.slice();
+            const take = (x, i) => i >= 0 && placed.set(left.splice(i, 1)[0].id, groups[x.c].id);
+            const rest = list.filter((x) => !take(x, left.findIndex((m) => m.groupId === groups[x.c].id)));
+            for (const x of rest) take(x, Math.max(0, left.findIndex((m) => groupIds.has(m.groupId))));
+          }
           else if (asNew.has(key)) {
             fresh.push({ key, name: list[0].name, group: gname, groupId: groups[list[0].c].id });
             list[0].td.className = 'sheet__cell--new';
@@ -286,7 +292,7 @@ const twiceModel = () => Ubnebi.stand.twice(state.members, memberGroups()).map((
 function renderMemberList() {
   const q = memberSearch.trim().toLowerCase();
   const list = state.members.filter(
-    (m) => !q || m.name.toLowerCase().includes(q) || String(m.phone || '').includes(q)
+    (m) => !q || m.name.toLowerCase().includes(q) || String(m.phone || '').includes(q) || (/^[+\d][\d\s()-]*$/.test(q) && String(m.phone || '').replace(/\D/g, '').includes(q.replace(/\D/g, '')))
   );
   const groupName = new Map(memberGroups().map((g) => [g.id, g.name]));
   const overseer = new Map(memberGroups().map((g) => [g.id, g.overseerId ? (byId(state.members, g.overseerId) || {}).name || '' : '']));
@@ -337,6 +343,10 @@ function memberForm(m) {
           else await api('POST', '/api/members', body);
           closeModal(false);
         }, _t('წევრი შენახულია'));
+        if (ok && isEdit && m.active && !body.active) {
+          const shifts = await standUpcoming(m.id);
+          if (shifts.length) toast(_t('{name} სტენდის {n} მომავალ ცვლაშია ჩაწერილი ({list}). ეს ადგილები ახლა თავისუფლად ითვლება — ცხრილში სხვა ჩაწერეთ.', { name: body.name, n: shifts.length, list: standSlotList(shifts) }), 'error');
+        }
         if (ok) reopenDetail(ctx);
       });
     },
@@ -373,10 +383,7 @@ const memberCols = () => ({
   active: { key: 'active', label: _t('სტენდი'), type: 'check', blank: true },
 });
 /** სათაურის სტრიქონი Excel-იდან (სახელი / ტელეფონი / …) → სვეტების გასაღებები, ან null */
-function memberHeaderKeys(row) {
-  const g = Ubnebi.tableParse.guessMapping([row]);
-  return g.header ? g.mapping : null;
-}
+const memberHeaderKeys = (row) => Ubnebi.tableParse.memberHeaderKeys(row);
 
 function memberImportForm() {
   const TP = window.Ubnebi && Ubnebi.tableParse;
@@ -466,7 +473,7 @@ function memberImportForm() {
         const text = await f.text();
         form.file.value = '';
         const first = sheet.rows().findIndex((r) => r.blank);
-        sheet.fillFrom(text, first < 0 ? sheet.count() : first, 0);
+        sheet.fillFrom(text, first < 0 ? sheet.count() : first, 0, true);
       });
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -479,13 +486,14 @@ function memberImportForm() {
           for (const m of ok) {
             submit.innerHTML = Views.memberImport.progress(done + 1, ok.length);
             await api('POST', '/api/members', { name: m.name, phone: m.phone, email: m.email, notes: m.notes, active: m.active });
+            existing.push(m.name); // გამეორებისას ეს სტრიქონი „უკვე არსებობს“ იქნება
             done++;
           }
           closeModal(false);
         }, _t('დაემატა {n} წევრი', { n: ok.length }));
         if (!success) {
-          submit.disabled = false;
-          submit.innerHTML = Views.memberImport.submitLabel(ok.length - done);
+          recompute(); // უკვე დამატებულები „უკვე არსებობს“ ხდება და გამეორებისას აღარ იგზავნება
+          submit.innerHTML = Views.memberImport.submitLabel(members.length);
           if (done) toast(_t('დაემატა {n}, დანარჩენი ვერა — შეასწორეთ და სცადეთ ისევ', { n: done }), 'warning');
         }
       });
@@ -505,13 +513,16 @@ function memberSheetForm() {
   const KEYS = COLS.map((c) => c.key);
   const list = state.members.slice().sort((a, b) => a.name.localeCompare(b.name));
   const groupIds = new Set(memberGroups().map((g) => g.id));
+  // უჯრა ერთხაზიანია: მრავალხაზიანი შენიშვნა ერთ ხაზად ჩანს და, თუ არ შეცვალეს, უცვლელი რჩება
+  const oneLine = (s) => String(s || '').replace(/\s*\n\s*/g, ' ').trim();
   const orig = new Map(
     list.map((m) => [
       m.id,
-      { name: m.name || '', phone: m.phone || '', email: m.email || '', notes: m.notes || '', gender: m.gender || '', pioneer: !!m.pioneer, groupId: groupIds.has(m.groupId) ? m.groupId : '', active: m.active !== false },
+      { name: m.name || '', phone: m.phone || '', email: m.email || '', notes: oneLine(m.notes), gender: m.gender || '', pioneer: !!m.pioneer, groupId: groupIds.has(m.groupId) ? m.groupId : '', active: m.active !== false },
     ])
   );
-  const same = (a, b) => KEYS.every((k) => (typeof a[k] === 'boolean' ? a[k] === b[k] : String(a[k]).trim() === String(b[k]).trim()));
+  const sameKey = (a, b, k) => (typeof a[k] === 'boolean' ? a[k] === b[k] : String(a[k]).trim() === String(b[k]).trim());
+  const same = (a, b) => KEYS.every((k) => sameKey(a, b, k));
   let sheet = null;
   let changes = [];
 
@@ -543,7 +554,8 @@ function memberSheetForm() {
             bad++;
           } else if (names.get(v.name.trim().toLowerCase()) > 1) status = Views.memberImport.status({ ok: false, label: _t('სიაში ორჯერაა'), warn: true });
           if (changed && v.name.trim()) {
-            changes.push({ id: r.id, body: { ...v, name: v.name.trim() } });
+            // მხოლოდ შეცვლილი სვეტები იგზავნება (სახელი — ყოველთვის)
+            changes.push({ id: r.id, body: Object.fromEntries(KEYS.filter((k) => k === 'name' || !sameKey(o, v, k)).map((k) => [k, k === 'name' ? v.name.trim() : v[k]])) });
             if (!status) status = `<span class="status-pill available">${_t('შეიცვლება')}</span>`;
           }
           r.tr.classList.toggle('sheet__row--changed', !!changed);
@@ -594,7 +606,10 @@ async function deleteMember(id) {
   const m = byId(state.members, id);
   if (!m) return;
   if (m.activeCount) return toast(_t('წევრს გაცემული უბანი აქვს — ჯერ დააბრუნეთ'), 'error');
-  const ok = await confirmDialog(_t('წავშალოთ წევრი „{name}“? ისტორიაში სახელი შენარჩუნდება.', { name: m.name }), {
+  const shifts = await standUpcoming(id);
+  const text = [_t('წავშალოთ წევრი „{name}“? ისტორიაში სახელი შენარჩუნდება.', { name: m.name })];
+  if (shifts.length) text.push(_t('ის სტენდის {n} მომავალ ცვლაშია ჩაწერილი ({list}). წაშლის შემდეგ ეს ადგილები თავისუფალი იქნება — ცხრილში სხვა ჩაწერეთ.', { n: shifts.length, list: standSlotList(shifts) }));
+  const ok = await confirmDialog(text.join(' '), {
     okLabel: _t('წაშლა'),
     danger: true,
   });

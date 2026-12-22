@@ -71,3 +71,14 @@ test('„სახელი“ და „გვარი“ ცალკე ს�
   const members = tp.toMembers(rows, mapping, header, []);
   assert.deepEqual(members.map((m) => [m.name, m.status]), [['გიორგი ბერიძე', 'ok'], ['ნინო ბერიძე', 'ok']]);
 });
+
+test('წევრების ცხრილში ჩასმა: „ძმა“/„და“/„პიონერი“ უჯრის მნიშვნელობაა და არა სათაური', () => {
+  assert.equal(tp.memberHeaderKeys(['გიორგი ბერიძე', '599123456', '', '', 'ძმა']), null);
+  assert.equal(tp.memberHeaderKeys(['ნინო ბერიძე', '599123456', 'და', 'პიონერი']), null);
+  for (const one of ['ძმა', 'და', 'პიონერი']) assert.equal(tp.memberHeaderKeys([one]), null, one);
+  assert.equal(tp.memberHeaderKeys(['constructor', '']), null);
+  // ნამდვილი სათაური ისევ ამოიცნობა, ორაზროვანი სვეტებითაც
+  assert.deepEqual(tp.memberHeaderKeys(['სახელი, გვარი', 'ტელეფონი', 'ძმა / და', 'პიონერი', 'ჯგუფი']), ['name', 'phone', 'gender', 'pioneer', 'groupId']);
+  assert.deepEqual(tp.memberHeaderKeys(['სახელი', 'ძმა', 'რაღაც']), ['name', 'gender', 'skip']);
+  assert.deepEqual(tp.memberHeaderKeys(['ვინ', 'ტელეფონი']), ['name', 'phone'], 'სახელი — პირველი უცნობი სვეტი');
+});

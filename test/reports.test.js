@@ -70,7 +70,8 @@ test('summary: კრების ჯამი ჯგუფებიდან; �
   assert.equal(s.total, 5, 'm3-იც ითვლება');
   assert.equal(s.missing, 1, 'm3-ს ჯერ არ ჩაუბარებია');
   assert.equal(R.summary([g1, g0], '2026-10').missing, 5);
-  assert.deepEqual(R.progress(g1, '2026-11'), { total: 3, done: 2 });
+  const pr = R.progress(g1, '2026-11');
+  assert.deepEqual([pr.total, pr.done, pr.missing.length], [3, 2, 1]);
   assert.match(R.summaryText([g1, g0], '2026-11', 'კრება'), /პიონერები: 1, საათები: 50/);
 });
 
@@ -124,4 +125,43 @@ test('defaultMonth: 20-მდე წინა თვე, მერე მიმ�
   assert.equal(R.defaultMonth('2026-12-25'), '2026-12');
   assert.equal(R.shiftMonth('2026-12', 1), '2027-01');
   assert.equal(R.shiftMonth('2026-01', -1), '2025-12');
+});
+
+test('ჯგუფიდან გასული მაუწყებლის სახელი მის ძველ ანგარიშთან რჩება', () => {
+  const d = groupDoc('g1');
+  R.setEntry(d, '2026-11', 'm2', { shared: true }, NOW('01'));
+  const left = members.filter((m) => m.id !== 'm2');
+  const all = R.groupsFor(left, groups);
+  R.mirrorGroup(d, left, all[0], 'კრება', all);
+  assert.equal(d.members.some((m) => m.id === 'm2'), false);
+  assert.deepEqual(d.gone, [{ id: 'm2', name: 'გელა' }]);
+  assert.deepEqual(R.normalizeGroup(JSON.parse(JSON.stringify(d))).gone, d.gone, 'შენახვის შემდეგაც');
+});
+
+test('ხელით არჩეული სახეობა ცალკე ინიშნება; ნაგულისხმევზე დაბრუნება ნიშანს შლის', () => {
+  const d = groupDoc('g1');
+  assert.equal(R.setEntry(d, '2026-11', 'm2', { kind: 'ap' }, NOW('01')).kindSet, true);
+  assert.equal('kindSet' in R.setEntry(d, '2026-11', 'm2', { kind: 'p' }, NOW('02')), false);
+  assert.equal('kindSet' in R.setEntry(d, '2026-11', 'm1', { shared: true }, NOW('02')), false);
+});
+
+test('ჩამორჩენილი საათის მქონე მოწყობილობის გასწორება წინა ჩანაწერს მაინც ჯობნის', () => {
+  const d = groupDoc('g1');
+  R.setEntry(d, '2026-11', 'm2', { shared: true, studies: 1 }, NOW('10'));
+  const mine = JSON.parse(JSON.stringify(d));
+  R.setEntry(mine, '2026-11', 'm2', { studies: 2 }, NOW('09')); // საათი ერთი დღით უკანაა
+  for (const merged of [R.mergeGroup(mine, d, {}), R.mergeGroup(d, mine, {})]) assert.equal(R.entryOf(merged, '2026-11', 'm2').studies, 2);
+});
+
+test('დღის ასლიდან აღდგენა: ასლის ანგარიში ბრუნდება, შემდეგ დამატებული რჩება', () => {
+  const d = groupDoc('g1');
+  R.setEntry(d, '2026-10', 'm2', { shared: true, studies: 3 }, NOW('01'));
+  const backup = JSON.parse(JSON.stringify(d));
+  R.clearEntry(d, '2026-10', 'm2', NOW('05'));
+  R.setEntry(d, '2026-11', 'm1', { shared: true, hours: 50 }, NOW('06'));
+  const damaged = JSON.parse(JSON.stringify(d));
+  R.restore(d, backup, '2026-12-07T10:00:00.000Z');
+  assert.equal(R.entryOf(d, '2026-10', 'm2').studies, 3);
+  assert.equal(R.entryOf(d, '2026-11', 'm1').hours, 50);
+  assert.equal(R.entryOf(R.mergeGroup(damaged, d, {}), '2026-10', 'm2').studies, 3, 'სხვა მოწყობილობის ძველი ასლი აღარ გადაფარავს');
 });

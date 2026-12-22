@@ -302,8 +302,10 @@ test('მზა როლების კომბინაცია ჩვე�
   assert.equal(D.comboId(['p-stand', 'უცნობი']), 'p-stand');
   for (const bad of ['editor', 'c-zzz-ter', 'c-ter-cle', 'c-ter', 'r1', '']) assert.equal(D.comboRole(bad), null, bad);
   // კოდები ერთმანეთს არ ემთხვევა და ყველაზე გრძელი id და სახელი შენახვის ზღვრებში ეტევა
-  const all = D.comboId(D.PRESET_ROLES.map((p) => p.id));
-  assert.equal(D.comboParts(all).length, D.PRESET_ROLES.length);
+  const codes = D.PRESET_ROLES.map((p) => p.id.slice(2, 5));
+  assert.equal(new Set(codes).size, codes.length);
+  const all = D.comboId(D.pickablePresets().map((p) => p.id));
+  assert.equal(D.comboParts(all).length, D.pickablePresets().length);
   assert.ok(all.length <= 40 && D.comboRole(all).name.length <= 60);
 
   // შენახვა და მინიჭება ჩვეულებრივი გზით: roleOf-ში ერთი id წერია
@@ -344,4 +346,106 @@ test('შუა კვირისა და კვირის განრი�
   D.settings.update(d, { roles: [{ id: 'p-midweek', name: 'შუა კვირა', caps: ['midweek'] }] }, at(T(1)));
   D.settings.update(d, { roleOf: { 'a@x.ge': 'p-midweek' } }, at(T(1)));
   assert.deepEqual(D.capsOf(d.settings, 'a@x.ge'), ['midweek']);
+});
+
+test('უბნების შემქმნელი ცალკე როლია: ხაზავს, მაგრამ ვერ გასცემს; ძველი „უბნების მომსახურე“ უცვლელია', () => {
+  const D = domain;
+  const preset = (id) => D.PRESET_ROLES.find((p) => p.id === id);
+  const old = ['assign', 'history', 'territories', 'cards', 'map'];
+  assert.deepEqual(preset('p-create').caps, ['territories', 'cards', 'map']);
+  assert.deepEqual(preset('p-service').caps, ['assign', 'history'], 'ხაზვა მომსახურეს აღარ აქვს');
+  assert.deepEqual(preset('p-territory').caps, old, 'ძველი id და უფლებები უცვლელია');
+  const pick = D.pickablePresets().map((p) => p.id);
+  assert.ok(pick.includes('p-create') && pick.includes('p-service') && !pick.includes('p-territory'));
+  assert.deepEqual(D.comboChecked('p-territory'), ['p-service', 'p-create']);
+  assert.deepEqual(D.comboChecked('c-cle-ter').sort(), ['p-cleaning', 'p-create', 'p-service']);
+  // ორივე ერთ ადამიანზე — ზუსტად ძველი უფლებები
+  const both = D.comboRole(D.comboId(['p-service', 'p-create']));
+  assert.deepEqual(both.caps, old);
+  assert.equal(both.name, 'უბნების შექმნა + უბნების გაცემა');
+  // „ჩემი საქმე“: ძველი „უბნები“ ისევ ყველაფერს აჩვენებს და ფანჯარაში ორივე ნაწილია მონიშნული
+  assert.deepEqual(D.focusCaps(['territory']), old);
+  const items = D.focusItems(['territory']);
+  assert.ok(!items.some((x) => x.id === 'territory'));
+  assert.deepEqual(items.filter((x) => x.on).map((x) => x.id), ['service', 'create']);
+  assert.deepEqual(D.focusCaps(['create']), ['territories', 'cards', 'map']);
+});
+
+/* ---------------- რუკა და შენიშვნები ---------------- */
+
+test('ცარიელი ან 3 წერტილზე ნაკლები საზღვარი აღარ ინახება ([[]] რუკას ამტვრევდა)', () => {
+  const data = domain.empty();
+  const t = domain.territories.create(data, { number: '1' }, at(T(1)));
+  const tri = [[41.8, 42.5], [41.81, 42.5], [41.81, 42.51], [41.8, 42.5]];
+  domain.territories.setGeometry(data, t.id, { type: 'Polygon', coordinates: [tri] }, at(T(2)));
+  for (const bad of [
+    { type: 'Polygon', coordinates: [[]] },
+    { type: 'Polygon', coordinates: [[[41.8, 42.5], [41.81, 42.5]]] },
+    { type: 'MultiPolygon', coordinates: [[tri], [[]]] },
+    { type: 'Polygon', coordinates: [[[41.8, 'x'], [41.81, 42.5], [41.81, 42.51]]] },
+  ]) {
+    assert.throws(() => domain.territories.setGeometry(data, t.id, bad, at(T(3))), /3 წერტილი/);
+  }
+  assert.deepEqual(data.territories[0].geometry.coordinates, [tri], 'წინა საზღვარი უცვლელია');
+  domain.territories.setGeometry(data, t.id, null, at(T(4)));
+  assert.equal(data.territories[0].geometry, null, 'საზღვრის წაშლა ისევ შეიძლება');
+});
+
+test('შენიშვნა უბნიდან იხსნება (territoryId: null), გამოტოვებული ველი კი უბანს ტოვებს', () => {
+  const data = domain.empty();
+  const t = domain.territories.create(data, { number: '1' }, at(T(1)));
+  const n = domain.notes.create(data, { text: 'ძაღლი', lat: 42.5, lng: 41.8, territoryId: t.id }, at(T(1)));
+  domain.notes.update(data, n.id, { resolved: true }, at(T(2)));
+  assert.equal(data.notes[0].territoryId, t.id);
+  domain.notes.update(data, n.id, { territoryId: null }, at(T(3)));
+  assert.equal(data.notes[0].territoryId, null);
+});
+
+/* ---------------- KML და QR ბმულები ---------------- */
+
+test('KML: „lon, lat, alt“ ჰარით მძიმის შემდეგ — წერტილები ეკვატორზე აღარ ხვდება', () => {
+  const K = require('../src/kml-parse');
+  const kml = `<kml><Document>
+    <Placemark id="empty" />
+    <Placemark><name>1</name><Polygon><outerBoundaryIs><LinearRing><coordinates>
+      41.8709, 42.5088, 0  41.8720, 42.5088, 0  41.8720, 42.5095, 0  41.8709, 42.5088, 0
+    </coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>
+  </Document></kml>`;
+  const fc = K.parseKml(kml);
+  const polys = fc.features.filter((f) => f.geometry && f.geometry.type === 'Polygon');
+  assert.equal(polys.length, 1, 'თვითდახურული Placemark შემდეგ უბანს არ ყლაპავს');
+  assert.equal(polys[0].properties.name, '1');
+  assert.deepEqual(polys[0].geometry.coordinates[0][0], [41.8709, 42.5088]);
+  assert.ok(polys[0].geometry.coordinates[0].every(([, lat]) => lat > 42), 'განედი 0 არ არის');
+});
+
+test('QR: Yandex-ის ll=/pt= გრძედით იწყება, Google-ის — განედით', () => {
+  assert.deepEqual(domain.mapLinkPoint('https://yandex.ru/maps/?ll=41.8709%2C42.5088&z=17'), { lat: 42.5088, lng: 41.8709 });
+  assert.deepEqual(domain.mapLinkPoint('https://yandex.com/maps/?pt=41.87,42.51&z=16&l=map'), { lat: 42.51, lng: 41.87 });
+  assert.deepEqual(domain.mapLinkPoint('https://maps.google.com/?ll=42.508,41.861'), { lat: 42.508, lng: 41.861 });
+});
+
+test('KML: წერტილების გამყოფი მძიმე და ტეგში ზედმეტი ჰარი უბანს არ კარგავს', () => {
+  const K = require('../src/kml-parse');
+  const want = [[41.87, 42.5], [41.88, 42.5], [41.88, 42.51], [41.87, 42.5]];
+  const parse = (coords, tag = 'Placemark') =>
+    K.parseKml(`<kml><Document><${tag}><name>1</name><Polygon><outerBoundaryIs><LinearRing><coordinates>${coords}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark></Document></kml>`).features.map((f) => f.geometry.coordinates[0]);
+  const plain = '41.87,42.50,0 41.88,42.50,0 41.88,42.51,0 41.87,42.50,0';
+  for (const coords of [
+    plain,
+    '41.87,42.50, 41.88,42.50, 41.88,42.51, 41.87,42.50',
+    '41.87,42.50,0, 41.88,42.50,0, 41.88,42.51,0, 41.87,42.50,0',
+    '41.87,42.50,\n41.88,42.50,\n41.88,42.51,\n41.87,42.50,',
+    '41.87, 42.50, 0 41.88, 42.50, 0 41.88, 42.51, 0 41.87, 42.50, 0',
+    '41.87 , 42.50 41.88 , 42.50 41.88 , 42.51 41.87 , 42.50',
+  ])
+    assert.deepEqual(parse(coords), [want], coords);
+  for (const tag of ['Placemark ', 'Placemark\n', 'Placemark id="a"', 'Placemark id="a" ']) assert.deepEqual(parse(plain, tag), [want], JSON.stringify(tag));
+});
+
+test('QR: Yandex-ის ბმულში მონიშნულ წერტილს უპირატესობა აქვს რუკის ცენტრთან', () => {
+  const want = { lat: 42.51, lng: 41.87 };
+  assert.deepEqual(domain.mapLinkPoint('https://yandex.ru/maps/?ll=41.80,42.40&pt=41.87,42.51&z=16'), want);
+  assert.deepEqual(domain.mapLinkPoint('https://yandex.ru/maps/?pt=41.87,42.51&ll=41.80,42.40'), want);
+  assert.deepEqual(domain.mapLinkPoint('https://yandex.ru/maps/?ll=41.80%2C42.40&whatshere%5Bpoint%5D=41.87%2C42.51&z=16'), want);
 });

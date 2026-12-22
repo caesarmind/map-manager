@@ -30,6 +30,10 @@ I18N.add({
   'პარამეტრები და იმპორტი': { ru: 'Настройки и импорт', en: 'Settings and import' },
   'რედაქტორი — ყველაფერი': { ru: 'Редактор — всё', en: 'Editor — everything' },
   'უბნების მომსახურე': { ru: 'Служитель участков', en: 'Territory servant' },
+  'უბნების მომსახურე — გაცემა და ისტორია': { ru: 'Служитель участков — выдача и история', en: 'Territory servant: assigning and history' },
+  'უბნების შემქმნელი — საზღვრები, ბარათები, რუკა': { ru: 'Составитель участков — границы, карточки, карта', en: 'Territory creator: boundaries, cards, map' },
+  'უბნების გაცემა': { ru: 'Выдача участков', en: 'Assigning territories' },
+  'უბნების შექმნა': { ru: 'Создание участков', en: 'Creating territories' },
   'სტენდის პასუხისმგებელი': { ru: 'Ответственный за стенд', en: 'Cart witnessing coordinator' },
   'მდივანი — მაუწყებლები და ანგარიშები': { ru: 'Секретарь — возвещатели и отчёты', en: 'Secretary: publishers and reports' },
   'სამქადაგებლო ჯგუფების პასუხისმგებელი': { ru: 'Ответственный за группы проповеднического служения', en: 'Field service groups coordinator' },
@@ -139,4 +143,5 @@ I18N.add({
   'მუქი თემა': { ru: 'Тёмная тема', en: 'Dark theme' },
   "პრეზენტაცია": { ru: "Презентация", en: "Presentation" },
   'რუკის ბმული უნდა იწყებოდეს http:// ან https://-ით': { ru: 'Ссылка на карту должна начинаться с http:// или https://', en: 'The map link must start with http:// or https://' },
+  'საზღვარს სულ მცირე 3 წერტილი სჭირდება': { ru: 'Границе нужно не меньше 3 точек', en: 'A boundary needs at least 3 points' },
 });

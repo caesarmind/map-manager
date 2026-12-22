@@ -55,12 +55,22 @@ const ACTION_CAP = {
   'stand-pattern-edit': 'stand',
   'stand-pattern-del': 'stand',
 };
+/** რუკის ზედა ზოლის ხაზვის ღილაკები — უბნების შემქმნელის საქმე. */
+const MAP_TOOL_CAP = {
+  mapDraw: 'territories',
+  mapEdit: 'territories',
+  mapDel: 'territories',
+  mapNoteInfo: 'map',
+  mapNoteIssue: 'map',
+  mapCongEdit: 'map',
+};
 /** როლით აკრძალული ღილაკები იმალება (ერთი გენერირებული სტილით). */
 function applyCapStyle() {
   if (SERVER_MODE) return;
   const denied = Object.entries(ACTION_CAP)
     .filter(([, c]) => !can(c))
     .map(([a]) => `[data-action="${a}"]`);
+  for (const [id, c] of Object.entries(MAP_TOOL_CAP)) if (!can(c)) denied.push(`#${id}`);
   if (!can('cards')) denied.push('a[href^="card.html"]');
   let el = document.getElementById('capStyle');
   if (!el) {

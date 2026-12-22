@@ -41,10 +41,6 @@ function openModal({ title, body, wide = false, onMount, onClose }) {
   });
   modalTyped = false;
   modalWarnedAt = 0;
-  // ფორმაში რამე აკრიფეს ან აირჩიეს — შემთხვევითი დაწკაპუნება ფანჯრის გარეთ (ან Esc) აღარ ხურავს
-  root.addEventListener('input', (e) => {
-    if (e.target.closest && e.target.closest('form')) modalTyped = true;
-  });
   $$('[data-close]', root).forEach((b) => b.addEventListener('click', () => closeModal(true)));
   const modal = $('.modal', root);
   if (onMount) onMount(modal);
@@ -55,6 +51,19 @@ function openModal({ title, body, wide = false, onMount, onClose }) {
 
 let modalTyped = false;
 let modalWarnedAt = 0;
+/** ფანჯარაში შეუნახავი სამუშაოა (მაგ. ქაღალდიდან ამოკითხული სტრიქონები) — გარეთ დაწკაპუნება ან Esc ჯერ აფრთხილებს. */
+const markModalDirty = () => (modalTyped = true);
+// ფანჯარაში რამე აკრიფეს, აირჩიეს ან ცხრილში ჩასვეს — შემთხვევითი დაწკაპუნება გარეთ (ან Esc) მაშინვე აღარ ხურავს.
+// ერთი დამმუშავებელი ყველა ფანჯრისთვის; ძებნის ველი არ ითვლება.
+for (const type of ['input', 'change', 'sheet-edit'])
+  document.addEventListener(
+    type,
+    (e) => {
+      const t = e.target;
+      if (t && t.closest && t.closest('#modal-root .modal') && !(t.matches && t.matches('input[type=search]'))) modalTyped = true;
+    },
+    true
+  );
 /** დახურვა ფანჯრის გარეთ დაწკაპუნებით ან Esc-ით: შევსებულ ფორმაზე ჯერ ვაფრთხილებთ, მეორე ცდაზე იხურება. */
 function softCloseModal() {
   if (modalTyped && Date.now() - modalWarnedAt > 4000) {
@@ -71,6 +80,7 @@ function closeModal(byUser = true) {
   modalOnClose = null;
   $('#modal-root').innerHTML = '';
   if (cb) cb();
+  if (typeof showHeldReport === 'function') showHeldReport();
 }
 
 function confirmDialog(text, { okLabel = _t('დიახ'), danger = false } = {}) {

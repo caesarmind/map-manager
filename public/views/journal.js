@@ -1,13 +1,16 @@
 'use strict';
 /* უბნების მენეჯერი — იერსახე: ჟურნალი (უბნების მოძრაობა და ყველა ქმედება). წესები: views/common.js. */
 
+/** „ვინ“ ფილტრში „ეს კომპიუტერი / უცნობი“ (ჩანაწერს ავტორი არ აქვს) — ცარიელი მნიშვნელობა „ყველას“ ნიშნავს. */
+const UNKNOWN_BY = '~unknown~';
+
 Views.journal = {
   /** გვერდის ჩარჩო ჩანართებით. tab = 'moves' | 'log' */
   page: (tab) => `
     ${pageHead(
       _t('ჟურნალი'),
       _t('უბნების მოძრაობა ქაღალდზე გადასატანად და სისტემის ყველა ქმედება'),
-      `<button class="btn" id="journalCsv" title="${_t('ჩამოტვირთვა Excel-ისთვის (CSV)')}">${ico('download')}CSV</button>
+      `<button class="btn" id="journalXlsx" title="${_t('ჩამოტვირთვა Excel-ისთვის')}">${ico('download')}Excel</button>
        <button class="btn" id="journalPrint">${ico('print')}${_t('ბეჭდვა')}</button>`
     )}
     <div class="subtabs no-print" id="journalTabs">
@@ -100,7 +103,7 @@ Views.journal = {
     <div class="toolbar journal-filters no-print">
       <label class="search"><span class="sr-only">${_t('ძებნა')}</span>${ico('search')}<input type="search" id="logQ" placeholder="${_t('ძებნა: უბანი, წევრი, ველი…')}" value="${esc(f.q)}"></label>
       <select id="logBy" aria-label="${_t('ვინ')}"><option value="">${_t('ყველა ადამიანი')}</option>${m.people
-        .map((p) => `<option value="${esc(p)}" ${f.by === p ? 'selected' : ''}>${p ? esc(p) : _t('ეს კომპიუტერი / უცნობი')}</option>`)
+        .map((p) => `<option value="${p ? esc(p) : UNKNOWN_BY}" ${f.by === (p || UNKNOWN_BY) ? 'selected' : ''}>${p ? esc(p) : _t('ეს კომპიუტერი / უცნობი')}</option>`)
         .join('')}</select>
       <select id="logCol" aria-label="${_t('რა')}"><option value="">${_t('ყველაფერი')}</option>${m.cols
         .map((c) => `<option value="${esc(c.value)}" ${f.col === c.value ? 'selected' : ''}>${esc(c.label)}</option>`)

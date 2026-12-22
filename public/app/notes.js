@@ -59,7 +59,8 @@ function startPlaceNote(type) {
 
 function startMoveNote(id) {
   if (!byId(notes(), id)) return;
-  map.closePopup();
+  if (editing) return toast(_t('ჯერ დაასრულეთ საზღვრის რედაქტირება'), 'error');
+  if (map) map.closePopup(); // რუკა შეიძლება ჯერ არ გახსნილა (უბნის ფანჯრიდან)
   noteMode = { kind: 'move', id };
   $('#map').classList.add('picking');
   updateMapToolbar();
@@ -138,7 +139,7 @@ async function deleteNote(id) {
   if (!n) return;
   const ok = await confirmDialog(_t('წავშალოთ ეს შენიშვნა?'), { okLabel: _t('წაშლა'), danger: true });
   if (!ok) return;
-  map.closePopup();
+  if (map) map.closePopup(); // რუკა შეიძლება ჯერ არ გახსნილა (უბნის ფანჯრიდან)
   const ctx = detailCtx;
   await act(() => api('DELETE', `/api/notes/${id}`), _t('შენიშვნა წაიშალა'));
   reopenDetail(ctx);
@@ -147,7 +148,7 @@ async function deleteNote(id) {
 async function toggleNoteResolved(id) {
   const n = byId(notes(), id);
   if (!n) return;
-  map.closePopup();
+  if (map) map.closePopup(); // რუკა შეიძლება ჯერ არ გახსნილა (უბნის ფანჯრიდან)
   const ctx = detailCtx;
   await act(
     () => api('PUT', `/api/notes/${id}`, { resolved: !n.resolvedAt }),
@@ -177,6 +178,7 @@ function focusNote(id) {
   closeModal(true);
   goToMapView();
   if (!notesVisible) setNotesVisible(true);
+  congFitPending = false;
   map.setView([n.lat, n.lng], Math.max(map.getZoom(), 17));
   setTimeout(() => {
     const marker = noteGroup.getLayers().find((l) => l.noteId === id);

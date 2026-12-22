@@ -28,7 +28,7 @@ function dashboardStart(start) {
 /**
  * m = { congName, total, activeMembers, counts: { available, assigned, dueSoon, overdue },
  *       start: null | { territories, members, settings },
- *       hello, a2hs, noRole,
+ *       hello, a2hs, noRole, search: null | { chips: [სახელი], key },
  *       recent: [{ kind: 'assign'|'return', date, territory, memberName }], coverage: { done, total, pct, stale, avgDays } }
  * შეხსენებები ზედა ზოლის ზარშია (Views.remindersPanel), დიდხანს გაუცემელი უბნები — „უბნები → გასაცემი“.
  */
@@ -42,6 +42,7 @@ Views.dashboard = (m) => `
         : ''
     )}
     ${m.focus ? `<div class="focus-bar">${Views.focusSwitch(m.focus)}</div>` : ''}
+    ${m.search ? Views.searchBox(m.search) : ''}
     ${
       m.a2hs
         ? `<div class="notification notification--info a2hs">${ico('info')}<div class="notification__body"><b>${_t('დაამატეთ პროგრამა iPhone-ის მთავარ ეკრანზე')}</b><br>${_t('დააჭირეთ გაზიარების ღილაკს (კვადრატი ისრით ზემოთ) → „Add to Home Screen“ („მთავარ ეკრანზე დამატება“) → „Add“. პროგრამა აპლიკაციასავით გაიხსნება და iPhone მის მონაცემებს აღარ წაშლის.')}</div>
@@ -150,12 +151,78 @@ function focusBlock(b) {
   </section>`;
 }
 
-/** „მთელი კრება“: თითო პასუხისმგებლობა ერთ სტრიქონად. */
+/**
+ * „მთელი კრება“: თითო პასუხისმგებლობა ერთ სტრიქონად. ზემოთ — რასაც ყურადღება სჭირდება და რაც ჯერ არ დაწყებულა
+ * (tone 'warn' ან ცარიელი); რაც რიგზეა (tone 'ok'), ერთ გასაშლელ სტრიქონად იკეცება.
+ */
 function focusOverview(blocks) {
+  const row = (b) =>
+    `<li class="link-block__item"><div class="link-block__main"><a class="link-block__title" href="#" data-action="goto-view" data-id="${b.view}">${esc(b.title)}</a><div class="link-block__meta">${esc(b.lead)}</div></div><div class="link-block__side">${b.tone === 'warn' ? focusPill(b) : ''}</div></li>`;
+  const open = blocks.filter((b) => b.tone !== 'ok');
+  const calm = blocks.filter((b) => b.tone === 'ok');
   return `<section class="home-section focus-overview">
     ${homeHead(_t('კრების საქმეები'), 'list')}
-    <ul class="link-block">${blocks
-      .map((b) => `<li class="link-block__item"><div class="link-block__main"><a class="link-block__title" href="#" data-action="goto-view" data-id="${b.view}">${esc(b.title)}</a><div class="link-block__meta">${esc(b.lead)}</div></div><div class="link-block__side">${focusPill(b)}</div></li>`)
-      .join('')}</ul>
+    ${open.length ? `<ul class="link-block">${open.map(row).join('')}</ul>` : ''}
+    ${
+      calm.length
+        ? `<details class="focus-calm"><summary>${ico('check-circle')}<span>${open.length ? _t('კიდევ {n} საქმე რიგზეა', { n: calm.length }) : _t('ყველაფერი რიგზეა · {n} საქმე', { n: calm.length })}</span>${ico('chevron-down')}</summary>
+      <ul class="link-block">${calm.map(row).join('')}</ul></details>`
+        : ''
+    }
   </section>`;
 }
+
+/* ---------------- საერთო ძებნა ---------------- */
+
+/** ძებნის ველი. m = { chips: [სწრაფი ბმულის სახელი], key: „/“ მინიშნება, modal } — მიბმა: bindSearch (app/search.js) */
+Views.searchBox = (m) => `<div class="gsearch${m.modal ? ' gsearch--modal' : ''}">
+    <label class="gsearch__box">${ico('search')}
+      <input class="gsearch__input" type="search" autocomplete="off" spellcheck="false" placeholder="${_t('ძებნა: უბნის ნომერი, მაუწყებელი, გვერდი ან პარამეტრი')}" aria-label="${_t('ძებნა')}">
+      ${m.key ? '<kbd class="gsearch__key">/</kbd>' : ''}
+    </label>
+    <div class="gsearch__drop" hidden></div>
+    ${m.chips.length ? `<div class="gsearch__chips">${m.chips.map((c, i) => `<a href="#" data-gs-chip="${i}">${esc(c)}</a>`).join('')}</div>` : ''}
+  </div>`;
+
+/**
+ * ძებნის შედეგები. m = { q, territories: [{ id, number, name, meta, late, act: 'assign'|'return', asgId }],
+ *   members: [{ id, name, meta }], pages: [{ i, label, meta, icon }] }
+ */
+Views.searchResults = (m) => {
+  const hl = (text) =>
+    Ubnebi.search
+      .highlight(text, m.q)
+      .map((p) => (p.hit ? `<mark>${esc(p.text)}</mark>` : esc(p.text)))
+      .join('');
+  const item = (gs, icon, title, meta, side, late) =>
+    `<div class="gsearch__item" data-gs="${gs}">${ico(icon)}<div class="gsearch__main"><div class="gsearch__title">${title}</div>${meta ? `<div class="gsearch__meta${late ? ' is-late' : ''}">${esc(meta)}</div>` : ''}</div>${side}</div>`;
+  const group = (title, list) => (list.length ? `<div class="gsearch__group">${title}</div>${list.join('')}` : '');
+  const html =
+    group(
+      _t('უბნები'),
+      m.territories.map((t) =>
+        item(
+          `t:${esc(t.id)}`,
+          'shape',
+          `№${hl(t.number)}${t.name ? ` · ${hl(t.name)}` : ''}`,
+          t.meta,
+          t.act === 'return'
+            ? `<button type="button" class="btn sm primary" data-action="return" data-id="${esc(t.asgId)}">${_t('დაბრუნება')}</button>`
+            : `<button type="button" class="btn sm" data-action="assign" data-id="${esc(t.id)}">${_t('გაცემა')}</button>`,
+          t.late
+        )
+      )
+    ) +
+    group(
+      _t('მაუწყებლები'),
+      m.members.map((p) => item(`m:${esc(p.id)}`, 'user', hl(p.name), p.meta, ico('chevron-right')))
+    ) +
+    group(
+      _t('გვერდები და პარამეტრები'),
+      m.pages.map((p) => item(`p:${p.i}`, p.icon, hl(p.label), p.meta, ico('chevron-right')))
+    );
+  return html
+    ? `${html}<div class="gsearch__foot">${_t('↑↓ — არჩევა · Enter — გახსნა · Esc — დახურვა')}</div>`
+    : `<div class="gsearch__empty">${esc(_t('„{q}“ ვერ მოიძებნა', { q: m.q.trim() }))}</div>`;
+};
+

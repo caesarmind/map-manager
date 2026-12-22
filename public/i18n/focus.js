@@ -43,4 +43,10 @@ I18N.add({
   'ანგარიშები, {month}: {n} მაუწყებელს ჯერ არ ჩაუბარებია': { ru: 'Отчёты, {month}: ещё не сдали {n}', en: 'Reports, {month}: {n} not reported yet' },
   '{n} ჯგუფი · {k} მაუწყებელი ჯგუფის გარეშეა': { ru: 'Групп: {n} · без группы: {k}', en: '{n} groups · {k} publishers without a group' },
   '{n} ჯგუფი · ყველა მაუწყებელი ჯგუფშია': { ru: 'Групп: {n} · все возвещатели в группах', en: '{n} groups · every publisher is in a group' },
+  'კიდევ {n} საქმე რიგზეა': { ru: 'Ещё в порядке: {n}', en: '{n} more in order' },
+  'ყველაფერი რიგზეა · {n} საქმე': { ru: 'Всё в порядке · дел: {n}', en: 'Everything is in order · {n} items' },
+  'ძებნა: უბნის ნომერი, მაუწყებელი, გვერდი ან პარამეტრი': { ru: 'Поиск: номер участка, возвещатель, страница или настройка', en: 'Search: territory number, publisher, page or setting' },
+  'გვერდები და პარამეტრები': { ru: 'Страницы и настройки', en: 'Pages and settings' },
+  '↑↓ — არჩევა · Enter — გახსნა · Esc — დახურვა': { ru: '↑↓ — выбор · Enter — открыть · Esc — закрыть', en: '↑↓ to choose · Enter to open · Esc to close' },
+  '„{q}“ ვერ მოიძებნა': { ru: '«{q}» не найдено', en: 'Nothing found for “{q}”' },
 });

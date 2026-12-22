@@ -55,21 +55,44 @@
     if (f) return Math.pow(2, z - f.zoom);
     return ctx.vfWidth() / ctx.mapW();
   }
+  /** ჩარჩო delta°-ით მობრუნდა: ქუჩის გასწვრივ დაწერილი სახელები ქუჩას მიჰყვება. ჰორიზონტალური (0°) ჰორიზონტალური რჩება.
+      ისტორიაც ბრუნდება — თორემ „უკან“ სახელს ძველი ჩარჩოს კუთხეს დაუბრუნებდა. */
+  function rotateLabels(delta) {
+    if (!delta) return;
+    const turn = (list) => {
+      for (const f of list) {
+        const p = f.properties || {};
+        if (p.kind !== 'label' || !(p.along || p.rotation)) continue;
+        let r = Math.round((p.rotation || 0) + delta) % 180;
+        if (r > 90) r -= 180;
+        if (r <= -90) r += 180;
+        p.rotation = r;
+        p.along = true;
+      }
+      return list;
+    };
+    turn(overlays());
+    history = history.map((h) => JSON.stringify(turn(JSON.parse(h))));
+    future = future.map((h) => JSON.stringify(turn(JSON.parse(h))));
+  }
+
   /** წარწერის მობრუნება ეკრანზე: ბარათის კუთხე + (ჩარჩოს bearing − რუკის bearing). */
   function screenRotation(r) {
     const f = ctx.frame();
     const fb = f ? f.bearing : MapKit.bearing(map);
-    return (r || 0) + fb - MapKit.bearing(map);
+    return (r || 0) + MapKit.bearing(map) - fb;
   }
 
   /* ---------- ისტორია ---------- */
   function snapshot() {
+    if (popup) closePopup(); // ღია ფორმის ცვლილება ჯერ თავის ადგილას ჩაიწერება, თორემ Ctrl+Z-ის რიგი ირევა
     history.push(JSON.stringify(overlays()));
     if (history.length > HISTORY_MAX) history.shift();
     future = [];
     updateHistoryUi();
   }
   function undo() {
+    if (popup) closePopup();
     if (!history.length) return;
     future.push(JSON.stringify(overlays()));
     ctx.card().overlays = JSON.parse(history.pop());
@@ -77,6 +100,7 @@
     afterModelChange();
   }
   function redo() {
+    if (popup) closePopup();
     if (!future.length) return;
     history.push(JSON.stringify(overlays()));
     ctx.card().overlays = JSON.parse(future.pop());
@@ -396,7 +420,6 @@
     snapshot();
     drag.pmSuspended = map.pm.globalEditModeEnabled();
     if (drag.pmSuspended) map.pm.disableGlobalEditMode();
-    if (popup) closePopup();
     drag.orig = [...selected]
       .filter((i) => overlays()[i])
       .map((i) => ({
@@ -579,11 +602,12 @@
     if (!gj || !gj.geometry) return;
     // Geoman ერთ გადათრევაზე რამდენიმე მოვლენას ისვრის (pm:edit + pm:dragend) — ისტორიაში ერთხელ
     if (JSON.stringify(gj.geometry) === JSON.stringify(f.geometry)) return;
-    snapshot();
+    const hadForm = !!popup;
+    snapshot(); // ღია ფორმას ხურავს და ნახაზს ძველი გეომეტრიით ხატავს — ქვემოთ თავიდან იხატება
     f.geometry = gj.geometry;
     ctx.markDirty();
     lastPmEdit = Date.now();
-    if (f.properties.kind === 'arrow' || f.properties.kind === 'road') render();
+    if (hadForm || f.properties.kind === 'arrow' || f.properties.kind === 'road') render();
     else updateSelBox();
   }
 
@@ -656,6 +680,63 @@
     map.getContainer().classList.remove('freehand');
   }
   const freehandActive = () => !!tool && LINE_KINDS.includes(tool) && !boundaryEdit;
+
+  /** ტაბლეტი/ტელეფონი: ნახაზის გადათრევა, სახელურები და ხელით ხაზვა მხოლოდ მაუსს უსმენდა — თითი რუკას სწევდა.
+      თითის მოძრაობა მაუსის მოვლენებად ითარგმნება, ოღონდ მხოლოდ რედაქტირების/ხელით ხაზვის რეჟიმში და მას შემდეგ,
+      რაც თითი დაიძრა: შეხება (მონიშვნა, ფორმა) ჩვეულებრივად რჩება, ორი თითი — რუკის მოახლოებაა. */
+  function bridgeTouch(container) {
+    // touchmove/touchend მუდამ შეხების საწყის ელემენტზე მოდის. მონიშვნისას ნახაზი თავიდან იხატება და ის ელემენტი
+    // DOM-იდან ქრება — მაშინ მოვლენები container-მდე აღარ ადის, ამიტომ მოსმენა თავად ამ ელემენტზეა.
+    let t = null; // { x, y, target, active, last }
+    const OPTS = { passive: false };
+    const fire = (type, target, p) =>
+      target.dispatchEvent(
+        new MouseEvent(type, { bubbles: true, cancelable: true, clientX: p.clientX, clientY: p.clientY, button: 0, buttons: type === 'mouseup' ? 0 : 1 })
+      );
+    /** მოსმენის დასრულება. დაწყებული გადათრევა/ხაზი აქვე სრულდება (მეორე თითი, გაუქმება), თორემ რეჟიმში რჩებოდა. */
+    const stop = () => {
+      if (!t) return;
+      if (t.active) fire('mouseup', document, t.last);
+      t.target.removeEventListener('touchmove', move, OPTS);
+      t.target.removeEventListener('touchend', end, OPTS);
+      t.target.removeEventListener('touchcancel', end, OPTS);
+      t = null;
+    };
+    function move(e) {
+      if (!t) return;
+      if (e.touches.length !== 1) return stop();
+      const p = e.touches[0];
+      if (!t.active) {
+        if (Math.hypot(p.clientX - t.x, p.clientY - t.y) < 4) return;
+        fire('mousedown', t.target, { clientX: t.x, clientY: t.y });
+        if (!drag && !stroke) return stop(); // ცარიელ ადგილას — ჩვეულებრივი რუკის გაწევა
+        t.active = true;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      t.last = { clientX: p.clientX, clientY: p.clientY };
+      fire('mousemove', document, p);
+    }
+    function end(e) {
+      if (t && t.active) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      stop();
+    }
+    container.addEventListener(
+      'touchstart',
+      (e) => {
+        stop();
+        if (e.touches.length !== 1 || !(inEdit() || freehandActive())) return;
+        t = { x: e.touches[0].clientX, y: e.touches[0].clientY, target: e.target, active: false };
+        t.target.addEventListener('touchmove', move, OPTS);
+        t.target.addEventListener('touchend', end, OPTS);
+        t.target.addEventListener('touchcancel', end, OPTS);
+      },
+      { capture: true, passive: true }
+    );
+  }
 
   function onStrokeStart(e) {
     if (!freehandActive() || e.button !== 0 || e.ctrlKey) return;
@@ -741,6 +822,14 @@
     track: 'path', path: 'path', footway: 'path', cycleway: 'path', bridleway: 'path', steps: 'path',
   };
 
+  function extendRoads(extend, extra) {
+    snapshot();
+    for (const { f, part } of extend) f.geometry.coordinates = part;
+    if (extra.size) ctx.card().overlays = overlays().filter((f) => !extra.has(f));
+    pruneSelection();
+    afterModelChange();
+  }
+
   async function importRoads() {
     const bbox = ctx.snapshotFrameBbox();
     if (!bbox) return ctx.toast(_t('ჯერ ჩარჩო დააფიქსირეთ — გზები ჩარჩოს არეში შემოვა'), 'error');
@@ -750,15 +839,31 @@
     btn.disabled = true;
     $('#toolHint').textContent = _t('გზები OSM-იდან იტვირთება…');
     try {
+      const card0 = ctx.card();
       const roads = await CardXray.fetchRoads(bbox);
+      // ჩატვირთვისას სხვა უბნის ბარათი გახსნეს — წინა უბნის გზები ახალ ბარათზე არ უნდა ჩაჯდეს
+      if (ctx.card() !== card0) return ctx.toast(_t('ბარათი შეიცვალა — გზები არ დაემატა, სცადეთ ხელახლა'), 'error');
       const have = new Set(overlays().map((f) => f.properties.osm).filter(Boolean));
       const frame = ctx.frame();
       const mapW = ctx.mapW();
       const added = [];
+      // ჩარჩო გაიზარდა: ადრე შემოტანილი გზა ძველ საზღვარზეა გაჭრილი — გრძელდება, თუ ხელით არ შეუცვლიათ
+      const extend = []; // { f, part }
+      const extra = new Set(); // იგივე გზის მეორე ნაჭერი, რომელიც გაგრძელებულმა დაფარა
       const named = new Map(); // სახელი → ყველაზე გრძელი ნაწილი (წარწერისთვის)
       for (const r of roads) {
         const kind = ROAD_KINDS[r.highway];
-        if (!kind || have.has(r.id)) continue;
+        if (!kind) continue;
+        if (have.has(r.id)) {
+          const old = overlays().filter((f) => f.properties.osm === r.id && f.geometry.type === 'LineString');
+          for (const part of CardModel.clipLine(r.coords, bbox)) {
+            const on = old.filter((f) => !extra.has(f) && CardModel.liesOn(f.geometry.coordinates, part));
+            if (!on.length || CardModel.lineLength(part) <= Math.max(...on.map((f) => CardModel.lineLength(f.geometry.coordinates))) + 2) continue;
+            extend.push({ f: on[0], part });
+            on.slice(1).forEach((f) => extra.add(f));
+          }
+          continue;
+        }
         for (const part of CardModel.clipLine(r.coords, bbox)) {
           added.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: part }, properties: { kind, osm: r.id, name: r.name } });
           if (r.name && frame) {
@@ -788,13 +893,19 @@
         if (deg > 90) deg -= 180;
         if (deg < -90) deg += 180;
         const mid = CardModel.fromCard(frame, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, mapW);
-        added.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [mid.lng, mid.lat] }, properties: { kind: 'label', text: name, size: 'S', rotation: Math.round(deg) } });
+        added.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [mid.lng, mid.lat] }, properties: { kind: 'label', text: name, size: 'S', rotation: Math.round(deg), along: true } });
+      }
+      if (!added.length && extend.length) {
+        extendRoads(extend, extra);
+        $('#toolHint').textContent = _t('გაგრძელდა {n} გზა — ჩარჩოს ახალ საზღვრამდე.', { n: extend.length });
+        return;
       }
       if (!added.length) {
         $('#toolHint').textContent = '';
         return ctx.toast(roads.length ? _t('ახალი გზა არ არის — ყველა უკვე შემოტანილია') : _t('OSM-ს ამ არეში გზები არ აქვს — ხელით დახაზეთ'), 'error');
       }
-      snapshot();
+      if (extend.length) extendRoads(extend, extra);
+      else snapshot();
       // შემოსული გზები ერთი ჯგუფია და მაშინვე მონიშნულია — მთელი ქსელი ერთად გადაითრევა/გადიდდება
       const gid = `g${Date.now().toString(36)}`;
       for (const f of added) f.properties.group = gid;
@@ -859,6 +970,7 @@
   /* ---------- ნახაზის პარამეტრები (popup) ---------- */
   function onLayerClick(e, layer) {
     if (inEdit()) return L.DomEvent.stop(e); // მონიშვნა mousedown-ზე მოხდა; რუკის click-მა (მოხსნა) არ უნდა იმუშაოს
+    if (ctx.pickQr(e.latlng)) return L.DomEvent.stop(e); // QR წერტილს სვამენ — ნახაზზეც შეიძლება
     if (tool) return; // ხატვისას/წაშლისას popup არ იხსნება
     L.DomEvent.stop(e);
     openForm(layer._ov, false, e.latlng);
@@ -902,6 +1014,7 @@
       if (el.querySelector('[name=smooth]') && !fd.has('smooth')) p.smooth = false;
       const out = el.querySelector('output');
       if (out) out.textContent = `${Math.round(p.rotation || 0)}°`;
+      ctx.markDirty(); // ✓-ის გარეშე გასვლისასაც (ბეჭდვა, სხვა უბანი) უნდა შეინახოს
       render();
     };
     el.addEventListener('input', applyLive);
@@ -915,32 +1028,52 @@
       }
       ev.stopPropagation();
     });
-    el.addEventListener('submit', (ev) => {
-      ev.preventDefault();
-      applyLive();
+    // ფორმა ერთხელ სრულდება: შენახვით, გაუქმებით, წაშლით ან რუკაზე დაწკაპუნებით (Leaflet თვითონ ხურავს —
+    // მაშინ ცოცხლად ნაჩვენები ცვლილება ინახება, როგორც „შენახვაზე“, და undo-ში ხვდება)
+    const list = overlays();
+    let settled = false;
+    const commit = () => {
+      if (overlays() !== list) return; // სხვა ბარათზე გადავიდნენ
       if (p.kind === 'label' && !String(p.text || '').trim()) {
-        overlays().splice(i, 1);
+        list.splice(i, 1);
+        selected = new Set([...selected].filter((j) => j !== i).map((j) => (j > i ? j - 1 : j)));
       } else if (JSON.stringify(f) !== before) {
         history.push(historyBase(i, before));
         if (history.length > HISTORY_MAX) history.shift();
         future = [];
       }
-      closePopup();
       afterModelChange();
+    };
+    el.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      settled = true;
+      applyLive();
+      closePopup();
+      commit();
     });
     el.querySelector('[data-cancel]').addEventListener('click', () => {
+      settled = true;
       if (isNew) overlays().splice(i, 1);
       else Object.assign(f, JSON.parse(before));
       closePopup();
       afterModelChange();
     });
     el.querySelector('[data-del]').addEventListener('click', () => {
+      settled = true;
       closePopup();
       if (!isNew) snapshot();
       overlays().splice(i, 1);
+      pruneSelection();
       afterModelChange();
     });
-    popup = L.popup({ closeButton: false, autoPan: true, className: 'ov-popup' }).setLatLng(latlng).setContent(el).openOn(map);
+    const pop = L.popup({ closeButton: false, autoPan: true, className: 'ov-popup' }).setLatLng(latlng).setContent(el);
+    pop.on('remove', () => {
+      if (popup === pop) popup = null;
+      if (settled) return;
+      settled = true;
+      commit();
+    });
+    popup = pop.openOn(map);
     setTimeout(() => {
       const first = el.querySelector('input[autofocus]');
       if (first) first.focus();
@@ -954,12 +1087,13 @@
   }
 
   /* ---------- უბნის საზღვარი ---------- */
-  function startBoundary() {
+  function startBoundary(drawn) {
     const t = ctx.territory();
     if (!t) return;
     setTool(null);
-    if (t.geometry) {
-      const layer = L.geoJSON({ type: 'Feature', geometry: t.geometry }, { style: { color: '#db2777', weight: 3, dashArray: '6 4', fillColor: '#db2777', fillOpacity: 0.1 } }).addTo(map);
+    const geometry = (drawn && drawn.type && drawn.coordinates && drawn) || t.geometry; // drawn — დახაზული, რომელიც ვერ შეინახა
+    if (geometry) {
+      const layer = L.geoJSON({ type: 'Feature', geometry }, { style: { color: '#db2777', weight: 3, dashArray: '6 4', fillColor: '#db2777', fillOpacity: 0.1 } }).addTo(map);
       layer.eachLayer((l) => l.pm.enable({ allowSelfIntersection: false }));
       boundaryEdit = { layer, mode: 'edit' };
       $('#toolHint').textContent = _t('გადაათრიეთ საზღვრის წერტილები, მერე „საზღვარი“.');
@@ -977,7 +1111,11 @@
     e.layer.remove();
     boundaryEdit = null;
     updateBoundaryUi();
-    if (gj && gj.geometry) await ctx.saveGeometry(gj.geometry);
+    const t = ctx.territory();
+    if (gj && gj.geometry && (await ctx.saveGeometry(gj.geometry)) === false) {
+      if (ctx.territory() === t) startBoundary(gj.geometry); // ვერ შეინახა — ნახაზი რჩება, ხელახლა სცდის
+      return;
+    }
     ctx.setBoundaryVisible(true);
   }
 
@@ -990,8 +1128,14 @@
       else if (gj.geometry.type === 'MultiPolygon') polys.push(...gj.geometry.coordinates);
     });
     const geometry = polys.length === 1 ? { type: 'Polygon', coordinates: polys[0] } : { type: 'MultiPolygon', coordinates: polys };
-    cancelBoundary();
-    await ctx.saveGeometry(geometry);
+    const mine = boundaryEdit;
+    if (mine.saving) return;
+    mine.saving = true;
+    const ok = (await ctx.saveGeometry(geometry)) !== false;
+    mine.saving = false;
+    if (boundaryEdit !== mine) return; // ამასობაში გაუქმდა ან სხვა უბანზე გადავიდნენ
+    if (ok) cancelBoundary();
+    else ctx.setBoundaryVisible(false); // ვერ შეინახა — გადაწეული წერტილები რჩება
   }
 
   function cancelBoundary() {
@@ -1088,6 +1232,7 @@
     container.addEventListener('mousedown', onStrokeStart, true);
     window.addEventListener('mousemove', onStrokeMove);
     window.addEventListener('mouseup', onStrokeEnd);
+    bridgeTouch(container);
     container.addEventListener(
       'click',
       (e) => {
@@ -1166,5 +1311,5 @@
     updateHistoryUi();
   }
 
-  window.CardTools = { init, render, reset, setTool, undo, redo, updateBoundaryUi, select, selectAll, clearSelection, get tool() { return tool; }, get selected() { return [...selected]; } };
+  window.CardTools = { rotateLabels, get editingBoundary() { return !!boundaryEdit; }, init, render, reset, setTool, undo, redo, updateBoundaryUi, select, selectAll, clearSelection, get tool() { return tool; }, get selected() { return [...selected]; } };
 })();

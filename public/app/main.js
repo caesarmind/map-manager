@@ -54,6 +54,7 @@ const actions = {
   },
   'goto-view': (v) => switchView(v),
   reminders: () => openReminders(),
+  search: () => openSearch(),
   'paper-open': () => paperOpenJournal(),
   'paper-mark': () => paperMarkFromReminders(),
   'a2hs-dismiss': () => {
@@ -70,7 +71,8 @@ const actions = {
   'terr-delete': (id) => deleteTerritory(id),
   'terr-card-lost': (id) => toggleCardLost(id),
   'terr-map': (id) => focusTerritory(id),
-  'terr-geom': (id) => editTerritoryGeometry(id),
+  // დაუსრულებელ ხატვაზე ჯერ ვეკითხებით (მაგ. ძებნიდან სხვა უბნის გახსნისას)
+  'terr-geom': (id) => leaveMapThen(() => editTerritoryGeometry(id)),
   'note-add': (id) => startPlaceNote(id || 'info'),
   'note-edit': (id) => noteForm(byId(notes(), id)),
   'note-move': (id) => startMoveNote(id),
@@ -107,7 +109,7 @@ const actions = {
   'qr-scan': () => qrScanTool(),
   'cong-manage': () => {
     document.body.classList.remove('nav-open');
-    if (view === 'map') return congregationManager();
+    if (view === 'map') return leaveMapThen(congregationManager);
     switchView('map');
     setTimeout(congregationManager, 50);
   },

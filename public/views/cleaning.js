@@ -4,7 +4,7 @@
 Views.cleaning = {
   /**
    * გვერდი. m = { canEdit, missing ('groups' | 'days' | 'start' | null), sub, table (იხ. ქვემოთ) | null,
-   *               skipped: [{ label, note }], canGroups }
+   *               skipped: [{ label, note }], waiting: [ახალი ჯგუფის სახელი], canGroups }
    */
   page: (m) => `
     ${pageHead(
@@ -29,6 +29,11 @@ Views.cleaning = {
             ${Views.cleaning.blocks(m.table, m.canEdit)}
           </div>
           ${m.canEdit ? `<p class="hint">${_t('ნაცრისფერ უჯრაზე დაჭერით ისმება ან იხსნება „ს“ (საფუძვლიანი დალაგება). ცარიელ უჯრაზე დაჭერით ის დღე ამ ჯგუფზე გადადის; ხელით გადატანილი დღე წერტილით არის მონიშნული.')}</p>` : ''}
+          ${
+            m.waiting && m.waiting.length
+              ? `<p class="hint">${ico('users')} ${_t('ახალი ჯგუფი ({list}) ამ გრაფიკში არ არის, რომ უკვე დარიგებული დღეები არ შეიცვალოს. შემდეგ პერიოდში თვითონ დაემატება; ახლავე დასამატებლად მონიშნეთ „წესებში“.', { list: esc(m.waiting.join(', ')) })}</p>`
+              : ''
+          }
           ${
             m.skipped.length
               ? `<p class="hint">${ico('eye-off')} ${_t('გამოტოვებული დღეები')}: ${m.skipped.map((s) => `${esc(s.label)}${s.note ? ` (${esc(s.note)})` : ''}`).join(', ')}</p>`
@@ -56,7 +61,7 @@ Views.cleaning = {
         .map(
           (r) => `<tr>
           <td class="cl-no">${r.no}</td>
-          <td class="cl-name">${esc(r.name)}${r.sub && !paper ? `<div class="small muted">${esc(r.sub)}</div>` : ''}</td>
+          <td class="cl-name"${r.sub && !paper ? ` title="${esc(r.sub)}"` : ''}>${esc(r.name)}</td>
           ${r.cells
             .map((c, i) => {
               const cls = `cl-cell${c.on ? ' cl-cell--on' : ''}${c.moved && !paper ? ' cl-cell--moved' : ''}${t.dates[i].next && !paper ? ' cl-cell--next' : ''}`;
@@ -91,7 +96,7 @@ Views.cleaning = {
         <div class="cl-days">${f.days.map((d) => `<label class="check"><input type="checkbox" name="wd" value="${d.value}"${d.checked ? ' checked' : ''}>${esc(d.label)}</label>`).join('')}</div>
       </fieldset>
       <div class="form-row">
-        <label>${_t('პირველი დღე')} *<input type="date" name="start" required value="${esc(f.start)}"></label>
+        <label>${_t('პირველი დღე')}&nbsp;*<input type="date" name="start" required value="${esc(f.start)}"></label>
         <label>${_t('რამდენი ციკლი ფურცელზე')}<input type="number" name="cycles" min="1" max="40" step="1" required value="${f.cycles}"></label>
       </div>
       <p class="hint" id="clCount"></p>

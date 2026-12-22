@@ -296,6 +296,8 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     await owner.eval(`(() => { const s = document.querySelector('#drvMembers select[data-perm="${permId}"]'); s.value = 'writer:editor'; s.dispatchEvent(new Event('change')); return true; })()`);
     for (let i = 0; i < 50 && env.folder().permissions.find((p) => p.id === permId).role !== 'writer'; i++) await sleep(100);
     assert.equal(env.folder().permissions.find((p) => p.id === permId).role, 'writer');
+    // Drive-ის უფლების შემდეგ აპის როლი კრების ფაილში ცალკე იწერება — მანამდე მკაცრი რეჟიმი ცვლილებას არ უშვებს
+    await owner.waitFor(`(LocalStore.data.settings.roleOf || {})[${JSON.stringify(VIEWER)}] === "editor" && !LocalStore.meta.dirty && !Sync.state.busy`, { message: 'როლი გამოქვეყნდა' });
     await syncRun(viewer, 'pull');
     assert.equal((await metaOf(viewer)).role, 'editor');
     await apiCall(viewer, 'POST', '/api/members', { name: 'ლევანი' });
@@ -1525,12 +1527,15 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     const day = await owner.eval(`Ubnebi.dates.localDate()`);
     const name = `db-${day}.json`;
     // წინა ტესტების სინქრონიზაციამ დღევანდელი ასლი უკვე შექმნა — ვშლით და თავიდან ვამოწმებთ
+    // მფლობელის ჩანართი ფონში თვითონაც ინახავს ასლს: ჯერ მიმდინარე დასრულდეს, რედაქტორის შემოწმებამდე კი „დღეს უკვე შენახულია“ უწერია
+    await owner.waitFor('!backupRunning', { message: 'მფლობელის ასლი დასრულდა' });
+    await owner.eval(`(localStorage.setItem('ubnebi.backupDay', JSON.stringify({ [Drive.state.folder.id]: Ubnebi.dates.localDate() })), true)`);
     for (const f of env.byName(name)) env.FD.files.delete(f.id);
-    await owner.eval(`(localStorage.removeItem('ubnebi.backupDay'), true)`);
     await viewer.eval(`(localStorage.removeItem('ubnebi.backupDay'), true)`);
     await syncRun(viewer, 'pull');
     await sleep(300);
     assert.equal(env.byName(name).length, 0, 'რედაქტორი ასლს არ ქმნის');
+    await owner.eval(`(localStorage.removeItem('ubnebi.backupDay'), true)`);
     await syncRun(owner, 'pull');
     for (let i = 0; i < 50 && !env.byName(name).length; i++) await sleep(100);
     const [copy] = env.byName(name);

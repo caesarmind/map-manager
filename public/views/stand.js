@@ -160,7 +160,7 @@ Views.stand = {
           tel
             ? `<a role="menuitem" href="https://wa.me/${esc(p.intl)}?text=${text}" target="_blank" rel="noopener">${ico('message')}WhatsApp</a>
         <a role="menuitem" href="viber://chat?number=%2B${esc(p.intl)}&draft=${text}">${ico('message')}Viber</a>
-        <a role="menuitem" href="sms:${esc(p.phone)}${p.ios ? '&' : '?'}body=${text}">${ico('message')}SMS</a>`
+        <a role="menuitem" href="sms:${esc(phoneMain(p.phone))}${p.ios ? '&' : '?'}body=${text}">${ico('message')}SMS</a>`
             : ''
         }
         <a role="menuitem" href="#" data-action="stand-copy-member" data-id="${p.id}">${ico('copy')}${_t('ტექსტის კოპირება')}</a>

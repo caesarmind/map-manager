@@ -90,3 +90,15 @@ test('domain: settings.meetings ინახება გაწმენდი�
   // ხელახლა ჩატვირთვისას (normalize) იგივე რჩება
   assert.deepEqual(domain.normalize(JSON.parse(JSON.stringify(data))).settings.meetings, data.settings.meetings);
 });
+
+test('ორი პერიოდი ერთსა და იმავე კვირას ვერ დაიკავებს', () => {
+  for (const X of [require('../src/meetings'), require('../src/midweek')]) {
+    const four = (start) => X.resize({ start, weeks: [] }, 4);
+    const cfg = X.put({}, four('2026-12-05')); // 5, 12, 19, 26 დეკემბერი
+    assert.equal(X.overlaps(cfg, four('2026-12-26')).start, '2026-12-05');
+    assert.equal(X.overlaps(cfg, four('2026-12-27')).start, '2026-12-05', 'სხვა დღე, მაგრამ იგივე კვირა');
+    assert.equal(X.overlaps(cfg, four('2026-11-15')).start, '2026-12-05', 'ახალი ძველის დასაწყისს ეხება');
+    assert.equal(X.overlaps(cfg, four('2027-01-02')), null);
+    assert.equal(X.overlaps(cfg, four('2026-12-12'), '2026-12-05'), null, 'თავის თავს არ ეჯახება');
+  }
+});

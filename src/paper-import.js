@@ -81,6 +81,26 @@
   }
 
   /**
+   * უსიტყვოდ მისაღები მხოლოდ ზუსტი სახელი ან მისი შემოკლებაა. ერთი ასოთი განსხვავებული სახელი ხშირად სხვა
+   * ადამიანია (თამარ/თამაზ, ნანა/ნინა, ბერიძე/ბერაძე), ამიტომ ის „მსგავსია“ და ადამიანმა უნდა დაადასტუროს.
+   * სახელის დასაწყისი შემოკლებად ითვლება, თუ ერთი ასოა ან წერტილით წერია (ლია ≠ ლიანა); გვარის — ყოველთვის.
+   */
+  function sureName(read, full) {
+    const B = normName(full).split(' ').filter(Boolean);
+    const A = normName(read).split(' ').filter(Boolean);
+    if (A.join(' ') === B.join(' ')) return true;
+    if (A.length < 2 || B.length < 2) return false;
+    const dotted = (w) => String(read).toLowerCase().includes(`${w}.`);
+    const first = (r, f) => r === f || (f.startsWith(r) && (r.length === 1 || dotted(r)));
+    const last = (r, f) => r === f || f.startsWith(r);
+    const a0 = A[0];
+    const a1 = A[A.length - 1];
+    const b0 = B[0];
+    const b1 = B[B.length - 1];
+    return (first(a0, b0) && last(a1, b1)) || (first(a1, b0) && last(a0, b1));
+  }
+
+  /**
    * წაკითხული სახელის შედარება წევრებთან.
    * → { status: 'ok' | 'maybe' | 'none', memberId, candidates: [{ id, name, score }] }
    */
@@ -92,7 +112,7 @@
       .slice(0, 5);
     const best = scored[0];
     const second = scored[1];
-    if (best && best.score >= 0.82 && (!second || best.score - second.score >= 0.12)) return { status: 'ok', memberId: best.id, candidates: scored };
+    if (best && best.score >= 0.82 && (!second || best.score - second.score >= 0.12) && sureName(read, best.name)) return { status: 'ok', memberId: best.id, candidates: scored };
     if (best && best.score >= 0.55) return { status: 'maybe', memberId: best.id, candidates: scored };
     return { status: 'none', memberId: null, candidates: scored };
   }
@@ -122,6 +142,17 @@
     if (a && !row.returned) out.push({ level: 'warn', code: 'open' });
     if (a && r && (Date.parse(r) - Date.parse(a)) / 864e5 > 730) out.push({ level: 'warn', code: 'long' });
     return out;
+  }
+
+  /** წაკითხული ნომერი → უბანი. ჯერ ზუსტი; ნიშნების გარეშე („1-2“ = „12“) მხოლოდ მაშინ, როცა ერთადერთია. */
+  function findTerritory(read, territories) {
+    const exact = (s) => String(s || '').toLowerCase().replace(/[№\s]/g, '');
+    const loose = (s) => String(s || '').toLowerCase().replace(/[^\da-zა-ჰ]/g, '');
+    if (!loose(read)) return null;
+    const same = (territories || []).find((t) => exact(t.number) === exact(read));
+    if (same) return same;
+    const near = (territories || []).filter((t) => loose(t.number) === loose(read));
+    return near.length === 1 ? near[0] : null;
   }
 
   /** ერთ უბანზე ერთზე მეტი დაუბრუნებელი ან ერთმანეთზე გადამფარავი პერიოდები — გაფრთხილება. */
@@ -198,5 +229,5 @@ Return ONLY JSON: {"rows":[{"territory":"1","name":"…","assigned":"DD.MM.YY","
 List rows column by column (left to right), top to bottom. Transcribe names in Georgian exactly as written. Write "note" in Georgian, briefly; leave it empty when nothing is unusual.`;
   }
 
-  return { parseDate, normName, nameScore, matchMember, groupKey, checkRow, checkOverlaps, staleOpen, parseAiJson, aiPrompt, sim };
+  return { parseDate, normName, nameScore, matchMember, groupKey, checkRow, checkOverlaps, staleOpen, parseAiJson, aiPrompt, sim, findTerritory };
 });

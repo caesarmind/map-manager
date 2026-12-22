@@ -107,6 +107,8 @@ function mtPeriodForm(isNew) {
         if (!M.validDate(start)) return toast(_t('მიუთითეთ პირველი შეხვედრის თარიღი'), 'error');
         if (M.periodsOf(mtCfg()).some((x) => x.start === start && (!cur || x.start !== cur.start))) return toast(_t('ამ თარიღით პერიოდი უკვე არის'), 'error');
         const next = M.resize({ start, weeks: cur ? cur.weeks : [] }, fd.get('weeks'));
+        const clash = M.overlaps(mtCfg(), next, cur ? cur.start : undefined);
+        if (clash) return toast(_t('ეს კვირები უკვე სხვა პერიოდშია ({range}). შეცვალეთ თარიღი ან კვირების რაოდენობა.', { range: M.rangeLabel(clash, true) }), 'error');
         const lost = cur ? cur.weeks.slice(next.weeks.length).filter(M.filled).length : 0;
         if (lost && !(await confirmDialog(_t('ბოლო {n} კვირის ჩანაწერები წაიშლება. გავაგრძელო?', { n: lost }), { okLabel: _t('შენახვა'), danger: true }))) return;
         const saved = await mtSave(M.put(mtCfg(), next, cur ? cur.start : undefined), isNew ? _t('პერიოდი შეიქმნა') : undefined);

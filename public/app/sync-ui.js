@@ -302,17 +302,19 @@ async function runSync(kind, opts) {
     toast(_t('კრების ფაილები ჯერ არ არის არჩეული — პარამეტრებში დააჭირეთ „ფაილების არჩევა“'), 'error');
   } else if (messages[r.status] && !(auto && ['pushed', 'nothing', 'current', 'empty'].includes(r.status))) toast(messages[r.status]);
   if (r.report && r.report.notable) {
-    // ფონურ სინქრონიზაციაზე ღია ფანჯარას (მაგ. შევსებულ ფორმას) არ ვხურავთ — ანგარიში მოგვიანებით, ჟურნალშიც ჩანს
-    if (auto && document.querySelector('#modal-root .overlay')) toast(_t('სხვების ცვლილებები შეერწყა თქვენსას — დეტალები ჟურნალშია'), 'info');
-    else showSyncReport(r.report);
+    // ფონურ სინქრონიზაციაზე ღია ფანჯარას (მაგ. შევსებულ ფორმას) არ ვხურავთ — ანგარიში მისი დახურვის შემდეგ ჩანს
+    if (auto && document.querySelector('#modal-root .overlay')) {
+      heldReport = heldReport ? Sync.mergeReports(heldReport, r.report) : r.report;
+      toast(_t('სხვების ცვლილებები შეერწყა თქვენსას — ანგარიშს ამ ფანჯრის დახურვის შემდეგ ნახავთ'), 'info');
+    } else showSyncReport(r.report);
   }
   if (r.status === 'pushed') warnClockSkew();
-  backupOnce();
   if (window.Registry) Registry.ping(); // კრებების აღრიცხვა ადმინისტრატორისთვის — დღეში ერთხელ, ფონურად
   // ჩამოტვირთვის შემდეგ (მაგ. შესვლა ვადის გასვლის მერე) გამოუქვეყნებელი ცვლილებები თავისით მიდის
   if (kind === 'pull') scheduleAutoPush(1000);
-  standAfterMainSync(); // მაუწყებლების სია სტენდის ცხრილშიც ახლდება
-  reportsAfterMainSync(); // და ანგარიშებშიც (სახელები, ჯგუფები, პიონერობა)
+  // მაუწყებლების სია სტენდის ცხრილშიც ახლდება და ანგარიშებშიც (სახელები, ჯგუფები, პიონერობა); დღის ასლი — ორივეს
+  // შემდეგ, თორემ სტენდისა და ანგარიშების წინა დღის მდგომარეობა ჩაიწერებოდა
+  Promise.all([standAfterMainSync(), reportsAfterMainSync()]).then(backupOnce);
   return r;
 }
 
@@ -320,14 +322,29 @@ async function runSync(kind, opts) {
 let backupRunning = false;
 async function backupOnce() {
   if (backupRunning || !hasDrive() || !Drive.connected() || Drive.state.folder.role !== 'owner') return;
+  const day = Ubnebi.dates.localDate();
+  if (!Drive.backupDue(day)) return;
   backupRunning = true;
   try {
     const base = await LocalStore.sync.getBase();
     // მფლობელობის შეთავაზებისას ასლები საქაღალდიდან გატანილია — ახალი აქ გადაცემას ისევ შეუშლიდა ხელს
     if ((base && base.settings && base.settings.handover) || (state.settings && state.settings.handover)) return;
-    await Drive.dailyBackup(base, Ubnebi.dates.localDate());
+    // მხოლოდ ის, რაც ახლა ნამდვილად Drive-იდანაა განახლებული; რაც აკლია, შემდეგ სინქრონიზაციაზე ემატება
+    const synced = (S) => !!S.info.syncedAt && !S.state.error && !(Array.isArray(S.state.needPick) ? S.state.needPick.length : S.state.needPick);
+    // ასლის წინ ცხრილი კიდევ ერთხელ მოწმდება: ჩვეულებრივი განახლება ბოლო 30 წამში ნანახს აღარ კითხულობს
+    const part = async (S, fileId, sync) => {
+      if (!S || !fileId) return null;
+      const r = await sync(false);
+      return r && !r.skipped && synced(S) ? S.copy() : undefined;
+    };
+    const stand = await part(window.StandStore, state.settings.standFileId, standSync);
+    const reports = await part(window.ReportsStore, state.settings.reportsFileId, reportsSync);
+    const missing = stand === undefined || reports === undefined ? _t('სტენდის ცხრილი ან ანგარიშები ჯერ არ განახლებულა') : '';
+    await Drive.dailyBackup(base, day, { stand, reports, missing });
   } catch (e) {
-    /* ასლი შემდეგ სინქრონიზაციაზე ისევ ეცდება */
+    // შემდეგ სინქრონიზაციაზე ისევ ეცდება; შეცდომა პარამეტრებში ჩანს („კრების მონაცემები Drive-ზე“)
+    Drive.backupState({ error: e.message });
+    if (window.Diag) Diag.log('backup', e.message);
   } finally {
     backupRunning = false;
   }
@@ -368,6 +385,19 @@ async function driveSignInAndSync(prompt) {
     openSettingsAt('drive');
   }
   return true;
+}
+
+/** ღია ფანჯრის გამო გადადებული ანგარიში — ფანჯრის დახურვისას (closeModal). */
+let heldReport = null;
+function showHeldReport() {
+  if (!heldReport) return;
+  setTimeout(() => {
+    // ფანჯრის ნაცვლად მაშინვე სხვა გაიხსნა — კიდევ ველოდებით
+    if (!heldReport || document.querySelector('#modal-root .overlay')) return;
+    const report = heldReport;
+    heldReport = null;
+    showSyncReport(report);
+  }, 400);
 }
 
 function showSyncReport(report) {

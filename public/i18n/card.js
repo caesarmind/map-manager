@@ -7,6 +7,11 @@ I18N.add({
   'კორპუსის სქემა': { ru: 'Схема дома', en: 'Building plan' },
   'კორპუსი': { ru: 'Дом', en: 'Building' },
   'სადარბაზო': { ru: 'Подъезд', en: 'Entrance' },
+  '1-ლი სართული': { ru: '1-й этаж', en: 'Floor 1' },
+  'ბარათი ვერ შეინახა ({error}). გადავიდეთ სხვაზე და ეს ცვლილება დაიკარგოს?': { ru: 'Карточку не удалось сохранить ({error}). Перейти к другой и потерять это изменение?', en: 'The card could not be saved ({error}). Switch anyway and lose this change?' },
+  'უბნის საზღვარი სხვაგან შეიცვალა — თქვენი შენახვა მას გადააწერს': { ru: 'Граница участка изменена в другом месте — ваше сохранение её перезапишет', en: 'The territory boundary was changed elsewhere — saving yours will overwrite it' },
+  'უბნის მონაცემები განახლდა': { ru: 'Данные участка обновлены', en: 'Territory details updated' },
+  'გაგრძელდა {n} გზა — ჩარჩოს ახალ საზღვრამდე.': { ru: 'Продлено дорог: {n} — до нового края рамки.', en: 'Extended {n} roads to the new frame edge.' },
   '{n}-ე სართული': { ru: '{n}-й этаж', en: 'Floor {n}' },
   '{from}–{to} სართული': { ru: 'Этажи {from}–{to}', en: 'Floors {from}–{to}' },
   '1-ლი': { ru: '1-й', en: '1st' },
@@ -463,4 +468,6 @@ I18N.add({
   },
   'ნიშნის მოხსნა': { ru: 'Снять отметку', en: 'Clear the mark' },
   'ნიშანი მოიხსნა {n} უბანზე': { ru: 'Отметка снята с участков: {n}', en: 'Mark cleared on {n} territories' },
+  '{n} ბარათზე რუკა არასრულია — ცოტა ხანში დახატეთ ხელახლა': { ru: 'На {n} карт. карта неполная — перерисуйте чуть позже', en: 'Map incomplete on {n} cards — render again in a little while' },
+  'ბარათი შეიცვალა — გზები არ დაემატა, სცადეთ ხელახლა': { ru: 'Карточка сменилась — дороги не добавлены, попробуйте снова', en: 'The card changed — roads were not added, try again' },
 });

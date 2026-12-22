@@ -543,13 +543,28 @@
     return '';
   }
 
+  /** ვინც ცვლაში წერია და ნამდვილად გამოვა: წაშლილი ან „სტენდზე არ დგას“ ადამიანი ადგილს აღარ იკავებს.
+      უკვე გასულ დღეს (today-მდე) ისტორია რჩება — ყველა ჩაწერილი ითვლება. */
+  function serving(doc, slot, today) {
+    if (today && slot.date < today) return slot.memberIds;
+    const ok = new Set(doc.members.filter((m) => m.active).map((m) => m.id));
+    return slot.memberIds.filter((id) => ok.has(id));
+  }
+  const isShort = (doc, slot, today) => serving(doc, slot, today).length < (slot.count || 1);
+  /** მაუწყებლის მომავალი ცვლები (დღეიდან), თარიღით დალაგებული. */
+  const upcoming = (doc, memberId, today) =>
+    live(doc.slots)
+      .filter((s) => s.date >= today && s.memberIds.includes(memberId))
+      .sort((a, b) => a.date.localeCompare(b.date) || a.from.localeCompare(b.from));
+
   const pairKey = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 
   /**
    * თვის ავტომატური განაწილება. ავსებს მხოლოდ იმ ცვლებს, სადაც ადგილია — ხელით ჩაწერილი არ იცვლება.
    * წესები: ცვლის „ვინ“ (ყველა / მხოლოდ პიონერები), ჯგუფის შეხვედრის დრო, ერთ დროს ორ ცვლაში არა,
    * თანაბარი რაოდენობა, იმავე დღეს მეორედ მხოლოდ უკიდურეს შემთხვევაში, ძმები და დები ცალ-ცალკე (rules.sameGender),
-   * ადრე ერთად ნამსახურები წყვილი — ბოლოს. აბრუნებს { filled, short }.
+   * ადრე ერთად ნამსახურები წყვილი — ბოლოს. o.today: ამ დღიდან წაშლილის ან აღარ მდგომის ადგილი თავისუფალია და
+   * სხვით ივსება. აბრუნებს { filled, short }.
    */
   function autoAssign(doc, year, month, opts) {
     const o = opts || {};
@@ -577,8 +592,9 @@
     const order = [...list.filter((s) => s.who === 'pioneers'), ...list.filter((s) => s.who !== 'pioneers')];
     for (const s of order) {
       const want = s.count || 2;
-      if (s.memberIds.length >= want) continue;
-      const ids = [...s.memberIds];
+      const here = o.today ? serving(doc, s, o.today) : s.memberIds;
+      if (here.length >= want) continue;
+      const ids = [...here];
       const fits = doc.members.filter((m) => !ids.includes(m.id) && !whyNot(doc, s, m));
       while (ids.length < want) {
         const cur = ids.map((id) => byMember.get(id)).filter(Boolean);
@@ -602,7 +618,7 @@
         hist.set(best.id, (hist.get(best.id) || 0) + 1);
         onDay.set(`${s.date}|${best.id}`, true);
       }
-      if (ids.length !== s.memberIds.length) {
+      if (ids.length > here.length) {
         s.memberIds = ids;
         s.updatedAt = ctx.now();
         filled++;
@@ -722,8 +738,44 @@
     return true;
   }
 
+  /** ცვლილების დრო: წინაზე ყოველთვის გვიანი (სხვა მოწყობილობის წინ წასული საათი შესწორებას არ უნდა ფარავდეს). */
+  function stampAfter(prev, now) {
+    const t = now || new Date().toISOString();
+    const p = prev && prev >= t ? Date.parse(prev) : NaN;
+    return Number.isFinite(p) ? new Date(p + 1).toISOString() : t;
+  }
+  /** ცვლილების შემდეგ: შეცვლილი ჩანაწერების დრო წინა ვერსიისაზე გვიანია. */
+  function restamp(before, doc) {
+    for (const col of COLLECTIONS) {
+      const old = new Map(before[col].map((x) => [x.id, x]));
+      for (const x of doc[col]) {
+        const o = old.get(x.id);
+        if (o && (o.updatedAt || '') >= (x.updatedAt || '') && JSON.stringify(o) !== JSON.stringify(x)) x.updatedAt = stampAfter(o.updatedAt, x.updatedAt);
+      }
+    }
+    if (JSON.stringify(before.rules) !== JSON.stringify(doc.rules)) doc.rules.updatedAt = stampAfter(before.rules.updatedAt, doc.rules.updatedAt);
+  }
+
+  /** დღის ასლიდან აღდგენა: ასლის ჩანაწერები ბრუნდება (ახალი დროით, რომ შერწყმისას მოიგოს), ასლის შემდეგ შექმნილი რჩება. */
+  function restore(doc, backup, now) {
+    const b = normalize(backup);
+    for (const col of COLLECTIONS) {
+      for (const x of b[col]) {
+        if (x.deletedAt) continue;
+        const i = doc[col].findIndex((y) => y.id === x.id);
+        const cur = i < 0 ? null : doc[col][i];
+        if (cur && JSON.stringify({ ...cur, updatedAt: '' }) === JSON.stringify({ ...x, updatedAt: '' })) continue;
+        const next = { ...x, updatedAt: stampAfter(cur && cur.updatedAt, now) };
+        if (cur) doc[col][i] = next;
+        else doc[col].push(next);
+      }
+    }
+    doc.rules = { ...b.rules, updatedAt: stampAfter(doc.rules.updatedAt, now) };
+  }
+
   /* ---------------- შერწყმა ----------------
      ჩანაწერების დონეზე: იგივე id-დან რჩება გვიან შეცვლილი (ტოლობისას — remote). წაშლილიც ჩანაწერია.
+     o.base — ბოლოს სინქრონიზებული ასლი: ორმა ერთ ცვლაში სხვადასხვა ადამიანი თუ ჩაწერა (ან ამოშალა), ორივე ცვლილება რჩება.
      მაუწყებლებისა და ჯგუფების სარკე: membersFrom = 'local' (მთავარი პროგრამა — მისი სია სწორია) ან 'remote' (პასუხისმგებელი). */
   function merge(local, remote, opts) {
     const o = opts || {};
@@ -736,12 +788,28 @@
     out.groups = fromLocal ? L.groups : R.groups;
     out.congregationName = fromLocal ? L.congregationName : R.congregationName || L.congregationName;
     out.rules = L.rules.updatedAt > R.rules.updatedAt ? L.rules : R.rules;
+    const B = new Map(o.base ? normalize(o.base).slots.map((x) => [x.id, x]) : []);
+    const sameIds = (a, b) => a.length === b.length && a.every((id) => b.includes(id));
+    const bothIds = (x, r) => {
+      const b = B.get(x.id);
+      if (!b || b.deletedAt || x.deletedAt || r.deletedAt) return null;
+      if (sameIds(b.memberIds, x.memberIds) || sameIds(b.memberIds, r.memberIds) || sameIds(x.memberIds, r.memberIds)) return null;
+      const drop = new Set(b.memberIds.filter((id) => !x.memberIds.includes(id) || !r.memberIds.includes(id)));
+      return [...new Set([...r.memberIds, ...x.memberIds])].filter((id) => !drop.has(id)).slice(0, MAX_PER_SLOT);
+    };
     const cutoff = o.now ? new Date(new Date(o.now).getTime() - TOMB_DAYS * 86400000).toISOString() : null;
     for (const col of COLLECTIONS) {
       const map = new Map(R[col].map((x) => [x.id, x]));
       for (const x of L[col]) {
         const r = map.get(x.id);
-        if (!r || (x.updatedAt || '') > (r.updatedAt || '')) map.set(x.id, x);
+        const newer = !r || (x.updatedAt || '') > (r.updatedAt || '');
+        const ids = r && col === 'slots' ? bothIds(x, r) : null;
+        if (ids) {
+          const top = newer ? x : r;
+          const at = o.now && o.now > (top.updatedAt || '') ? o.now : stampAfter(top.updatedAt, top.updatedAt);
+          map.set(x.id, { ...top, memberIds: ids, updatedAt: at });
+          if (o.report && ids.length > top.count) o.report.push(x.id);
+        } else if (newer) map.set(x.id, x);
       }
       out[col] = [...map.values()].filter((x) => !(x.deletedAt && cutoff && x.deletedAt < cutoff));
     }
@@ -867,6 +935,11 @@
     groupsSheet,
     whyNot,
     autoAssign,
+    serving,
+    isShort,
+    upcoming,
+    restamp,
+    restore,
     gaps,
     twice,
     nameKey,

@@ -8,7 +8,7 @@
 
   /** სვეტის როლები და მათი ამოსაცნობი სათაურები (ქართული/ინგლისური/რუსული, რეგისტრი უმნიშვნელოა). */
   const FIELDS = {
-    name: { label: 'სახელი, გვარი', heads: ['სახელი', 'გვარი', 'სახელი და გვარი', 'სახელი, გვარი', 'წევრი', 'name', 'full name', 'member', 'имя', 'фио'] },
+    name: { label: 'სახელი, გვარი', heads: ['სახელი', 'გვარი', 'სახელი და გვარი', 'სახელი, გვარი', 'წევრი', 'წევრები', 'მაუწყებელი', 'მაუწყებლები', 'გვარი, სახელი', 'გვარი სახელი', 'გვარი და სახელი', 'name', 'full name', 'member', 'имя', 'фио'] },
     phone: { label: 'ტელეფონი', heads: ['ტელეფონი', 'ტელ', 'ტელ.', 'მობილური', 'ნომერი', 'phone', 'mobile', 'tel', 'телефон'] },
     email: { label: 'ელფოსტა', heads: ['ელფოსტა', 'ელ-ფოსტა', 'ელ. ფოსტა', 'მეილი', 'email', 'e-mail', 'mail', 'почта'] },
     notes: { label: 'შენიშვნა', heads: ['შენიშვნა', 'შენიშვნები', 'კომენტარი', 'notes', 'note', 'comment', 'comments', 'примечание'] },
@@ -50,17 +50,56 @@
       } else cur += c;
     }
     out.push(cur);
-    return out.map((v) => v.trim());
+    return out.map((v) => v.replace(/\s*\n\s*/g, ' ').trim());
   }
 
-  /** ტექსტი → { delimiter, rows: string[][] } (ცარიელი სტრიქონები გამოტოვებულია). */
-  function parse(text) {
-    const lines = String(text || '')
-      .replace(/\r\n?/g, '\n')
-      .split('\n')
-      .filter((l) => l.trim());
-    if (!lines.length) return { delimiter: '\t', rows: [] };
-    const delimiter = detectDelimiter(lines);
+  /** სტრიქონებად დაყოფა. ბრჭყალებში ჩასმული უჯრა (Excel-ში Alt+Enter) შიგნით გადატანას შეიძლება შეიცავდეს. */
+  function splitRows(text) {
+    const out = [];
+    let start = 0;
+    let q = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) {
+        if (c !== '"') continue;
+        if (text[i + 1] === '"') i++;
+        else q = false;
+      } else if (c === '"' && (i === start || '\t;,'.includes(text[i - 1]))) q = true;
+      else if (c === '\n') {
+        out.push(text.slice(start, i));
+        start = i + 1;
+      }
+    }
+    if (q) return text.split('\n'); // დაუხურავი ბრჭყალი უბრალოდ ტექსტია
+    out.push(text.slice(start));
+    return out;
+  }
+
+  const isContact = (v) => /@/.test(v) || /^[+(\d][\d\s()+-]{5,}$/.test(v);
+  /** ბუფერიდან: Excel ყოველთვის ტაბს სვამს. ; და , მხოლოდ მაშინ ყოფს, როცა ტექსტი აშკარად ცხრილია (სათაური, ან
+      ერთი სვეტი საკონტაქტოა და სხვა არა) — თორემ „599…, 577…“ ერთ უჯრაში მეზობელ სვეტს წაშლიდა. */
+  function pasteDelimiter(lines) {
+    if (lines.some((l) => l.includes('\t'))) return '\t';
+    const d = detectDelimiter(lines);
+    if (d === '\t') return d;
+    const rows = lines.map((l) => splitLine(l, d));
+    const n = rows[0].length;
+    if (n < 2 || rows.some((r) => r.length !== n)) return '\t';
+    if (rows[0].filter((c) => fieldForHeader(c)).length >= 2) return d;
+    const contact = rows[0].map((_, i) => rows.some((r) => r[i]) && rows.every((r) => !r[i] || isContact(r[i])));
+    return contact.includes(true) && contact.includes(false) ? d : '\t';
+  }
+
+  /** ტექსტი → { delimiter, rows: string[][] }. ცარიელი სტრიქონები გამოტოვებულია; { paste: true } — რჩება:
+      სვეტის ჩასმისას ცარიელი უჯრა ადგილს იკავებს, თორემ მომდევნო მნიშვნელობები სხვის სტრიქონში აიწეოდა. */
+  function parse(text, opts) {
+    const paste = !!(opts && opts.paste);
+    let all = splitRows(String(text || '').replace(/\r\n?/g, '\n'));
+    if (all.length > 1 && !all[all.length - 1]) all = all.slice(0, -1);
+    const filled = all.filter((l) => l.trim());
+    if (!filled.length) return { delimiter: '\t', rows: [] };
+    const lines = paste ? all : filled;
+    const delimiter = paste ? pasteDelimiter(filled) : detectDelimiter(filled);
     const rows = lines.map((l) => splitLine(l, delimiter));
     const width = Math.max(...rows.map((r) => r.length));
     for (const r of rows) while (r.length < width) r.push('');
@@ -78,6 +117,40 @@
     return row.some((c) => fieldForHeader(c));
   }
 
+  /** სახელის სვეტი სათაურით ვერ ამოიცნო — პირველი უცნობი სვეტი, ნუმერაციის („№“, „#“) გარდა. */
+  const isNumberHead = (cell) => /^(№|#|n|no|nr|ნ|n°|რიგ(ითი)?|п\/п|№\s*п\/п)\.?$/.test(norm(cell));
+  const nameFallback = (row, keys) => {
+    const free = keys.findIndex((k, i) => k === 'skip' && !isNumberHead(row[i]));
+    if (free >= 0) keys[free] = 'name';
+  };
+
+  /** წევრების რედაქტირების ცხრილის დამატებითი სვეტები (სიის იმპორტში არ არის): სათაური → გასაღები. */
+  const MEMBER_HEADS = {
+    gender: ['ძმა / და', 'ძმა/და', 'სქესი', 'gender', 'sex', 'brother / sister', 'пол', 'брат / сестра'],
+    pioneer: ['პიონერი', 'pioneer', 'пионер'],
+    groupId: ['ჯგუფი', 'სამქადაგებლო ჯგუფი', 'group', 'service group', 'группа'],
+  };
+  /** სვეტის სათაურიც შეიძლება იყოს და უჯრის მნიშვნელობაც — მარტო ეს სიტყვები სტრიქონს სათაურად არ აქცევს. */
+  const AMBIGUOUS_HEADS = { 'ძმა': 'gender', 'და': 'gender', 'პიონერი': 'pioneer', 'pioneer': 'pioneer', 'пионер': 'pioneer' };
+
+  /**
+   * წევრების ცხრილში ჩასმული ბლოკის პირველი სტრიქონი → სვეტების გასაღებები, ან null, თუ ეს სათაური არ არის.
+   * სათაურად ითვლება მხოლოდ მაშინ, როცა ერთი მაინც ცალსახა სათაურია („სახელი“, „ტელეფონი“, „სქესი“…).
+   */
+  function memberHeaderKeys(row) {
+    let sure = false;
+    const keys = row.map((cell) => {
+      const c = norm(cell);
+      if (Object.prototype.hasOwnProperty.call(AMBIGUOUS_HEADS, c)) return AMBIGUOUS_HEADS[c];
+      const key = Object.keys(MEMBER_HEADS).find((k) => MEMBER_HEADS[k].includes(c)) || fieldForHeader(c);
+      if (key) sure = true;
+      return key || 'skip';
+    });
+    if (!sure) return null;
+    if (!keys.includes('name')) nameFallback(row, keys);
+    return keys;
+  }
+
   /** სვეტების ავტომატური მინიჭება: სათაურიდან, თუ არის; თორემ რიგით — სახელი, ტელეფონი, ელფოსტა, შენიშვნა. */
   function guessMapping(rows) {
     if (!rows.length) return { header: false, mapping: [] };
@@ -86,10 +159,7 @@
     const mapping = [];
     if (header) {
       for (let i = 0; i < width; i++) mapping.push(fieldForHeader(rows[0][i]) || 'skip');
-      if (!mapping.includes('name')) {
-        const free = mapping.indexOf('skip');
-        if (free >= 0) mapping[free] = 'name';
-      }
+      if (!mapping.includes('name')) nameFallback(rows[0], mapping);
     } else {
       const body = rows;
       for (let i = 0; i < width; i++) mapping.push(ORDER[i] || 'skip');
@@ -155,5 +225,5 @@
     return out;
   }
 
-  return { FIELDS, parse, guessMapping, toMembers, normalizePhone, parseActive, splitLine, detectDelimiter };
+  return { FIELDS, parse, guessMapping, memberHeaderKeys, toMembers, normalizePhone, parseActive, splitLine, detectDelimiter };
 });

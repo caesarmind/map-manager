@@ -185,9 +185,16 @@
     };
 
     /** ჩასმული ბლოკი: საკუთარი განლაგება (pasteMap), სათაურიანი ბლოკი (სვეტები სათაურით) ან ადგილიდან. */
-    const fillFrom = (text, startRow, startCol) => {
+    const fillFrom = (text, startRow, startCol, fromFile) => {
       const tp = TP();
-      const rows = tp ? tp.parse(text).rows : String(text).split(/\r?\n/).filter((l) => l.trim()).map((l) => l.split('\t'));
+      const rows = tp ? tp.parse(text, { paste: !fromFile }).rows : String(text).split(/\r?\n/).filter((l) => l.trim()).map((l) => l.split('\t'));
+      const empty = (r) => !r.some((x) => String(x || '').trim());
+      // თავში ცარიელი სტრიქონები მხოლოდ ადგილს წევს (სათაური პირველი შევსებულია); ბოლოში ახალ სტრიქონებს არ ამატებს
+      while (rows.length && empty(rows[0])) {
+        rows.shift();
+        startRow++;
+      }
+      while (!fixed && rows.length && empty(rows[rows.length - 1])) rows.pop();
       if (!rows.length) return;
       let placed = opts.pasteMap ? opts.pasteMap(rows, { r: startRow, c: startCol }) : null;
       if (!placed) {
@@ -230,6 +237,8 @@
         r2 = Math.max(r2, p.r);
       }
       changedNow();
+      // ჩასმა მნიშვნელობებს პროგრამულად სვამს (input არ ხდება) — ფანჯარამ შეუნახავი სამუშაო უნდა იცოდეს
+      el.dispatchEvent(new CustomEvent('sheet-edit', { bubbles: true }));
       if (used.size && r2 >= 0) {
         setRange({ r: r1, c: Math.min(...used) }, { r: r2, c: Math.max(...used) });
         focusCell(r1, Math.min(...used));

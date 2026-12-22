@@ -327,3 +327,60 @@ test('ახლად შექმნილი ჩანაწერი რჩ�
   const { data } = domain.merge(base, local, remote, mergeCtx);
   assert.ok(data.members.some((x) => x.id === fresh.id), 'წაშლაზე ახალი ჩანაწერი იგებს');
 });
+
+test('ორმაგი გაცემა: ჟურნალში იწერება, სტატისტიკასა და „ბოლო დაბრუნებაში“ არ ითვლება', () => {
+  const { base, local, remote, t2, m } = scenario();
+  const m2 = domain.members.create(remote, { name: 'გიო' }, at(T(2), 'b@x'));
+  domain.assignments.create(local, { territoryId: t2.id, memberId: m.id, assignedAt: '2026-09-03' }, at(T(3), 'a@x'));
+  domain.assignments.create(remote, { territoryId: t2.id, memberId: m2.id, assignedAt: '2026-09-05' }, at(T(5), 'b@x'));
+  const { data } = domain.merge(base, local, remote, mergeCtx);
+  const closed = data.assignments.find((a) => a.territoryId === t2.id && a.returnedAt);
+  assert.equal(closed.autoReturned, true);
+  assert.equal(domain.isAutoReturned(closed), true);
+  assert.ok(data.log.length > remote.log.length, 'ჟურნალში ჩანაწერი დაემატა');
+  assert.ok(data.log.some((l) => l.at === T(20)), 'შერწყმის დროით');
+  // თარიღი ხელით გაასწორეს — ეს უკვე ნამდვილი დაბრუნებაა
+  assert.equal(domain.isAutoReturned({ ...closed, autoReturned: false }), false);
+  // ძველ ჩანაწერებში ნიშანი არ არის, მხოლოდ შენიშვნა
+  const { autoReturned, ...old } = closed;
+  assert.equal(domain.isAutoReturned(old), true);
+  assert.equal(domain.isAutoReturned({ ...old, notes: 'თვითონ მოიტანა' }), false);
+});
+
+test('აქ შერწყმამ დახურა, იქ კი ნამდვილად დააბრუნეს: ეს ნამდვილი დაბრუნებაა', () => {
+  const { base, t2, m } = scenario();
+  domain.assignments.create(base, { territoryId: t2.id, memberId: m.id, assignedAt: '2026-09-03', notes: 'ჩემი' }, at(T(1), 'a@x'));
+  const l = clone(base);
+  const r = clone(base);
+  const la = l.assignments.find((a) => a.territoryId === t2.id && !a.returnedAt);
+  Object.assign(la, { returnedAt: '2026-09-20', autoReturned: true, notes: 'ჩემი; ' + 'ავტომატურად დაბრუნებულია სინქრონიზაციისას — უბანი პარალელურად სხვაზეც გაიცა', updatedAt: T(9) });
+  assert.equal(domain.isAutoReturned(la), true, 'ტესტის პირობა');
+  domain.assignments.returnTerritory(r, la.id, { returnedAt: '2026-09-10' }, at(T(5), 'd@x'));
+  const { data } = domain.merge(base, l, r, mergeCtx);
+  const a = data.assignments.find((x) => x.id === la.id);
+  assert.equal(a.returnedAt, '2026-09-10');
+  assert.equal(domain.isAutoReturned(a), false);
+  assert.equal(a.notes, 'ჩემი');
+});
+
+test('ერთი გაცემა ორივემ დააბრუნა: უკვე გამოქვეყნებული თარიღი რჩება', () => {
+  const { base, t2, m } = scenario();
+  const a = domain.assignments.create(base, { territoryId: t2.id, memberId: m.id, assignedAt: '2026-08-10' }, at(T(1)));
+  const local = clone(base);
+  const remote = clone(base);
+  domain.assignments.returnTerritory(remote, a.id, { returnedAt: '2026-09-02' }, at(T(2), 'b@x'));
+  domain.assignments.returnTerritory(local, a.id, { returnedAt: '2026-09-09' }, at(T(9), 'a@x'));
+  const { data } = domain.merge(base, local, remote, mergeCtx);
+  assert.equal(data.assignments.find((x) => x.id === a.id).returnedAt, '2026-09-02');
+});
+
+test('ახალი კრება ძველი კრების მონაცემებით: როლები, გადაცემა და ფაილების მისამართები არ გადადის', () => {
+  const { base } = scenario();
+  Object.assign(base.settings, { congregationName: 'ძველი', roleOf: { 'a@x': 'viewer' }, handover: { from: 'o@x', to: 'n@x' }, standFileId: 's1', reportsFileId: 'r1', strictRoles: false });
+  const next = domain.forNewCongregation(base, 'ახალი');
+  assert.deepEqual([next.settings.congregationName, next.settings.strictRoles, next.settings.handover, next.settings.roleOf], ['ახალი', true, null, {}]);
+  assert.equal('standFileId' in next.settings || 'reportsFileId' in next.settings, false);
+  assert.equal(next.territories.length, base.territories.length);
+  assert.equal(base.settings.standFileId, 's1', 'წყარო არ იცვლება');
+  assert.equal(domain.forNewCongregation(base, '').settings.congregationName, 'ძველი');
+});

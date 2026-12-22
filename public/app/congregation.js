@@ -21,6 +21,7 @@ function refreshCongLayers() {
     } catch (e) {
       continue;
     }
+    if (!layer.getBounds().isValid()) continue; // ცარიელი საზღვარი fitBounds-ს ამტვრევს
     layer.setStyle({
       color: congColor(),
       weight: 3,
@@ -62,6 +63,7 @@ function focusCongPart(id) {
   if (!congVisible) setCongVisible(true);
   const layer = congLayerById[id];
   if (!layer) return toast(_t('ამ ნაწილს საზღვარი ჯერ არ აქვს — დააჭირეთ „საზღვრის დახაზვას“'), 'error');
+  congFitPending = false;
   map.fitBounds(layer.getBounds(), { padding: [30, 30], maxZoom: 17 });
 }
 
@@ -193,6 +195,7 @@ async function deleteCongPart(id) {
 /** ახალი ნაწილის დახაზვა რუკაზე. */
 function startCongDraw(part) {
   goToMapView();
+  cancelNoteMode();
   if (!congVisible) setCongVisible(true);
   editing = { kind: 'cong', mode: 'draw', id: null, part };
   map.pm.enableDraw('Polygon', DRAW_OPTS);
@@ -204,6 +207,7 @@ function startCongEditGeom(id) {
   const c = byId(congParts(), id);
   if (!c) return;
   goToMapView();
+  cancelNoteMode();
   if (!congVisible) setCongVisible(true);
   if (!c.geometry) {
     editing = { kind: 'cong', mode: 'draw', id, part: c };
@@ -221,6 +225,7 @@ function startCongEditGeom(id) {
   layer.addTo(map);
   const ed = { kind: 'cong', mode: 'edit', id, layer };
   editing = ed;
+  congFitPending = false;
   refreshCongLayers();
   map.fitBounds(layer.getBounds(), { padding: [40, 40], maxZoom: 17 });
   beginVertexEdit(ed);

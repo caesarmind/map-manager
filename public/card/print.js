@@ -27,7 +27,7 @@
     } catch (e) {
       /* no body */
     }
-    if (!res.ok) throw new Error((json && json.error) || _t('შეცდომა ({status})', { status: res.status }));
+    if (!res.ok) throw Object.assign(new Error((json && json.error) || _t('შეცდომა ({status})', { status: res.status })), { status: res.status });
     return json;
   }
 
@@ -42,7 +42,8 @@
   }
 
   let data = null;
-  let rendered = new Map(); // territoryId → { canvas, blobUrl }
+  // territoryId → { blob, blobUrl, scale }. სრული canvas (2×-ზე ~31 მბ) არ ინახება: ბევრ ბარათზე ტელეფონის ჩანართი ვარდებოდა
+  let rendered = new Map();
   let busy = false;
   const selected = new Set(); // არჩეული უბნები — სიის გადახატვისას (ძებნა) არ იკარგება
 
@@ -124,11 +125,33 @@
   }
 
   /* ---------- დახატვა და ფურცლები ---------- */
+  /** ახალი მონაცემები: გვერდი ღიაა, ბარათი ან საზღვარი კი ამასობაში სხვა ჩანართში ან მოწყობილობაზე შეიძლება შეცვლილიყო. */
+  async function reloadData() {
+    data = await api('GET', '/api/data');
+    renderList();
+  }
+
+  /** უბნის ბარათი; null — მხოლოდ მაშინ, როცა ნამდვილად არ არის (სხვა შეცდომაზე ახალი ბარათი ძველს გადააწერდა). */
+  async function loadCard(id) {
+    try {
+      return JSON.parse(JSON.stringify(await api('GET', `/api/cards/${id}`)));
+    } catch (e) {
+      if (e.status === 404) return null;
+      throw e;
+    }
+  }
+
   async function renderCards() {
-    const ids = selectedIds();
-    if (!ids.length) return toast(_t('აირჩიეთ მაინც ერთი უბანი'), 'error');
     if (busy) return;
+    if (!selectedIds().length) return toast(_t('აირჩიეთ მაინც ერთი უბანი'), 'error');
     busy = true;
+    try {
+      await reloadData();
+    } catch (e) {
+      busy = false;
+      return toast(e.message, 'error');
+    }
+    const ids = selectedIds();
     $('#btnRender').disabled = true;
     $('#btnPrint').disabled = true;
     const scale = Number($('#scaleSel').value) || 1;
@@ -139,18 +162,12 @@
     let sheet = null;
     let pos = 0;
     let failed = 0;
+    let tileGaps = 0; // ბარათები, რომლებზეც რუკის ფილები ვერ ჩაიტვირთა (მაგ. OSM-მა შეზღუდა)
     for (let i = 0; i < ids.length; i++) {
       const t = data.territories.find((x) => x.id === ids[i]);
       setState(_t('იხატება {i}/{n}: {title}', { i: i + 1, n: ids.length, title: terrTitle(t) }));
       try {
-        let card = null;
-        if (t.hasCard) {
-          try {
-            card = await api('GET', `/api/cards/${t.id}`);
-          } catch (e) {
-            card = null;
-          }
-        }
+        let card = await loadCard(t.id);
         // ბარათი ჯერ არ არის, ან ჩარჩო არ დაუფიქსირებიათ (მაგ. მხოლოდ რენტგენი შეცვალეს) — საზღვარზე მოვარგოთ და შევინახოთ
         if (!card || !card.frame) {
           card = await completeCard(t, card);
@@ -158,8 +175,14 @@
         }
         const canvas = await CardRender.render(card, { territory: t, settings: data.settings, scale });
         const blob = await CardRender.toBlob(canvas, 'image/jpeg', 0.92);
+        const gaps = (canvas.tileStats && canvas.tileStats.failed) || 0;
+        canvas.width = canvas.height = 0; // მეხსიერების გათავისუფლება — სურათი blob-შია
         const blobUrl = URL.createObjectURL(blob);
-        rendered.set(t.id, { canvas, blob, blobUrl });
+        rendered.set(t.id, { blob, blobUrl, scale });
+        if (gaps) {
+          tileGaps++;
+          toast(`${terrTitle(t)}: ${_t('{n} ფილა ვერ ჩაიტვირთა', { n: gaps })}`, 'error');
+        }
         if (pos === 0) {
           sheet = document.createElement('div');
           sheet.className = 'sheet';
@@ -167,7 +190,7 @@
         }
         const div = document.createElement('div');
         div.className = `card pos${pos}`;
-        div.innerHTML = `<span class="cap">${esc(terrTitle(t))}</span><img alt=""><span class="m3"></span>`;
+        div.innerHTML = `<span class="cap">${esc(terrTitle(t))}${gaps ? ` · ${esc(_t('{n} ფილა ვერ ჩაიტვირთა', { n: gaps }))}` : ''}</span><img alt=""><span class="m3"></span>`;
         div.querySelector('img').src = blobUrl;
         sheet.appendChild(div);
         pos = (pos + 1) % 2;
@@ -176,7 +199,10 @@
         toast(`${terrTitle(t)}: ${e.message}`, 'error');
       }
     }
-    setState(`${_t('დახატულია {n} ბარათი', { n: rendered.size })}${failed ? ` ${_t('(ვერ დაიხატა {n})', { n: failed })}` : ''}`);
+    setState(
+      `${_t('დახატულია {n} ბარათი', { n: rendered.size })}${failed ? ` ${_t('(ვერ დაიხატა {n})', { n: failed })}` : ''}` +
+        (tileGaps ? ` · ${_t('{n} ბარათზე რუკა არასრულია — ცოტა ხანში დახატეთ ხელახლა', { n: tileGaps })}` : '')
+    );
     $('#btnRender').disabled = false;
     $('#btnPrint').disabled = !rendered.size;
     busy = false;
@@ -206,6 +232,12 @@
   }
 
   async function batchCreate() {
+    if (busy) return;
+    try {
+      await reloadData();
+    } catch (e) {
+      return toast(e.message, 'error');
+    }
     const todo = data.territories.filter((t) => t.geometry && (!t.hasCard || !t.cardFrame));
     if (!todo.length) return toast(_t('ყველა საზღვრიან უბანს ბარათი უკვე აქვს'));
     if (!confirm(_t('შეიქმნას ბარათი {n} უბნისთვის? (ჩარჩო საზღვარზე მორგებით, QR შუაში)', { n: todo.length }))) return;
@@ -215,15 +247,8 @@
     for (const t of todo) {
       $('#batchInfo').textContent = _t('იქმნება {i}/{n}: {title}', { i: done + 1, n: todo.length, title: terrTitle(t) });
       try {
-        let existing = null;
-        if (t.hasCard) {
-          try {
-            existing = await api('GET', `/api/cards/${t.id}`);
-          } catch (e) {
-            existing = null;
-          }
-        }
-        await completeCard(t, existing);
+        const existing = await loadCard(t.id);
+        if (!existing || !existing.frame) await completeCard(t, existing);
         done++;
       } catch (e) {
         toast(`${terrTitle(t)}: ${e.message}`, 'error');
@@ -246,16 +271,19 @@
       const t = data.territories.find((x) => x.id === id);
       $('#batchInfo').textContent = _t('ინახება {i}/{n}: {title}', { i: done + 1, n: ids.length, title: terrTitle(t) });
       try {
-        const { canvas } = rendered.get(id);
+        const r = rendered.get(id);
         // უბნის სურათი — 1×; დიდი (2×) სურათი ბრაუზერულ რეჟიმში ისედაც პატარავდება
-        let blob;
-        if (canvas.width > CardModel.CARD.W) {
+        let blob = r.blob;
+        if (r.scale > 1) {
+          const img = await createImageBitmap(r.blob);
           const c = document.createElement('canvas');
           c.width = CardModel.CARD.W;
           c.height = CardModel.CARD.H;
-          c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          if (img.close) img.close();
           blob = await CardRender.toBlob(c, 'image/jpeg', 0.9);
-        } else blob = await CardRender.toBlob(canvas, 'image/jpeg', 0.9);
+          c.width = c.height = 0;
+        }
         const fd = new FormData();
         fd.append('image', blob, `ubani-${String(t.number).replace(/[^\w-]+/g, '_')}.jpg`);
         await api('PUT', `/api/territories/${id}`, fd, true);
@@ -277,6 +305,7 @@
       return toast(_t('მონაცემები ვერ ჩაიტვირთა: {error}', { error: e.message }), 'error');
     }
     if (!SERVER_MODE && LocalStore.meta.role === 'viewer') document.body.classList.add('viewer');
+    if (!SERVER_MODE && LocalStore.onExternalChange) LocalStore.onExternalChange(() => busy || reloadData().catch(() => {}));
     renderList();
     const params = new URLSearchParams(location.search);
     const ids = (params.get('ids') || '').split(',').filter(Boolean);

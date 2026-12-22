@@ -21,7 +21,7 @@ function reminderText(t) {
    ნომერი საერთაშორისო ფორმატში: „+“ ან „00“ — როგორც არის; 9 ციფრი (5XX…) — საქართველო, +995. */
 const DEFAULT_COUNTRY_CODE = '995';
 function phoneIntl(phone) {
-  const raw = String(phone || '').trim();
+  const raw = phoneMain(phone);
   const d = raw.replace(/\D/g, '');
   if (!d) return '';
   if (raw.startsWith('+')) return d;

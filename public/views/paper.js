@@ -63,7 +63,10 @@ Views.paper = {
       const cur = p.kind === 'member' ? `m:${p.memberId}` : p.kind;
       const opt = (v, label) => `<option value="${v}"${v === cur ? ' selected' : ''}>${esc(label)}</option>`;
       const candIds = new Set(r.candidates.map((c) => c.id));
+      // მაუწყებელი ჯერ არ არის არჩეული — ცარიელი პირველი ვარიანტი, თორემ სიის პირველი სახელი ჩანდა არჩეულად
+      const none = p.kind === 'member' && !p.memberId;
       return (
+        (none ? `<option value="" selected disabled>${_t('— აირჩიეთ მაუწყებელი')}</option>` : '') +
         (r.candidates.length ? `<optgroup label="${_t('მსგავსი')}">${r.candidates.map((c) => opt(`m:${c.id}`, c.name)).join('')}</optgroup>` : '') +
         `<optgroup label="${_t('ყველა წევრი')}">${m.members
           .filter((x) => !candIds.has(x.id))

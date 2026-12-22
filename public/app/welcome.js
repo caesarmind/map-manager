@@ -320,13 +320,20 @@ async function createOnDrive(name, setName) {
   // ახალ კრებაზე მკაცრი რეჟიმი თავიდანვე ჩართულია: რედაქტორი, რომელსაც როლი არ აქვს (Drive-იდან პირდაპირ დამატებული,
   // ან როლი წაეშალა), ვერაფერს ცვლის, სანამ მფლობელი როლს არ მიანიჭებს. ჯერ არავინაა მოწვეული, ამიტომ არავის ზღუდავს.
   // არსებულ კრებებს არ ეხება — იქ მფლობელი თვითონ რთავს (პარამეტრები → როლები).
-  await api('PUT', '/api/settings', setName ? { congregationName: name, strictRoles: true } : { strictRoles: true });
-  const { data } = await LocalStore.sync.atomic(() => LocalStore.sync.snapshot());
+  // პირდაპირ ასლში იწერება და არა api-ით: მფლობელის გარეშე დარჩენილ კრებაში ამ ადამიანის ძველი როლი ამას კრძალავს,
+  // ახალ კრებას კი თვითონ ქმნის თავის Drive-ზე
+  const snap = await LocalStore.sync.atomic(() => LocalStore.sync.snapshot());
+  const data = Ubnebi.domain.forNewCongregation(snap.data, setName ? name : '');
+  // სტენდის ცხრილი და ანგარიშები ცალკე ფაილებია: ამ მოწყობილობის ასლიდან ახალ კრებაში თავიდან შეიქმნება
+  const stand = window.StandStore ? await StandStore.copy() : null;
+  const reports = window.ReportsStore ? await ReportsStore.copy() : null;
   data.rev = 0;
   data.wid = Ubnebi.domain.makeCtx().uuid();
   data.wids = [data.wid];
   const folder = await Drive.createCongregation(name, data);
   await LocalStore.sync.atomic(() => LocalStore.sync.adoptCreated(data, folder.id));
+  if (stand) await StandStore.adopt(stand);
+  if (reports) await ReportsStore.adopt(reports);
   Sync.configure(Drive.remote);
   toast(_t('კრება შეიქმნა Drive-ზე — ქვეყნდება…'));
   return runSync('push');

@@ -91,6 +91,7 @@ Views.settings = {
         }</td></tr>
         <tr><td>${_t('ბოლო განახლება ამ მოწყობილობაზე')}</td><td>${m.lastPullAt ? esc(fmtWhen(m.lastPullAt, true)) : '—'}</td></tr>
         <tr><td>${_t('ბოლო გამოქვეყნება აქედან')}</td><td>${m.lastPushAt ? esc(fmtWhen(m.lastPushAt, true)) : '—'}</td></tr>
+        ${m.backup ? `<tr><td>${_t('სარეზერვო ასლი Drive-ზე („ასლები“)')}</td><td>${S.backupLabel(m.backup)}</td></tr>` : ''}
         <tr><td>${_t('გამოუქვეყნებელი ცვლილება')}</td><td>${m.dirty ? `<b>${m.pending === null ? _t('არის') : m.pending}</b> — ${_t('ზოლში „გამოქვეყნება“')}` : _t('არ არის')}</td></tr>
       </tbody></table>
       <div class="btn-row">
@@ -258,7 +259,7 @@ Views.settings = {
    */
   sharePanel: (m) => `
     ${panelHead(_t('დროებითი ბმული სანახავად'), 'clock')}
-    <p class="hint">${_t('მაგ. სარაიონო ზედამხედველისთვის: ბმულით ხედავს უბნებს, რუკას და ისტორიას — შესვლის გარეშე, მხოლოდ სანახავად. ტელეფონები, ელფოსტები და სურათები ასლში არ შედის. ასლი დაშიფრულია და გასაღები მხოლოდ ბმულშია; ვისაც ბმული აქვს, ის ნახავს — გაუგზავნეთ პირადად.')}</p>
+    <p class="hint">${_t('მაგ. სარაიონო ზედამხედველისთვის: ბმულით ხედავს უბნებს, რუკას და ისტორიას — შესვლის გარეშე, მხოლოდ სანახავად. ტელეფონები, ელფოსტები, სურათები და შენიშვნები ასლში არ შედის. ასლი დაშიფრულია და გასაღები მხოლოდ ბმულშია; ვისაც ბმული აქვს, ის ნახავს — გაუგზავნეთ პირადად.')}</p>
     <form id="shareForm" class="form">
       <div class="row2">
         <label>${_t('ვადა (დღე)')}<input name="days" type="number" min="1" max="30" value="${esc(m.days)}" required></label>
@@ -393,6 +394,13 @@ Views.settings = {
       <p>${_t('ბრაუზერის შეტყობინებები:')} <b id="notifStatus">${Views.settings.notifLabel(m.notif)}</b></p>
       ${m.notif === 'default' ? `<button class="btn" id="btnNotify">${ico('bell')}${_t('შეტყობინებების ჩართვა')}</button>` : ''}
     </section>`,
+
+  /** b = { day, error, paused } — დღის ასლის მდგომარეობა ამ მოწყობილობიდან (მფლობელს უჩანს). */
+  backupLabel: (b) => {
+    const last = b.day ? esc(fmtDate(b.day)) : _t('ჯერ არ შექმნილა');
+    if (b.paused) return `${last} · ${_t('შეჩერებულია, სანამ მფლობელობის გადაცემა დასრულდება')}`;
+    return b.error ? `${last} · <b class="c-overdue">${_t('ვერ შეინახა: {error}', { error: esc(b.error) })}</b>` : last;
+  },
 
   secBackup: (m) => `<section class="panel" id="backupPanel">
       ${panelHead(_t('სარეზერვო ასლი'), 'save')}

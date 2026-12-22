@@ -13,14 +13,14 @@ Views.sendMenu = (s, cls = 'sm', iconOnly = false) => {
   return `<details class="send-menu">
       <summary class="btn ${cls}" title="${tel ? _t('შეხსენების გაგზავნა — {name}, {phone}', { name: esc(s.memberName), phone: esc(s.memberPhone) }) : _t('შეხსენების გაგზავნა — {name}', { name: esc(s.memberName) })}">${iconOnly ? ico('message', '', _t('გაგზავნა')) : `${ico('message')}${_t('გაგზავნა')}`}</summary>
       <div class="send-menu__list" role="menu">
-        ${iconOnly && tel ? `<a role="menuitem" href="tel:${esc(s.memberPhone)}">${ico('phone')}${_t('დარეკვა')} <span class="muted nowrap">${esc(s.memberPhone)}</span></a>` : ''}
+        ${iconOnly && tel ? `<a role="menuitem" href="tel:${esc(phoneMain(s.memberPhone))}">${ico('phone')}${_t('დარეკვა')} <span class="muted nowrap">${esc(s.memberPhone)}</span></a>` : ''}
         <a role="menuitem" href="#" data-action="terr-share" data-id="${s.territoryId}">${ico('image')}${_t('რუკის გაზიარება')}</a>
         ${s.canCopyImage ? `<a role="menuitem" href="#" data-action="terr-copy-img" data-id="${s.territoryId}">${ico('copy')}${_t('სურათის კოპირება')}</a>` : ''}
         ${
           tel
             ? `<a role="menuitem" href="https://wa.me/${s.intl}?text=${text}" target="_blank" rel="noopener">${ico('message')}WhatsApp</a>
         <a role="menuitem" href="#" data-action="send-viber" data-id="${s.territoryId}">${ico('message')}Viber</a>
-        <a role="menuitem" href="sms:${esc(s.memberPhone)}${smsSep}body=${text}">${ico('message')}SMS</a>`
+        <a role="menuitem" href="sms:${esc(phoneMain(s.memberPhone))}${smsSep}body=${text}">${ico('message')}SMS</a>`
             : ''
         }
         <a role="menuitem" href="#" data-action="copy-text" data-id="${s.territoryId}">${ico('copy')}${_t('ტექსტის კოპირება')}</a>

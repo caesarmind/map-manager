@@ -20,6 +20,8 @@
 
   const { localDate, addMonths, daysBetween, validDate } = dates;
 
+  // გაზარდეთ, როცა db.json-ში ახალი ველი ჩნდება, რომელსაც ძველი ვერსია წაშლიდა (normalize / clean*): ძველი ვერსიის
+  // მოწყობილობა ასეთ მონაცემს აღარ გადაწერს და განახლებას ითხოვს (tooNew → sync.js)
   const SCHEMA_VERSION = 2;
 
   const DEFAULT_SETTINGS = {
@@ -53,7 +55,7 @@
   /* ---------------- როლები ----------------
      როლები, უფლებები, „ჩემი საქმე“ და ელფოსტის შედარება — src/roles.js. აქ მხოლოდ შენახვისას შემოწმება (cleanRoles)
      და ვერსიების ისტორიით დაცვა (verifyStep) რჩება. */
-  const { CAPS, ALL_CAPS, EDITOR_CAPS, CAP_IMPLIES, withImplied, BUILTIN_ROLES, allRoles, PRESET_ROLES, comboId, comboParts, comboRole, comboChecked, pickablePresets, pruneCombos, FOCUS, focusKey, cleanFocus, focusOf, FOCUS_GROUP, focusGroups, focusCaps, viewCapsOf, canonEmail, roleIdOf, nameOf, displayName, firstName, capsOf } = roles;
+  const { CAPS, ALL_CAPS, EDITOR_CAPS, CAP_IMPLIES, withImplied, BUILTIN_ROLES, allRoles, PRESET_ROLES, comboId, comboParts, comboRole, comboChecked, pickablePresets, pruneCombos, FOCUS, focusKey, cleanFocus, focusOf, FOCUS_GROUP, focusItems, focusGroups, focusCaps, viewCapsOf, canonEmail, roleIdOf, nameOf, displayName, firstName, capsOf } = roles;
 
   function cleanRoles(list) {
     if (!Array.isArray(list)) fail(400, _t('არასწორი როლები'));
@@ -250,6 +252,7 @@
       swaps,
       title: str(raw.title).slice(0, 120),
       notes: raw.notes == null ? null : String(raw.notes).slice(0, 4000),
+      ...(raw.pinned === true ? { pinned: true } : {}),
     };
   }
 
@@ -282,6 +285,9 @@
     s.focus = cleanFocus(s.focus);
     return s;
   }
+
+  /** მონაცემები პროგრამის უფრო ახალი ვერსიითაა ჩაწერილი? ძველი ვერსია მათ ვეღარ გაიგებს და ვერ უნდა გადაწეროს. */
+  const tooNew = (raw) => !!raw && Number(raw.schemaVersion) > SCHEMA_VERSION;
 
   function normalize(raw) {
     const src = isObj(raw) ? raw : {};
@@ -325,6 +331,17 @@
         return (w && !arr.includes(w) ? [w, ...arr] : arr).slice(0, WID_MAX);
       })(),
     };
+  }
+
+  /** არსებული მონაცემებით ახალი კრების შექმნა (მაგ. მფლობელი აღარ არის და სხვა იწყებს თავიდან): წინა კრების Drive-ზე
+      მიბმული რჩება იქ — ვინ რომელ როლშია, გადაცემა, ყოფილი მფლობელები, სტენდისა და ანგარიშების ფაილების id-ები.
+      როლების აღწერა და ადამიანების სახელები გადმოდის. მკაცრი რეჟიმი თავიდანვე ჩართულია. */
+  function forNewCongregation(data, name) {
+    const settings = { ...data.settings, strictRoles: true, roleOf: {}, handover: null, formerOwners: [] };
+    delete settings.standFileId;
+    delete settings.reportsFileId;
+    if (name) settings.congregationName = str(name);
+    return { ...data, settings };
   }
 
   /** ახალი, ცარიელი მონაცემები. */
@@ -435,6 +452,10 @@
   }
 
   /* ---------------- derived ---------------- */
+  /** წევრი, რომელიც მხოლოდ ქაღალდის ისტორიის შემოტანით შეიქმნა და მას შემდეგ არავის შეუვსია. */
+  const PAPER_NOTES = new Set(['ქაღალდის ჩანაწერებიდან', 'Из бумажных записей', 'From paper records']);
+  const paperOnly = (m) => !!m && m.active === false && (m.source === 'paper' || PAPER_NOTES.has(String(m.notes || '')) || m.notes === _t('ქაღალდის ჩანაწერებიდან')) && !m.phone && !m.email && !m.gender && !m.pioneer;
+
   const memberById = (data, id) => data.members.find((m) => m.id === id);
   const territoryById = (data, id) => data.territories.find((t) => t.id === id);
   const activeAssignment = (data, territoryId) =>
@@ -445,10 +466,19 @@
     return m ? m.name : a.memberName || '—';
   }
 
+  /** ორმაგი გაცემა, რომელიც სინქრონიზაციამ დახურა: ამ ადამიანს უბანი არ დაუმუშავებია. (ძველ ჩანაწერებს ნიშანი არ აქვთ — შენიშვნით იცნობა.) */
+  const AUTO_NOTE = 'ავტომატურად დაბრუნებულია სინქრონიზაციისას — უბანი პარალელურად სხვაზეც გაიცა';
+  const AUTO_NOTES = [
+    AUTO_NOTE,
+    'Автоматически сдан при синхронизации — участок одновременно выдали и другому возвещателю',
+    'Returned automatically during sync — the territory was also assigned to someone else at the same time',
+  ];
+  const isAutoReturned = (a) => !!a && !!a.returnedAt && a.autoReturned !== false && (a.autoReturned === true || AUTO_NOTES.some((n) => String(a.notes || '').includes(n)));
+
   function lastReturn(data, territoryId) {
     let best = null;
     for (const a of data.assignments) {
-      if (a.territoryId === territoryId && a.returnedAt && (!best || a.returnedAt > best.returnedAt)) best = a;
+      if (a.territoryId === territoryId && a.returnedAt && !isAutoReturned(a) && (!best || a.returnedAt > best.returnedAt)) best = a;
     }
     return best;
   }
@@ -552,6 +582,12 @@
     ) {
       fail(400, _t('არასწორი გეომეტრია'));
     }
+    // ყოველ ნაწილს რგოლები სულ მცირე 3 წერტილით უნდა ჰქონდეს (ცარიელი [[]] რუკას ამტვრევს)
+    const pos = (p) => Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]);
+    const ring = (r) => Array.isArray(r) && r.length >= 3 && r.every(pos);
+    const poly = (p) => Array.isArray(p) && p.length >= 1 && p.every(ring);
+    const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
+    if (!polys.every(poly)) fail(400, _t('საზღვარს სულ მცირე 3 წერტილი სჭირდება'));
     return { type: g.type, coordinates: g.coordinates };
   }
 
@@ -615,6 +651,15 @@
       /* რაც არის */
     }
     const num = '(-?\\d{1,3}(?:\\.\\d+)?)';
+    // Yandex Maps-ში ll= და pt= გრძედით იწყება (lon,lat). საქართველოში ორივე რიცხვი 90-ზე ნაკლებია,
+    // ამიტომ არევისას წერტილი ასობით კმ-ით ცდებოდა და ყველა Yandex-ის QR „უბნის გარეთ“ ჩანდა
+    if (/yandex\.|\/\/ya\.ru/i.test(dec)) {
+      // ჯერ მონიშნული წერტილი; ll მხოლოდ რუკის ცენტრია და ბმულში ხშირად წერტილზე წინ წერია
+      for (const key of ['pt', 'whatshere\\[point\\]', 'poi\\[point\\]', 'll']) {
+        const y = new RegExp(`[?&]${key}=\\s*${num}\\s*,\\s*${num}`).exec(dec);
+        if (y && coordOk(+y[2], +y[1])) return { lat: +y[2], lng: +y[1] };
+      }
+    }
     const pats = [
       new RegExp(`!3d${num}!4d${num}`),
       new RegExp(`[?&](?:q|query|ll|daddr|destination|center)=(?:loc:)?\\s*${num}\\s*,\\s*${num}`),
@@ -655,7 +700,8 @@
     const lat = Number(body.lat !== undefined ? body.lat : e.lat);
     const lng = Number(body.lng !== undefined ? body.lng : e.lng);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) fail(400, _t('არასწორი კოორდინატები'));
-    const territoryId = str(body.territoryId, e.territoryId || '') || null;
+    // null — უბნიდან მოხსნა („— არცერთს —“ ან წერტილი ყველა უბნის გარეთ); undefined — უცვლელი
+    const territoryId = body.territoryId === null ? null : str(body.territoryId, e.territoryId || '') || null;
     return { type, text: text.slice(0, 1000), lat, lng, territoryId };
   }
 
@@ -881,6 +927,7 @@
         a.memberName = m.name;
       }
       if (returnedAt && returnedAt !== a.returnedAt) a.returnRecordedAt = ctx.now();
+      if (returnedAt !== a.returnedAt && isAutoReturned(a)) a.autoReturned = false; // თარიღი ხელით ჩაიწერა — ჩვეულებრივი დაბრუნებაა
       Object.assign(a, { assignedAt, dueAt, returnedAt, notes: str(body.notes, a.notes) });
       const after = { ...snap(a), member: memberNameOf(data, a) };
       delete before.memberId;
@@ -918,16 +965,25 @@
         if (assignedAt > ctx.today() || (returnedAt && returnedAt > ctx.today())) fail(400, `${where}: ${_t('თარიღი მომავალშია')}`);
         return { territory, member, newName, assignedAt, returnedAt, notes: str(r.notes) };
       });
-      const open = plan.filter((p) => !p.returnedAt);
+      const nameKey = (s) => String(s).trim().toLowerCase().replace(/\s+/g, ' ');
+      /** ეს გაცემა უკვე ჩაწერილია? (იგივე უბანი, ადამიანი და გაცემის თარიღი) */
+      const recorded = (p) => {
+        const member = p.member || data.members.find((m) => nameKey(m.name) === nameKey(p.newName));
+        return member && data.assignments.find((a) => a.territoryId === p.territory.id && a.memberId === member.id && a.assignedAt === p.assignedAt);
+      };
+      // ადრე დაუბრუნებლად ჩაწერილი, რომელსაც ქაღალდზე ახლა დაბრუნებაც უწერია
+      const closing = new Set(plan.filter((p) => p.returnedAt).map(recorded).filter((a) => a && !a.returnedAt));
+      const open = plan.filter((p) => !p.returnedAt && !recorded(p));
       for (const p of open) {
         const later = plan.some((q) => q.territory === p.territory && q.assignedAt > p.assignedAt) || data.assignments.some((a) => a.territoryId === p.territory.id && a.assignedAt > p.assignedAt);
         if (later) fail(400, _t('უბანი №{n}: {date}-ის ჩანაწერს დაბრუნება აკლია — შემდეგ სხვა გაცემაა', { n: p.territory.number, date: p.assignedAt }));
-        if (activeAssignment(data, p.territory.id) || open.filter((q) => q.territory === p.territory).length > 1)
+        if (data.assignments.some((a) => a.territoryId === p.territory.id && !a.returnedAt && !closing.has(a)) || open.filter((q) => q.territory === p.territory).length > 1)
           fail(409, _t('უბანი №{n} უკვე გაცემულია — დაუბრუნებელი ჩანაწერი მასზე ვერ შემოვა', { n: p.territory.number }));
       }
       const created = new Map(); // ნორმალიზებული სახელი → წევრი
-      const key = (s) => String(s).trim().toLowerCase().replace(/\s+/g, ' ');
+      const key = nameKey;
       let added = 0;
+      let updated = 0;
       let skipped = 0;
       let newMembers = 0;
       for (const p of plan) {
@@ -936,15 +992,21 @@
           const k = key(p.newName);
           member = created.get(k) || data.members.find((m) => key(m.name) === k);
           if (!member) {
-            member = { id: ctx.uuid(), name: p.newName, phone: '', email: '', notes: _t('ქაღალდის ჩანაწერებიდან'), active: false, createdAt: ctx.now() };
+            member = { id: ctx.uuid(), name: p.newName, phone: '', email: '', notes: _t('ქაღალდის ჩანაწერებიდან'), active: false, source: 'paper', createdAt: ctx.now() };
             data.members.push(member);
             touch(data, member, ctx);
             newMembers++;
           }
           created.set(k, member);
         }
-        if (data.assignments.some((a) => a.territoryId === p.territory.id && a.memberId === member.id && a.assignedAt === p.assignedAt)) {
-          skipped++;
+        const known = data.assignments.find((a) => a.territoryId === p.territory.id && a.memberId === member.id && a.assignedAt === p.assignedAt);
+        if (known) {
+          if (p.returnedAt && !known.returnedAt) {
+            known.returnedAt = p.returnedAt;
+            known.returnRecordedAt = ctx.now();
+            touch(data, known, ctx);
+            updated++;
+          } else skipped++;
           continue;
         }
         const dueAt = addMonths(p.assignedAt, data.settings.defaultMonths);
@@ -970,9 +1032,9 @@
       log(data, ctx, {
         action: 'import',
         collection: 'assignments',
-        label: _t('ქაღალდიდან: {added} ჩანაწერი, {members} ახალი მაუწყებელი', { added, members: newMembers }),
+        label: _t('ქაღალდიდან: {added} ჩანაწერი, {members} ახალი მაუწყებელი', { added: added + updated, members: newMembers }),
       });
-      return { added, skipped, newMembers };
+      return { added, skipped, newMembers, ...(updated ? { updated } : {}) };
     },
 
     remove(data, id, ctx) {
@@ -1265,6 +1327,8 @@
         else {
           if (!isObj(h) || !str(h.to).includes('@') || !str(h.from).includes('@')) fail(400, _t('არასწორი შეთავაზება'));
           s.handover = { from: str(h.from).toLowerCase(), to: str(h.to).toLowerCase(), keep: h.keep !== false, at: str(h.at) || new Date().toISOString() };
+          // ანგარიშების ფაილები, რომლებიც ცალკე მოწვევით უკვე ჰქონდა — გაუქმებისას მხოლოდ ეს რჩება
+          if (Array.isArray(h.had) && h.had.length) s.handover.had = h.had.filter(safeId).slice(0, 60);
         }
       }
       if (b.names !== undefined) {
@@ -1623,6 +1687,18 @@
           const useLocal = lAt > rAt;
           const { entity, fields } = mergeFields(b, l, r, useLocal);
           pick = entity;
+          // ერთი გაცემა ორ მოწყობილობაზე დაბრუნდა: რჩება უკვე გამოქვეყნებული თარიღი. გამოქვეყნებულის შეცვლა
+          // „ისტორიის“ უფლებაა, ამიტომ „გაცემის“ უფლების მქონეს ეს უნებართვო ცვლილებად ჩაეთვლებოდა
+          if (col === 'assignments' && !(b && b.returnedAt) && l.returnedAt && r.returnedAt) {
+            entity.returnedAt = r.returnedAt;
+            if (r.returnRecordedAt) entity.returnRecordedAt = r.returnRecordedAt;
+            else delete entity.returnRecordedAt;
+            // ნიშანიც და შენიშვნაც იმ დაბრუნებისაა, რომელიც დარჩა: ნამდვილი დაბრუნება ავტომატურად არ უნდა ჩაითვალოს
+            const auto = isAutoReturned(r);
+            if (!auto && isAutoReturned(l)) entity.notes = AUTO_NOTES.reduce((s, n) => s.replace(`; ${n}`, '').replace(n, ''), String(entity.notes || ''));
+            if (isAutoReturned(entity) !== auto) entity.autoReturned = auto;
+            for (const f of ['returnedAt', 'returnRecordedAt', 'autoReturned']) if (fields.includes(f)) fields.splice(fields.indexOf(f), 1);
+          }
           report.fromLocal++;
           report.fromRemote++;
           if (fields.length) {
@@ -1719,7 +1795,9 @@
     const terrIds = new Set(out.territories.map((t) => t.id));
     out.assignments = out.assignments.filter((a) => {
       if (terrIds.has(a.territoryId)) return true;
-      report.dropped.push({ collection: 'assignments', id: a.id, label: describe('assignments', a), reason: _t('უბანი წაშლილია') });
+      const label = describe('assignments', a);
+      report.dropped.push({ collection: 'assignments', id: a.id, label, reason: _t('უბანი წაშლილია') });
+      log(out, ctx, { action: 'delete', collection: 'assignments', ref: a.id, label, changes: [{ field: 'notes', from: '', to: _t('უბანი წაშლილია') }] });
       return false;
     });
     // ქვემოთ ჩანაწერი ადგილზე არ იცვლება: out-ში local/remote/base-ის ობიექტებია, remote კი მერე საერთო ასლად (base)
@@ -1749,9 +1827,12 @@
       for (const orig of list.slice(1)) {
         const a = own('assignments', orig);
         a.returnedAt = a.assignedAt > ctx.today() ? a.assignedAt : ctx.today();
-        const note = _t('ავტომატურად დაბრუნებულია სინქრონიზაციისას — უბანი პარალელურად სხვაზეც გაიცა');
+        a.returnRecordedAt = ctx.now();
+        a.autoReturned = true;
+        const note = _t(AUTO_NOTE);
         a.notes = a.notes ? `${a.notes}; ${note}` : note;
         touch(out, a, ctx);
+        log(out, ctx, { action: 'return', collection: 'assignments', ref: a.id, label: describe('assignments', a), changes: [{ field: 'returnedAt', from: '', to: a.returnedAt }, { field: 'notes', from: '', to: note }] });
         report.autoReturned.push({ collection: 'assignments', id: a.id, label: describe('assignments', a) });
       }
     }
@@ -1769,6 +1850,7 @@
       touch(out, restoredM, ctx);
       out.tombstones = out.tombstones.filter((t) => tombKey(t) !== `members:${m.id}`);
       report.restored.push({ collection: 'members', id: m.id, label: describe('members', m) });
+      log(out, ctx, { action: 'create', collection: 'members', ref: m.id, label: describe('members', m) });
     }
 
     // უბნის ნომერი ორჯერ (ორივემ ერთი და იგივე ნომრით შექმნა) — უფრო ახალს ერქმევა „№ (2)“
@@ -1786,6 +1868,7 @@
       t.number = `${t.number} (${i})`;
       byNumber.set(t.number.toLowerCase(), t);
       touch(out, t, ctx);
+      log(out, ctx, { action: 'update', collection: 'territories', ref: t.id, label: describe('territories', t), changes: [{ field: 'number', from: before, to: t.number }] });
       report.renamed.push({ collection: 'territories', id: t.id, label: _t('უბანი №{before} → №{number}', { before, number: t.number }) });
     }
 
@@ -1806,7 +1889,7 @@
   const ROLE_KEYS = ['roles', 'roleOf', 'strictRoles', 'handover', 'formerOwners', 'names', 'standFileId', 'reportsFileId'];
   const COLLECTION_CAP = { members: 'members', territories: 'territories', cards: 'cards', notes: 'map', congregation: 'map', assignments: 'history' };
   // „გაცემის“ უფლებით არსებულ გაცემაში იცვლება მხოლოდ ეს ველები (დაბრუნება, შეხსენება, შენიშვნა)
-  const ASSIGN_FIELDS = new Set(['returnedAt', 'returnRecordedAt', 'remindedAt', 'notes', 'updatedAt', 'updatedBy']);
+  const ASSIGN_FIELDS = new Set(['returnedAt', 'returnRecordedAt', 'autoReturned', 'remindedAt', 'notes', 'updatedAt', 'updatedBy']);
 
   // „გაცემის“ უფლებით უბანზე იცვლება მხოლოდ ნიშანი „ბარათი დაკარგულია“
   const CARD_LOST_FIELDS = new Set(['cardLostAt', 'updatedAt', 'updatedBy']);
@@ -1820,6 +1903,9 @@
   // „ჯგუფების“ უფლებით მაუწყებელზე იცვლება მხოლოდ ის, რომელ ჯგუფშია
   const GROUP_FIELDS = new Set(['groupId', 'updatedAt', 'updatedBy']);
   const groupChangeOk = (p, c) => !!p && !!c && [...new Set([...Object.keys(p), ...Object.keys(c)])].every((k) => same(p[k], c[k]) || GROUP_FIELDS.has(k));
+  // უბნის წაშლა რუკის შენიშვნას მხოლოდ უბნიდან ხსნის
+  const UNLINK_FIELDS = new Set(['territoryId', 'updatedAt', 'updatedBy']);
+  const unlinkChangeOk = (p, c) => !!p && !!c && !c.territoryId && [...new Set([...Object.keys(p), ...Object.keys(c)])].every((k) => same(p[k], c[k]) || UNLINK_FIELDS.has(k));
   // „წევრების“ უფლებით გაცემაში იცვლება მხოლოდ ჩაწერილი სახელი (წევრის წაშლისას)
   const NAME_FIELDS = new Set(['memberName', 'updatedAt', 'updatedBy']);
   const memberNameChangeOk = (p, c) => !!p && !!c && [...new Set([...Object.keys(p), ...Object.keys(c)])].every((k) => same(p[k], c[k]) || NAME_FIELDS.has(k));
@@ -1864,6 +1950,10 @@
       if (touched) rejected.push({ collection: 'settings', id: k, label: describe('settings', k) });
     }
 
+    // უბანი, რომელიც ავტორმა თავისი უფლებით წაშალა: მასთან ერთად მისი ისტორია და ბარათიც იშლება
+    const curTerr = new Set(cur.territories.map((t) => t.id));
+    const removed = new Set(caps.has('territories') ? (base || prev).territories.map((t) => t.id).filter((id) => !curTerr.has(id)) : []);
+
     for (const col of COLLECTIONS) {
       const allowed = caps.has(COLLECTION_CAP[col]);
       if (allowed && !base) continue;
@@ -1892,6 +1982,9 @@
           if (caps.has('assign') && prev.tombstones.some((t) => t && t.collection === 'members' && t.id === ce.id) && cur.assignments.some((a) => a.memberId === ce.id && !a.returnedAt)) continue;
         }
         if (col === 'assignments' && caps.has('members') && memberNameChangeOk(pe, ce)) continue;
+        //  - უბნის წაშლა („უბნების“ უფლება) მის ისტორიასა და ბარათსაც შლის, რუკის შენიშვნას კი უბნიდან ხსნის
+        if (pe && !ce && ((col === 'assignments' && removed.has(pe.territoryId)) || (col === 'cards' && removed.has(pe.id)))) continue;
+        if (col === 'notes' && pe && removed.has(pe.territoryId) && unlinkChangeOk(pe, ce)) continue;
         back.set(id, pe);
         rejected.push({ collection: col, id, label: describe(col, ce || pe) });
       }
@@ -1919,6 +2012,9 @@
     DomainError,
     makeCtx,
     normalize,
+    tooNew,
+    isAutoReturned,
+    forNewCongregation,
     empty,
     snapshot,
     reminders,
@@ -1950,6 +2046,7 @@
     focusKey,
     focusOf,
     focusCaps,
+    focusItems,
     focusGroups,
     viewCapsOf,
     allRoles,
@@ -1966,5 +2063,6 @@
     verifyStep,
     normalizeMapLink,
     mapLinkPoint,
+    paperOnly,
   };
 });

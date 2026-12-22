@@ -207,8 +207,8 @@ describe('მსახურების ანგარიშები Google D
     await setField(resp, 'ლევან ცერცვაძე', 'hours', 31);
     await setField(resp, 'ლევან ცერცვაძე', 'studies', 2);
     await resp.waitFor(`(ReportsStore.groups().find((g) => g.id === 'g2').doc.entries[0] || {}).studies === 2`, { message: 'შესწავლები' });
-    const r = await repSync(resp);
-    assert.equal(r.pushed, true);
+    // ჩანაწერი შეიძლება ავტომატურმა გაგზავნამ წაიღოს და არა ამ გამოძახებამ — მოწმდება, რა დევს Drive-ზე
+    await repSync(resp);
     const g2 = await env.readJson(groupFile('g2'));
     assert.deepEqual(
       (({ kind, hours, studies, shared }) => ({ kind, hours, studies, shared }))(g2.entries[0]),

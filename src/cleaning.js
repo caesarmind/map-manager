@@ -13,6 +13,7 @@
  *     deep: { auto: 'off' | 'nth' | 'month', n }   საფუძვლიანი დალაგება („ს“) ავტომატურად
  *     deepFlip: [date]                ხელით შეცვლილი „ს“ (ავტომატურის საპირისპირო)
  *     swaps: { date: groupId }        ხელით გადატანილი დღეები
+ *     pinned: true                    რიგი დაფიქსირებულია: მერე შექმნილი ჯგუფი შემდეგ პერიოდს ელოდება (ძველ წესებში არ წერია)
  *     title, notes }                  ფურცლის სათაური და მითითებები
  */
 (function (root, factory) {
@@ -72,6 +73,27 @@
     return out;
   }
 
+  /**
+   * ვინ არის ახლანდელ გრაფიკში. რიგი წესების შენახვისას ფიქსირდება: მოგვიანებით შექმნილი ჯგუფი უკვე დარიგებულ
+   * დღეებს არ ცვლის — ის waiting-შია და შემდეგ პერიოდში (ან წესებში მონიშვნისას) ემატება.
+   * → { order: [ჯგუფი], waiting: [ჯგუფი] }
+   */
+  function split(cfg, groups) {
+    const all = orderOf(cfg, groups);
+    // ძველი ვერსიით შენახულ წესებში ახალი ჯგუფი რიგს თვითონ ემატებოდა — დაბეჭდილი გრაფიკი განახლებამ არ უნდა შეცვალოს
+    if (!cfg || !cfg.pinned) return { order: all, waiting: [] };
+    const fixed = new Set((cfg && cfg.order) || []);
+    const order = all.filter((g) => fixed.has(g.id));
+    return order.length ? { order, waiting: all.filter((g) => !fixed.has(g.id)) } : { order: all, waiting: [] };
+  }
+
+  /** ახლანდელი რიგის დაფიქსირება (ყოველ შენახვაზე): ამის მერე შექმნილი ჯგუფი დღეებს აღარ ცვლის. */
+  function pin(cfg, groups) {
+    if (cfg.pinned) return cfg;
+    const order = orderOf(cfg, groups).map((g) => g.id);
+    return { ...cfg, order: [...order, ...(cfg.skip || []).filter((id) => !order.includes(id))], pinned: true };
+  }
+
   /** მზადაა გრაფიკის დასათვლელად? აბრუნებს მიზეზს ('groups' | 'days' | 'start') ან null-ს. */
   function missing(cfg, groups) {
     if (!orderOf(cfg, groups).length) return 'groups';
@@ -87,7 +109,7 @@
 
   /** რამდენი დალაგების დღეა ერთ ციკლში (უქმე დღეების გარეშე). */
   function perCycle(cfg, groups) {
-    const n = orderOf(cfg, groups).length;
+    const n = split(cfg, groups).order.length;
     const wd = new Set((cfg && cfg.weekdays) || []).size;
     return n * (cfg && cfg.mode === 'meeting' ? 1 : Math.max(1, wd));
   }
@@ -109,12 +131,12 @@
 
   /**
    * გრაფიკი წესებიდან.
-   * → { order: [ჯგუფი], dates: [{ date, groupId, baseGroupId, deep, moved }], skipped: [{ date, note }], end }
+   * → { order: [ჯგუფი], waiting: [ახალი ჯგუფი, რომელიც შემდეგ პერიოდს ელოდება], dates: [{ date, groupId, baseGroupId, deep, moved }], skipped: [{ date, note }], end }
    *   skipped — შეხვედრის დღეები, რომლებიც უქმე დღეს დაემთხვა (გრაფიკის ფარგლებში).
    */
   function plan(cfg, groups) {
-    const order = orderOf(cfg, groups);
-    const empty = { order, dates: [], skipped: [], end: null };
+    const { order, waiting } = split(cfg, groups);
+    const empty = { order, waiting, dates: [], skipped: [], end: null };
     if (missing(cfg, groups)) return empty;
     const n = order.length;
     const days = new Set(cfg.weekdays);
@@ -163,7 +185,7 @@
       d.moved = !!to && ids.has(to) && to !== d.baseGroupId;
       d.groupId = d.moved ? to : d.baseGroupId;
     });
-    return { order, dates, skipped, end: dates.length ? dates[dates.length - 1].date : null };
+    return { order, waiting, dates, skipped, end: dates.length ? dates[dates.length - 1].date : null };
   }
 
   /** ჯგუფის დალაგების დღეები: [{ date, deep }] */
@@ -252,5 +274,5 @@
     return s;
   }
 
-  return { plan, missing, perCycle, fillCycles, blocks, MAX_CYCLES, BLOCK, SHEET_DAYS, orderOf, offOn, datesOf, overseerOf, textFor, nextStart, prune, sheet, shortDate, longDate, weekdayOf: (iso) => weekdayOf(toMs(iso)), addDays, DEFAULT_TITLE, DEFAULT_NOTES };
+  return { plan, missing, perCycle, fillCycles, blocks, MAX_CYCLES, BLOCK, SHEET_DAYS, orderOf, split, pin, offOn, datesOf, overseerOf, textFor, nextStart, prune, sheet, shortDate, longDate, weekdayOf: (iso) => weekdayOf(toMs(iso)), addDays, DEFAULT_TITLE, DEFAULT_NOTES };
 });

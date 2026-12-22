@@ -213,11 +213,16 @@
     // პიქსელებში), თუ არ შველის — მოახლოება ცოტათი მცირდება
     const edge = densify(geometry, 12);
     const inZone = (x, y) => zones.some((z) => x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h);
+    // გადაწევისას საზღვარი ბარათის კიდეს არ უნდა გასცდეს (თორემ უბნის ნაწილი ბარათზე აღარ ჩანს)
+    const edgeGap = 8;
     const hits = (zoom, dx, dy) => {
       const sc = Math.pow(2, zoom - Z);
       for (const p of edge) {
         const [rx, ry] = rot(p.x - best.mx, p.y - best.my, best.b);
-        if (inZone(mapW / 2 + rx * sc + dx, CARD.MAP_H / 2 + ry * sc + dy)) return true;
+        const x = mapW / 2 + rx * sc + dx;
+        const y = CARD.MAP_H / 2 + ry * sc + dy;
+        if (x < edgeGap || x > mapW - edgeGap || y < edgeGap || y > CARD.MAP_H - edgeGap) return true;
+        if (inZone(x, y)) return true;
       }
       return false;
     };
@@ -454,17 +459,21 @@
   /** უბნის სახელიდან („კორპ. 1 · სად. 1 · სართ. 1–6“) სქემის პარამეტრები, ან null. */
   function buildingFromName(name) {
     const s = String(name || '');
-    const m = s.match(/კორპ\.?\s*([^\s·]+)/);
-    const e = s.match(/სად\.?\s*(\d+)/);
-    const fl = s.match(/სართ\.?\s*(\d+)\s*[–-]\s*(\d+)/);
+    // ნომერი — ციფრით იწყება ან ერთი ასოა („კორპუსი 5“, „კორპ. 3ა“, „კორპ. ბ“); „კორპუსები, …“ სქემა არ არის
+    const m = s.match(/კორპ(?:უსი|\.)?\s*№?\s*(\d[^\s·,;.]*|[ა-ჰ](?![ა-ჰ]))/);
+    const e = s.match(/სად(?:არბაზო|\.)?\s*№?\s*(\d+)/);
+    const fl = s.match(/სართ(?:ული|\.)?\s*(\d+)(?:\s*[–—-]\s*(\d+))?/);
     if (!m && !e && !fl) return null;
+    // სართული არ წერია — მთელი კორპუსია და არა პირველი სართული
     const from = fl ? Number(fl[1]) : 1;
-    const to = fl ? Number(fl[2]) : from;
+    const to = fl ? Math.max(from, Number(fl[2] || fl[1])) : 12;
+    const entrance = e ? Math.min(6, Math.max(1, Number(e[1]))) : 1;
     return {
       number: m ? m[1] : '',
       floors: Math.max(to, 12),
-      entrances: 2,
-      entrance: e ? Number(e[1]) : 1,
+      // „სად. 3“ — სადარბაზო სქემაზე უნდა იყოს (ადრე 2 სადარბაზო ეწერა და მე-3 მე-2-ად იბეჭდებოდა)
+      entrances: Math.max(2, entrance),
+      entrance,
       floorFrom: from,
       floorTo: to,
     };
@@ -480,7 +489,38 @@
     return Number(n) === 1 ? _t('1-ლი') : _t('{n}-ე', { n });
   };
 
+  /* ---------- გზის გაგრძელება ---------- */
+  const flat = (o) => {
+    const kx = 111320 * Math.cos((o[1] * Math.PI) / 180);
+    return ([x, y]) => [(x - o[0]) * kx, (y - o[1]) * 110540];
+  };
+  /** ხაზის სიგრძე მეტრებში ([lng, lat] წერტილები) */
+  function lineLength(line) {
+    const p = line.map(flat(line[0]));
+    let len = 0;
+    for (let i = 1; i < p.length; i++) len += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
+    return len;
+  }
+  /** pts-ის ყველა წერტილი line-ზე დევს? (ანუ იგივე გზის ნაწილია და ხელით არ შეუცვლიათ) */
+  function liesOn(pts, line, tol = 1) {
+    const f = flat(line[0]);
+    const q = line.map(f);
+    return pts.map(f).every(([x, y]) => {
+      for (let i = 1; i < q.length; i++) {
+        const [ax, ay] = q[i - 1];
+        const dx = q[i][0] - ax;
+        const dy = q[i][1] - ay;
+        const l2 = dx * dx + dy * dy;
+        const t = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)) : 0;
+        if (Math.hypot(x - ax - t * dx, y - ay - t * dy) <= tol) return true;
+      }
+      return false;
+    });
+  }
+
   window.CardModel = {
+    lineLength,
+    liesOn,
     CARD,
     QR_BOX,
     reserved,

@@ -220,3 +220,22 @@ test('ვიწრო უფლებები: დალაგება, კვ
   res = domain.verifyStep(d, cur, { owner: false, email: 'mem@x' });
   assert.deepEqual(res.rejected, []);
 });
+
+test('უბნების პასუხისმგებელმა უბანი წაშალა: მასთან ერთად წაშლილი გაცემები და ბარათი უკან არ ბრუნდება', () => {
+  const { d } = trusted();
+  domain.settings.update(d, { roles: [{ id: 'terr', name: 'უბნები', caps: ['territories'] }], roleOf: { 'terr@x': 'terr' } }, at(T(1)));
+  const t2 = d.territories.find((x) => x.number === '2');
+  const m = d.members[0];
+  const old = domain.assignments.create(d, { territoryId: t2.id, memberId: m.id, assignedAt: '2026-06-01' }, at(T(1)));
+  domain.assignments.returnTerritory(d, old.id, { returnedAt: '2026-07-01' }, at(T(1)));
+  const cur = clone(d);
+  domain.territories.remove(cur, t2.id, at(T(2), 'terr@x'));
+  const { data, rejected } = domain.verifyStep(d, cur, { owner: false, email: 'terr@x' });
+  assert.deepEqual(rejected, []);
+  assert.equal(data.territories.some((x) => x.id === t2.id), false);
+  assert.equal(data.assignments.some((x) => x.territoryId === t2.id), false);
+  // უბნის წაშლის გარეშე გაცემის წაშლა ისევ აკრძალულია
+  const bad = clone(d);
+  bad.assignments = bad.assignments.filter((x) => x.id !== old.id);
+  assert.equal(domain.verifyStep(d, bad, { owner: false, email: 'terr@x' }).data.assignments.some((x) => x.id === old.id), true);
+});

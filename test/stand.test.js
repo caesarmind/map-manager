@@ -419,3 +419,50 @@ test('კვირებიანი პერიოდი: შევსებ�
   assert.equal(stand.clearEmpty(doc, range, null, ctx()), 12);
   assert.equal(stand.monthSlots(doc, 2027, 1).length, 6);
 });
+
+test('ერთი ცვლა ორმა ერთდროულად შეავსო: საერთო ასლით ორივე რჩება, ზედმეტი ანგარიშში ხვდება', () => {
+  const base = stand.empty();
+  base.slots = [{ id: 's1', date: '2026-12-20', from: '10:00', to: '12:00', count: 2, memberIds: ['m1'], updatedAt: '2026-12-01T10:00:00.000Z' }];
+  const doc = stand.normalize(base);
+  assert.equal(doc.slots.length, 1);
+  const edit = (ids, at) => ({ ...JSON.parse(JSON.stringify(doc)), slots: [{ ...doc.slots[0], memberIds: ids, updatedAt: at }] });
+  const a = edit(['m1', 'm2'], '2026-12-02T10:00:00.000Z');
+  const b = edit(['m1', 'm4'], '2026-12-02T11:00:00.000Z');
+  const report = [];
+  const both = stand.merge(a, b, { base: doc, now: '2026-12-02T12:00:00.000Z', report });
+  assert.deepEqual([...both.slots[0].memberIds].sort(), ['m1', 'm2', 'm4']);
+  assert.deepEqual(report, ['s1'], 'ორ ადგილზე სამი ადამიანია');
+  // ერთმა ამოიღო, მეორემ დაამატა
+  const swap = stand.merge(edit([], '2026-12-02T10:00:00.000Z'), b, { base: doc, now: '2026-12-02T12:00:00.000Z' });
+  assert.deepEqual(swap.slots[0].memberIds, ['m4']);
+  // მხოლოდ ერთმა შეცვალა — მისი ვერსია უცვლელად
+  assert.deepEqual(stand.merge(doc, b, { base: doc }).slots[0].memberIds, ['m1', 'm4']);
+});
+
+test('წაშლილი ან აღარ მდგომი ადამიანი მომავალ ცვლაში ადგილს არ იკავებს, წარსულში ისტორია რჩება', () => {
+  const doc = seed();
+  doc.slots = [
+    { id: 'old', date: '2026-12-01', from: '10:00', to: '12:00', count: 2, memberIds: ['m1', 'gone'], updatedAt: '' },
+    { id: 'next', date: '2026-12-20', from: '10:00', to: '12:00', count: 2, memberIds: ['m1', 'gone'], updatedAt: '' },
+  ];
+  const [old, next] = doc.slots;
+  const today = '2026-12-10';
+  assert.deepEqual(stand.serving(doc, old, today), ['m1', 'gone']);
+  assert.deepEqual(stand.serving(doc, next, today), ['m1']);
+  assert.deepEqual([stand.isShort(doc, old, today), stand.isShort(doc, next, today)], [false, true]);
+  assert.deepEqual(stand.upcoming(doc, 'gone', today).map((s) => s.id), ['next']);
+  assert.deepEqual(stand.upcoming(doc, 'gone', '2026-12-21'), []);
+});
+
+test('სტენდის დღის ასლიდან აღდგენა: ასლის ცვლა ბრუნდება, შემდეგ დამატებული რჩება', () => {
+  const slot = (id, date, ids, at) => ({ id, date, from: '10:00', to: '12:00', count: 2, memberIds: ids, updatedAt: at });
+  const backup = seed();
+  backup.slots = [slot('s1', '2026-12-20', ['m1', 'm2'], '2026-12-01T10:00:00.000Z')];
+  const doc = JSON.parse(JSON.stringify(backup));
+  doc.slots = [{ ...slot('s1', '2026-12-20', [], '2026-12-05T10:00:00.000Z'), deletedAt: '2026-12-05T10:00:00.000Z' }, slot('s2', '2026-12-21', ['m4'], '2026-12-05T10:00:00.000Z')];
+  const damaged = JSON.parse(JSON.stringify(doc));
+  stand.restore(doc, backup, '2026-12-06T10:00:00.000Z');
+  const ok = (d) => d.slots.filter((s) => !s.deletedAt).map((s) => s.id + ':' + s.memberIds.join()).sort();
+  assert.deepEqual(ok(doc), ['s1:m1,m2', 's2:m4']);
+  assert.deepEqual(ok(stand.merge(damaged, doc, {})), ['s1:m1,m2', 's2:m4']);
+});

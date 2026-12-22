@@ -21,7 +21,8 @@
 
   /** ტეგის ყველა ბლოკი (შიგთავსით), სურვილისამებრ namespace-პრეფიქსით. */
   function blocks(xml, tag) {
-    const re = new RegExp(`<(?:\\w+:)?${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</(?:\\w+:)?${tag}>`, 'g');
+    // ატრიბუტები „/“-ით არ უნდა მთავრდებოდეს: თვითდახურული <Placemark id="1" /> შემდეგ ბლოკს ყლაპავდა
+    const re = new RegExp(`<(?:\\w+:)?${tag}(?=[\\s>])(?:[^>]*[^/>])?>([\\s\\S]*?)</(?:\\w+:)?${tag}>`, 'g');
     const out = [];
     let m;
     while ((m = re.exec(xml))) out.push(m[1]);
@@ -30,7 +31,7 @@
 
   /** ტეგის პირველი ბლოკი ან null. */
   function block(xml, tag) {
-    const re = new RegExp(`<(?:\\w+:)?${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</(?:\\w+:)?${tag}>`);
+    const re = new RegExp(`<(?:\\w+:)?${tag}(?=[\\s>])(?:[^>]*[^/>])?>([\\s\\S]*?)</(?:\\w+:)?${tag}>`);
     const m = re.exec(xml);
     return m ? m[1] : null;
   }
@@ -38,8 +39,15 @@
   /** KML-ის „lon,lat[,alt]“ სია → GeoJSON-ის [lon, lat] წერტილები. */
   function points(text) {
     const out = [];
-    for (const token of decode(text).split(/\s+/)) {
-      if (!token) continue;
+    const split = (s) => s.split(/\s+/).filter((t) => /[^,]/.test(t));
+    const whole = (t) => /^[^,]+,[^,]+/.test(t);
+    const src = decode(text);
+    let tokens = split(src);
+    // „41.87, 42.50, 0“ — ჰარი კოორდინატებს შორისაა: ერთი წერტილი რამდენიმე ნაწილად იშლება (განედი 0 ხდებოდა).
+    // თუ ყოველი ნაწილი ისედაც სრული წერტილია („41.87,42.50, 41.88,42.51“), მძიმე წერტილებს ყოფს და არ ეხება
+    if (!tokens.every(whole)) tokens = split(src.replace(/\s*,\s*/g, ','));
+    for (const token of tokens) {
+      if (!whole(token)) continue;
       const [lon, lat] = token.split(',');
       const x = Number(lon);
       const y = Number(lat);

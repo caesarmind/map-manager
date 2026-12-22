@@ -119,10 +119,7 @@ function paperImportForm() {
   let abort = null;
   let timer = null;
 
-  const terrByNumber = (n) => {
-    const k = String(n || '').replace(/[^\dA-Za-zა-ჰ]/g, '');
-    return (territories.find((t) => t.number.replace(/[^\dA-Za-zა-ჰ]/g, '') === k) || {}).id || '';
-  };
+  const terrByNumber = (n) => (PI.findTerritory(n, territories) || {}).id || '';
   const aliases = paperStore.aliases;
   const fromAi = (x) => {
     const m = PI.matchMember(x.name, members);
@@ -186,7 +183,12 @@ function paperImportForm() {
           else if (overlaps.has(i)) iss.push({ level: 'warn', code: 'overlap' });
           // დაუბრუნებელი ჩანაწერი, მაშინ როცა უბანი პროგრამაში უკვე გაცემულია — ვერ შემოვა
           const t = r.territoryId && state.territories.find((x) => x.id === r.territoryId);
-          if (r.person.kind !== 'skip' && t && t.current && !r.returned) iss.push({ level: 'error', code: 'busy' });
+          // (ზუსტად ის გაცემა კი უბრალოდ გამოიტოვება; და თუ მის დაბრუნებას ეს ფურცელი იძლევა — თავისუფალია)
+          const isCurrent = (x) =>
+            t.current.assignedAt === PI.parseDate(x.assigned, today) &&
+            (x.person.kind === 'member' ? x.person.memberId === t.current.memberId : PI.normName(x.person.name) === PI.normName(t.current.memberName));
+          const freed = t && t.current && rows.some((x) => x.territoryId === t.id && x.person.kind !== 'skip' && x.returned && isCurrent(x));
+          if (r.person.kind !== 'skip' && t && t.current && !r.returned && !freed && !isCurrent(r)) iss.push({ level: 'error', code: 'busy' });
           // „მსგავსი“ — რეცენზენტმა უნდა დაადასტუროს
           return iss.map((x) => (x.code === 'confirm' || x.code === 'unknown' ? { ...x, level: 'error' } : x));
         });
@@ -266,6 +268,7 @@ function paperImportForm() {
           const cur = got.filter((x) => !x.archive);
           const archived = got.length - cur.length;
           rows = rows.filter((r) => r.readName || r.assigned || r.returned).concat(cur.map(fromAi));
+          markModalDirty(); // ამოკითხული ცხრილი შემთხვევით არ უნდა დაიკარგოს
           const need = rows.filter((r) => r.person.confirmed === false).length;
           setStatus(
             `${ico('check')} ${esc(_t('წაკითხულია {n} ჩანაწერი. შეამოწმეთ თითოეული ფოტოსთან შედარებით; {need} საჭიროებს თქვენს გადაწყვეტილებას.', { n: cur.length, need }))}${
@@ -374,7 +377,7 @@ function paperImportForm() {
           closeModal(false);
           toast(
             _t('შემოვიდა {added} ჩანაწერი{skipped}{members}', {
-              added: res.added,
+              added: res.added + (res.updated ? _t(' (+{n} დაბრუნება)', { n: res.updated }) : ''),
               skipped: res.skipped ? _t(', {n} უკვე იყო', { n: res.skipped }) : '',
               members: res.newMembers ? _t(', {n} ახალი მაუწყებელი', { n: res.newMembers }) : '',
             })

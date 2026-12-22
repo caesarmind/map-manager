@@ -137,7 +137,11 @@
     if (!remote.imageIndex) return;
     const needed = usedImages(data);
     const idx = (await remote.imageIndex()) || {};
-    if (!needed.some((id) => !idx[id])) return;
+    const absent = needed.filter((id) => !idx[id]);
+    if (!absent.length) return;
+    const have = new Set(await LocalStore.sync.images.keys());
+    // რომელიც არც Drive-ზეა და არც აქ, ამ მოწყობილობიდან ვერ აღდგება — პაკეტის თავიდან ატვირთვა ვერაფერს შეცვლის
+    if (!absent.some((id) => have.has(id))) return;
     const info = remote.packInfo ? remote.packInfo() : null;
     const expectedSig = info && info.sig;
     const base = await LocalStore.sync.getBase();
@@ -145,7 +149,6 @@
     const recentPack = !info || !info.modifiedTime || Date.now() - Date.parse(info.modifiedTime) < RECENT_PACK_MS;
     const foreignIds = recentPack ? Object.keys(idx).filter((id) => !knownInBase.has(id) && !needed.includes(id)) : [];
     const allIds = [...needed, ...foreignIds];
-    const have = new Set(await LocalStore.sync.images.keys());
     await downloadMissing(allIds.filter((id) => !have.has(id) && idx[id]), 'down');
     const entries = [];
     const lost = [];
@@ -270,8 +273,10 @@
     // ახლანდელი მფლობელი წერს (ROLE_KEYS), ამიტომ ვენდობით სანდო ასლისას და მფლობელის ბოლო ვერსიისას.
     const formerOf = (d) => (d && d.settings && Array.isArray(d.settings.formerOwners) ? d.settings.formerOwners : []);
     let former = formerOf(trustedBase);
+    let prior = []; // ძველი მფლობელი, რომელიც „ყოფილების“ სიაში ჯერ არ ჩაწერილა (გადაცემა ახლახან მოხდა)
     const wasOwner = (x) =>
-      former.some((o) => same(x, { email: o.email }) && (!x.at || !o.until || Date.parse(x.at) <= Date.parse(o.until)));
+      former.some((o) => same(x, { email: o.email }) && (!x.at || !o.until || Date.parse(x.at) <= Date.parse(o.until))) ||
+      prior.some((email) => same(x, { email }));
     const isOwner = (x) => isCurOwner(x) || wasOwner(x);
     const head = domain.normalize(r.data);
     const fullCaps = (x) => domain.EDITOR_CAPS.every((c) => domain.capsOf(trustedBase.settings, x.email).includes(c));
@@ -304,6 +309,15 @@
       former = [...former, ...formerOf(i === runs.length - 1 ? head : domain.normalize(bodies[i]))];
       break;
     }
+    // ახალი მფლობელის პირველ გამოქვეყნებამდე სია ცარიელია, ძველი მფლობელის ბოლო ცვლილებები კი უკვე „მფლობელის გარეშეა“.
+    // ვენდობით მხოლოდ იმას, რაც ამ მოწყობილობამ თვითონ იცის: ვინ იყო მფლობელი ბოლოს, და შეთავაზებას სანდო ასლში
+    // (გაუვლელი ვერსიის შეთავაზებას — არა: მას ნებისმიერი რედაქტორი ჩაწერდა)
+    const offer = trustedBase.settings.handover;
+    const curOwner = canon(hist.owner.email || '');
+    // მხოლოდ პირველ ჯერზე: როცა ეს მოწყობილობა ახალ მფლობელს უკვე იცნობს (ownerMoved), შემდეგი ვერსიები გადაცემის მერეა დაწერილი
+    if (canon(LocalStore.meta.ownerMoved || '') !== curOwner || !curOwner) prior = [LocalStore.meta.ownerSeen, offer && canon(offer.to) === curOwner ? offer.from : null].filter(
+      (e) => e && curOwner && canon(e) !== curOwner && !former.some((o) => canon(o.email) === canon(e))
+    );
     let trusted = trustedBase;
     let prevActual = trustedBase; // ის ვერსია, რაზეც ავტორმა ააშენა (უარყოფილიც მასშია — ეს ავტორის ცვლილება არ არის)
     const rejected = [];
@@ -325,9 +339,28 @@
 
   const rejectedReport = (rejected) => ({ conflicts: [], autoReturned: [], dropped: [], renamed: [], restored: [], rejected, notable: rejected.length });
 
+  /** ვინ ასწორებს საერთო ასლს, როცა მასში უნებართვო ცვლილებაა: მფლობელი; ყველა უფლების მქონე რედაქტორი — თუ როლებს
+      არ ეხება. დანარჩენები მხოლოდ თავის ეკრანზე ასწორებენ: მათი გასწორება სხვებთან ისევ უნებართვო იქნებოდა და ორი
+      მოწყობილობა ერთმანეთის გამოქვეყნებას უსასრულოდ გააუქმებდა. */
+  function mayCorrect(rejected) {
+    if (!rejected.length || LocalStore.meta.role === 'viewer') return false;
+    const caps = LocalStore.capabilities();
+    if (caps.includes('owner')) return true;
+    if (rejected.some((x) => x.collection === 'settings' && domain.ROLE_KEYS.includes(x.id))) return false;
+    return domain.EDITOR_CAPS.every((c) => caps.includes(c));
+  }
+
+  const noteOwner = () => (remote && remote.ownerEmail ? LocalStore.sync.noteOwner(remote.ownerEmail()) : null);
+
   function integrate(r, opts) {
+    // უფრო ახალი ვერსიის მონაცემს ეს ვერსია ვერ გაიგებდა და გამოქვეყნებისას ახალ ველებს დაკარგავდა
+    if (domain.tooNew(r.data)) throw new Error(_t('კრების მონაცემები პროგრამის უფრო ახალი ვერსიითაა შენახული. გადატვირთეთ გვერდი, რომ პროგრამა განახლდეს. თქვენი ცვლილებები ამ მოწყობილობაზე შენახულია.'));
     // ბლოკში: სანამ ვერწყმით, ამ მოწყობილობის სხვა გვერდმა ლოკალური ასლი არ უნდა შეცვალოს
-    return LocalStore.sync.atomic(() => integrateNow(r, opts || {}));
+    return LocalStore.sync.atomic(async () => {
+      const res = await integrateNow(r, opts || {});
+      if (res.status !== 'foreign') await noteOwner();
+      return res;
+    });
   }
 
   async function integrateNow(r, opts) {
@@ -380,8 +413,8 @@
       return { status: 'merged', rev: r.rev, report };
     }
     if (!LocalStore.meta.dirty) {
-      // უარყოფილი ცვლილებები Drive-ზეც უნდა გასწორდეს — გამოქვეყნება (მნახველს არ შეუძლია)
-      await takeRemote(r, rejected.length > 0 && meta.role !== 'viewer');
+      // უარყოფილი ცვლილებები Drive-ზეც უნდა გასწორდეს — გამოქვეყნება (მხოლოდ ვისაც ამის უფლება აქვს)
+      await takeRemote(r, mayCorrect(rejected));
       return { status: 'updated', rev: r.rev, restored, ...(rejected.length ? { report: rejectedReport(rejected) } : {}) };
     }
     const report = withRejected(await mergeIn(base, r), rejected);
@@ -404,7 +437,9 @@
       const m = LocalStore.meta;
       if (remote.id && m.dataOf !== remote.id) return false;
       if (m.role === 'viewer' && m.dirty) return false;
-      return m.remoteSig === head.sig && !!(await LocalStore.sync.getBase());
+      if (m.remoteSig !== head.sig || !(await LocalStore.sync.getBase())) return false;
+      await noteOwner();
+      return true;
     });
     return { head, unchanged };
   }
@@ -548,6 +583,7 @@
 
   window.Sync = {
     Conflict,
+    mergeReports,
     state,
     configure,
     pull,

@@ -78,6 +78,8 @@
   let saving = false;
   let loadingCard = false; // ჩატვირთვისას ცვლილებები არ ითვლება
   let previewCanvas = null;
+  let previewSeq = 0;
+  let saveError = ''; // ბოლო შენახვის შეცდომა
   let lastView = null; // ბოლოს დაყენებული ჩარჩო-ხედი — ვიზირის ზომის შეცვლისას თავიდან დგება
   let ctrlRotate = null; // Ctrl+გადათრევა — მხოლოდ ჩარჩოს მორგებისას
 
@@ -135,6 +137,11 @@
       markDirty,
       toast,
       saveGeometry,
+      pickQr: (latlng) => {
+        if (!qrPicking) return false;
+        setQr(latlng);
+        return true;
+      },
       setBoundaryVisible,
     });
     // სცენის ზომა შეიძლება მოგვიანებით დადგეს (ფანჯარა/პანელი იტვირთება) — ResizeObserver, არა resize
@@ -236,8 +243,8 @@
     const c = map.getCenter();
     const target = (card && card.compass) || (data && data.settings && data.settings.cardCenter);
     arrow.style.display = target ? '' : 'none';
-    if (target) arrow.setAttribute('transform', `rotate(${CardModel.bearingTo([c.lat, c.lng], [target.lat, target.lng]) - bearing})`);
-    north.setAttribute('transform', `rotate(${-bearing})`);
+    if (target) arrow.setAttribute('transform', `rotate(${CardModel.bearingTo([c.lat, c.lng], [target.lat, target.lng]) + bearing})`);
+    north.setAttribute('transform', `rotate(${bearing})`);
   }
 
   function applyFrameToView(f) {
@@ -308,7 +315,7 @@
     const num = territory ? territory.number || '' : '';
     const loc = card.locality || '';
     const target = card.compass || (data.settings && data.settings.cardCenter);
-    const arrowDeg = target ? CardModel.bearingTo([f.lat, f.lng], [target.lat, target.lng]) - f.bearing : null;
+    const arrowDeg = target ? CardModel.bearingTo([f.lat, f.lng], [target.lat, target.lng]) + f.bearing : null;
     const b = card.base || { provider: 'osm', style: 'streets' };
     const credits = [...new Set(MapKit.tileSources(b.provider, b.style).map((x) => x.credit).filter(Boolean))].join(' · ');
     let qrSvg = '';
@@ -328,6 +335,10 @@
     const half = lay().half
       ? `<rect x="${CARD.HALF_W}" y="0" width="${CARD.HALF_W}" height="${CARD.MAP_H}" fill="#fff"/><line x1="${CARD.HALF_W}" y1="0" x2="${CARD.HALF_W}" y2="${CARD.MAP_H}" stroke="#4b4b4b" stroke-width="2"/><text x="${CARD.HALF_W * 1.5}" y="${CARD.MAP_H / 2}" font-size="40" fill="#9ca3af" text-anchor="middle" dominant-baseline="central">${esc(mtavruli(_t('კორპუსის სქემა')))}</text>`
       : '';
+    const locText = mtavruli(loc);
+    const pen = document.createElement('canvas').getContext('2d');
+    pen.font = '400 44px "Noto Sans Georgian", "Segoe UI", Arial, sans-serif';
+    const locSize = Math.max(16, Math.min(44, Math.floor((44 * (1340 - 425 - 30)) / (pen.measureText(locText).width || 1)))); // გრძელი დასახლება ყუთებს არ უნდა გადაეფაროს
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${maxX - minX} ${maxY - minY}" preserveAspectRatio="none">
 <g transform="translate(${c.x - minX} ${c.y - minY}) rotate(${-f.bearing}) translate(${-mapW / 2} ${-CARD.MAP_H / 2})" font-family="Noto Sans Georgian, Segoe UI, Arial, sans-serif" fill="#111">
 ${half}
@@ -338,12 +349,12 @@ ${half}
 <rect x="1340" y="${-H + 18}" width="330" height="${H - 36}" fill="#d9d9d9" stroke="#4b4b4b" stroke-width="2"/>
 <text x="1370" y="${-H / 2 + 2}" font-size="36" dominant-baseline="central">${esc(mtavruli(_t('უბანი')))}</text>
 <text x="1640" y="${-H / 2 + 2}" font-size="38" text-anchor="end" dominant-baseline="central">№ ${esc(num)}</text>
-<text x="882" y="${-H / 2 + 2}" font-size="44" text-anchor="middle" dominant-baseline="central">${esc(mtavruli(loc))}</text>
+<text x="882" y="${-H / 2 + 2}" font-size="${locSize}" text-anchor="middle" dominant-baseline="central">${esc(locText)}</text>
 <line x1="0" y1="0" x2="${CARD.W}" y2="0" stroke="#4b4b4b" stroke-width="2"/>
 <rect x="1.5" y="${-H + 1.5}" width="${CARD.W - 3}" height="${CARD.H - 3}" fill="none" stroke="#4b4b4b" stroke-width="3"/>
 <g transform="translate(145 173)">
   <circle r="68" fill="#d9d9d9" stroke="#4b4b4b" stroke-width="2"/>
-  <text transform="rotate(${-f.bearing})" y="-84" font-size="20" font-weight="700" fill="#b91c1c" text-anchor="middle" dominant-baseline="central">N</text>
+  <text transform="rotate(${f.bearing})" y="-84" font-size="20" font-weight="700" fill="#b91c1c" text-anchor="middle" dominant-baseline="central">N</text>
   ${arrowDeg === null ? '' : `<g transform="rotate(${arrowDeg})"><polygon points="0,-50 -32,40 0,22" fill="#fff"/><polygon points="0,-50 32,40 0,22" fill="#111"/><polygon points="0,-50 32,40 0,22 -32,40" fill="none" stroke="#111" stroke-width="3" stroke-linejoin="round"/></g>`}
 </g>
 ${qrSvg}
@@ -400,17 +411,20 @@ ${qrSvg}
       toast(_t('საზღვარი ბარათს დაემატა — უბნად შენახვისას უბანსაც მიება'));
       return;
     }
+    const terr = territory; // პასუხამდე სხვა უბანზე შეიძლება გადავიდნენ
     try {
-      const t = await api('PUT', `/api/territories/${territory.id}/geometry`, { geometry });
-      territory.geometry = t.geometry;
-      const opt = $('#terrSel').querySelector(`option[value="${territory.id}"]`);
-      if (opt) opt.textContent = terrTitle(territory);
+      const t = await api('PUT', `/api/territories/${terr.id}/geometry`, { geometry });
+      terr.geometry = t.geometry;
+      const opt = $('#terrSel').querySelector(`option[value="${terr.id}"]`);
+      if (opt) opt.textContent = terrTitle(terr);
+      if (territory !== terr) return;
       drawBoundary();
       CardTools.updateBoundaryUi();
       savedToast(_t('საზღვარი შენახულია'));
     } catch (e) {
-      drawBoundary();
+      if (territory === terr) drawBoundary();
       toast(e.message, 'error');
+      return false;
     }
   }
 
@@ -447,8 +461,11 @@ ${qrSvg}
   function lockFrame() {
     if (!vf.w) layoutViewfinder();
     if (!vf.w || !map.getSize().x) return toast(_t('რუკას ჯერ ზომა არ აქვს — სცადეთ ხელახლა'), 'error');
+    const was = card.frame;
     card.frame = CardModel.fromView(map, vf.w, lay().mapW);
+    if (was) CardTools.rotateLabels(card.frame.bearing - was.bearing);
     setFrameEditing(false);
+    CardTools.render();
     markDirty();
     updateCompassInfo();
   }
@@ -695,7 +712,7 @@ ${qrSvg}
       return;
     }
     saving = true;
-    const body = cardBody();
+    const body = JSON.parse(JSON.stringify(cardBody())); // საცავს ჩვენი ობიექტი არ უნდა დარჩეს: შემდეგი ცვლილება ჟურნალში ვეღარ გამოჩნდებოდა
     // პასუხი იმ ბარათსა და უბანს ეკუთვნის, რომელიც შენახვის დაწყებისას იყო გახსნილი
     const savedCard = card;
     const savedTerritory = territory;
@@ -711,7 +728,9 @@ ${qrSvg}
         dirty = false;
         showSaved();
       }
+      saveError = '';
     } catch (e) {
+      saveError = e.message;
       setSaveState(_t('ვერ შეინახა: {error}', { error: e.message }), 'error');
     } finally {
       saving = false;
@@ -719,17 +738,29 @@ ${qrSvg}
     }
   }
 
+  /** სხვა ბარათზე გადასვლამდე: მიმდინარე ინახება; თუ ვერ შეინახა, ჩუმად არ იკარგება. false — ვრჩებით. */
+  async function leaveCard() {
+    if (savePromise) await savePromise; // მიმდინარე შენახვა ჯერ დასრულდეს
+    if (dirty) await save();
+    if (dirty && saveError && !confirm(_t('ბარათი ვერ შეინახა ({error}). გადავიდეთ სხვაზე და ეს ცვლილება დაიკარგოს?', { error: saveError }))) {
+      $('#terrSel').value = isDraft() ? NEW_ID : territory.id;
+      return false;
+    }
+    clearTimeout(saveTimer);
+    saveError = '';
+    return true;
+  }
+
   /* ---------- უბნის ჩატვირთვა ---------- */
   async function loadTerritory(id) {
     if (id === NEW_ID) return enterDraft();
-    if (savePromise) await savePromise; // მიმდინარე შენახვა ჯერ დასრულდეს
-    if (dirty) await save();
+    if (!(await leaveCard())) return;
     territory = byId(id);
     if (!territory) return;
     loadingCard = true;
     let existing = null;
     try {
-      existing = await api('GET', `/api/cards/${id}`);
+      existing = JSON.parse(JSON.stringify(await api('GET', `/api/cards/${id}`))); // საცავის ობიექტი კი არა, ასლი
     } catch (e) {
       if (!/ვერ მოიძებნა/.test(e.message) && e.status !== 404) toast(e.message, 'error');
     }
@@ -747,8 +778,7 @@ ${qrSvg}
 
   /** შავი ბარათი — უბანი ჯერ არ არსებობს; მდგომარეობა ბრაუზერიდან აღდგება. */
   async function enterDraft() {
-    if (savePromise) await savePromise;
-    if (dirty) await save();
+    if (!(await leaveCard())) return;
     let saved = null;
     try {
       saved = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
@@ -853,12 +883,13 @@ ${qrSvg}
   }
 
   /* ---------- წინასწარი ნახვა და ექსპორტი ---------- */
-  async function renderCard(scale) {
+  async function renderCard(scale, current = () => true) {
     return CardRender.render(card, {
       territory,
       settings: data.settings,
       scale,
       onProgress: (st) => {
+        if (!current()) return;
         $('#previewInfo').textContent =
           _t('ფილები: {done}/{total}', { done: st.done, total: st.total }) + (st.failed ? ' ' + _t('(ვერ ჩაიტვირთა {n})', { n: st.failed }) : '');
       },
@@ -874,8 +905,11 @@ ${qrSvg}
     body.innerHTML = `<div class="working">${esc(_t('იხატება…'))}</div>`;
     $('#btnDownload').disabled = true;
     $('#btnSaveImage').disabled = true;
+    const my = ++previewSeq; // დაგვიანებული ნახატი სხვა უბნის ფანჯარაში არ უნდა მოხვდეს
     try {
-      previewCanvas = await renderCard(1);
+      const canvas = await renderCard(1, () => my === previewSeq);
+      if (my !== previewSeq) return;
+      previewCanvas = canvas;
       body.innerHTML = '';
       body.appendChild(previewCanvas);
       const st = previewCanvas.tileStats;
@@ -884,11 +918,13 @@ ${qrSvg}
       $('#btnDownload').disabled = false;
       $('#btnSaveImage').disabled = false;
     } catch (e) {
+      if (my !== previewSeq) return;
       body.innerHTML = `<div class="working">${esc(_t('ვერ დაიხატა: {error}', { error: e.message }))}</div>`;
     }
   }
 
   function closePreview() {
+    previewSeq++;
     $('#preview').hidden = true;
     $('#previewBody').innerHTML = '';
     previewCanvas = null;
@@ -900,11 +936,12 @@ ${qrSvg}
     const btn = $('#btnDownload');
     btn.disabled = true;
     try {
+      const name = fileName('-ruka.jpg'); // ხატვისას სხვა უბანი შეიძლება გახსნან
       const canvas = await renderCard(2);
       const blob = await CardRender.toBlob(canvas, 'image/jpeg', 0.92);
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = fileName('-ruka.jpg');
+      a.download = name;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -921,13 +958,14 @@ ${qrSvg}
     if (isDraft()) return toast(_t('ჯერ უბნად შეინახეთ („უბნად შენახვა“) — მერე სურათიც მიება'), 'error');
     const btn = $('#btnSaveImage');
     btn.disabled = true;
+    const terr = territory;
     try {
       const blob = await CardRender.toBlob(previewCanvas, 'image/jpeg', 0.9);
       const fd = new FormData();
       fd.append('image', blob, fileName('.jpg'));
-      const t = await api('PUT', `/api/territories/${territory.id}`, fd, true);
-      Object.assign(territory, t);
-      savedToast(_t('ბარათი შენახულია უბნის {title} სურათად', { title: terrTitle(territory) }));
+      const t = await api('PUT', `/api/territories/${terr.id}`, fd, true);
+      Object.assign(terr, t);
+      savedToast(_t('ბარათი შენახულია უბნის {title} სურათად', { title: terrTitle(terr) }));
     } catch (e) {
       toast(e.message, 'error');
     } finally {
@@ -998,13 +1036,34 @@ ${qrSvg}
      შეიცვალა და აქ შეუნახავი არაფერია, ბარათი თავიდან იტვირთება — თორემ შემდეგი შენახვა ძველი ასლით სხვის ნამუშევარს
      გადააწერდა. შეუნახავი ცვლილებისას ჩემი რჩება (ის ისედაც წამში ინახება). */
   let externalBusy = false;
+  /** უბნის ნომერი, სახელი ან საზღვარი სხვაგან შეიცვალა: ბარათის ნახაზებს ეს არ ეხება, ამიტომ შეუნახავი ცვლილებისასაც ახლდება. */
+  async function refreshTerritory(id) {
+    const fresh = await api('GET', '/api/data');
+    const t = fresh.territories.find((x) => x.id === id);
+    if (!t || !territory || territory.id !== id) return;
+    const key = (x) => JSON.stringify([x.number, x.name || '', x.geometry || null]);
+    if (key(t) === key(territory)) return;
+    const moved = JSON.stringify(t.geometry || null) !== JSON.stringify(territory.geometry || null);
+    data = fresh;
+    territory = byId(id);
+    fillSelect();
+    $('#terrSel').value = id;
+    document.title = _t('უბანი {title} — ბარათი', { title: terrTitle(territory) });
+    if (CardTools.editingBoundary) return moved ? toast(_t('უბნის საზღვარი სხვაგან შეიცვალა — თქვენი შენახვა მას გადააწერს'), 'error') : undefined;
+    drawBoundary();
+    CardTools.updateBoundaryUi();
+    refreshViewfinder();
+    toast(_t('უბნის მონაცემები განახლდა'), 'info');
+  }
+
   async function onExternalChange() {
     if (externalBusy || !territory || isDraft()) return;
     externalBusy = true;
     try {
       if (savePromise) await savePromise;
       const id = territory.id;
-      if (dirty || saving) return;
+      await refreshTerritory(id);
+      if (!territory || territory.id !== id || dirty || saving) return;
       let now = null;
       try {
         now = await api('GET', `/api/cards/${id}`);

@@ -152,8 +152,12 @@
     return L.latLng(y / ring.length, x / ring.length);
   }
 
+  // ბოლოს დახატული შენობები („ნომრების“ ჩართვა-გამორთვისას თავიდან იხატება; ქეშის ბოლო ჩანაწერი
+  // შეიძლება გზები იყოს — ისინი შენობებად იხატებოდა)
+  let lastBuildings = null;
   function renderOsm(elements) {
     clearOsm();
+    lastBuildings = elements;
     osmGroup = L.featureGroup();
     osmFeatures = [];
     const showNumbers = $('#osmNumbers').checked;
@@ -256,10 +260,7 @@
     $('#btnOsmBuildings').addEventListener('click', loadBuildings);
     $('#btnOsmClear').addEventListener('click', clearOsm);
     $('#osmNumbers').addEventListener('change', () => {
-      if (osmGroup) {
-        const key = [...osmCache.keys()].pop();
-        if (key) renderOsm(osmCache.get(key));
-      }
+      if (osmGroup && lastBuildings) renderOsm(lastBuildings);
     });
     apply(null);
   }

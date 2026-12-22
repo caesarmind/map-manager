@@ -11,13 +11,12 @@
 
   const S = window.Ubnebi.stand;
   const KEY = 'stand';
-  const REC0 = { doc: null, dirty: false, fileId: null, sig: null, syncedAt: null, of: null };
+  const REC0 = { doc: null, dirty: false, fileId: null, sig: null, syncedAt: null, of: null, base: null };
   let rec = { ...REC0, doc: S.empty() };
-  let ver = 0; // ლოკალური ცვლილებების მთვლელი — სინქრონიზაციის დროს გაკეთებული ცვლილება რომ არ დაიკარგოს
   const state = { busy: false, error: null, needPick: false, noAccess: false };
   const listeners = new Set();
   const notify = () => listeners.forEach((fn) => { try { fn(); } catch (e) { /* */ } });
-  const locked = (fn) => (navigator.locks ? navigator.locks.request('ubnebi-stand', () => fn()) : fn());
+  const locked = LocalStore.lock('ubnebi-stand');
 
   const solo = () => !!LocalStore.meta.stand;
   const folderId = () => (window.Drive && Drive.state.folder ? Drive.state.folder.id : null);
@@ -54,11 +53,12 @@
       locked(async () => {
         await load();
         mirror();
+        const before = S.normalize(JSON.parse(JSON.stringify(rec.doc)));
         const draft = S.normalize(JSON.parse(JSON.stringify(rec.doc)));
         const out = fn(draft);
+        S.restamp(before, draft);
         rec.doc = draft;
         rec.dirty = true;
-        ver++;
         await save();
         notify();
         return out;
@@ -94,6 +94,7 @@
     notify();
     try {
       let result = null;
+      const crowded = []; // ცვლები, სადაც ორმა ერთდროულად ჩაწერა და ადგილებზე მეტი ადამიანი გამოვიდა
       for (let attempt = 0; attempt < 3 && !result; attempt++) {
         const head = await Drive.stand.head(id);
         if (!head) {
@@ -102,13 +103,15 @@
           return solo() ? { noAccess: true } : { needPick: true };
         }
         state.needPick = state.noAccess = false;
-        const startVer = ver;
-        let merged = S.normalize(JSON.parse(JSON.stringify(rec.doc)));
-        let remote = null;
+        const remote = head.sig !== rec.sig || !rec.sig ? S.normalize(await Drive.stand.fetch(id)) : null;
+        // აქედან ატვირთვამდე ლოდინი არ არის: start აჩვენებს, რა ვერსიიდან აიგო merged
+        const start = JSON.stringify(rec.doc);
+        let merged = S.normalize(JSON.parse(start));
         let pulled = false;
-        if (head.sig !== rec.sig || !rec.sig) {
-          remote = S.normalize(await Drive.stand.fetch(id));
-          merged = S.merge(merged, remote, { membersFrom: solo() ? 'remote' : 'local', now: new Date().toISOString() });
+        if (remote) {
+          const full = [];
+          merged = S.merge(merged, remote, { membersFrom: solo() ? 'remote' : 'local', now: new Date().toISOString(), base: rec.base, report: full });
+          crowded.push(...full);
           pulled = !S.same(merged, rec.doc);
         }
         let changedMirror = false;
@@ -128,17 +131,19 @@
           }
         } else merged.rev = head.rev;
         await locked(async () => {
-          // სინქრონიზაციის დროს გაკეთებული ცვლილება რჩება და შემდეგ ჯერზე აიტვირთება
-          const during = ver !== startVer;
-          rec.doc = during ? S.merge(rec.doc, merged, { membersFrom: 'remote' }) : merged;
-          rec.dirty = during;
+          // სინქრონიზაციის დროს (ამ ან სხვა ჩანართში) გაკეთებული ცვლილება რჩება და შემდეგ ჯერზე აიტვირთება
+          await load();
+          const during = JSON.stringify(rec.doc) !== start;
+          rec.doc = during ? S.merge(rec.doc, merged, { membersFrom: 'remote', base: JSON.parse(start) }) : merged;
+          rec.dirty = during && !S.same(rec.doc, merged);
+          rec.base = { slots: merged.slots };
           rec.fileId = id;
           rec.sig = sig;
           rec.syncedAt = new Date().toISOString();
           rec.of = owner();
           await save();
         });
-        result = { pulled, pushed: !!push };
+        result = { pulled, pushed: !!push, ...(crowded.length ? { crowded: [...new Set(crowded)] } : {}) };
       }
       if (!result) throw new Error(_t('ცხრილი ვერ აიტვირთა: სხვა მოწყობილობა ერთდროულად წერს. სცადეთ თავიდან.'));
       return result;
@@ -157,10 +162,15 @@
     await ready;
     mirror();
     const id = await Drive.stand.create(rec.doc);
-    rec.fileId = id;
-    rec.sig = null;
-    rec.dirty = true;
-    await save();
+    await locked(async () => {
+      await load();
+      mirror();
+      Object.assign(rec, { fileId: id, sig: null, dirty: true });
+      await save();
+    });
+    // მფლობელობის გადაცემა უკვე შეთავაზებულია: ახალი ფაილიც უნდა შესთავაზდეს, თორემ მიღება მასზე ჩერდება
+    const h = LocalStore.data && LocalStore.data.settings.handover;
+    if (h && h.to) await Drive.offerFiles([id], h.to).catch(() => {});
     return id;
   }
 
@@ -176,13 +186,28 @@
     /** სხვა ჩანართის ან სინქრონიზაციის შემდეგ — ასლის თავიდან წაკითხვა და სარკის განახლება. */
     async refresh() {
       await ready;
-      await load();
-      if (mirror()) {
-        if (fileId()) rec.dirty = true; // სია შეიცვალა — Drive-ზეც უნდა განახლდეს
-        await save();
-      }
+      await locked(async () => {
+        await load();
+        if (mirror()) {
+          if (fileId()) rec.dirty = true; // სია შეიცვალა — Drive-ზეც უნდა განახლდეს
+          await save();
+        }
+      });
       return rec.doc;
     },
+    /** ამ მოწყობილობის ცხრილი (ახალ კრებაში გადასატანად) ან null, თუ ცარიელია. */
+    copy: () => ready.then(() => locked(load)).then(() => (S.COLLECTIONS.some((c) => rec.doc[c].length) ? JSON.parse(JSON.stringify(rec.doc)) : null)),
+    /** ცხრილი ახალ კრებას ეკუთვნის: Drive-ის ფაილი ჯერ არ აქვს. */
+    adopt: (doc) =>
+      ready.then(() =>
+        locked(async () => {
+          rec = { ...REC0, doc: S.normalize({ ...doc, rev: 0 }), dirty: true, of: owner() };
+          await save();
+          notify();
+        })
+      ),
+    /** დღის ასლის აღდგენა (src/stand.js → restore). */
+    restore: (backup) => mutate((doc) => S.restore(doc, backup, new Date().toISOString())),
     mutate,
     sync,
     createFile,

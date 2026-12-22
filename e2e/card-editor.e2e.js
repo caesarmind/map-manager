@@ -442,6 +442,49 @@ describe('ბარათის რედაქტორი — use cases', { ti
     assert.equal((await overlays())[0].properties.scale, 2);
   });
 
+  it('UC14a ღია ფორმით გადათრევა: Ctrl+Z ჯერ გადატანას აუქმებს, მერე — ფორმის ცვლილებას', async (t) => {
+    if (skip) return t.skip(skip);
+    await givenCard(env.ids.t2, { overlays: [feature('road', [[300, 300], [1000, 300]])] });
+    await editMode();
+    const orig = (await overlays())[0];
+    const p = await onLine(0);
+    await P().rightClick(p.x, p.y);
+    await P().waitFor(`!!document.querySelector('.ov-form [name=scale]')`, { message: 'პარამეტრების ფორმა' });
+    await sleep(400); // autoPan
+    await P().eval(`(() => { const i = document.querySelector('.ov-form [name=scale]'); i.value = 200; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    const q = await onLine(0, 0.8);
+    await P().drag(q.x, q.y, q.x, q.y + 60);
+    await sleep(200);
+    const moved = (await overlays())[0];
+    assert.notDeepEqual(moved.geometry, orig.geometry, 'გადაადგილდა');
+    assert.equal(moved.properties.scale, 2, 'ფორმის ცვლილება დარჩა');
+    await P().clickEl('#btnUndo');
+    const u1 = (await overlays())[0];
+    assert.deepEqual(u1.geometry, orig.geometry, 'პირველი undo — ადგილი');
+    assert.equal(u1.properties.scale, 2, 'პირველი undo ზომას არ ეხება');
+    await P().clickEl('#btnUndo');
+    const u2 = (await overlays())[0];
+    assert.equal(u2.properties.scale || 1, 1, 'მეორე undo — ზომა');
+  });
+
+  it('UC14b თითით გადათრევა; მეორე თითი გადათრევას ასრულებს და რედაქტორი რეჟიმში არ რჩება', async (t) => {
+    if (skip) return t.skip(skip);
+    await givenCard(env.ids.t2, { overlays: [feature('road', [[300, 300], [1000, 300]])] });
+    await editMode();
+    const touch = (type, pts) => P().send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+    const stuck = () => P().eval(`CardEditor.map.getContainer().classList.contains('moving') || !CardEditor.map.dragging.enabled()`);
+    const p = await onLine(0);
+    const before = (await overlays())[0].geometry;
+    await touch('touchStart', [[p.x, p.y]]);
+    for (let i = 1; i <= 5; i++) await touch('touchMove', [[p.x, p.y + i * 10]]);
+    assert.equal(await stuck(), true, 'გადათრევა მიმდინარეობს');
+    await touch('touchStart', [[p.x, p.y + 50], [p.x + 120, p.y + 50]]);
+    await sleep(150);
+    assert.equal(await stuck(), false, 'მეორე თითზე გადათრევა დასრულდა');
+    await touch('touchEnd', []);
+    assert.notDeepEqual((await overlays())[0].geometry, before, 'ნახაზი გადაადგილდა');
+  });
+
   it('UC15 ახალი ბარათი უბნის გარეშე → „უბნად შენახვა“ ქმნის უბანს და ბარათს', async (t) => {
     if (skip) return t.skip(skip);
     await P().goto(`${env.base}/card.html?new=1`);
@@ -500,6 +543,116 @@ describe('ბარათის რედაქტორი — use cases', { ti
       assert.equal(n, 1);
     }
     await P().eval(`(Diag.clear(), true)`);
+  });
+
+  it('UC17b ბეჭდვის ღია გვერდი ამასობაში დახატულ ბარათს ცარიელით არ ცვლის', async (t) => {
+    if (skip) return t.skip(skip);
+    const nt = await env.api('POST', '/api/territories', { number: '77' });
+    const [w, s] = cardToLngLat(env.frame, 500, 700);
+    const [e, n] = cardToLngLat(env.frame, 1200, 300);
+    await env.api('PUT', `/api/territories/${nt.id}/geometry`, { geometry: { type: 'Polygon', coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] } });
+    await P().goto(`${env.base}/print.html?ids=${nt.id}`);
+    await P().waitFor(`document.querySelectorAll('#terrList input:checked').length === 1`);
+    await env.api('PUT', `/api/cards/${nt.id}`, { frame: env.frame, overlays: SCENE() });
+    await P().clickEl('#btnRender');
+    await P().waitFor(`document.querySelectorAll('#sheets .card img').length === 1 && !document.querySelector('#btnRender').disabled`, { timeout: 30000 });
+    assert.equal((await env.api('GET', `/api/cards/${nt.id}`)).overlays.length, 4, 'ნახაზები ადგილზეა');
+  });
+
+  it('UC17c წარწერის ტექსტი ✓-ის გარეშეც ინახება; QR წერტილი სახლზეც ისმება', async (t) => {
+    if (skip) return t.skip(skip);
+    await givenCard(env.ids.t2, { frame: env.frame, qr: null, overlays: SCENE() });
+    const lab = await vertex(3);
+    await P().click(lab.x, lab.y);
+    await P().waitFor(`!!document.querySelector('.ov-form [name=text]')`);
+    await P().eval(`(() => { const i = document.querySelector('.ov-form [name=text]'); i.value = 'სკოლა'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await waitSaved(env.ids.t2, (c) => c.overlays[3].properties.text === 'სკოლა', 'ტექსტი ფორმის დახურვამდე');
+    await P().eval(`document.querySelector('.ov-form [type=submit]').click()`);
+
+    await P().clickEl('#btnQr');
+    const house = await vertex(2);
+    await P().click(house.x, house.y);
+    await waitSaved(env.ids.t2, (c) => c.qr, 'QR წერტილი სახლზე');
+    assert.equal(await P().eval(`!!document.querySelector('.ov-form')`), false, 'სახლის ფორმა არ გაიხსნა');
+  });
+
+  it('UC17d ჩარჩოს მობრუნებისას ქუჩის სახელი ქუჩას მიჰყვება', async (t) => {
+    if (skip) return t.skip(skip);
+    const along = { ...feature('label', [[800, 260]], { text: 'რუსთაველი', size: 'M', rotation: 0, along: true }) };
+    await givenCard(env.ids.t2, { frame: env.frame, overlays: [feature('road', [[300, 300], [1400, 300]]), along, feature('label', [[800, 600]], { text: 'ბაღი', size: 'M', rotation: 0 })] });
+    const angles = async () => {
+      const a = await vertex(0, 0);
+      const b = await vertex(0, 1);
+      const css = await P().eval(`[...document.querySelectorAll('.ov-label')].map((e) => Number(/rotate\\(([-\\d.]+)deg/.exec(e.getAttribute('style'))[1]))`);
+      return { road: (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI, css };
+    };
+    await P().clickEl('#btnUnlock');
+    await sleep(500);
+    await P().eval('(MapKit.setBearing(CardEditor.map, 30), CardTools.render(), true)');
+    await sleep(300);
+    let a = await angles();
+    close(Math.abs(a.road), 30, 1, 'რუკა მობრუნდა');
+    close(a.css[0], a.road, 1, 'მორგებისას სახელი გზის გასწვრივაა');
+    await P().clickEl('#btnLock');
+    await sleep(500);
+    a = await angles();
+    close(a.css[0], a.road, 1, 'დაფიქსირების შემდეგაც');
+    const saved = await waitSaved(env.ids.t2, (c) => Math.round(c.frame.bearing) === 30, 'ჩარჩო');
+    assert.equal(Math.abs(saved.overlays[1].properties.rotation), 30, 'ბარათზე სახელიც მობრუნდა');
+    assert.equal(saved.overlays[2].properties.rotation, 0, 'ჰორიზონტალური ჰორიზონტალური დარჩა');
+    await env.api('PUT', `/api/cards/${env.ids.t2}`, { frame: env.frame });
+  });
+
+  it('UC17e გადიდებულ ჩარჩოზე გზები გრძელდება და არ ორმაგდება', async (t) => {
+    if (skip) return t.skip(skip);
+    await givenCard(env.ids.t2, { frame: { ...env.frame, zoom: env.frame.zoom + 1 }, overlays: [] });
+    const run = async () => {
+      await P().clickEl('#btnImportRoads');
+      await P().waitFor(`CardEditor.card.overlays.length > 0 && !document.querySelector('#btnImportRoads').disabled`);
+      await sleep(200);
+      return P().eval(`CardEditor.card.overlays.filter((f) => f.geometry.type === 'LineString').map((f) => ({ id: f.properties.osm, len: CardModel.lineLength(f.geometry.coordinates) }))`);
+    };
+    const small = await run();
+    assert.ok(small.length);
+    await P().eval(`(CardEditor.card.frame = ${JSON.stringify(env.frame)}, true)`);
+    const big = await run();
+    assert.equal(new Set(big.map((r) => r.id)).size, big.length, 'დუბლიკატი არ არის');
+    assert.ok(small.some((r) => big.find((b) => b.id === r.id).len > r.len * 1.3), 'გზა გაგრძელდა');
+    assert.ok(small.every((r) => big.find((b) => b.id === r.id).len >= r.len - 1), 'არცერთი არ დამოკლდა');
+  });
+
+  it('UC17f დაგვიანებული ნახატი სხვა ნახვაში არ ხვდება; შეუნახავი საზღვარი არ იკარგება', async (t) => {
+    if (skip) return t.skip(skip);
+    await givenCard(env.ids.t2, { frame: env.frame, overlays: SCENE() });
+    const shown = await P().eval(`(async () => {
+      const real = CardRender.render;
+      let n = 0;
+      CardRender.render = () => { const id = ++n; return new Promise((ok) => setTimeout(() => { const c = document.createElement('canvas'); c.dataset.n = id; ok(c); }, id === 1 ? 700 : 200)); };
+      const $ = (s) => document.querySelector(s);
+      $('#btnPreview').click();
+      $('#btnPreviewClose').click();
+      $('#btnPreview').click();
+      await new Promise((r) => setTimeout(r, 1000));
+      const out = [...document.querySelectorAll('#previewBody canvas')].map((c) => c.dataset.n);
+      CardRender.render = real;
+      $('#btnPreviewClose').click();
+      return out;
+    })()`);
+    assert.deepEqual(shown, ['2']);
+
+    const kept = await P().eval(`(async () => {
+      const real = window.fetch;
+      window.fetch = (u, o) => (String(u).includes('/geometry') ? Promise.resolve(new Response('{"error":"ქსელი"}', { status: 500 })) : real(u, o));
+      document.querySelector('#btnBoundaryEdit').click();
+      document.querySelector('#btnBoundarySave').click();
+      await new Promise((r) => setTimeout(r, 300));
+      const bad = CardTools.editingBoundary;
+      window.fetch = real;
+      document.querySelector('#btnBoundarySave').click();
+      await new Promise((r) => setTimeout(r, 600));
+      return [bad, CardTools.editingBoundary];
+    })()`);
+    assert.deepEqual(kept, [true, false], 'შეცდომაზე რედაქტირება გრძელდება, მერე ინახება');
   });
 
   it('UC18 არცერთ სცენარში JS-შეცდომა არ მომხდარა', (t) => {

@@ -63,8 +63,8 @@ describe('დარბაზის დალაგება', { concurrency: fal
     assert.deepEqual(await dates(), ['16 დეკ', '19 დეკ', '23 დეკ', '30 დეკ', '2 იან', '6 იან', '9 იან']);
     assert.equal(await row(0), 'xx.xx..');
     assert.equal(await row(1), '..x..xx');
-    // სტრიქონში ზედამხედველის სახელი ჩანს, ჯგუფის სახელი — ქვემოთ
-    assert.match(await page.eval(`document.querySelector('#view-cleaning tbody .cl-name').textContent`), /გელა ზედამხედველი\s*ჯგუფი ა/);
+    // სტრიქონში მხოლოდ ზედამხედველის სახელია (ჯგუფის სახელი — მინიშნებაში); ზედამხედველის გარეშე — ჯგუფის სახელი
+    assert.deepEqual(await page.eval(`[...document.querySelectorAll('#view-cleaning tbody .cl-name')].map((c) => [c.textContent.trim(), c.title])`), [['გელა ზედამხედველი', 'ჯგუფი ა'], ['ჯგუფი ბ', '']]);
     assert.match(await page.eval(`document.querySelector('#view-cleaning').textContent`), /26 დეკ \(კონგრესი\)/);
   });
 

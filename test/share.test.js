@@ -125,3 +125,17 @@ test('/api/share: ზომის ზღვარი და დღიური �
   now += 86400000; // ახალი დღე
   assert.equal((await post('QUJD', '3.3.3.3')).status, 200);
 });
+
+test('ბმულის ასლში უბნის აღწერა, შენიშვნები და უბნის გარეშე მაუწყებლები არ შედის', () => {
+  const p = S.buildPayload(
+    {
+      ...DATA,
+      members: [...DATA.members, { id: 'm9', name: 'არასდროს', active: false }],
+      territories: [{ ...DATA.territories[0], description: 'კორპუსი 4', notes: 'ბინა 12 არ მივიდეთ' }],
+    },
+    { expiresAt: '2027-01-01T00:00:00Z' }
+  );
+  const text = JSON.stringify(p);
+  for (const bad of ['კორპუსი 4', 'ბინა 12', 'ძაღლი', 'არასდროს']) assert.ok(!text.includes(bad), bad);
+  assert.deepEqual(p.data.members.map((m) => m.id), ['m1']);
+});

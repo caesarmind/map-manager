@@ -440,6 +440,44 @@ describe('სტენდის ცხრილი Google Drive-ზე', { concu
     assert.ok(r && !r.needPick && !r.skipped);
   });
 
+  it('S8b დღის ასლი სტენდსაც მოიცავს, თარიღი პარამეტრებში ჩანს და „იმპორტი“ წაშლილ ცვლებს აბრუნებს', async (t) => {
+    if (skip) return t.skip(skip);
+    const day = await next.eval(`Ubnebi.dates.localDate()`);
+    const name = `stand-${day}.json`;
+    // სხვა მოწყობილობამ ცხრილი შეცვალა, აქ კი ჯერ არ ჩამოსულა — ასლში ეს ცვლილებაც უნდა იყოს
+    await owner.eval(`runSync('pull').then(() => true)`);
+    await owner.eval(`StandStore.mutate((d) => { const s = d.slots.find((x) => !x.deletedAt); Object.assign(s, { notes: 'ახალი შენიშვნა', updatedAt: new Date().toISOString() }); }).then(() => true)`);
+    await syncStand(owner);
+    await until(async () => JSON.stringify(await env.readJson(standFile())).includes('ახალი შენიშვნა'), 'ცვლილება Drive-ზე');
+    for (const f of env.byName(name)) env.FD.files.delete(f.id);
+    await next.eval(`(localStorage.removeItem('ubnebi.backupDay'), (standLastSync = 0), true)`);
+    await next.eval(`runSync('pull').then(() => true)`);
+    await until(() => env.byName(name).length === 1, 'სტენდის დღის ასლი');
+    const saved = await env.readJson(env.byName(name)[0]);
+    const before = live(saved.doc.slots).map((x) => x.id).sort();
+    assert.ok(before.length >= 4);
+    assert.ok(saved.doc.slots.some((x) => x.notes === 'ახალი შენიშვნა'), 'ასლი განახლებული ცხრილისაა');
+    await next.eval(`(openSettingsAt('drive'), true)`);
+    await next.waitFor(`[...document.querySelectorAll('td')].some((c) => c.textContent === ${JSON.stringify(day.split('-').reverse().join('.'))})`, { message: 'ბოლო ასლის თარიღი პარამეტრებში' });
+    // ყველა ცვლა წაიშალა
+    await next.eval(`StandStore.mutate((d) => { const at = new Date().toISOString(); d.slots.forEach((x) => { if (!x.deletedAt) Object.assign(x, { deletedAt: at, updatedAt: at }); }); }).then(() => true)`);
+    await syncStand(next);
+    assert.equal(live((await env.readJson(standFile())).slots).length, 0);
+    await next.eval(`(() => {
+      const input = document.querySelector('#importFile');
+      const dt = new DataTransfer();
+      dt.items.add(new File([${JSON.stringify(JSON.stringify(saved))}], ${JSON.stringify(name)}, { type: 'application/json' }));
+      input.files = dt.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      return true;
+    })()`);
+    await next.waitFor(`document.querySelector('#cfYes')`, { message: 'აღდგენის დადასტურება' });
+    await next.clickEl('#cfYes');
+    await next.waitFor(`StandStore.doc.slots.filter((x) => !x.deletedAt).length === ${before.length}`, { message: 'ცვლები დაბრუნდა' });
+    await syncStand(next);
+    assert.deepEqual(live((await env.readJson(standFile())).slots).map((x) => x.id).sort(), before, 'Drive-ზეც');
+  });
+
   it('S9 არცერთ გვერდზე JS შეცდომა არ არის', async (t) => {
     if (skip) return t.skip(skip);
     for (const p of [owner, resp, next]) {

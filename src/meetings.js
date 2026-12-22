@@ -76,6 +76,15 @@
     };
   }
 
+  /** კვირის ორშაბათი */
+  const mondayOf = (iso) => addDays(iso, -((new Date(toMs(iso)).getUTCDay() + 6) % 7));
+  /** პერიოდი, რომელსაც period-თან ერთი კვირა მაინც ემთხვევა (oldStart — თვითონ ის, რომელიც იცვლება), ან null. */
+  function overlaps(cfg, period, oldStart) {
+    const weeksOf = (p) => p.weeks.map((w, i) => mondayOf(dateOf(p, i)));
+    const mine = new Set(weeksOf(period));
+    return periodsOf(cfg).find((p) => p.start !== oldStart && weeksOf(p).some((w) => mine.has(w))) || null;
+  }
+
   /** პერიოდის დამატება ან შეცვლა (start-ით იძებნება; oldStart — თუ თარიღი შეიცვალა). */
   function put(cfg, period, oldStart) {
     const rest = periodsOf(cfg).filter((p) => p.start !== period.start && p.start !== oldStart);
@@ -174,5 +183,5 @@
     return { name: _t('შეხვედრები'), cols: [9, 26, 30, 13, 22], rows, merges, heights, landscape: false, onePage: true };
   }
 
-  return { clean, cleanWeek, emptyWeek, periodsOf, dateOf, endOf, current, nextPeriod, put, remove, resize, clashes, filled, longDate, slashDate, rangeLabel, micsOf, sheet, addDays, validDate, DEFAULT_TITLE, LABEL, FIELDS, PEOPLE, MAX_WEEKS, MAX_PERIODS, DEFAULT_WEEKS };
+  return { clean, cleanWeek, emptyWeek, periodsOf, dateOf, endOf, current, nextPeriod, overlaps, put, remove, resize, clashes, filled, longDate, slashDate, rangeLabel, micsOf, sheet, addDays, validDate, DEFAULT_TITLE, LABEL, FIELDS, PEOPLE, MAX_WEEKS, MAX_PERIODS, DEFAULT_WEEKS };
 });

@@ -193,7 +193,7 @@ I18N.add({
     ru: 'Движение участков для переноса на бумагу и все действия в программе',
     en: 'Territory activity for copying to paper, and every action in the app',
   },
-  'ჩამოტვირთვა Excel-ისთვის (CSV)': { ru: 'Скачать для Excel (CSV)', en: 'Download for Excel (CSV)' },
+  'ჩამოტვირთვა Excel-ისთვის': { ru: 'Скачать для Excel', en: 'Download for Excel' },
   'ბეჭდვა': { ru: 'Печать', en: 'Print' },
   'ყველა ქმედება': { ru: 'Все действия', en: 'All actions' },
 

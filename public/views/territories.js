@@ -143,7 +143,7 @@ Views.territories = {
           c
             ? `<div class="current-box ${t.status}">
                 <div class="line">${ico('user')}<b><a href="#" data-action="member-show" data-id="${c.memberId}">${esc(c.memberName)}</a></b>${
-                  c.memberPhone ? ` · <a href="tel:${esc(c.memberPhone)}">${esc(c.memberPhone)}</a>` : ''
+                  c.memberPhone ? ` · <a href="tel:${esc(phoneMain(c.memberPhone))}">${esc(c.memberPhone)}</a>` : ''
                 }</div>
                 <div>${_t('გაცემის თარიღი: {date}', { date: fmtDate(c.assignedAt) })}</div>
                 <div>${_t('დაბრუნების ვადა: {date}', { date: fmtDate(c.dueAt) })} · <b class="c-${t.status}">${daysLeftText(c.daysLeft)}</b></div>
