@@ -23,6 +23,7 @@ Views.reports = {
       <button class="btn" data-action="rep-print">${ico('print')}${_t('ბეჭდვა')}</button>
     </div>
     <h2 class="print-only">${esc(m.sub ? `${m.sub} — ${m.monthLabel}` : m.monthLabel)}</h2>
+    ${m.scoped ? `<p class="hint no-print" id="repScoped">${_t('ჩანს მხოლოდ თქვენი ჯგუფი. ყველა ჯგუფი გამოჩნდება, თუ მენიუში „მთელ კრებაზე“ გადართავთ.')}</p>` : ''}
     ${Views.reports.summary(m)}
     ${m.groups.length ? m.groups.map((g) => Views.reports.group(g, m)).join('') : `<p class="empty">${_t('მაუწყებლები ჯერ არ არის. ისინი „მაუწყებლების“ გვერდიდან ემატება.')}</p>`}
     ${m.access ? Views.reports.access(m.access) : ''}
@@ -33,7 +34,7 @@ Views.reports = {
     const s = m.sum;
     const row = (label, b) => `<tr><th scope="row">${label}</th><td>${b.count}</td><td>${b.hours === undefined ? '' : b.hours}</td><td>${b.studies}</td></tr>`;
     return `<div class="panel rep-summary" id="repSummary">
-      ${panelHead(_t('კრების ჯამი'), 'target')}
+      ${panelHead(m.scoped ? _t('ჯგუფის ჯამი') : _t('კრების ჯამი'), 'target')}
       <div class="table-wrap"><table class="table rep-sum">
         <thead><tr><th></th><th>${_t('რაოდენობა')}</th><th>${_t('საათები')}</th><th>${_t('ბიბლიის შესწავლები')}</th></tr></thead>
         <tbody>
@@ -111,7 +112,7 @@ Views.reports = {
   /** Excel-ის რეჟიმი. f = { groups: [{ id, name }], groupId ('' — ყველა) } */
   sheetForm: (f) => `<form id="repSheetForm" class="form">
       <p class="hint">${_t('თვე ერთ ცხრილშია, როგორც Excel-ში. ზედამხედველის გამოგზავნილი ცხრილიდან დააკოპირეთ სტრიქონები სახელებიანად (სათაურითაც შეიძლება: სახელი, იმსახურა, შესწავლები, საათები, შენიშვნა) და ჩასვით ნებისმიერ უჯრაში — ყოველი სტრიქონი თავისი მაუწყებლის გასწვრივ ჩაჯდება, რიგს მნიშვნელობა არ აქვს. სახელების გარეშე ჩასმული სვეტი ივსება იმ უჯრიდან, სადაც დგახართ.')}</p>
-      <label class="sheet-count">${_t('ჯგუფი')}<select id="repSheetGroup"><option value="">${_t('ყველა ჯგუფი')}</option>${f.groups.map((g) => `<option value="${esc(g.id)}"${g.id === f.groupId ? ' selected' : ''}>${esc(g.name)}</option>`).join('')}</select></label>
+      <label class="sheet-count">${_t('ჯგუფი')}<select id="repSheetGroup">${f.groups.length > 1 ? `<option value="">${_t('ყველა ჯგუფი')}</option>` : ''}${f.groups.map((g) => `<option value="${esc(g.id)}"${g.id === f.groupId ? ' selected' : ''}>${esc(g.name)}</option>`).join('')}</select></label>
       <div id="sheetHost"></div>
       <div class="btn-row sheet-tools" style="margin:0;padding:0">
         <span class="hint" id="sheetSel"></span>

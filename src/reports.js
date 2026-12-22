@@ -310,8 +310,9 @@
    * კრების თვიური ჯამი (როგორც კრების ანგარიშში): docs — ყველა ჯგუფის ფაილი.
    * { publishers: { count, studies }, aux: { count, hours, studies }, pioneers: { count, hours, studies },
    *   notShared, missing (აქტიური, ჯერ არ ჩაუბარებია), total (აქტიური მაუწყებლები) }
+   * only — მხოლოდ ამ ფაილების მაუწყებლები (ზედამხედველის ჯგუფი); docs მაინც ყველაა, რომ გადმოყვანილი სწორად ჩაითვალოს.
    */
-  function summary(docs, month) {
+  function summary(docs, month, only) {
     const out = { publishers: { count: 0, studies: 0 }, aux: { count: 0, hours: 0, studies: 0 }, pioneers: { count: 0, hours: 0, studies: 0 }, notShared: 0, missing: 0, total: 0 };
     // მაუწყებელი ერთხელ ითვლება. სხვა ჯგუფში გადაყვანილს ძველი ჯგუფის ფაილში ამ თვის ჩანაწერი რჩება, ახალში კი
     // ცარიელი სტრიქონი ჩნდება (ან იქაც შეავსეს): ითვლება ახლანდელი ჯგუფის ჩანაწერი, თუ ჩაბარებულია — თორემ ძველის
@@ -320,16 +321,17 @@
       for (const r of groupMonth(doc, month)) {
         const had = byMember.get(r.member.id);
         if (!had) {
-          byMember.set(r.member.id, r);
+          byMember.set(r.member.id, { ...r, doc });
           continue;
         }
         const cur = !r.member.gone || had.member.gone ? r : had;
         const other = cur === r ? had : r;
         const entry = reported(cur.entry) ? cur.entry : reported(other.entry) ? other.entry : cur.entry || other.entry;
-        byMember.set(r.member.id, { member: cur.member, entry, kind: entry ? entry.kind : cur.kind });
+        byMember.set(r.member.id, { member: cur.member, entry, kind: entry ? entry.kind : cur.kind, doc: cur === r ? doc : had.doc });
       }
     }
     for (const r of byMember.values()) {
+      if (only && !only.includes(r.doc)) continue;
       if (!r.member.gone) out.total++;
       const e = r.entry;
       if (!reported(e)) {
@@ -373,8 +375,8 @@
   }
 
   /** კრების ანგარიში ტექსტად (გასაგზავნად ან ჩასაწერად). */
-  function summaryText(docs, month, congregationName) {
-    const s = summary(docs, month);
+  function summaryText(docs, month, congregationName, only) {
+    const s = summary(docs, month, only);
     return [
       `${congregationName ? `${congregationName} — ` : ''}${monthLabel(month)}`,
       '',

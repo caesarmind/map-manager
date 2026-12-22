@@ -138,3 +138,37 @@ test('სტატისტიკა: წაშლილი წევრი მ�
   assert.equal(s.cur.participants, 2);
   assert.equal(s.cur.participationPct, 100);
 });
+
+test('ქაღალდზე გადასატანი: ოფლაინ ჩაწერილი დაბრუნება მონიშვნის შემდეგ მოდის და სიაში ჩანს', () => {
+  const at = (h, user) => ({ now: () => `2026-12-22T${h}:00.000Z`, today: () => '2026-12-22', user });
+  const clone = (x) => JSON.parse(JSON.stringify(x));
+  const base = domain.empty();
+  const m = domain.members.create(base, { name: 'ნინო' }, at('08:00'));
+  const [t1, t2] = ['1', '2'].map((number) => domain.territories.create(base, { number }, at('08:00')));
+  const a1 = domain.assignments.create(base, { territoryId: t1.id, memberId: m.id, assignedAt: '2026-12-01' }, at('08:01'));
+  const pending = (d) => domain.paperMoves(d.assignments).filter(domain.paperPending(d.settings)).map((e) => `${e.a.territoryId === t1.id ? 1 : 2}:${e.kind}`);
+  assert.deepEqual(pending(base), ['1:out']);
+
+  const phone = clone(base);
+  domain.assignments.returnTerritory(phone, a1.id, { returnedAt: '2026-12-22' }, at('10:00', 'phone@x'));
+  const desk = clone(base);
+  domain.settings.update(desk, { paperMarkAt: '2026-12-22T12:00:00.000Z' }, at('12:00', 'desk@x'));
+  assert.deepEqual(pending(desk), [], 'მონიშნული აღარ ჩანს');
+  assert.equal(desk.log.at(-1).action, 'paper');
+
+  // ტელეფონი 15:00-ზე სინქრონიზდება — ორივე მიმართულებით ერთი შედეგი
+  for (const [l, r] of [[phone, desk], [desk, phone]]) assert.deepEqual(pending(domain.merge(base, l, r, at('15:00')).data), ['1:in']);
+  const { data } = domain.merge(base, phone, desk, at('15:00'));
+
+  // მომდევნო მონიშვნა ასუფთავებს, ახალი ჩანაწერი ისევ ჩანს
+  domain.settings.update(data, { paperMarkAt: '2026-12-22T16:00:00.000Z' }, at('16:00'));
+  assert.deepEqual(pending(data), []);
+  domain.assignments.create(data, { territoryId: t2.id, memberId: m.id, assignedAt: '2026-12-22' }, at('17:00'));
+  assert.deepEqual(pending(data), ['2:out']);
+
+  // ძველი ვერსია მარტო დროს ცვლის: მოძველებული სია აღარ მოქმედებს
+  data.settings.paperMarkAt = '2026-12-22T18:00:00.000Z';
+  assert.deepEqual(pending(data), []);
+  // მონიშვნა მხოლოდ „გაცემის“ უფლებითაც გადის შემოწმებას
+  assert.equal(domain.SETTINGS_KEY_CAP.paperMarkSeen, 'assign');
+});

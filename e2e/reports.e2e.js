@@ -250,6 +250,33 @@ describe('მსახურების ანგარიშები Google D
     await resp.waitFor(`!ReportsStore.state.needPick.length && ReportsStore.groups().some((g) => g.id === 'g3' && g.doc.members.length === 1)`, { message: 'g3 გამოჩნდა' });
   });
 
+  it('R5b „ჩემი საქმე“: ჯგუფის ზედამხედველს ანგარიშებში მხოლოდ თავისი ჯგუფი უჩანს; მდივანს და მთელ კრებაზე — ყველა', async (t) => {
+    if (skip) return t.skip(skip);
+    const page = () => owner.eval(`(() => { switchView('reports'); renderReports(); const el = document.querySelector('#view-reports'); return { groups: el.querySelectorAll('.rep-group').length, first: (el.querySelector('.rep-group__head') || {}).textContent, scoped: !!el.querySelector('#repScoped'), access: !!el.querySelector('#repAccess'), total: reportsModel().sum.total, rows: el.querySelectorAll('.rep-table tbody tr').length }; })()`);
+    await owner.eval(`(switchView('reports'), true)`);
+    await owner.waitFor(`reportsView.loaded && document.querySelector('#view-reports .rep-group')`);
+    const all = await page();
+    assert.ok(all.groups >= 3 && !all.scoped && all.access);
+    const focus = (ids) => owner.eval(`(async () => { await api('PUT', '/api/settings', { focus: { [Ubnebi.domain.focusKey(focusEmail())]: ${JSON.stringify(ids)} } }); await refresh(); localStorage.setItem(FOCUS_MODE_KEY, 'mine'); render(); return true; })()`);
+    await focus(['group:g2']);
+    const mine = await page();
+    assert.equal(mine.groups, 1);
+    assert.match(mine.first, /ჯგუფი 2/);
+    assert.ok(mine.scoped && !mine.access);
+    assert.equal(mine.total, mine.rows, 'ჯამიც მხოლოდ ჩემი ჯგუფისაა');
+    await owner.eval(`(reportsSheetForm(), true)`);
+    await owner.waitFor(`document.querySelector('#repSheetGroup')`);
+    assert.deepEqual(await owner.eval(`[...document.querySelectorAll('#repSheetGroup option')].map((o) => o.value)`), ['g2']);
+    await owner.eval(`(closeModal(true), true)`);
+    await focus(['group:g2', 'secretary']);
+    assert.equal((await page()).groups, all.groups, 'მდივანს ყველა');
+    await focus(['group:g2']);
+    await owner.eval(`(setFocusMode('all'), true)`);
+    assert.equal((await page()).groups, all.groups, 'მთელი კრება');
+    await focus([]);
+    await owner.eval(`(setFocusMode('all'), runSync('push').then(() => true))`);
+  });
+
   it('R6 Excel-ის რეჟიმი: ზედამხედველის ცხრილი სახელებით ნაწილდება (სხვა რიგით, „გვარი სახელი“), უცნობი სახელი ჩანს', async (t) => {
     if (skip) return t.skip(skip);
     await resp.eval(`(reportsView.month = Ubnebi.reports.shiftMonth(${JSON.stringify(month)}, -1), renderReports(), true)`);

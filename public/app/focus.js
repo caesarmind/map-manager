@@ -113,6 +113,13 @@ function focusMyGroups() {
   return (state.settings.groups || []).filter((g) => mine.includes(g.id));
 }
 
+/** „ჩემ საქმეში“ ჯგუფის ზედამხედველს ანგარიშებში მხოლოდ თავისი ჯგუფი უჩანს: [id]; null — ყველა (მთელი კრება, მდივანი). */
+function focusReportGroups() {
+  if (reportsMode() || !focusWide() || focusMode() !== 'mine' || focusIds().includes('secretary')) return null;
+  const mine = focusMyGroups();
+  return mine.length ? mine.map((g) => g.id) : null;
+}
+
 function setFocusMode(mode) {
   if (mode === 'mine' && !focusIds().length) return focusPick();
   try {

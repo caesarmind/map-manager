@@ -40,7 +40,7 @@ function remindersModel() {
 /** ქაღალდზე გადასატანი: გაცემა/დაბრუნება, რომელიც ბოლო „ქაღალდზე გადატანილია“ ნიშნის შემდეგ ჩაიწერა — უბნების მიხედვით. */
 function paperModel() {
   const mark = state.settings.paperMarkAt || null;
-  const fresh = moveEvents().filter((e) => toPaper(e, mark));
+  const fresh = moveEvents().filter(toPaper);
   const by = new Map();
   for (const e of fresh) {
     const cur = by.get(e.a.territoryId);
@@ -67,7 +67,7 @@ function paperModel() {
 function paperCount() {
   const mark = state.settings.paperMarkAt;
   if (!mark) return 0;
-  return new Set(moveEvents().filter((e) => toPaper(e, mark)).map((e) => e.a.territoryId)).size;
+  return new Set(moveEvents().filter(toPaper).map((e) => e.a.territoryId)).size;
 }
 
 /** „ქაღალდზე გადატანილია“ შეხსენებების ფანჯრიდან — იგივე, რაც ჟურნალში. */

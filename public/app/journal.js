@@ -93,21 +93,17 @@ function serviceYear(offset) {
 }
 
 /* ---------------- უბნების მოძრაობა ---------------- */
-/** ყველა გაცემა/დაბრუნება მოვლენად: date — რა დღით, rec — როდის ჩაიწერა პროგრამაში. */
-function moveEvents() {
-  const out = [];
-  for (const a of state.assignments) {
-    out.push({ a, kind: 'out', date: a.assignedAt, rec: a.createdAt || '' });
-    if (a.returnedAt) out.push({ a, kind: 'in', date: a.returnedAt, rec: a.returnRecordedAt || a.updatedAt || '' });
-  }
-  return out;
-}
+const moveEvents = () => Ubnebi.domain.paperMoves(state.assignments);
 
 /** ეს მოძრაობა ქაღალდიდანაა შემოტანილი — იქ უკვე წერია და გადატანა არ სჭირდება.
     დაბრუნება, რომელიც შემოტანის შემდეგ პროგრამაში ჩაიწერა, ამაში არ შედის. */
 const fromPaper = (e) => e.a.source === 'paper' && (e.kind === 'out' || Math.abs(Date.parse(e.rec) - Date.parse(e.a.createdAt)) < 5000);
-/** mark-ის შემდეგ ჩაწერილი და ქაღალდზე გადასატანი */
-const toPaper = (e, mark) => (!mark || e.rec > mark) && !fromPaper(e);
+let paperRule = { settings: null, pending: null };
+/** ბოლო მონიშვნის შემდეგ ჩაწერილი (ან დაგვიანებით სინქრონიზებული) და ქაღალდზე გადასატანი */
+function toPaper(e) {
+  if (paperRule.settings !== state.settings) paperRule = { settings: state.settings, pending: Ubnebi.domain.paperPending(state.settings) };
+  return paperRule.pending(e) && !fromPaper(e);
+}
 
 function movesRange() {
   const mark = state.settings.paperMarkAt;
@@ -123,7 +119,7 @@ function movesRange() {
   return { label: _t('მთელი ისტორია') };
 }
 
-const inRange = (ev, r) => (r.since ? toPaper(ev, r.since) : (!r.from || ev.date >= r.from) && (!r.to || ev.date <= r.to));
+const inRange = (ev, r) => (r.since ? toPaper(ev) : (!r.from || ev.date >= r.from) && (!r.to || ev.date <= r.to));
 const terrNo = (a) => {
   const t = state.territories.find((x) => x.id === a.territoryId);
   return t ? t.number : a.territoryNumber;
@@ -141,8 +137,7 @@ function renderMoves(box) {
   const events = moveEvents()
     .filter((e) => inRange(e, r))
     .sort((x, y) => (x.date + x.rec).localeCompare(y.date + y.rec));
-  const isNew = (e) => toPaper(e, mark);
-  const newCount = moveEvents().filter(isNew).length;
+  const newCount = moveEvents().filter(toPaper).length;
 
   const ev = (e) => ({
     date: e.date,
@@ -151,7 +146,7 @@ function renderMoves(box) {
     terrName: terrName(e.a),
     memberName: e.a.memberName,
     rec: e.rec,
-    isNew: isNew(e),
+    isNew: toPaper(e),
   });
 
   // ქაღალდის ჩანაწერის სახით: უბანი → ვინ, როდის გაიცა, როდის დაბრუნდა

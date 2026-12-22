@@ -19,6 +19,11 @@ const reportsLink = (id, files, name, only) => {
 };
 const reportsCanEdit = () => reportsOn() && !ReportsStore.state.noAccess;
 const repGroupName = (g) => g.doc.groupName || (g.id === Ubnebi.reports.NO_GROUP ? _t('ჯგუფის გარეშე') : g.id);
+/** ჯგუფები, რომლებიც ამ ხედში ჩანს („ჩემი საქმე“ — მხოლოდ ჩემი ჯგუფი). */
+function reportsShown(groups) {
+  const only = focusReportGroups();
+  return only ? groups.filter((g) => only.includes(g.id)) : groups;
+}
 /** ბმული ერთი ჯგუფისთვის (gid), მოცემული ფაილებისთვის (fileIds) ან ყველა ჯგუფისთვის. */
 function reportsLinkFor(gid, fileIds) {
   const info = ReportsStore.info;
@@ -60,10 +65,12 @@ function reportsModel() {
   else if (hiddenIds.size) notice = { tone: 'warning', text: _t('ზოგი ჯგუფის ფაილი ამ მოწყობილობაზე ჯერ არ გახსნილა (მაგალითად, ახალი ჯგუფი დაემატა). Google-ის ფანჯარაში მონიშნეთ ფაილები reports….'), action: 'rep-repick', actionLabel: _t('ფაილების მონიშვნა') };
 
   const docs = groups.filter((g) => !hiddenIds.has(g.fileId)).map((g) => g.doc);
-  const sum = R.summary(docs, month);
+  const shown = reportsShown(groups);
+  const scoped = shown !== groups;
+  const sum = R.summary(docs, month, scoped ? shown.map((g) => g.doc) : null);
   const names = new Map(docs.flatMap((d) => d.members.map((x) => [x.id, x.name])));
   const canEdit = reportsCanEdit();
-  const list = groups.map((g) => {
+  const list = shown.map((g) => {
     const hidden = hiddenIds.has(g.fileId);
     const rows = hidden
       ? []
@@ -88,7 +95,8 @@ function reportsModel() {
   });
 
   let access = null;
-  if (!solo && isDemo()) access = { ready: false, why: _t('ნამდვილ კრებაში აქ მიუთითებთ პასუხისმგებელი ძმის Gmail-ს და ის პროგრამაში მხოლოდ ამ გვერდს დაინახავს. სადემონსტრაციო ვერსიაში მოწვევა არ მუშაობს.'), canCreate: false };
+  if (scoped) access = null; // წვდომა მთელი კრების საქმეა
+  else if (!solo && isDemo()) access = { ready: false, why: _t('ნამდვილ კრებაში აქ მიუთითებთ პასუხისმგებელი ძმის Gmail-ს და ის პროგრამაში მხოლოდ ამ გვერდს დაინახავს. სადემონსტრაციო ვერსიაში მოწვევა არ მუშაობს.'), canCreate: false };
   else if (!solo && hasDrive() && Drive.state.folder && Drive.state.folder.role === 'owner') {
     access = info.fileId
       ? { ready: true, link: reportsLinkFor(''), groups: groups.filter((g) => g.fileId).map((g) => ({ id: g.id, name: repGroupName(g) })), people: reportsView.people, error: reportsView.peopleError }
@@ -97,7 +105,8 @@ function reportsModel() {
 
   return {
     title: _t('მსახურების ანგარიშები'),
-    sub: ReportsStore.index.doc.congregationName || (solo ? LocalStore.meta.reports.name : state.settings.congregationName) || '',
+    sub: [ReportsStore.index.doc.congregationName || (solo ? LocalStore.meta.reports.name : state.settings.congregationName) || '', ...(scoped ? shown.map(repGroupName) : [])].filter(Boolean).join(' · '),
+    scoped,
     month,
     monthLabel: R.monthLabel(month),
     canEdit,
@@ -383,10 +392,10 @@ function reportsSheetForm() {
   const R = Ubnebi.reports;
   const month = reportsView.month;
   const hidden = new Set(ReportsStore.state.needPick || []);
-  const groups = ReportsStore.groups().filter((g) => !hidden.has(g.fileId));
+  const groups = reportsShown(ReportsStore.groups()).filter((g) => !hidden.has(g.fileId));
   if (!groups.length) return toast(_t('მაუწყებლები ჯერ არ არის. ისინი „მაუწყებლების“ გვერდიდან ემატება.'), 'info');
   const gName = (g) => g.doc.groupName || (g.id === R.NO_GROUP ? _t('ჯგუფის გარეშე') : g.id);
-  let groupId = reportsView.sheetGroup && groups.some((g) => g.id === reportsView.sheetGroup) ? reportsView.sheetGroup : '';
+  let groupId = reportsView.sheetGroup && groups.some((g) => g.id === reportsView.sheetGroup) ? reportsView.sheetGroup : groups.length === 1 ? groups[0].id : '';
   let sheet = null;
   let orig = new Map();
   let changes = [];
@@ -591,8 +600,9 @@ const reportsActions = {
   'rep-print': () => window.print(),
   'rep-sheet': () => reportsSheetForm(),
   'rep-copy': () => {
-    const docs = ReportsStore.groups().map((g) => g.doc);
-    reportsCopy(Ubnebi.reports.summaryText(docs, reportsView.month, reportsModel().sub), _t('ტექსტი დაკოპირდა'));
+    const groups = ReportsStore.groups();
+    const shown = reportsShown(groups);
+    reportsCopy(Ubnebi.reports.summaryText(groups.map((g) => g.doc), reportsView.month, reportsModel().sub, shown === groups ? null : shown.map((g) => g.doc)), _t('ტექსტი დაკოპირდა'));
   },
   'rep-copy-link': () => reportsCopy($('#repLink').value, _t('ბმული დაკოპირდა')),
   'rep-person-link': (pid) => {

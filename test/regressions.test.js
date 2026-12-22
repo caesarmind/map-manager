@@ -263,6 +263,9 @@ test('სხვა ჯგუფში გადაყვანილი მა�
   s = R.summary([d1, d2], '2026-11');
   assert.deepEqual([s.total, s.missing, s.pioneers.count, s.pioneers.hours, s.pioneers.studies], [1, 0, 1, 52, 2]);
 
+  // ზედამხედველის ხედი: მხოლოდ თავისი ჯგუფი, გადაყვანილი კი ახლანდელ ჯგუფში ითვლება
+  assert.deepEqual([R.summary([d1, d2], '2026-11', [d2]).total, R.summary([d1, d2], '2026-11', [d2]).pioneers.hours, R.summary([d1, d2], '2026-11', [d1]).total], [1, 52, 0]);
+
   // ძველი ჯგუფის სიაში სახელით ჩანს, თუ სხვა ჯგუფების სიები გადაეცა
   const names = new Map([...d1.members, ...d2.members].map((m) => [m.id, m.name]));
   assert.equal(R.groupMonth(d1, '2026-11', names)[0].member.name, 'ნინო');

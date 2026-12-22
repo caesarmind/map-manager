@@ -5,6 +5,8 @@ I18N.add({
   'სადემონსტრაციო ანგარიშები': { ru: 'Демонстрационные отчёты', en: 'Demo reports' },
   'ანგარიშების სინქრონიზაცია Google Drive-თან': { ru: 'Синхронизировать отчёты с Google Drive', en: 'Sync reports with Google Drive' },
   'ჯამის კოპირება': { ru: 'Копировать итог', en: 'Copy totals' },
+  'ჯგუფის ჯამი': { ru: 'Итог группы', en: 'Group totals' },
+  'ჩანს მხოლოდ თქვენი ჯგუფი. ყველა ჯგუფი გამოჩნდება, თუ მენიუში „მთელ კრებაზე“ გადართავთ.': { ru: 'Показана только ваша группа. Чтобы увидеть все группы, переключите меню на «Всё собрание».', en: 'Only your group is shown. Switch the menu to “Whole congregation” to see every group.' },
   'კრების ჯამი': { ru: 'Итог собрания', en: 'Congregation totals' },
   'რაოდენობა': { ru: 'Количество', en: 'Count' },
   'საათები': { ru: 'Часы', en: 'Hours' },

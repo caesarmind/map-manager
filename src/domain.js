@@ -36,6 +36,8 @@
     cardCenter: { lat: 42.5088, lng: 41.8709 },
     cardLocality: '',
     paperMarkAt: null,
+    // რა იყო უკვე მიღებული ბოლო მონიშვნისას: { at: paperMarkAt, ids: ['<გაცემის id>:out|in'] } — იხ. paperPending
+    paperMarkSeen: null,
     // როლები (რედაქტორებისთვის): მფლობელის შექმნილი [{ id, name, caps }] და ვის რომელი: { email: roleId }
     roles: [],
     roleOf: {},
@@ -1255,6 +1257,34 @@
     },
   };
 
+  /* ---------------- ქაღალდზე გადატანა ---------------- */
+  // ოფლაინ ჩაწერილი გაცემა/დაბრუნება მონიშვნის შემდეგაც შეიძლება მოვიდეს, ძველი დროით. ამიტომ მონიშვნა დროსთან ერთად
+  // იმასაც იმახსოვრებს, რა იყო უკვე მიღებული (ბოლო 90 დღე — მეტი ფაილს ზედმეტად გაზრდიდა).
+  const PAPER_LOOKBACK_MS = 90 * 86400000;
+  const paperCut = (mark) => new Date(Date.parse(mark) - PAPER_LOOKBACK_MS).toISOString();
+  const paperId = (e) => `${e.a.id}:${e.kind}`;
+
+  /** ყველა გაცემა/დაბრუნება მოვლენად: date — რა დღით, rec — როდის ჩაიწერა პროგრამაში. */
+  function paperMoves(assignments) {
+    const out = [];
+    for (const a of assignments) {
+      out.push({ a, kind: 'out', date: a.assignedAt, rec: a.createdAt || '' });
+      if (a.returnedAt) out.push({ a, kind: 'in', date: a.returnedAt, rec: a.returnRecordedAt || a.updatedAt || '' });
+    }
+    return out;
+  }
+
+  const paperSeen = (assignments, mark) => ({ at: mark, ids: paperMoves(assignments).filter((e) => e.rec > paperCut(mark)).map(paperId) });
+
+  /** (მოძრაობა) → ბოლო მონიშვნის შემდეგ ჩაიწერა ან მოვიდა? სია მხოლოდ თავის მონიშვნას ეხება (ძველი ვერსია მარტო დროს ცვლის). */
+  function paperPending(s) {
+    const mark = s.paperMarkAt;
+    if (!mark) return () => true;
+    const seen = isObj(s.paperMarkSeen) && s.paperMarkSeen.at === mark && Array.isArray(s.paperMarkSeen.ids) ? new Set(s.paperMarkSeen.ids) : null;
+    const cut = paperCut(mark);
+    return (e) => e.rec > mark || (!!seen && e.rec > cut && !seen.has(paperId(e)));
+  }
+
   /* ---------------- settings ---------------- */
   const settings = {
     update(data, body, ctx) {
@@ -1354,9 +1384,10 @@
         const v = b.paperMarkAt === null || b.paperMarkAt === '' ? null : String(b.paperMarkAt);
         if (v && Number.isNaN(Date.parse(v))) fail(400, _t('არასწორი თარიღი'));
         s.paperMarkAt = v;
+        s.paperMarkSeen = v ? paperSeen(data.assignments, v) : null;
       }
       // „ჩემი საქმე“ პირადი ხედია — ჟურნალში არ იწერება
-      const changes = diffFields(data.settings, s).filter((c) => c.field !== 'focus');
+      const changes = diffFields(data.settings, s).filter((c) => c.field !== 'focus' && c.field !== 'paperMarkSeen');
       data.settings = s;
       if (changes.length === 1 && changes[0].field === 'paperMarkAt') {
         log(data, ctx, { action: 'paper', collection: 'settings', label: _t('უბნების მოძრაობა ქაღალდზე გადატანილად მოინიშნა'), changes });
@@ -1759,7 +1790,7 @@
       } else if (cl && cr && !same(l, r)) {
         s[k] = r;
         report.fromRemote++;
-        report.conflicts.push({ collection: 'settings', id: k, label: describe('settings', k), resolution: 'remote', local: _t('შეცვლილი'), remote: _t('შეცვლილი') });
+        if (k !== 'paperMarkSeen') report.conflicts.push({ collection: 'settings', id: k, label: describe('settings', k), resolution: 'remote', local: _t('შეცვლილი'), remote: _t('შეცვლილი') });
       } else {
         s[k] = cl ? l : r;
         if (cl) report.fromLocal++;
@@ -1910,7 +1941,7 @@
   const NAME_FIELDS = new Set(['memberName', 'updatedAt', 'updatedBy']);
   const memberNameChangeOk = (p, c) => !!p && !!c && [...new Set([...Object.keys(p), ...Object.keys(c)])].every((k) => same(p[k], c[k]) || NAME_FIELDS.has(k));
   // პარამეტრის გასაღები → უფლება, რომლითაც ის „პარამეტრების“ უფლების გარეშეც იცვლება
-  const SETTINGS_KEY_CAP = { paperMarkAt: 'assign', groups: 'groups', cleaning: 'cleaning', meetings: 'meetings', midweek: 'midweek' };
+  const SETTINGS_KEY_CAP = { paperMarkAt: 'assign', paperMarkSeen: 'assign', groups: 'groups', cleaning: 'cleaning', meetings: 'meetings', midweek: 'midweek' };
 
   /** ავტორს ამ ჩანაწერის ასე შეცვლა „გაცემის“ უფლებით შეეძლო? (ახალი გაცემა, დაბრუნება, შეხსენება) */
   function assignChangeOk(p, c) {
@@ -1947,7 +1978,7 @@
       if (ok) continue;
       if (prev.settings[k] === undefined) delete out.settings[k];
       else out.settings[k] = prev.settings[k];
-      if (touched) rejected.push({ collection: 'settings', id: k, label: describe('settings', k) });
+      if (touched && k !== 'paperMarkSeen') rejected.push({ collection: 'settings', id: k, label: describe('settings', k) });
     }
 
     // უბანი, რომელიც ავტორმა თავისი უფლებით წაშალა: მასთან ერთად მისი ისტორია და ბარათიც იშლება
@@ -2064,5 +2095,7 @@
     normalizeMapLink,
     mapLinkPoint,
     paperOnly,
+    paperMoves,
+    paperPending,
   };
 });
