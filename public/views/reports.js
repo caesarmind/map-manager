@@ -97,6 +97,8 @@ Views.reports = {
   },
   hours: (gid, r) =>
     `<span class="rep-hours"><input type="text" inputmode="decimal" autocomplete="off" value="${esc(r.doneText)}" ${Views.reports.at(gid, r, 'done', _t('საათები'))} title="${_t('საათები; თუ არ უმსახურია — 0 ან „არა“')}">${!r.doneText || r.hours ? `<span>${_t('სთ')}</span>` : ''}</span>`,
+  /** როგორ იხსნება შემთხვევით დაჭერილი */
+  undoHint: (g) => (g.canEdit && g.rows.some((r) => r.kind === 'p') ? `<p class="hint">${_t('შემთხვევით მონიშნეთ? იმავე ღილაკს კიდევ ერთხელ დააჭირეთ და მოიხსნება.')}</p>` : ''),
   doneField: (gid, r) => (r.kind === 'p' ? Views.reports.yesNo(gid, r) : Views.reports.hours(gid, r)),
 
   /* ---------- ტელეფონი ---------- */
@@ -124,6 +126,7 @@ Views.reports = {
       <p class="rep-prog"><span>${m.single ? esc(g.name) : _t('ჩაბარებულია')}</span><b>${g.done} / ${g.total}</b></p>${Views.reports.bar(g.done, g.total)}
       ${Views.reports.changes(g, m)}
       ${g.canEdit ? `<div class="sp-chips">${chip('', !m.left, `${_t('ყველა')} <span>${g.rows.length}</span>`)}${n || m.left ? chip(esc(g.id), !!m.left, `${_t('არ ჩაუბარებია')} <span>${n}</span>`) : ''}</div>` : ''}
+      ${rows.length ? Views.reports.undoHint(g) : ''}
       ${rows.length ? `<div class="rep-list">${rows.map((r) => Views.reports.phoneRow(g, r)).join('')}</div>` : `<p class="empty">${_t('ყველამ ჩააბარა')}</p>`}
     </section>`;
   },
@@ -224,7 +227,7 @@ Views.reports = {
     return `<section class="rep-group">
       <div class="rep-top${info ? ` rep-send${info.cls}` : ''}"><div class="rep-grow"><h2>${esc(g.name)}${waits || g.hidden ? '' : ` <span>${g.done} / ${g.total}</span>`}</h2>${text}</div>${buttons ? `<div class="rep-top__btns">${buttons}</div>` : ''}</div>
       ${Views.reports.changes(g, m)}
-      ${g.hidden || !g.rows.length || waits ? `<div class="rep-card">${Views.reports.empty(g)}</div>` : Views.reports.table(g)}
+      ${g.hidden || !g.rows.length || waits ? `<div class="rep-card">${Views.reports.empty(g)}</div>` : Views.reports.undoHint(g) + Views.reports.table(g)}
     </section>`;
   },
 

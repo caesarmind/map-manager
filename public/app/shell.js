@@ -107,6 +107,7 @@ function switchView(v) {
   if (v === view) return;
   leaveMapThen(() => {
     view = v;
+    memberMarking = false; // მონიშვნის რეჟიმი სხვა გვერდზე გადასვლისას მთავრდება
     render();
     if (!SERVER_MODE) renderSync();
     window.scrollTo(0, 0);

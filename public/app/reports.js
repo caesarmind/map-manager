@@ -478,7 +478,7 @@ function repShow() {
 }
 
 /* ---------------- კლავიატურა ცხრილში ----------------
-   „დ“ და „ა“ პასუხობს და ქვემოთ გადადის, Enter და ↑↓ მაუწყებლებს შორისაა, ←→ „დიახსა“ და „არას“ შორის. */
+   „დ“ და „ა“ პასუხობს და ქვემოთ გადადის, Delete და Backspace პასუხს ხსნის, Enter და ↑↓ მაუწყებლებს შორისაა, ←→ „დიახსა“ და „არას“ შორის. */
 function repKeys(e) {
   const t = e.target;
   const tr = t.closest && t.closest('#view-reports .rep-table tr');
@@ -497,6 +497,7 @@ function repKeys(e) {
   if (e.key === 'ArrowUp') return move(-1);
   if (!yesNo) return;
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') return e.preventDefault(), $(`[data-f="${e.key === 'ArrowLeft' ? 'done' : 'done-no'}"]`, tr).focus();
+  if (e.key === 'Backspace' || e.key === 'Delete') return e.preventDefault(), reportsSave(t.dataset.g, t.dataset.m, { done: '' });
   const v = e.key === 'დ' || e.code === 'KeyD' ? 'yes' : e.key === 'ა' || e.code === 'KeyA' ? 'no' : '';
   if (!v) return;
   const { g, m } = t.dataset;

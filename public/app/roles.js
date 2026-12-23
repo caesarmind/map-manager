@@ -38,6 +38,8 @@ const ACTION_CAP = {
   'member-edit': 'members',
   'member-delete': 'members',
   'member-more': 'members',
+  'member-mark': 'members',
+  'member-marking': 'members',
   'group-add': 'groups',
   'group-sheet': 'members',
   'group-edit': 'groups',

@@ -50,6 +50,19 @@ test('mirrorGroup: სარკეში მხოლოდ ამ ჯგუფ�
   assert.equal(R.mirrorGroup(d, members, groups[0], 'კრება', R.groupsFor(members, groups)), false, 'უცვლელზე false');
 });
 
+test('setEntry: შემთხვევით მონიშნული „დიახ“ ან „არა“ იხსნება მაშინაც, როცა შესწავლა უწერია', () => {
+  const d = groupDoc('g1');
+  R.setEntry(d, '2026-11', 'm2', { done: 'yes', studies: 2 }, NOW('01'));
+  const e = R.setEntry(d, '2026-11', 'm2', { done: '' }, NOW('02'));
+  assert.equal(e.shared, null);
+  assert.equal(e.studies, 2, 'შესწავლა რჩება');
+  assert.equal(R.setEntry(d, '2026-11', 'm2', { note: 'x' }, NOW('03')).shared, null, 'შენიშვნა „დიახს“ არ აბრუნებს');
+  assert.equal(R.setEntry(d, '2026-11', 'm2', { studies: 1 }, NOW('04')).shared, null, 'შემცირებაც არა');
+  R.setEntry(d, '2026-11', 'm2', { done: 'no' }, NOW('05'));
+  assert.equal(R.setEntry(d, '2026-11', 'm2', { done: '' }, NOW('06')).shared, null, '„არა“ „დიახად“ არ იქცევა');
+  assert.equal(R.setEntry(d, '2026-11', 'm2', { studies: 3 }, NOW('07')).shared, true, 'ახალი შესწავლა ისევ ნიშნავს');
+});
+
 test('setEntry: პიონერს ნაგულისხმევად „პიონერი“, საათები ან შესწავლა „იმსახურა“-ს ნიშნავს, მაუწყებელს საათები არ ეწერება', () => {
   const d = groupDoc('g1');
   const e1 = R.setEntry(d, '2026-11', 'm1', { hours: '52' }, NOW('01'));

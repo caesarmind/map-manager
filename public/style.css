@@ -1097,6 +1097,8 @@ button.sd-shift:focus-visible { outline: 2px solid var(--link); outline-offset: 
 .mb-name { padding: 0; background: none; border: 0; color: var(--text-heading); font: inherit; font-weight: 500; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
 .mb-table td:last-child { width: auto; padding-right: .75rem; }
 @media (min-width: 760px) and (max-width: 1000px) { .mb-table .tw-x { display: table-cell; } }
+.mb-marks { flex: none; display: flex; gap: .375rem; } .mb-view .mb-marks { margin-top: .875rem; } .mb-view .mb-marks .sp-chip { flex: 1; }
+.mb-mark { gap: .5rem; padding: .375rem .5rem .375rem .75rem; } .mb-mark .tp-text { flex: 1; } .mb-marks .sp-chip { padding: 0 .75rem; } .tw #memberList:has(.mb-mark) { max-width: 40rem; } .tw #memberList .sp-foot { margin: 0; }
 .mb-n { font-weight: 400; color: var(--text-subdued); }
 .mb .page-head { align-items: center; }
 .mb.sp .page-head .btn { width: 44px; padding: 0; justify-content: center; }

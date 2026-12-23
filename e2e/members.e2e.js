@@ -99,7 +99,7 @@ describe('მაუწყებლები', { concurrency: false }, () => {
     if (skip) return t.skip(skip);
     await open('ნინო ბერიძე');
     await has('.overlay--side .mb-view', 'პანელი');
-    assert.match(await text('.mb-view'), /555 11 22 33.*ლომიძე · ჯგუფი 1.*და · პიონერი.*არ დგას.*№7/s);
+    assert.match(await text('.mb-view'), /555 11 22 33.*ლომიძე · ჯგუფი 1.*და.*პიონერი.*სტენდი.*№7/s);
     await click('.mb-view [data-action="member-edit"]');
     await has('.overlay--side #memberForm', 'ფორმა');
     await click('#memberForm [data-close]');
@@ -111,6 +111,48 @@ describe('მაუწყებლები', { concurrency: false }, () => {
     await page.waitFor(`document.querySelector('.overlay--side .mb-view') && state.members.find((m) => m.name === 'ნინო ბერიძე').active`, { message: 'შეინახა' });
     assert.equal(await page.eval(`state.members.find((m) => m.name === 'ნინო ბერიძე').gender || ''`), '');
     assert.equal(await page.eval(`document.querySelector('#memberList tr.on').dataset.id`), await idOf('ნინო ბერიძე'));
+  });
+
+  it('პიონერი და სტენდი: ბარათიდან ერთი დაჭერით; მონიშვნის რეჟიმში პირდაპირ სიიდან', async (t) => {
+    if (skip) return t.skip(skip);
+    const saved = (name, f) => page.eval(`LocalStore.request('GET', '/api/data').then((d) => !!d.members.find((m) => m.name === ${J(name)}).${f})`);
+    const until = async (name, f, want) => {
+      for (let i = 0; i < 40 && (await saved(name, f)) !== want; i++) await new Promise((r) => setTimeout(r, 100));
+      assert.equal(await saved(name, f), want, `${name}: ${f}`);
+    };
+    const [gela, dato, ana] = [await idOf('გელა ლომიძე'), await idOf('დათო კაპანაძე'), await idOf('ანა წერეთელი')];
+    await open('გელა ლომიძე');
+    const inCard = `.mb-view [data-action="member-mark"][data-id="${gela}|pioneer"]`;
+    await click(inCard);
+    await until('გელა ლომიძე', 'pioneer', true);
+    await page.waitFor(`/პიონერი/.test(document.querySelector('#memberList tr[data-id="${gela}"]').textContent)`, { message: 'სიაშიც ჩანს' });
+    await click(inCard);
+    await until('გელა ლომიძე', 'pioneer', false);
+    await page.eval(`(closeModal(true), true)`);
+    for (const w of [1280, 375]) {
+      await size(w);
+      if (w === 375) await click('[data-action="member-menu"]');
+      await click('[data-action="member-marking"][data-id="1"]');
+      await has('#memberList .mb-mark', 'მონიშვნის რეჟიმი');
+      assert.equal(await page.eval(`document.documentElement.scrollWidth`), w);
+      // ზედიზედ, ლოდინის გარეშე: არცერთი დაჭერა არ იკარგება
+      const taps = [`${dato}|pioneer`, `${ana}|pioneer`, `${ana}|active`, `${dato}|active`];
+      const flip = () => page.eval(`(${J(taps)}.forEach((k) => document.querySelector('#memberList [data-action="member-mark"][data-id="' + k + '"]').click()), true)`);
+      await flip();
+      await until('დათო კაპანაძე', 'pioneer', true);
+      await until('ანა წერეთელი', 'pioneer', true);
+      await until('ანა წერეთელი', 'active', false);
+      await until('დათო კაპანაძე', 'active', false);
+      await new Promise((r) => setTimeout(r, 1200)); // გვერდი თავიდან დაიხატა
+      assert.equal(await page.eval(`document.querySelector('#memberList [data-id="${ana}|active"]').getAttribute('aria-pressed')`), 'false');
+      await flip();
+      await until('დათო კაპანაძე', 'active', true);
+      await until('ანა წერეთელი', 'pioneer', false);
+      await click('#memberList .sp-foot [data-action="member-marking"]');
+      assert.equal(await shown('#memberList .mb-mark'), false);
+    }
+    await size(1280);
+    await has('#memberList .mb-table', 'ისევ ცხრილი');
   });
 
   it('დამატება: ჯგუფი ფილტრიდან, გამეორებული სახელი ჩანს, მერე ბარათი; წაშლა', async (t) => {

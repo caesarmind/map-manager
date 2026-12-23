@@ -208,8 +208,9 @@
     }
     if ('note' in b) next.note = str(b.note, 200);
     if (next.kind === 'p') next.hours = null;
-    // საათები ან შესწავლა ჩაწერა — ესე იგი იმსახურა
-    if (next.shared === null && ((next.hours || 0) > 0 || (next.studies || 0) > 0)) next.shared = true;
+    // საათები ან შესწავლა ახლა ჩაწერა — ესე იგი იმსახურა. ადრე ჩაწერილი არ ითვლება: თორემ მოხსნილი „დიახ“ მაშინვე ბრუნდებოდა
+    const added = (k) => k in b && (next[k] || 0) > ((had && had[k]) || 0);
+    if (next.shared === null && (added('hours') || added('studies'))) next.shared = true;
     next.updatedAt = stampAfter(had && had.updatedAt, ctx && ctx.now);
     if (had) {
       if (!next.kindSet) delete had.kindSet;

@@ -36,7 +36,7 @@ Views.members = {
         ? `<div class="sp-chips">${m.chips.map((c) => `<button class="sp-chip" data-action="member-filter" data-id="${esc(c.id)}" aria-pressed="${m.active === c.id}">${esc(c.label)} <span>${c.n}</span></button>`).join('')}</div>`
         : '',
 
-  /** ლაბელები: მხოლოდ ჩანს, იცვლება ფორმიდან */
+  /** ლაბელები: მხოლოდ ჩანს, იცვლება ბარათიდან, ფორმიდან ან მონიშვნის რეჟიმში */
   tags: (x) =>
     (x.gender === 'm' ? `<span class="mb-tag mb-tag--m">${_t('ძმა')}</span>` : x.gender === 'f' ? `<span class="mb-tag mb-tag--f">${_t('და')}</span>` : '') +
     (x.pioneer ? `<span class="mb-tag mb-tag--on">${_t('პიონერი')}</span>` : ''),
@@ -214,6 +214,17 @@ Views.members = {
       .join('')}</tbody></table>`;
   },
 
+  /** „პიონერი“ და „სტენდი“ ღილაკებად: დაჭერა მაშინვე ინახება (ბარათი და მონიშვნის რეჟიმი) */
+  marks: (x) =>
+    `<div class="mb-marks">${[['pioneer', _t('პიონერი')], ['active', _t('სტენდი')]]
+      .map(([k, l]) => `<button type="button" class="sp-chip" data-action="member-mark" data-id="${esc(`${x.id}|${k}`)}" aria-pressed="${!!x[k]}" aria-label="${esc(`${x.name}: ${l}`)}">${l}</button>`)
+      .join('')}</div>`,
+
+  /** მონიშვნის რეჟიმი: სია ღილაკებით, ქვემოთ „მზადაა“ */
+  marking: (items) =>
+    `${items.length ? `<ul class="tp-list">${items.map((x) => `<li class="tp-row mb-mark"><span class="tp-text">${esc(x.name)}<small>${x.group ? esc(x.group) : _t('ჯგუფის გარეშე')}</small></span>${Views.members.marks(x)}</li>`).join('')}</ul>` : `<p class="empty">${_t('მაუწყებელი ვერ მოიძებნა')}</p>`}
+    <div class="sp-foot"><p>${_t('დაჭერა მაშინვე ინახება, მეორე დაჭერა ხსნის.')}</p><button class="btn primary" data-action="member-marking" data-id="">${_t('მზადაა')}</button></div>`,
+
   row: (x) =>
     `<li class="tp-row"><button class="tp-open" data-action="member-show" data-id="${x.id}"><span class="tp-text"><span class="mb-line">${esc(x.name)}${Views.members.tags(x)}</span><small class="mb-line">${x.group ? esc(x.group) : _t('ჯგუფის გარეშე')}${x.active ? `<span class="mb-tag mb-tag--st">${_t('სტენდი')}</span>` : ''}</small></span></button>${
       x.phone ? `<a class="icon-btn" href="tel:${esc(phoneMain(x.phone))}" title="${esc(x.phone)}">${ico('phone', '', _t('დარეკვა'))}</a>` : ''
@@ -226,7 +237,7 @@ Views.members = {
   detail: (m) => {
     const p = m.member;
     const left = (t) => (t.current.daysLeft < 0 ? _t('{n} დღე გადაცდა', { n: -t.current.daysLeft }) : daysLeftText(t.current.daysLeft));
-    const kind = [p.gender === 'm' ? _t('ძმა') : p.gender === 'f' ? _t('და') : '', p.pioneer ? _t('პიონერი') : ''].filter(Boolean).join(' · ');
+    const kind = [p.gender === 'm' ? _t('ძმა') : p.gender === 'f' ? _t('და') : '', p.pioneer && !m.canEdit ? _t('პიონერი') : ''].filter(Boolean).join(' · ');
     const fact = (k, v) => (v ? `<dt>${k}</dt><dd>${v}</dd>` : '');
     const past = (a) => {
       const body = `<span class="sp-row__main">№${esc(a.territoryNumber)}<small>${fmtDate(a.assignedAt)} – ${fmtDate(a.returnedAt)}${a.notes ? ` · ${esc(a.notes)}` : ''}</small></span>`;
@@ -238,7 +249,8 @@ Views.members = {
           ? `<div class="mb-call">${m.narrow ? `<a class="btn" href="tel:${esc(phoneMain(p.phone))}">${ico('phone')}${_t('დარეკვა')}</a>` : `<button class="btn" data-action="member-copy" data-id="${p.id}">${ico('copy')}${_t('კოპირება')}</button>`}${m.intl ? `<a class="btn" href="https://wa.me/${esc(m.intl)}" target="_blank" rel="noopener">${ico('message')}WhatsApp</a>` : ''}</div>`
           : `<p class="hint">${_t('ტელეფონის ნომერი მიწერილი არ არის.')}</p>`
       }
-      <dl class="mb-facts">${fact(_t('ტელეფონი'), esc(p.phone || ''))}${fact(_t('ჯგუფი'), m.group ? esc(m.group) : _t('არცერთი'))}${fact(_t('ვინ არის'), kind || _t('ძმა / და მითითებული არ არის'))}${fact(_t('სტენდი'), p.active ? _t('დგას') : _t('არ დგას'))}${fact(_t('ელფოსტა'), p.email ? `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>` : '')}${fact(_t('შენიშვნა'), esc(p.notes || ''))}</dl>
+      <dl class="mb-facts">${fact(_t('ტელეფონი'), esc(p.phone || ''))}${fact(_t('ჯგუფი'), m.group ? esc(m.group) : _t('არცერთი'))}${fact(_t('ვინ არის'), kind || _t('ძმა / და მითითებული არ არის'))}${m.canEdit ? '' : fact(_t('სტენდი'), p.active ? _t('დგას') : _t('არ დგას'))}${fact(_t('ელფოსტა'), p.email ? `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>` : '')}${fact(_t('შენიშვნა'), esc(p.notes || ''))}</dl>
+      ${m.canEdit ? Views.members.marks(p) : ''}
       <h3>${_t('ახლა აქვს')}</h3>
       ${m.current.map((t) => `<button class="sp-row" data-action="terr-show" data-id="${t.id}"><span class="sp-row__main">${esc(terrTitle(t))}<small class="c-${t.status}">${left(t)}</small></span>${ico('chevron-right')}</button>`).join('') || `<p class="hint">${_t('უბანი არ აქვს.')}</p>`}
       ${m.history.length ? `<h3>${_t('ადრე ჰქონდა')}</h3>${m.history.slice(0, 3).map(past).join('')}` : ''}

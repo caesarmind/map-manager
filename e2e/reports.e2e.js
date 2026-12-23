@@ -689,6 +689,12 @@ describe('ანგარიშების გვერდი: ტელეფ�
     await key('Enter');
     assert.deepEqual(await focused(), [c, 'done']);
     assert.deepEqual(await said(), [false, true], 'Enter და ისრები არაფერს ცვლის');
+    await key('ArrowUp');
+    await key('Delete');
+    await p.waitFor(`reportsModel().sel.rows.find((r) => r.id === '${b}').shared === null`, { message: 'Delete პასუხს ხსნის' });
+    assert.deepEqual(await said(), [false, null]);
+    await key('დ'); // უკან: ქვემოთ ტესტებს ჩაუბარებელი შესწავლების გარეშე სჭირდება
+    await p.waitFor(`reportsModel().sel.rows.find((r) => r.id === '${b}').shared === true`, { message: 'ისევ მოინიშნა' });
   });
 
   it('R13 შენახვისას სხვა ველში უკვე აკრეფილი არ იკარგება', async (t) => {
@@ -724,6 +730,13 @@ describe('ანგარიშების გვერდი: ტელეფ�
     await p.waitFor(`((r) => r.note === 'ტელეფონით' && r.studies === 3 && r.shared === true)(reportsModel().sel.rows.find((r) => r.id === '${left[0]}'))`, { message: 'ყველაფერი შეინახა' });
     assert.equal(await p.eval(`document.querySelectorAll('.rep-row').length`), left.length, 'ნაპასუხები სტრიქონი ფილტრიდან მაშინვე არ ქრება');
     assert.equal(await p.eval(`document.documentElement.scrollWidth <= innerWidth`), true);
+    // შემთხვევით დაჭერილი: იმავე ღილაკზე მეორე დაჭერა ხსნის, თუნდაც შესწავლა ეწეროს
+    const yn = (on) => `.rep-row [data-m="${left[0]}"][data-f=done][aria-checked=${on}]`;
+    await p.waitFor(`document.querySelector('${yn(true)}')`, { message: '„დიახ“ მონიშნულია' });
+    await p.clickEl(yn(true));
+    await p.waitFor(`document.querySelector('${yn(false)}') && ((r) => r.shared === null && r.studies === 3)(reportsModel().sel.rows.find((r) => r.id === '${left[0]}'))`, { message: '„დიახ“ მოიხსნა, შესწავლა დარჩა' });
+    await p.clickEl(yn(false));
+    await p.waitFor(`document.querySelector('${yn(true)}')`, { message: 'ისევ მოინიშნა' });
   });
 
   it('R15 მდივანი ტელეფონზე: ჯგუფების სია, გახსნა და უკან; ჩაკეტილში მხოლოდ ტექსტია', async (t) => {

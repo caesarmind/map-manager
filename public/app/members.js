@@ -5,6 +5,7 @@
 let memberTab = 'list'; // 'list' | 'groups'
 let memberFilter = 'all'; // 'all' | ჯგუფის id | 'none' (ჯგუფის გარეშე) | 'pio' (პიონერები)
 let memberSort = { k: 'name', d: 1 };
+let memberMarking = false; // მონიშვნის რეჟიმი: სიაში „პიონერი“ და „სტენდი“ ღილაკებია
 let memberSel = null; // პანელში გახსნილი მაუწყებელი — სიაში მონიშნულია
 
 /** ვიწრო ეკრანი: ცხრილის ნაცვლად სტრიქონები და ქვემოდან ამოსული ფანჯრები */
@@ -27,6 +28,7 @@ function memberPageMenu() {
           memberGroups().length && { action: 'group-xlsx', icon: 'download', label: _t('Excel ფაილი (A4)') },
         ].filter(Boolean);
   return [
+    can('members') && state.members.length && { action: 'member-marking', id: '1', icon: 'check', label: _t('პიონერის და სტენდის მონიშვნა') },
     can('members') && { action: 'member-import', icon: 'list', label: _t('სიის ჩასმა') },
     can('members') && wide && { action: 'member-sheet', icon: 'grid', label: _t('ცხრილად რედაქტირება') },
     state.members.length && { action: 'member-xlsx', icon: 'download', label: xlsxLabel() },
@@ -47,6 +49,7 @@ function renderMembers() {
       memberTab = b.dataset.tab;
       memberSearch = '';
       memberFilter = 'all';
+      memberMarking = false;
       if ($('#modal-root .overlay--side')) closeModal(true);
       renderMembers();
     })
@@ -352,6 +355,15 @@ const memberGroupActions = {
     const m = byId(state.members, id);
     if (m) terrMenuModal(m.name, memberMenu(id));
   },
+  'member-marking': (on) => {
+    closeModal(true);
+    memberMarking = !!on;
+    // პიონერების ფილტრში მოხსნილი სახელი მაშინვე გაქრებოდა
+    if (on && memberFilter === 'pio') memberFilter = 'all';
+    renderMemberList();
+    window.scrollTo(0, 0);
+  },
+  'member-mark': (key, el) => memberMark(...key.split('|'), el),
   'member-filter': (id) => {
     memberFilter = id;
     renderMemberList();
@@ -437,7 +449,7 @@ function renderMemberList() {
   const items = memberShown();
   const bar = $('#memberChips');
   if (bar) bar.innerHTML = Views.members.chips({ found: q ? items.length : null, active: memberFilter, chips });
-  el.innerHTML = (q ? '' : Views.members.twice(twiceModel())) + Views.members.list({ items, total: state.members.length, sort: memberNarrow.matches ? null : memberSort });
+  el.innerHTML = (q ? '' : Views.members.twice(twiceModel())) + (memberMarking && can('members') ? Views.members.marking(items) : Views.members.list({ items, total: state.members.length, sort: memberNarrow.matches ? null : memberSort }));
   $$('#view-members .mb-n').forEach((n) => (n.textContent = items.length));
   markMember();
 }
@@ -497,6 +509,47 @@ function showMember(id) {
   detailCtx = { type: 'member', id };
 }
 
+/* ---------- „პიონერი“ და „სტენდი“ ერთი დაჭერით ---------- */
+let markQueue = Promise.resolve();
+let markTimer = 0;
+/** გვერდი მაშინ იხატება თავიდან, როცა დაჭერა შეწყდა: თორემ შემდეგი ღილაკი თითის ქვეშ შეიცვლებოდა */
+function markRefreshSoon() {
+  clearTimeout(markTimer);
+  markTimer = setTimeout(async () => {
+    markTimer = 0;
+    await markQueue;
+    const a = document.activeElement;
+    const key = a && a.dataset && a.dataset.action === 'member-mark' ? `[data-action="member-mark"][data-id="${CSS.escape(a.dataset.id)}"]` : '';
+    await refresh().catch((e) => toast(e.message, 'error'));
+    const again = key && !document.activeElement.matches(key) && ($(`#modal-root ${key}`) || $(key));
+    if (again) again.focus({ preventScroll: true });
+  }, 900);
+}
+document.addEventListener('pointerdown', () => markTimer && markRefreshSoon(), true);
+
+function memberMark(id, field, el) {
+  const m = byId(state.members, id);
+  if (!m || !['pioneer', 'active'].includes(field)) return;
+  const on = !m[field];
+  m[field] = on;
+  el.setAttribute('aria-pressed', on);
+  markQueue = markQueue.then(async () => {
+    try {
+      await api('PUT', `/api/members/${id}`, { [field]: on });
+      if (field === 'active' && !on) await standOffWarn(id, m.name);
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+  });
+  markRefreshSoon();
+}
+
+/** სტენდიდან მოიხსნა, ცხრილში კი მომავალი ცვლები უწერია */
+async function standOffWarn(id, name) {
+  const shifts = await standUpcoming(id);
+  if (shifts.length) toast(_t('{name} სტენდის {n} მომავალ ცვლაშია ჩაწერილი ({list}). ეს ადგილები ახლა თავისუფლად ითვლება — ცხრილში სხვა ჩაწერეთ.', { name, n: shifts.length, list: standSlotList(shifts) }), 'error');
+}
+
 const nameKey = (s) => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
 
 function memberForm(m) {
@@ -542,10 +595,7 @@ function memberForm(m) {
           else made = await api('POST', '/api/members', body);
           closeModal(false);
         }, _t('წევრი შენახულია'));
-        if (ok && isEdit && m.active && !body.active) {
-          const shifts = await standUpcoming(m.id);
-          if (shifts.length) toast(_t('{name} სტენდის {n} მომავალ ცვლაშია ჩაწერილი ({list}). ეს ადგილები ახლა თავისუფლად ითვლება — ცხრილში სხვა ჩაწერეთ.', { name: body.name, n: shifts.length, list: standSlotList(shifts) }), 'error');
-        }
+        if (ok && isEdit && m.active && !body.active) await standOffWarn(m.id, body.name);
         if (!ok) return;
         if (made && made.id && view === 'members') showMember(made.id);
         else reopenDetail(ctx);
