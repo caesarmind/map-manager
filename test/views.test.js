@@ -41,7 +41,8 @@ test('views იტვირთება Node-ში და აწყობს HT
   const html = ctx.Views.dashboard({
     congName: 'ტესტი <b>', total: 2, activeMembers: 1, terr: true, focus: { mode: 'mine', names: ['მდივანი'] },
     todo: { items: [{ tone: 'late', title: 'უბნები', lead: '1 უბანს <u>', rows: [{ title: '№3 · გელა <b>', meta: '3 დღე' }], more: 2, action: 'goto-terr', id: 'overdue' }], calm: [], busy: false },
-    blocks: [{ id: 'midweek', title: 'შუა კვირა', icon: 'calendar', view: 'midweek', more: 'განრიგი', tone: 'warn', lead: 'ორი კვირა <i>', rows: [{ title: '4 იანვარი', meta: 'არ არის', warn: true }], alert: '' }],
+    mine: { cards: [{ id: 'midweek', title: 'შუა კვირა', icon: 'calendar', view: 'midweek', more: 'განრიგი', tone: 'warn', pct: 75, lead: 'ორი კვირა <i>', tasks: [], alert: '' }], calm: [{ title: 'სტენდი <b>', lead: 'შევსებულია', view: 'stand', tone: 'ok' }] },
+    duties: ['მფლობელი <b>'], stats: true,
     counts: { available: 1, assigned: 1, dueSoon: 0, overdue: 1 },
     start: null,
     recent: [{ kind: 'return', date: '2026-05-18', territory: { id: 't9', number: 9, name: 'პარკი' }, memberName: 'ლია <b>' }],
@@ -52,6 +53,9 @@ test('views იტვირთება Node-ში და აწყობს HT
   assert.match(html, /№9 · პარკი/);
   assert.match(html, /data-action="focus-mode" data-id="all"/);
   assert.match(html, /ორი კვირა &lt;i&gt;/);
+  assert.match(html, /მფლობელი &lt;b&gt;/);
+  assert.match(html, /width:75%/);
+  assert.match(html, /კიდევ 1 საქმე რიგზეა[\s\S]*სტენდი &lt;b&gt;/);
   assert.match(html, /data-action="goto-view" data-id="midweek"/);
   // „მოსაგვარებელი“: ეკრანირებული, ბმული იქ მიდის, სადაც საქმე გვარდება, და ყველაფერზე ზემოთაა
   assert.match(html, /todo__row--late" href="#" data-action="goto-terr" data-id="overdue"/);
@@ -60,7 +64,7 @@ test('views იტვირთება Node-ში და აწყობს HT
   assert.match(html, /და კიდევ 2/);
   assert.ok(html.indexOf('todo__list') < html.indexOf('focus-block') && html.indexOf('todo__list') < html.indexOf('class="stats"'));
   // უბნებზე პასუხისმგებელი რომ არ არის: უბნების მთვლელები და გაცემის ღილაკები არ ჩანს
-  const plain = (todo) => ctx.Views.dashboard({ congName: 'კ', total: 2, activeMembers: 1, terr: false, focus: null, blocks: [], todo });
+  const plain = (todo) => ctx.Views.dashboard({ congName: 'კ', total: 2, activeMembers: 1, terr: false, focus: null, mine: null, todo });
   assert.doesNotMatch(plain(null), /quick-assign|class="stats"|class="home-section todo"/);
   // მოსაგვარებელი არ არის: ყველაფერი რიგზეა — ერთი სტრიქონი; სანამ იტვირთება, „არაფერია“ არ წერია
   const ok = { title: 'სტენდი', lead: 'შევსებულია', view: 'stand', tone: 'ok' };

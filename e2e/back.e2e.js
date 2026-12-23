@@ -128,16 +128,20 @@ describe('„უკან“ ღილაკი', { concurrency: 3 }, () => {
   });
 
   for (const [mode, field] of [['stand', 'setStand'], ['reports', 'setReports']]) {
-    it(`მარტო „${mode}“-ის პასუხისმგებელი: მთავარი გვერდი მისი გვერდია, აპიდან პირველივე დაჭერაზე არ გადის`, async (t) => {
+    it(`მარტო „${mode}“-ის პასუხისმგებელი: მთავარი გვერდი დაფაა, აპიდან პირველივე დაჭერაზე არ გადის`, async (t) => {
       if (skip) return t.skip(skip);
       const p = await phone(`solo-${mode}`);
       await p.eval(`LocalStore.sync.${field}({ fileId: 'f1', name: 'კრება' }).then(() => { refresh(); return true; })`);
+      await p.waitFor(`document.body.classList.contains('stand-mode')`);
+      assert.deepEqual(await now(p), ['dashboard', false, 1]);
+      await p.eval(`(switchView('${mode}'), true)`);
       await p.waitFor(`view === '${mode}'`);
-      assert.deepEqual(await now(p), [mode, false, 1]);
-      await p.eval(`(openModal({ title: 'ცვლა', body: '<p>ტექსტი</p>' }), true)`);
-      assert.deepEqual(await now(p), [mode, true, 2]);
       await back(p);
-      assert.deepEqual(await now(p), [mode, false, 1]);
+      assert.deepEqual(await now(p), ['dashboard', false, 1]);
+      await p.eval(`(openModal({ title: 'ცვლა', body: '<p>ტექსტი</p>' }), true)`);
+      assert.deepEqual(await now(p), ['dashboard', true, 2]);
+      await back(p);
+      assert.deepEqual(await now(p), ['dashboard', false, 1]);
       await back(p);
       await hint(p);
       assert.equal(await inApp(p), true);

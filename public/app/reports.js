@@ -6,7 +6,9 @@
  * მთავარ პროგრამაში გვერდი მხოლოდ კრების მფლობელს უჩანს (და დემოში). */
 
 const reportsMode = () => !SERVER_MODE && !!window.LocalStore && !!LocalStore.meta.reports;
-const reportsOn = () => !SERVER_MODE && !!window.ReportsStore && (reportsMode() || (can('reports') && !isViewer()));
+/** კრების წევრი, რომელიც ჯგუფის ზედამხედველია: კრება გახსნილი აქვს, ანგარიშებიდან კი მხოლოდ თავისი ჯგუფი უჩანს. */
+const repScoped = () => !SERVER_MODE && !!window.LocalStore && !!LocalStore.reportsScope();
+const reportsOn = () => !SERVER_MODE && !!window.ReportsStore && (reportsMode() || (can('reports') && !isViewer()) || repScoped());
 // gid — რომელი ჯგუფია გახსნილი; left — „არ ჩაუბარებია“ ფილტრის სია (ჩაბარების მერე სტრიქონი თითის ქვეშ რომ არ გაქრეს); back — სიის ადგილი, საიდანაც ჯგუფი გაიხსნა
 const reportsView = { month: Ubnebi.reports.defaultMonth(), loaded: false, people: null, peopleBusy: false, peopleError: '', gid: '', left: null, back: 0 };
 
@@ -72,7 +74,7 @@ const repBy = (gid) => (repMine(gid) ? 'ov' : 'sec');
 /** გაგზავნილს ახლა მე ვასწორებ (და არა მეორე) */
 const repEditing = (g, month) => Ubnebi.reports.sendState(g.doc, month) === 'edit' && repFills(g.id, month) && !Ubnebi.reports.editedByOther(g.doc, month, repBy(g.id));
 /** მხოლოდ ჩემს ჯგუფს ვუყურებ — ჯამიც ჩემი შევსებულისაა და არა გაგზავნილის. */
-const repOwnOnly = (scoped) => scoped || (reportsMode() && Array.isArray(LocalStore.meta.reports.only));
+const repOwnOnly = (scoped) => scoped || repScoped() || (reportsMode() && Array.isArray(LocalStore.meta.reports.only));
 /** ახლა ამ ჯგუფში ჩაწერა შემიძლია */
 function repWritable(g, month) {
   const st = Ubnebi.reports.sendState(g.doc, month);
@@ -650,6 +652,11 @@ async function reportsSendInvite(email, gid, text) {
   if (!gid || !had || !had.all) await reportsSetFull(had ? had.id : perm && perm.id, !gid);
   const ids = wide ? fileIds : [...new Set([...(had ? had.fileIds : []), ...fids])];
   const group = gid ? repGroupName(file()) : _t('ყველა ჯგუფი');
+  // კრების წევრი ბმულს ვერ გამოიყენებს: მის პროგრამაში ჯგუფი პარამეტრებიდან ირკვევა
+  if (gid && !wide && (await Drive.members()).some((p) => canon(p.emailAddress || '') === canon(email))) {
+    await focusGroupsSet(email, [...Ubnebi.domain.focusGroups(Ubnebi.domain.focusOf(state.settings, email)), gid]);
+    if (hasSync()) await runSync('push');
+  }
   const offered = await offerSend(carriers, { to: had ? had.id : perm && perm.id, kind: 'reports', ids: [fileId, ...ids], only: !wide, label: wide ? '' : group });
   reportsSyncSoon(0);
   reportsView.people = null;
@@ -660,6 +667,50 @@ async function reportsSendInvite(email, gid, text) {
     offered,
     mailed: !had,
   };
+}
+
+/** ვის რა ჯგუფები აქვს ცალკე მოწვევით: { id, all, gids } ან null (მფლობელი). */
+async function reportsPerson(email) {
+  if (!ReportsStore.info.fileId) return null;
+  await ReportsStore.refresh();
+  reportsView.loaded = true;
+  if (!ReportsStore.index.sig) await ReportsStore.sync(true);
+  reportsView.people = null;
+  await reportsLoadPeople();
+  const canon = Ubnebi.domain.canonEmail;
+  const p = (reportsView.people || []).find((x) => canon(x.email) === canon(email));
+  return p ? { id: p.id, all: p.all, gids: ReportsStore.groups().filter((g) => p.fileIds.includes(g.fileId)).map((g) => g.id) } : null;
+}
+
+/** კრების წევრი — ჯგუფ(ებ)ის ზედამხედველი: სარჩევი წაკითხვით, თავისი ჯგუფების ფაილები ჩაწერით, სხვა ჯგუფებისა ეხსნება.
+ *  წერილი არ იგზავნება (კრების მოწვევას თავისი აქვს). აბრუნებს ფაილების id-ებს ბმულისთვის. */
+async function reportsGrantGroups(email, gids) {
+  await ReportsStore.refresh();
+  reportsView.loaded = true;
+  const fileOf = (gid) => (ReportsStore.groups().find((g) => g.id === gid) || {}).fileId;
+  if (gids.length && (!ReportsStore.info.fileId || !ReportsStore.index.sig || gids.some((gid) => !fileOf(gid)))) {
+    await ReportsStore.sync(true);
+    await reportsKeepId();
+  }
+  const { fileId } = ReportsStore.info;
+  if (!fileId) {
+    if (gids.length) throw new Error(_t('მოსაწვევად ანგარიშები ჯერ Drive-ზე უნდა შეინახოს.'));
+    return [];
+  }
+  const had = await reportsPerson(email);
+  if (had && had.all) return [fileId, ...ReportsStore.info.fileIds]; // ყველა ჯგუფზე მოწვეულს არაფერი აკლდება
+  const have = had ? had.gids : [];
+  const files = gids.map(fileOf).filter(Boolean);
+  if (gids.length && !files.length) throw new Error(_t('ჯგუფი ვერ მოიძებნა'));
+  for (const gid of gids) if (!have.includes(gid) && fileOf(gid)) await Drive.reports.share(fileOf(gid), email, 'writer', false);
+  if (had) for (const gid of have) if (!gids.includes(gid)) await Drive.reports.revoke(fileOf(gid), had.id);
+  if (!had && gids.length) {
+    const perm = await Drive.reports.share(fileId, email, 'reader', false);
+    await reportsSetFull(perm && perm.id, false);
+  } else if (had && !gids.length) await Drive.reports.revoke(fileId, had.id);
+  reportsSyncSoon(0);
+  reportsView.people = null;
+  return gids.length ? [fileId, ...files] : [];
 }
 
 async function reportsInvite(form) {
@@ -1164,8 +1215,13 @@ const reportsActions = {
     try {
       const st = ReportsStore.state;
       const ids = st.noAccess ? [ReportsStore.info.fileId, ...ReportsStore.info.fileIds] : st.needPick;
-      if (await Drive.reports.pick(ids)) await reportsSync(true);
-      else toast(_t('ფაილები არ მონიშნულა'), 'info');
+      if (await Drive.reports.pick(ids)) {
+        reportsView.loaded = true;
+        await reportsSync(true);
+        // ჯგუფის ფაილი სარჩევიდან ირკვევა: თუ ისიც მოსანიშნია, ფანჯარა ერთხელ კიდევ იხსნება
+        const more = ReportsStore.state.needPick.filter((id) => !ids.includes(id));
+        if (more.length && (await Drive.reports.pick(more))) await reportsSync(true);
+      } else toast(_t('ფაილები არ მონიშნულა'), 'info');
     } catch (e) {
       toast(e.message, 'error');
     }

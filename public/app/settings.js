@@ -11,10 +11,11 @@ function driveConfigModel() {
   return { clientId: c.clientId, apiKey: c.apiKey, appId: c.appId, fromBuild: !!window.UBNEBI_GOOGLE };
 }
 
-/** მოწვევის პირადი ბმული: საქაღალდე + კრების ფაილები, სტენდის ცხრილიც (Picker მხოლოდ მათ აჩვენებს) + კრების სახელი. */
-function inviteLink(f, appUrl) {
+/** მოწვევის პირადი ბმული: საქაღალდე + კრების ფაილები, სტენდის ცხრილიც (Picker მხოლოდ მათ აჩვენებს) + კრების სახელი.
+ *  more — ჯგუფის ზედამხედველის ანგარიშების ფაილები, რომ ყველაფერი ერთ ფანჯარაში მოინიშნოს. */
+function inviteLink(f, appUrl, more) {
   const q = new URLSearchParams({ join: f.id });
-  if (f.dbId && f.packId) q.set('f', [f.dbId, f.packId, state.settings.standFileId].filter(Boolean).join(','));
+  if (f.dbId && f.packId) q.set('f', [f.dbId, f.packId, state.settings.standFileId, ...(more || [])].filter(Boolean).join(','));
   if (state.settings.congregationName) q.set('n', state.settings.congregationName);
   return `${appUrl}?${q}`;
 }
@@ -182,16 +183,17 @@ function bindDrivePanel(box) {
       const [driveRole, appRole] = inviteRoleOf(f).split(':');
       const gid = inviteGroupOf(f);
       if (driveRole === 'writer' && !appRole && !gid) throw new Error(_t('მონიშნეთ ერთი პასუხისმგებლობა მაინც'));
-      if (gid && appRole && !standOnlyRole(appRole)) throw new Error(overseerAlone());
       const typed = String(f.email.value || '').trim().toLowerCase();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(typed)) throw new Error(_t('არასწორი ელფოსტა'));
       const fullName = String(f.name.value || '').trim();
       if (!fullName) throw new Error(_t('მიუთითეთ სახელი და გვარი'));
       // სტენდის პასუხისმგებელი და ჯგუფის ზედამხედველი: კრების საქაღალდე არ ეზიარება — უფლება მხოლოდ stand.json-ზე
       // ან თავისი ჯგუფის ანგარიშებზე, ბმულიც იმისია
-      if (gid || (driveRole === 'writer' && standOnlyRole(appRole))) {
+      if (driveRole === 'writer' && (!appRole || standOnlyRole(appRole))) {
         const canon = Ubnebi.domain.canonEmail;
-        if ((await Drive.members()).some((p) => canon(p.emailAddress || '') === canon(typed)))
+        const member = (await Drive.members()).some((p) => canon(p.emailAddress || '') === canon(typed));
+        // კრების წევრს ჯგუფი პირდაპირ ემატება (პროგრამაში თვითონ გამოუჩნდება); სხვა საქმე კი სიაში ეცვლება
+        if (member && (appRole || !gid))
           throw new Error(_t('{email} უკვე კრების წევრია. როლი ზემოთ, წევრების სიაში შეუცვალეთ.', { email: typed }));
         const text = (link) => withInviteLink(snap.message, link);
         const links = [];
@@ -229,15 +231,22 @@ function bindDrivePanel(box) {
       await setPersonName(typed, fullName, false);
       // სტენდი ან ანგარიშები უკვე ჰქონდა: კრება იმავე პროგრამაში შევთავაზოთ
       const had = driveRole === 'writer' ? await offerCarriers(typed) : { stand: false, reports: false };
+      // ჯგუფის ანგარიშებს უკვე ავსებდა: ის ჯგუფი კრების საქმესთან ერთად რჩება
+      const rep = had.reports ? await reportsPerson(typed) : null;
+      const gids = [...new Set([...(rep && !rep.all ? rep.gids : []), gid].filter(Boolean))];
       let role = appRole;
       if (had.stand && Ubnebi.domain.comboParts(role) && !roleCaps(role).includes('stand')) role = Ubnebi.domain.comboId([...Ubnebi.domain.comboParts(role), 'p-stand']); // სტენდი არ უნდა დაკარგოს
       // ჯერ როლი იწერება და ქვეყნდება, რომ ჩავარდნისას მოწვეული სრული რედაქტორი არ აღმოჩნდეს
       if (driveRole === 'writer' && !(await setAppRole(typed, role))) return;
       if (driveRole !== 'writer' && hasSync()) await runSync('push');
+      // ჯგუფის ანგარიშები მოწვევამდე ეზიარება: წერილის ბმულში მათი ფაილებიც უნდა იყოს
+      const files = gids.length ? await setOverseer(typed, gids) : [];
+      const link = inviteLink(Drive.state.folder, location.origin + location.pathname, files);
       let perm;
       try {
-        perm = await Drive.invite(typed, driveRole, f.message.value);
+        perm = await Drive.invite(typed, driveRole, withInviteLink(snap.message, link));
       } catch (err) {
+        if (gids.length) await setOverseer(typed, rep && !rep.all ? rep.gids : []).catch(() => {}); // მიუწვეველს ანგარიშებიც არ რჩება
         // მოწვევა ვერ გაიგზავნა (მაგ. მცდარი მისამართი) — ახლახან ჩაწერილი სახელი სიაში არ რჩება
         if (!hadName) await setPersonName(typed, '', false).catch(() => {});
         throw err;
@@ -247,14 +256,19 @@ function bindDrivePanel(box) {
       if (actual && actual !== typed) {
         await setPersonName([typed, actual], fullName, driveRole !== 'writer');
         if (driveRole === 'writer') await setAppRole(actual, role, typed);
+        if (gids.length) {
+          await focusGroupsSet(typed, []);
+          await focusGroupsSet(actual, gids);
+          if (hasSync()) await runSync('push');
+        }
       }
       // მდივანს ანგარიშების ფაილები ცალკე ეზიარება — ახლავე, რომ შემოსვლისას უკვე დახვდეს
       if (driveRole === 'writer' && Ubnebi.domain.capsOf(state.settings, actual || typed).includes('reports')) await reportsShareByRole();
-      // ჯგუფის ანგარიშები კრების სხვა საქმესთან ერთად ერთ მოწყობილობაზე ჯერ არ მუშაობს — ამას მფლობელს ვეუბნებით
-      const loses = had.reports && !roleCaps(role).includes('reports');
+      // ყველა ჯგუფზე ცალკე მოწვეულს კრების გახსნა ანგარიშებს უხურავს: მას მდივნის პასუხისმგებლობა სჭირდება
+      const loses = !!(rep && rep.all) && !gids.length && !roleCaps(role).includes('reports');
       const cong = Drive.state.folder;
-      const offered = !loses && (await offerSend(had, { to: perm && perm.id, kind: 'folder', ids: [cong.id, cong.dbId, cong.packId, state.settings.standFileId].filter(Boolean), label: (allRoles().find((r) => r.id === role) || {}).name }));
-      inviteDone({ offered, loses, name: fullName, email: actual || typed, links: [{ label: '', link: inviteLink(Drive.state.folder, location.origin + location.pathname) }], mailed: true });
+      const offered = !loses && (await offerSend(had, { to: perm && perm.id, kind: 'folder', ids: [cong.id, cong.dbId, cong.packId, state.settings.standFileId, ...files].filter(Boolean), label: (allRoles().find((r) => r.id === role) || {}).name }));
+      inviteDone({ offered, loses, name: fullName, email: actual || typed, links: [{ label: '', link }], mailed: true });
     }).then(() => {
       if (sent) return;
       const nf = $('#drvInvite');
@@ -289,7 +303,19 @@ const inviteDuties = (f) => $$('input[name=duty]:checked', f).map((x) => x.value
 const inviteRoleOf = (f) => (f.role.value === 'duties' ? `writer:${Ubnebi.domain.comboId(inviteDuties(f)) || ''}` : f.role.value);
 /** არჩეული ჯგუფი, თუ „ჯგუფის ზედამხედველია“ მონიშნული; სხვაგვარად ''. */
 const inviteGroupOf = (f) => (f.role.value === 'duties' && f.overseer.checked ? f.group.value : '');
-const overseerAlone = () => _t('ჯგუფის ზედამხედველი მხოლოდ თავისი ჯგუფის ანგარიშებს ხედავს, ამიტომ კრების სხვა საქმეებთან ერთად ჯერ ვერ მოინიშნება. ერთად მხოლოდ სტენდი შეიძლება.');
+/**
+ * კრების წევრს ჯგუფ(ებ)ის ზედამხედველობა მიეცა, შეეცვალა ან მოეხსნა (gids ცარიელია). ვისაც ანგარიშები როლით აქვს (მდივანი),
+ * ფაილები ისედაც აქვს: მხოლოდ ის იწერება, რომელი ჯგუფია მისი. აბრუნებს ფაილების id-ებს მოწვევის ბმულისთვის.
+ */
+async function setOverseer(email, gids) {
+  const byRole = Ubnebi.domain.roleIdOf(state.settings, email) && Ubnebi.domain.capsOf(state.settings, email).includes('reports');
+  const files = byRole ? [] : await reportsGrantGroups(email, gids);
+  await focusGroupsSet(email, gids);
+  if (hasSync() && LocalStore.meta.dirty) await runSync('push');
+  return files;
+}
+const overseerOf = (email) => Ubnebi.domain.focusGroups(Ubnebi.domain.focusOf(state.settings, email));
+const groupNames = (gids) => gids.map((id) => groupLabel(id)).filter(Boolean).join(', ');
 /** ჩექბოქსები მხოლოდ „პასუხისმგებლობების მიხედვით“ არჩევისას ჩანს; ქვემოთ წერია, რა გაეზიარება Drive-ზე. */
 function inviteScopePaint(f) {
   const byDuty = f.role.value === 'duties';
@@ -307,7 +333,7 @@ function inviteScopePaint(f) {
       ? _t('გაეზიარება მხოლოდ ამ ჯგუფის ანგარიშები.')
       : standOnlyRole(id)
         ? _t('გაეზიარება სტენდის ცხრილი და მხოლოდ ამ ჯგუფის ანგარიშები. თითოეულს თავისი ბმული აქვს.')
-        : overseerAlone()
+        : _t('გაეზიარება კრების საქაღალდე და ამ ჯგუფის ანგარიშები. ბმული ერთია.')
     : !id
     ? ''
     : standOnlyRole(id)
@@ -351,10 +377,10 @@ async function setPersonName(emails, name, publish = true) {
 }
 
 /**
- * „რამდენიმე პასუხისმგებლობა…“: მზა როლების მონიშვნა. აბრუნებს როლის id-ს (ერთი — მზა როლი, რამდენიმე — კომბინაცია
- * „c-…“) ან null-ს (გაუქმება, არაფერი მონიშნული). current — ახლანდელი როლი, მისი ნაწილები წინასწარ მონიშნულია.
+ * „პასუხისმგებლობები და ჯგუფი…“: მზა როლების მონიშვნა. აბრუნებს { id, gids }: როლი (ერთი — მზა როლი, რამდენიმე — კომბინაცია
+ * „c-…“) და ჯგუფები, რომლებსაც ზედამხედველობს; გაუქმებისას null. current — ახლანდელი როლი, მისი ნაწილები წინასწარ მონიშნულია.
  */
-function comboDialog(current) {
+function comboDialog(current, gids = []) {
   const D = Ubnebi.domain;
   const on = new Set(D.comboChecked(current));
   return new Promise((resolve) => {
@@ -366,21 +392,24 @@ function comboDialog(current) {
     };
     const m = openModal({
       title: _t('რამდენიმე პასუხისმგებლობა'),
-      body: Views.settings.comboBody({ presets: D.pickablePresets().map((p) => ({ id: p.id, name: p.name, on: on.has(p.id) })) }),
+      body: Views.settings.comboBody({ presets: D.pickablePresets().map((p) => ({ id: p.id, name: p.name, on: on.has(p.id) })), groups: (state.settings.groups || []).map((g) => ({ id: g.id, name: groupLabel(g.id, g.name), on: gids.includes(g.id) })) }),
       onClose: () => finish(null),
     });
     $('#comboNo', m).onclick = () => closeModal(false);
     $('#comboForm', m).addEventListener('submit', (e) => {
       e.preventDefault();
-      finish(D.comboId($$('input[name=preset]:checked', e.target).map((x) => x.value)));
+      const id = D.comboId($$('input[name=preset]:checked', e.target).map((x) => x.value));
+      if (!id) return toast(_t('მონიშნეთ ერთი პასუხისმგებლობა მაინც'), 'error');
+      finish({ id, gids: $$('input[name=group]:checked', e.target).map((x) => x.value) });
       closeModal(false);
     });
   });
 }
-/** არჩევანი „რამდენიმე პასუხისმგებლობა…“ სიაში: ფანჯარა, შემდეგ არჩეული როლი სიაში ჩნდება და ინიშნება. false — გაუქმდა. */
-async function pickCombo(select, current) {
-  const id = await comboDialog(current);
-  if (!id) return false;
+/** არჩევანი „პასუხისმგებლობები და ჯგუფი…“ სიაში: ფანჯარა, შემდეგ არჩეული როლი სიაში ჩნდება და ინიშნება. აბრუნებს ჯგუფებს; null — გაუქმდა. */
+async function pickCombo(select, current, gids) {
+  const picked = await comboDialog(current, gids);
+  if (!picked) return null;
+  const { id } = picked;
   const value = `writer:${id}`;
   if (![...select.options].some((o) => o.value === value)) {
     const role = rolesToPick().find((r) => r.id === id) || Ubnebi.domain.comboRole(id);
@@ -388,7 +417,7 @@ async function pickCombo(select, current) {
     select.insertBefore(o, [...select.options].find((x) => x.value === 'combo'));
   }
   select.value = value;
-  return true;
+  return picked.gids;
 }
 
 function renameDialog(email, name) {
@@ -632,6 +661,7 @@ async function loadDriveMembers(box) {
         editable: owner && p.role !== 'owner',
         driveRole: p.role,
         appRole,
+        overseer: p.role === 'writer' ? groupNames(overseerOf(p.emailAddress)) : '',
         roleName: (roles.find((r) => r.id === appRole) || {}).name || '',
         roleLabel: ROLE_LABEL[p.role] || p.role,
       };
@@ -641,9 +671,11 @@ async function loadDriveMembers(box) {
     s.addEventListener('change', async () => {
       try {
         const D = Ubnebi.domain;
-        if (s.value === 'combo' && !(await pickCombo(s, D.roleIdOf(state.settings, s.dataset.email)))) {
-          loadDriveMembers(box);
-          return;
+        const hadGroups = overseerOf(s.dataset.email);
+        let groups = hadGroups;
+        if (s.value === 'combo') {
+          groups = await pickCombo(s, D.roleIdOf(state.settings, s.dataset.email), hadGroups);
+          if (!groups) return loadDriveMembers(box);
         }
         const [driveRole, appRole] = s.value.split(':');
         const cur = list.find((p) => p.id === s.dataset.perm);
@@ -666,7 +698,11 @@ async function loadDriveMembers(box) {
         // მნახველს აპის როლი აღარ აქვს: სიაში დარჩენილი ჩანაწერით ანგარიშების ფაილები მოგვიანებით ისევ გაეზიარებოდა
         if (driveRole !== 'writer') await setAppRole(s.dataset.email, '');
         if (hadReports && !(driveRole === 'writer' && byRole())) await Drive.reports.drop(s.dataset.perm);
+        // ჯგუფის ზედამხედველობა როლისგან დამოუკიდებელია: ყოფილ მდივანს თავისი ჯგუფი რჩება, მნახველს — არა
+        if (driveRole !== 'writer') groups = [];
+        if (groups.join() !== hadGroups.join() || (groups.length && hadReports !== byRole())) await setOverseer(s.dataset.email, groups);
         toast(_t('როლი შეიცვალა'));
+        if (s.isConnected && (groups.length || hadGroups.length)) loadDriveMembers(box);
       } catch (e) {
         toast(e.message, 'error');
         loadDriveMembers(box);
@@ -698,7 +734,10 @@ async function loadDriveMembers(box) {
         await Drive.revoke(b.dataset.revoke);
         await offerDrop(b.dataset.revoke);
         // აპის როლიც იშლება (settings.roleOf), რომ როლით მიცემული უფლებები მოგვიანებით თავისით არ დაბრუნდეს
-        if (gone && gone.emailAddress) await setAppRole(gone.emailAddress, '');
+        if (gone && gone.emailAddress) {
+          await focusGroupsSet(gone.emailAddress, []);
+          await setAppRole(gone.emailAddress, '');
+        }
         toast(_t('წვდომა მოიხსნა'));
         loadDriveMembers(box);
       } catch (e) {
@@ -801,6 +840,10 @@ async function loadSeparate(box, folder) {
             reportsView.loaded = true;
             await ReportsStore.setFull(m.full.filter((x) => x !== p.id));
             reportsSyncSoon(0);
+          }
+          if (overseerOf(p.email).length) {
+            await focusGroupsSet(p.email, []);
+            if (hasSync()) await runSync('push');
           }
         }
         await offerDrop(p.id);

@@ -97,7 +97,7 @@ describe('დაფა', { concurrency: false }, () => {
     assert.equal(sub[3], 'და კიდევ 1');
     // დაუწყებელი განრიგი მოსაგვარებელი არ არის: ქვემოთ ბლოკად დგას
     assert.equal((await todo()).length, 1);
-    assert.match(await page.eval(`document.querySelector('#view-dashboard .focus-block').textContent`), /განრიგი ჯერ არ შედგენილა/);
+    assert.match(await page.eval(`document.querySelector('#view-dashboard .dash-mine').textContent`), /განრიგი ჯერ არ შედგენილა/);
     await page.clickEl('#view-dashboard .focus-switch [data-id="all"]');
     await page.waitFor(`!document.querySelector('#view-dashboard .todo__sub')`);
   });

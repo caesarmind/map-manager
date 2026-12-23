@@ -12,14 +12,15 @@
  *     slots:   [{ id, date, from, to, who, count, memberIds, notes, updatedAt, deletedAt? }]
  *     approved: [{ id, from, to, at, by, members: [{ id, name, gender }], slots, updatedAt, deletedAt? }] }   ← დამტკიცებული ცხრილები
  *     offers — ახალი წვდომა იმათთვის, ვისაც ეს ფაილი უკვე აქვს (src/offers.js)
+ *     board — კრების დამტკიცებული ცხრილები და ჯგუფების სია სტენდის პასუხისმგებლისთვის (src/board.js)
  *
  * სარკეს წერს მხოლოდ მთავარი პროგრამა; stand.json-იდან db.json-ში არაფერი ბრუნდება.
  * წაშლილი ჩანაწერი რჩება deletedAt-ით (შერწყმისას რომ არ გაცოცხლდეს) და TOMB_DAYS დღის შემდეგ ქრება.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./dates'), require('./offers'));
-  else (root.Ubnebi = root.Ubnebi || {}).stand = factory(root.Ubnebi.dates, root.Ubnebi.offers);
-})(typeof self !== 'undefined' ? self : this, function (dates, offers) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./dates'), require('./offers'), require('./board'));
+  else (root.Ubnebi = root.Ubnebi || {}).stand = factory(root.Ubnebi.dates, root.Ubnebi.offers, root.Ubnebi.board);
+})(typeof self !== 'undefined' ? self : this, function (dates, offers, board) {
   'use strict';
 
   const _t = (s, v) => (typeof self !== 'undefined' && self._t ? self._t(s, v) : v ? s.replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m)) : s);
@@ -174,6 +175,8 @@
     }
     const o = offers.clean(x.offers);
     if (o) d.offers = o;
+    const b = board.clean(x.board);
+    if (b) d.board = b;
     return d;
   }
 
@@ -941,6 +944,8 @@
     out.rules = L.rules.updatedAt > R.rules.updatedAt ? L.rules : R.rules;
     const news = offers.later(L.offers, R.offers);
     if (news) out.offers = news;
+    const shared = board.later(R.board, L.board);
+    if (shared) out.board = shared;
     const B = new Map(o.base ? normalize(o.base).slots.map((x) => [x.id, x]) : []);
     const sameIds = (a, b) => a.length === b.length && a.every((id) => b.includes(id));
     const bothIds = (x, r) => {

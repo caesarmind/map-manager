@@ -907,12 +907,21 @@
     standHint: () => (data && data.settings.standFileId) || null,
     /** ანგარიშებისთვის (reports-store.js): სარჩევის id და მაუწყებლების სარკის წყარო. */
     reportsHint: () => (data && data.settings.reportsFileId) || null,
+    /** კრების წევრი, რომელსაც როლით ანგარიშები არ აქვს, მაგრამ ჯგუფის ზედამხედველია (settings.focus): [ჯგუფის id]; სხვაგვარად null.
+     *  ფაილებზე უფლებას Drive იძლევა — აქ მხოლოდ ირკვევა, რომელი ჯგუფები უნდა გაიხსნას. */
+    reportsScope() {
+      if (!data || meta.reports || meta.role === 'viewer' || !(meta.drive || meta.dataOf) || !data.settings.reportsFileId || can('reports')) return null;
+      const ids = domain.focusGroups(domain.focusOf(data.settings, meta.user));
+      return ids.length ? ids : null;
+    },
     // ქაღალდის ისტორიიდან შემოტანილი სახელი (ვინც ოდესღაც უბანი წაიღო) ანგარიშებში მაუწყებლად არ ითვლება, სანამ ჯგუფს არ მიეკუთვნება
     reportsSource: () => ({
       members: (data ? data.members : []).filter((m) => m.groupId || !domain.paperOnly(m)).map((m) => ({ id: m.id, name: m.name, active: m.active, pioneer: m.pioneer, gender: m.gender, groupId: m.groupId })),
       groups: (data && data.settings.groups) || [],
       name: data ? data.settings.congregationName : '',
     }),
+    /** საერთო ცხრილები (src/board.js) იმათთვის, ვისაც კრება არ აქვს. null — გაუგზავნელი ცვლილებაა (ვერსია ჯერ არ არსებობს) ან მნახველია. */
+    boardSource: () => (!data || DEMO || meta.dirty || !meta.drive || meta.stand || meta.reports || meta.role === 'viewer' ? null : window.Ubnebi.board.from(data, window.Ubnebi.stand.groupBoard)),
     standSource: () => ({
       members: (data ? data.members : []).map((m) => ({ id: m.id, name: m.name, phone: m.phone, active: m.active, gender: m.gender, pioneer: m.pioneer, groupId: m.groupId })),
       groups: (data && data.settings.groups) || [],

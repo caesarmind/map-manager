@@ -20,7 +20,8 @@
 
   const solo = () => !!LocalStore.meta.stand;
   /** ვისაც სტენდის უფლება არ აქვს (მნახველი, სხვა საქმის პასუხისმგებელი), ფაილს მხოლოდ კითხულობს — დამტკიცებული
-   *  ცხრილების სანახავად. Drive-ზე მისგან არაფერი იწერება. */
+   *  ცხრილების სანახავად. Drive-ზე მისგან მხოლოდ საერთო ცხრილები (board) იწერება: შუა კვირის პასუხისმგებელმა განრიგი
+   *  დაამტკიცა და სტენდის პასუხისმგებელმა მაშინვე უნდა დაინახოს. მნახველი არაფერს წერს. */
   const readOnly = () => !solo() && !LocalStore.can('stand');
   const folderId = () => (window.Drive && Drive.state.folder ? Drive.state.folder.id : null);
   /** ამ მოწყობილობის ასლი რომელ ფაილს/კრებას ეკუთვნის */
@@ -43,11 +44,22 @@
   const save = () => LocalStore.kv.put(KEY, { ...rec, of: rec.of || owner() }, 'ubnebi-stand');
   const ready = LocalStore.ready.then(load);
 
+  /** საერთო ცხრილები კრების მონაცემებიდან; ფაილში უკვე უფრო ახალი თუ წერია, არ იცვლება. */
+  function putBoard(doc) {
+    const next = solo() ? null : LocalStore.boardSource();
+    if (!next) return false;
+    const best = window.Ubnebi.board.later(doc.board || null, next);
+    if (best === (doc.board || null) || JSON.stringify(best) === JSON.stringify(doc.board || null)) return false;
+    doc.board = best;
+    return true;
+  }
+
   /** მთავარ პროგრამაში მაუწყებლების სია კრების მონაცემებიდან მოდის. აბრუნებს, შეიცვალა თუ არა. */
   function mirror() {
     if (solo() || readOnly()) return false;
     const src = LocalStore.standSource();
-    return S.mirrorMembers(rec.doc, src.members, src.name, src.groups);
+    const members = S.mirrorMembers(rec.doc, src.members, src.name, src.groups);
+    return putBoard(rec.doc) || members;
   }
 
   /** ცვლილება: fn(doc) ადგილზე ცვლის; შეცდომა (StandError) ზემოთ ადის და არაფერი ინახება. */
@@ -127,7 +139,8 @@
           const src = LocalStore.standSource();
           changedMirror = S.mirrorMembers(merged, src.members, src.name, src.groups);
         }
-        const push = !ro && (rec.dirty || changedMirror || (remote && !S.same(merged, remote)));
+        const shared = putBoard(merged);
+        const push = shared || !ro && (rec.dirty || changedMirror || (remote && !S.same(merged, remote)));
         let sig = head.sig;
         if (push) {
           merged.rev = head.rev + 1;
@@ -142,7 +155,7 @@
           // სინქრონიზაციის დროს (ამ ან სხვა ჩანართში) გაკეთებული ცვლილება რჩება და შემდეგ ჯერზე აიტვირთება
           await load();
           const during = JSON.stringify(rec.doc) !== start;
-          rec.doc = during ? S.merge(rec.doc, merged, { membersFrom: 'remote', base: JSON.parse(start) }) : merged;
+          rec.doc = during && !ro ? S.merge(rec.doc, merged, { membersFrom: 'remote', base: JSON.parse(start) }) : merged;
           rec.dirty = !ro && during && !S.same(rec.doc, merged);
           rec.base = { slots: merged.slots };
           rec.fileId = id;
@@ -209,7 +222,7 @@
     adopt: (doc) =>
       ready.then(() =>
         locked(async () => {
-          rec = { ...REC0, doc: S.normalize({ ...doc, offers: null, rev: 0 }), dirty: true, of: owner() };
+          rec = { ...REC0, doc: S.normalize({ ...doc, offers: null, board: null, rev: 0 }), dirty: true, of: owner() };
           await save();
           notify();
         })

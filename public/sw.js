@@ -128,6 +128,7 @@ const SHELL = [
   'src/table-parse.js',
   'src/paper-import.js',
   'src/offers.js',
+  'src/board.js',
   'src/stand.js',
   'src/reports.js',
   'src/cleaning.js',

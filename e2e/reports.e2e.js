@@ -194,7 +194,7 @@ describe('მსახურების ანგარიშები Google D
 
     assert.deepEqual(await resp.eval(`LocalStore.capabilities()`), ['reports']);
     const tabs = await resp.eval(`[...document.querySelectorAll('#sideNav .tab')].filter((b) => b.offsetParent !== null).map((b) => b.dataset.view)`);
-    assert.deepEqual(tabs, ['reports'], 'მენიუში მხოლოდ ანგარიშებია');
+    assert.deepEqual(tabs.sort(), ['dashboard', 'reports', 'schedules'], 'მენიუში დაფა, ცხრილები და ანგარიშებია');
     assert.equal(await resp.eval(`document.querySelector('#congName').textContent`), 'ანგარიშების კრება — ანგარიშები');
     await resp.eval(`(reportsView.month = ${JSON.stringify(month)}, renderReports(), true)`);
     const docs = await groupDocs(resp);
@@ -206,7 +206,9 @@ describe('მსახურების ანგარიშები Google D
     assert.equal(await status(groupFile('g2').id), 200);
     // გადატვირთვის შემდეგაც ანგარიშების რეჟიმია
     await resp.goto(env.base + '/');
-    await resp.waitFor(`window.LocalStore && LocalStore.meta.reports && reportsView.loaded && view === 'reports' && document.querySelector('.rep-group')`, { message: 'გადატვირთვის შემდეგ ისევ ანგარიშებია' });
+    await resp.waitFor(`window.LocalStore && LocalStore.meta.reports && reportsView.loaded && view === 'dashboard' && document.querySelector('.dash-mine .focus-block')`, { message: 'გადატვირთვის შემდეგ დაფაა, ანგარიშების ბლოკით' });
+    await resp.eval(`(switchView('reports'), true)`);
+    await resp.waitFor(`document.querySelector('.rep-group')`);
   });
 
   it('R4 პასუხისმგებელი ავსებს — მფლობელთან ჩანს; მფლობელის ცვლილება სიაში — პასუხისმგებელთან', async (t) => {
@@ -427,7 +429,9 @@ describe('მსახურების ანგარიშები Google D
     assert.ok((await env.readJson(groupFile('g1'))).entries.some((e) => e.note === 'ზედამხედველისგან'));
     // გადატვირთვის შემდეგაც მხოლოდ თავისი ჯგუფი
     await ov.goto(env.base + '/');
-    await ov.waitFor(`window.LocalStore && LocalStore.meta.reports && reportsView.loaded && view === 'reports' && document.querySelector('.rep-group')`, { message: 'გადატვირთვის შემდეგ' });
+    await ov.waitFor(`window.LocalStore && LocalStore.meta.reports && reportsView.loaded && view === 'dashboard' && document.querySelectorAll('.dash-mine .focus-block').length === 1`, { message: 'გადატვირთვის შემდეგ დაფაზე თავისი ჯგუფია' });
+    await ov.eval(`(switchView('reports'), true)`);
+    await ov.waitFor(`document.querySelector('.rep-group')`);
     await repSync(ov);
     assert.deepEqual(await ov.eval(`ReportsStore.groups().map((g) => g.id)`), ['g1']);
   });
@@ -515,19 +519,19 @@ describe('მსახურების ანგარიშები Google D
     await owner.waitFor(`reportsModel().sum.aux.hours === 31`, { message: 'g2 ჯამში ჩაითვალა' });
     assert.equal(await owner.eval(`Ubnebi.reports.sentOf(ReportsStore.groups().find((g) => g.id === 'g2').doc, reportsView.month).by`), 'sec');
     // გაგზავნილი ჯგუფი, სადაც ვიღაცას არ ჩაუბარებია, დაფაზე „რიგზეა“ არ არის
-    const tone = (p, call) => p.eval(`(() => { const R = Ubnebi.reports, was = R.defaultMonth; R.defaultMonth = () => reportsView.month; try { const b = ${call}; return { tone: b.tone, text: [b.lead, ...b.rows.map((r) => r.title + ' ' + r.meta)].join(' | ') }; } finally { R.defaultMonth = was; } })()`);
+    const tone = (p, call) => p.eval(`(() => { const R = Ubnebi.reports, was = R.defaultMonth; R.defaultMonth = () => reportsView.month; try { const b = ${call}; return { tone: b.tone, text: [b.lead, ...b.tasks.flatMap((x) => [x.lead, ...x.rows.map((r) => r.title + ' ' + r.meta)])].join(' | ') }; } finally { R.defaultMonth = was; } })()`);
     const full = await tone(owner, 'focusReportsBlock()');
     assert.doesNotMatch(full.text, /მაუწყებელს ჯერ არ ჩაუბარებია/);
     await owner.eval(`ReportsStore.mutate('g2', (d) => { const R = Ubnebi.reports, m = reportsView.month; R.startEdit(d, m); R.clearEntry(d, m, d.entries.find((e) => e.month === m && e.shared !== null).memberId); R.send(d, m, { by: 'sec' }); }).then(() => true)`);
     const part = await tone(owner, 'focusReportsBlock()');
     assert.notEqual(part.tone, 'ok');
-    assert.match(part.text, /გაგზავნილია, 1 მაუწყებელს ჯერ არ ჩაუბარებია/);
+    assert.match(part.text, /· 1 მაუწყებელს ჯერ არ ჩაუბარებია/);
     const mine = await tone(owner, `focusMyGroupBlock({ id: 'g2', name: 'ჯგუფი 2' })`);
     assert.notEqual(mine.tone, 'ok');
-    assert.match(mine.text, /გაგზავნილია, 1 მაუწყებელს ჯერ არ ჩაუბარებია \| .+ ჯერ არ ჩაუბარებია/);
+    assert.match(mine.text, /გაგზავნილია, 1 მაუწყებელს ჯერ არ ჩაუბარებია/);
     // გასწორების შუალედი მდივანთან არც „ჩაბარებულებში“ ჩანს
     await owner.eval(`(localStorage.removeItem('ubnebi.repFill'), ReportsStore.mutate('g2', (d) => { const R = Ubnebi.reports, m = reportsView.month; R.startEdit(d, m); R.setEntry(d, m, R.progress(d, m).missing[0].id, { shared: true }); }).then(() => true))`);
-    assert.match((await tone(owner, 'focusReportsBlock()')).text, /გაგზავნილია, 1 მაუწყებელს ჯერ არ ჩაუბარებია/);
+    assert.match((await tone(owner, 'focusReportsBlock()')).text, /· 1 მაუწყებელს ჯერ არ ჩაუბარებია/);
     assert.ok(await owner.eval(`(() => { const g = reportsModel().groups.find((x) => x.id === 'g2'); return g.total - g.done === 1 && !g.rows.some((r) => r.done); })()`), 'რაოდენობა სიას ემთხვევა');
     // „მე შევავსებ“ მხოლოდ იმ თვეზე მოქმედებს
     assert.deepEqual(await owner.eval(`(() => { const m = reportsView.month, n = Ubnebi.reports.shiftMonth(m, 1); repFillSet(m, ['g2']); return [repFills('g2', m), repFills('g2', n)]; })()`), [true, false]);

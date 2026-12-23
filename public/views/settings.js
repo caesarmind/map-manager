@@ -5,13 +5,13 @@ Views.settings = {
   /** როლის არჩევის <option>-ები (writer:<როლი>). roles = [{ id, name }], selected = 'writer:<id>' ან '' */
   roleOptions: (roles, selected) =>
     roles.map((r) => `<option value="writer:${esc(r.id)}" ${selected === `writer:${r.id}` ? 'selected' : ''}>${esc(r.name)}</option>`).join('') +
-    `<option value="combo">${_t('რამდენიმე პასუხისმგებლობა…')}</option>`,
+    `<option value="combo">${_t('პასუხისმგებლობები და ჯგუფი…')}</option>`,
 
   /** მოწვევის შემდეგ: ვის გაეგზავნა და ბმული ხელით გასაგზავნად. m = { name, email, links: [{ label, link }], mailed, separate } */
   inviteDone: (m) => `<div class="form">
       <p>${(m.mailed ? _t('{name}: წვდომა მიეცა მისამართს {email}. Google მას წერილს გაუგზავნის.', { name: `<b>${esc(m.name)}</b>`, email: `<b>${esc(m.email)}</b>` }) : _t('{name}: წვდომა მიეცა მისამართს {email}. ანგარიშებზე ის უკვე მოწვეული იყო, ამიტომ წერილი მეორედ არ მიდის.', { name: `<b>${esc(m.name)}</b>`, email: `<b>${esc(m.email)}</b>` }))}</p>
       ${m.offered ? `<p><b>${_t('თუ ის პროგრამაში უკვე შესულია, ბმული არ სჭირდება.')}</b> ${_t('ეკრანის თავში გამოუჩნდება „ახალი წვდომა“ და ღილაკი „გახსნა“. Google ფაილების მონიშვნას ერთხელ მაინც სთხოვს.')}</p>` : ''}
-      ${m.loses ? `<p class="hint">${_t('ის ახლა ანგარიშებს ავსებს. კრების ბმულს თუ გახსნის, ანგარიშების გვერდი ამ მოწყობილობაზე დაეხურება: ეს ორი ერთად ჯერ არ მუშაობს.')}</p>` : ''}
+      ${m.loses ? `<p class="hint">${_t('ის ახლა ყველა ჯგუფის ანგარიშებს ავსებს. კრების ბმულს თუ გახსნის, ანგარიშების გვერდი დაეხურება. რომ დარჩეს, „მდივანიც“ მოუნიშნეთ.')}</p>` : ''}
       <p>${m.mailed ? _t('წერილი შეიძლება დაიგვიანოს ან „სპამში“ მოხვდეს, ამიტომ ეს ბმულიც გაუგზავნეთ. უნდა შევიდეს ზუსტად ამ Gmail-ით:') : _t('გაუგზავნეთ ეს ბმული. უნდა შევიდეს ზუსტად ამ Gmail-ით:')}</p>
       ${m.links.map((x, i) => `${x.label ? `<b>${esc(x.label)}</b>` : ''}<div class="stand-link"><input readonly ${i ? '' : 'id="inviteDoneLink"'} aria-label="${esc(x.label || _t('მოწვევის ბმული'))}" value="${esc(x.link)}"><button type="button" class="btn ${i ? '' : 'primary'}" data-invite-copy>${ico('copy')}${_t('ბმულის კოპირება')}</button></div>`).join('')}
       ${m.links.length > 1 ? `<p class="hint">${_t('ორივე ბმული ერთმანეთის მიყოლებით, ერთსა და იმავე ბრაუზერში უნდა გახსნას.')}</p>` : ''}
@@ -19,10 +19,11 @@ Views.settings = {
       <div class="form-actions"><button type="button" class="btn" data-close>${_t('დახურვა')}</button></div>
     </div>`,
 
-  /** რამდენიმე პასუხისმგებლობის არჩევა. m = { presets: [{ id, name, on }] } */
+  /** რამდენიმე პასუხისმგებლობის არჩევა. m = { presets: [{ id, name, on }], groups: [{ id, name, on }] } */
   comboBody: (m) => `<form id="comboForm" class="form">
       <p class="hint">${_t('მონიშნეთ ყველა საქმე, რომელიც ამ ადამიანს აბარია — უფლებები გაერთიანდება.')}</p>
       ${m.presets.map((p) => `<label class="check"><input type="checkbox" name="preset" value="${esc(p.id)}" ${p.on ? 'checked' : ''}> ${esc(p.name)}</label>`).join('')}
+      ${(m.groups || []).length ? `<p><b>${_t('ჯგუფის ზედამხედველი')}</b></p>${m.groups.map((g) => `<label class="check"><input type="checkbox" name="group" value="${esc(g.id)}" ${g.on ? 'checked' : ''}> ${esc(g.name)}</label>`).join('')}` : ''}
       <div class="form-actions"><button class="btn" type="button" id="comboNo">${_t('გაუქმება')}</button><button class="btn primary" type="submit">${_t('არჩევა')}</button></div>
     </form>`,
 
@@ -142,7 +143,7 @@ Views.settings = {
             <b>${_t('რა აბარია')}</b>
             <p class="hint">${_t('მონიშნეთ ყველა საქმე, რომელიც ამ ადამიანს აბარია — უფლებები გაერთიანდება.')}</p>
             <div class="check-list">${(m.duties || []).map((p) => `<label class="check"><input type="checkbox" name="duty" value="${esc(p.id)}"> ${esc(p.name)}</label>`).join('')}
-              <label class="check"><input type="checkbox" name="overseer" ${(m.groups || []).length ? '' : 'disabled'}> ${_t('ჯგუფის ზედამხედველი — მხოლოდ თავისი ჯგუფის ანგარიშები')}</label></div>
+              <label class="check"><input type="checkbox" name="overseer" ${(m.groups || []).length ? '' : 'disabled'}> ${_t('ჯგუფის ზედამხედველი — თავისი ჯგუფის ანგარიშები')}</label></div>
             <label id="inviteGroupBox" hidden>${_t('რომელი ჯგუფი')}<select name="group">${(m.groups || []).map((g) => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('')}</select></label>
             ${(m.groups || []).length ? '' : `<p class="hint">${_t('ზედამხედველის მოსაწვევად ჯერ სამქადაგებლო ჯგუფი დაამატეთ.')}</p>`}
             <p class="hint" id="inviteScope" aria-live="polite"></p>
@@ -237,7 +238,7 @@ Views.settings = {
           ? ` <button class="btn sm rename-btn" data-rename="${esc(p.email)}" data-name="${esc(p.given || '')}" title="${_t('სახელის შეცვლა')}">${ico('edit', '', _t('სახელის შეცვლა'))}</button>`
           : '';
         const noName = m.owner && !p.given ? `<div class="small muted">${_t('სახელი პროგრამაში არ არის ჩაწერილი — სხვებთან ელფოსტა ჩანს')}</div>` : '';
-        return `<tr><td>${esc(p.name)}${p.isMe ? ` <span class="muted">(${_t('თქვენ')})</span>` : ''}${rename}<div class="small muted">${esc(p.email)}</div>${noName}${warn}</td><td class="nowrap">${control}</td></tr>`;
+        return `<tr><td>${esc(p.name)}${p.isMe ? ` <span class="muted">(${_t('თქვენ')})</span>` : ''}${rename}<div class="small muted">${esc(p.email)}</div>${p.overseer ? `<div class="small muted">${esc(_t('ჯგუფის ზედამხედველი: {groups}', { groups: p.overseer }))}</div>` : ''}${noName}${warn}</td><td class="nowrap">${control}</td></tr>`;
       })
       .join('')}</tbody></table></div>`,
 

@@ -308,6 +308,9 @@ function bindWelcome(el) {
 
 /** კრებაში შესვლა მოწვევით (ბმული ან ზოლი „ახალი წვდომა“). აბრუნებს, გამოვიდა თუ არა. */
 async function joinCongregation(inv, joined) {
+  // ცალკე გახსნილი სტენდისა და ანგარიშების გაუგზავნელი ცვლილება კრების გახსნამდე იგზავნება: მერე ასლი თავიდან იკითხება
+  if (reportsMode() && ReportsStore.info.dirty) await ReportsStore.sync();
+  if (standMode() && StandStore.info.dirty) await StandStore.sync();
   const folder = await joinOrExplain(() => Drive.joinByLink(inv.id, inv.files), inv.name);
   if ((standMode() || reportsMode()) && (!folder || Drive.filesMissing())) {
     // ფანჯარა დახურა ან ყველაფერი არ მონიშნა: ნახევრად გახსნილი კრება არ რჩება, სტენდი და ანგარიშები კი ისევ მუშაობს

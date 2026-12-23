@@ -2,7 +2,7 @@
  * უბნების მენეჯერი — მსახურების ანგარიშები (წმინდა ფუნქციები; Node-შიც და ბრაუზერშიც: window.Ubnebi.reports).
  *
  * ანგარიშები კრების მთავარი ფაილისგან (db.json) ცალკეა. Drive-ზე, კრების საქაღალდეში:
- *   reports.json         — სარჩევი: { v, rev, kind: 'index', congregationName, groups: [{ id, name, fileId }], offers (src/offers.js) }
+ *   reports.json         — სარჩევი: { v, rev, kind: 'index', congregationName, groups: [{ id, name, fileId }], offers (src/offers.js), board (src/board.js) }
  *   reports-<ჯგუფი>.json — თითო სამქადაგებლო ჯგუფს თავისი ფაილი:
  *     { v, rev, kind: 'group', groupId, groupName, congregationName,
  *       members: [{ id, name, active, pioneer, gender ('m' | 'f', თუ წერია) }]    ← სარკე db.json-იდან (მხოლოდ ამ ჯგუფის)
@@ -26,9 +26,9 @@
  * ჩანაწერი არ იშლება: გასუფთავებული ჩანაწერი ველებით null რჩება (შერწყმისას რომ ძველი არ დაბრუნდეს).
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./offers'));
-  else (root.Ubnebi = root.Ubnebi || {}).reports = factory(root.Ubnebi.offers);
-})(typeof self !== 'undefined' ? self : this, function (offers) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./offers'), require('./board'));
+  else (root.Ubnebi = root.Ubnebi || {}).reports = factory(root.Ubnebi.offers, root.Ubnebi.board);
+})(typeof self !== 'undefined' ? self : this, function (offers, board) {
   'use strict';
   const _t = (s, v) => (typeof self !== 'undefined' && self._t ? self._t(s, v) : v ? s.replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m)) : s);
 
@@ -123,6 +123,8 @@
     d.full = Array.isArray(x.full) ? [...new Set(x.full.filter((v) => typeof v === 'string' && /^\S{1,200}$/.test(v)))].sort() : null;
     const o = offers.clean(x.offers);
     if (o) d.offers = o;
+    const b = board.clean(x.board);
+    if (b) d.board = b;
     return d;
   }
 

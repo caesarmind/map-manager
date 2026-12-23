@@ -115,6 +115,7 @@ describe('მოწვევა პასუხისმგებლობის
   }
 
   /* ---------- ცალკე ფაილები: სტენდი, ჯგუფის ზედამხედველი ---------- */
+  const people = {};
   const STAND = 'stand@e2e.test';
   const OV = 'overseer@e2e.test';
   const BOTH = 'both@e2e.test';
@@ -190,19 +191,63 @@ describe('მოწვევა პასუხისმგებლობის
     await openLink(p, links[1], `LocalStore.meta.stand && LocalStore.meta.reports && document.querySelector('#welcome').hidden`);
   });
 
-  it('ზედამხედველი კრების სხვა საქმესთან ერთად არ იგზავნება და ახსნა ჩანს', async (t) => {
+  const MIX = 'mix@e2e.test';
+  const navOf = (p) => p.eval(`[...document.querySelectorAll('#sideNav .tab[data-view]')].filter((b) => !b.closest('li').hidden).map((b) => b.dataset.view)`).then((l) => l.filter((v) => DUTY.includes(v)).sort());
+  const quiet = (p) => assert.deepEqual(p.consoleErrors.filter((e) => !/Failed to load resource|ERR_|net::|BlockedByClient|status of (4|5)\d\d/.test(e)), []);
+  const groupsOf = (p) => p.eval(`(switchView('reports'), ReportsStore.refresh().then(() => ((reportsView.loaded = true), reportsSync(true))).then(() => ReportsStore.groups().map((g) => g.id)))`);
+
+  it('ზედამხედველი კრების სხვა საქმესთან ერთად: ერთი ბმული, ორივე გვერდი, ანგარიშებიდან მხოლოდ თავისი ჯგუფი', async (t) => {
     if (skip) return t.skip(skip);
-    const before = env.folder().permissions.length;
+    const links = await inviteSeparate('ძმა შერეული', MIX, ['p-cleaning'], 'g2');
+    assert.equal(links.length, 1);
+    const files = new URL(links[0]).searchParams.get('f').split(',');
+    for (const n of ['db.json', 'reports.json', 'reports-g2.json']) assert.ok(files.includes(env.byName(n)[0].id), n + ' ბმულშია');
+    assert.ok(!files.includes(env.byName('reports-g1.json')[0].id));
+    assert.ok(env.FD.log.some((l) => l.includes('email → ' + MIX) && l.includes(links[0])), 'წერილშიც იგივე ბმულია');
+    assert.deepEqual([has('reports.json', MIX), has('reports-g2.json', MIX), has('reports-g1.json', MIX)], ['reader', 'writer', null]);
+    const p = (people.mix = await env.person(MIX));
+    await p.goto(links[0]);
+    await p.waitFor(`window.LocalStore && document.querySelector('#wcLogin')`);
+    await p.eval(`(window.__picks = ${JSON.stringify([[env.folder(), ...['db.json', 'images.pack', 'stand.json', 'reports.json', 'reports-g2.json'].map((n) => env.byName(n)[0])].map(env.doc)])}, true)`);
+    await p.clickEl('#wcLogin');
+    await p.waitFor(`document.querySelector('#wcAccept')`);
+    await p.clickEl('#wcAccept');
+    await p.waitFor(`Drive.state.folder && LocalStore.meta.lastPullAt && !Sync.state.busy && document.querySelector('#welcome').hidden`, { message: 'კრება გაიხსნა' });
+    assert.deepEqual(await navOf(p), ['cleaning', 'reports']);
+    assert.deepEqual(await groupsOf(p), ['g2']);
+    assert.equal(await p.eval(`can('reports')`), false, 'მდივნის უფლება არ ეძლევა');
+    assert.equal(await p.eval(`repMine('g2') && !repMine('g1')`), true);
+    quiet(p);
+  });
+
+  it('წევრების სიიდან ჯგუფი იცვლება და იხსნება', async (t) => {
+    if (skip) return t.skip(skip);
     await owner.eval(`(closeModal(false), openSettingsAt('access'), true)`);
-    await owner.waitFor(`document.querySelector('#drvInvite')`);
-    await owner.eval(`(() => { const f = document.querySelector('#drvInvite'); f.name.value = 'ძმა'; f.email.value = 'mix@e2e.test'; f.querySelector('input[name=duty][value=p-cleaning]').click(); f.overseer.click(); f.querySelector('button[type=submit]').click(); return true; })()`);
-    await owner.waitFor(`/ერთად მხოლოდ სტენდი/.test(document.querySelector('#toast').textContent) && /ერთად მხოლოდ სტენდი/.test(document.querySelector('#inviteScope').textContent)`, { message: 'ახსნა ჩანს' });
-    assert.equal(env.folder().permissions.length, before);
-    assert.equal(has('reports.json', 'mix@e2e.test'), null);
+    const sel = `document.querySelector('#drvMembers select[data-email="${MIX}"]')`;
+    const change = async (gid) => {
+      await owner.waitFor(`${sel} && !Sync.state.busy`, { message: 'სია' });
+      await owner.eval(`(() => { const s = ${sel}; s.value = 'combo'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+      await owner.waitFor(`document.querySelector('#comboForm')`);
+      await owner.eval(`(document.querySelectorAll('#comboForm input[name=group]').forEach((x) => (x.checked = x.value === '${gid}')), document.querySelector('#comboForm button[type=submit]').click(), true)`);
+    };
+    await owner.waitFor(`/ჯგუფის ზედამხედველი: ჯგუფი 2/.test(document.querySelector('#drvMembers').textContent)`, { message: 'სიაში ჯგუფი წერია' });
+    await change('g1');
+    await owner.waitFor(`/ჯგუფის ზედამხედველი: ჯგუფი 1/.test(document.querySelector('#drvMembers').textContent)`, { message: 'ჯგუფი შეიცვალა' });
+    await owner.waitFor('!LocalStore.meta.dirty && !Sync.state.busy', { message: 'გამოქვეყნდა' });
+    assert.deepEqual([has('reports-g1.json', MIX), has('reports-g2.json', MIX)], ['writer', null]);
+    const p = people.mix;
+    await p.eval(`runSync('pull').then(() => true)`);
+    assert.deepEqual(await groupsOf(p), ['g1']);
+    await change('');
+    await owner.waitFor(`!/ჯგუფის ზედამხედველი: /.test(document.querySelector('#drvMembers').textContent) && !Sync.state.busy`, { message: 'ზედამხედველობა მოიხსნა' });
+    await owner.waitFor('!LocalStore.meta.dirty && !Sync.state.busy', { message: 'გამოქვეყნდა' });
+    assert.deepEqual([has('reports.json', MIX), has('reports-g1.json', MIX)], [null, null]);
+    await p.eval(`runSync('pull').then(() => (render(), true))`);
+    assert.deepEqual(await navOf(p), ['cleaning']);
+    quiet(p);
   });
 
   /* ---------- პროგრამაში უკვე მყოფი: ახალი წვდომა ბმულის გარეშე ---------- */
-  const people = {};
   const bar = (p) => p.eval(`document.querySelector('#offerBar').hidden ? '' : document.querySelector('#offerBar').textContent.replace(/\s+/g, ' ').trim()`);
   const doneText = () => owner.eval(`document.querySelector('#inviteDoneLink').closest('.form').textContent`);
   async function openOffer(p, ready) {

@@ -103,50 +103,65 @@ function renderReminders() {
   el.innerHTML = html;
 }
 
-/** ბლოკიდან „მოსაგვარებელის“ სტრიქონი. rows — რაც შეუვსებელია (სამამდე), მხოლოდ სრულ ხედში. */
+/* ---------------- მოსაგვარებელი და „ჩემი საქმე“ ---------------- */
 const TODO_ROWS = 3;
-function todoOf(b, detail) {
-  const hot = b.rows.filter((r) => r.warn);
-  const rows = detail ? hot.slice(0, TODO_ROWS) : [];
-  return { tone: 'warn', title: b.title, lead: b.lead, rows, more: rows.length ? Math.max(b.hot || 0, hot.length) - rows.length : 0, action: 'goto-view', id: b.view };
+
+/** უბნების ბლოკი მას, ვინც უბნებს გასცემს: ოთხი მთვლელი და ვადები. */
+function terrBlock() {
+  const T = state.territories;
+  if (!seesTerrDue() || !T.length) return null;
+  const late = T.filter((t) => t.status === 'overdue').sort((x, y) => x.current.daysLeft - y.current.daysLeft);
+  const soon = T.filter((t) => t.status === 'dueSoon').sort((x, y) => x.current.daysLeft - y.current.daysLeft);
+  const who = (t) => [terrTitle(t), t.current.memberName].filter(Boolean).join(' · ');
+  const tasks = [];
+  if (late.length) tasks.push({ tone: 'late', lead: _t('{n} უბანს ვადა გადასცდა', { n: late.length }), rows: late.map((t) => ({ title: who(t), meta: _t('{n} დღე გადაცდა', { n: -t.current.daysLeft }) })), total: late.length, action: 'goto-terr', id: 'overdue' });
+  if (soon.length) tasks.push({ tone: 'warn', lead: _t('{n} უბანს ვადა უახლოვდება', { n: soon.length }), rows: soon.map((t) => ({ title: who(t), meta: fmtDate(t.current.dueAt) })), total: soon.length, action: 'goto-terr', id: 'assigned' });
+  return { id: 'terr', title: _t('უბნები'), icon: 'shape', view: 'territories', more: _t('უბნების გახსნა'), stats: true, tone: tasks.length ? 'warn' : 'ok', lead: tasks.length ? '' : _t('ვადაგადაცილებული უბანი არ არის'), tasks, alert: '' };
 }
 
-/** უბნების ვადები „მოსაგვარებელში“: { item } — ვადაგადაცილებული, { calm } — დანარჩენი შემთხვევა. */
-function todoTerr(detail) {
-  const late = state.territories.filter((t) => t.status === 'overdue').sort((a, b) => a.current.daysLeft - b.current.daysLeft);
-  const soon = state.territories.filter((t) => t.status === 'dueSoon').length;
-  const title = _t('უბნები');
-  if (!late.length) {
-    const lead = soon ? _t('{n} უბანს ვადა უახლოვდება', { n: soon }) : _t('ვადაგადაცილებული უბანი არ არის');
-    return { calm: { title, lead, view: 'territories', tone: soon ? '' : 'ok' } };
-  }
-  const rows = detail
-    ? late.slice(0, TODO_ROWS).map((t) => ({ title: [terrTitle(t), t.current.memberName].filter(Boolean).join(' · '), meta: _t('{n} დღე გადაცდა', { n: -t.current.daysLeft }) }))
-    : [];
-  const lead = _t('{n} უბანს ვადა გადასცდა', { n: late.length }) + (soon ? ` · ${_t('კიდევ {n}-ს ვადა უახლოვდება', { n: soon })}` : '');
-  return { item: { tone: 'late', title, lead, rows, more: rows.length ? late.length - rows.length : 0, action: 'goto-terr', id: 'overdue' } };
+/** უბნების შემქმნელის ბლოკი: რომელ უბანს აკლია საზღვარი. */
+function createBlock() {
+  const T = state.territories;
+  if (focusSolo() || !sees('territories') || !T.length) return null;
+  const bare = T.filter((t) => !t.geometry).sort((x, y) => numSort(x.number, y.number));
+  return {
+    id: 'create',
+    title: _t('უბნების შექმნა'),
+    icon: 'map',
+    view: 'map',
+    more: _t('რუკის გახსნა'),
+    tone: bare.length ? 'warn' : 'ok',
+    pct: focusPct(T.length - bare.length, T.length),
+    lead: _t('{n} უბნიდან {k}-ს საზღვარი დახაზული აქვს', { n: T.length, k: T.length - bare.length }),
+    tasks: bare.length ? [{ tone: 'warn', lead: _t('{n} უბანს საზღვარი არ აქვს', { n: bare.length }), rows: bare.map((t) => ({ title: terrTitle(t), meta: '' })), total: bare.length }] : [],
+    alert: '',
+  };
 }
 
 /**
- * „მოსაგვარებელი“ დაფის თავში: ჯერ ვადაგადაცილებული უბნები, მერე რასაც ყურადღება სჭირდება, ბოლოს ქაღალდი.
- * „მთელ კრებაზე“ (compact) დანარჩენი ერთ გასაშლელ სტრიქონშია; „ჩემ საქმეში“ — ქვემოთ, სრული ბლოკებით.
+ * „მოსაგვარებელი“ დაფის თავში, ყველა საქმიდან ერთ სიაში: ჯერ წითელი (ვადა გადასცდა ან ხვალვეა), მერე ნარინჯისფერი, ბოლოს ქაღალდი.
+ * „მთელ კრებაზე“ (compact) სახელები არ იშლება და დანარჩენი საქმეები ერთ გასაშლელ სტრიქონშია; „ჩემ საქმეში“ მათ ბლოკები აქვს.
  */
 function todoModel(blocks, compact) {
-  if (isViewer()) return null;
-  const terr = seesTerrDue() && state.territories.length ? todoTerr(!compact) : null;
-  if (!terr && !blocks.length) return null;
-  const items = [];
-  const calm = [];
-  if (terr && terr.item) items.push(terr.item);
-  items.push(...blocks.filter((b) => b.tone === 'warn').map((b) => todoOf(b, !compact)));
-  const paper = terr ? paperCount() : 0;
+  if (!blocks.length) return null;
+  const all = blocks.flatMap((b) =>
+    b.tasks.map((t) => {
+      const rows = compact ? [] : t.rows.slice(0, TODO_ROWS);
+      return { tone: t.tone, title: b.title, lead: t.lead, rows, more: rows.length ? Math.max(t.total || 0, t.rows.length) - rows.length : 0, action: t.action || 'goto-view', id: t.id || b.view };
+    })
+  );
+  const items = [...all.filter((t) => t.tone === 'late'), ...all.filter((t) => t.tone !== 'late')];
+  const paper = blocks.some((b) => b.id === 'terr') ? paperCount() : 0;
   if (paper) items.push({ tone: 'warn', title: _t('ქაღალდზე გადასატანი'), lead: _t('{n} უბანი ქაღალდზე გადასატანია', { n: paper }), rows: [], more: 0, action: 'paper-open', id: '' });
-  if (compact) {
-    if (terr && terr.calm) calm.push(terr.calm);
-    calm.push(...blocks.filter((b) => b.tone !== 'warn').map((b) => ({ title: b.title, lead: b.lead, view: b.view, tone: b.tone })));
-  }
+  const calm = compact ? blocks.filter((b) => !b.tasks.length).map((b) => ({ title: b.title, lead: b.lead, view: b.view, tone: b.tone })) : [];
   // სტენდი და ანგარიშები ცალკე ფაილებიდან მოდის: სანამ იკითხება, „არაფერია“ ნაადრევია
   return { items, calm, busy: focusWarm.stand === 1 || focusWarm.reports === 1 };
+}
+
+/** „ჩემი საქმე“: თითო საქმეზე ერთი ბლოკი. ერთადერთი ყოველთვის გაშლილია; რამდენიმედან რიგზე მყოფები ერთ სტრიქონად იკეცება. */
+function mineModel(blocks) {
+  const calm = blocks.length > 1 ? blocks.filter((b) => b.tone === 'ok') : [];
+  return blocks.length ? { cards: blocks.filter((b) => !calm.includes(b)), calm: calm.map((b) => ({ title: b.title, lead: b.lead, view: b.view, tone: b.tone })) } : null;
 }
 
 function dashboardModel() {
@@ -154,24 +169,31 @@ function dashboardModel() {
   const count = (s) => T.filter((t) => t.status === s).length;
   const canT = can('territories');
   const canM = can('members');
-  const wide = focusWide() && !isViewer();
+  const solo = focusSolo();
+  const viewer = isViewer() && !solo;
+  const wide = focusWide() && !viewer;
   const compact = wide && focusMode() === 'all';
-  const blocks = focusBlocks();
+  const blocks = viewer ? [] : [terrBlock(), compact ? null : createBlock(), ...focusBlocks()].filter(Boolean);
+  const terr = !solo && sees(...TERR_CAPS);
   // ცარიელი კრება — „საიდან დავიწყოთ“ მხოლოდ იმას აჩვენებს, რისი უფლებაც აქვს
   const start = !T.length && !isViewer() && (canT || canM) ? { territories: canT, members: canM, settings: can('settings') } : null;
   const todo = todoModel(blocks, compact);
   return {
-    terr: sees(...TERR_CAPS),
+    solo,
+    duties: focusDuties(),
+    terr: terr && !viewer,
+    // უბნების მთვლელები „მთელ კრებაზე“ მარჯვნივ დგას, „ჩემ საქმეში“ — უბნების ბლოკშია
+    stats: terr && compact,
     // ცარიელ კრებაში „მოსაგვარებელი არაფერია“ დაწყების მითითებას ეწინააღმდეგება
     todo: start && todo && !todo.items.length ? null : todo,
-    blocks: compact ? [] : blocks.filter((b) => b.tone !== 'warn'),
+    mine: compact ? null : mineModel(blocks),
     schedules: schedDashboard(),
     focus: wide ? focusSwitchModel() : null,
-    congName: state.settings.congregationName,
+    congName: schedCong(),
     // „სალამი, ლევან!“ — თუ მფლობელმა ჩემი სახელი მიუთითა
     hello: SERVER_MODE ? null : Ubnebi.domain.firstName(state.settings, (window.Drive && Drive.state.email) || (window.LocalStore && LocalStore.meta.user)),
     a2hs: needsA2hs(),
-    search: searchBoxModel(),
+    search: solo ? null : searchBoxModel(),
     // მკაცრი რეჟიმი და ჩემთვის როლი ვერ მოიძებნა — რატომ ვერაფერს ვცვლი
     noRole:
       !SERVER_MODE && !isViewer() && !!state.settings.strictRoles && LocalStore.meta.role !== 'owner' && !LocalStore.capabilities().length

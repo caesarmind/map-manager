@@ -1,7 +1,7 @@
 'use strict';
 /* კრების მენეჯერი — ტელეფონის (ბრაუზერის) „უკან“ ღილაკი.
    ჯერ ხურავს გახსნილ ფანჯარას, მერე აბრუნებს წინა გვერდზე, მთავარი გვერდიდან კი აპიდან მხოლოდ მეორე დაჭერაზე გადის.
-   მთავარი გვერდი დაფაა; ვისაც მარტო სტენდი ან ანგარიშები აქვს, მისთვის — ის გვერდი.
+   მთავარი გვერდი ყველასთვის დაფაა.
 
    ისტორიაში ჩანაწერები ასე დგას: 0 — „გასასვლელი“, 1 — მთავარი გვერდი, შემდეგ გახსნილი გვერდები და ბოლოს (თუ ღიაა) ფანჯარა.
    გვერდები და ფანჯრები აქ არაფერს აცნობებენ: backSync ეკრანს უყურებს და ისტორიას მას უსადაგებს. */
@@ -13,7 +13,7 @@ let backMoving = null; // ჩვენივე history.go() — popstate ამ
 let backMovingTimer = 0;
 let backHintTimer = 0;
 
-const backHome = () => (standMode() ? 'stand' : reportsMode() ? 'reports' : 'dashboard');
+const backHome = () => 'dashboard';
 const backNavOpen = () => document.body.classList.contains('nav-open') && window.matchMedia('(max-width: 899px)').matches;
 const backLayer = () => !!(lightbox || $('#modal-root').firstElementChild || backNavOpen());
 function backCloseTop() {

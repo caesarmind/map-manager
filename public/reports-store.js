@@ -5,7 +5,9 @@
  *
  * ორი რეჟიმი:
  *   main — მთავარი პროგრამა (მხოლოდ კრების მფლობელი): სარკესა და სარჩევს ის წერს, ფაილებსაც ის ქმნის;
- *   solo — ანგარიშების პასუხისმგებელი (LocalStore.meta.reports): ხედავს მხოლოდ ამ ფაილებს, სარჩევს მხოლოდ კითხულობს. */
+ *   solo — ანგარიშების პასუხისმგებელი (LocalStore.meta.reports): ხედავს მხოლოდ ამ ფაილებს, სარჩევს მხოლოდ კითხულობს.
+ *          ასევე კრების წევრი, რომელიც ჯგუფის ზედამხედველია (LocalStore.reportsScope): კრება გახსნილი აქვს, ანგარიშებიდან კი
+ *          მხოლოდ თავისი ჯგუფი უჩანს. */
 (function () {
   'use strict';
 
@@ -21,11 +23,13 @@
   const locked = LocalStore.lock('ubnebi-reports');
   const clone = (x) => JSON.parse(JSON.stringify(x));
 
-  const solo = () => !!LocalStore.meta.reports;
+  const byLink = () => !!LocalStore.meta.reports;
+  const scope = () => LocalStore.reportsScope();
+  const solo = () => byLink() || !!scope();
   const folderId = () => (window.Drive && Drive.state.folder ? Drive.state.folder.id : null);
   /** ამ მოწყობილობის ასლი რომელ ფაილს/კრებას ეკუთვნის */
-  const owner = () => (solo() ? `file:${LocalStore.meta.reports.fileId}` : LocalStore.meta.dataOf || folderId() || null);
-  const indexId = () => (solo() ? LocalStore.meta.reports.fileId : rec.index.fileId || LocalStore.reportsHint());
+  const owner = () => (byLink() ? `file:${LocalStore.meta.reports.fileId}` : LocalStore.meta.dataOf || folderId() || null);
+  const indexId = () => (byLink() ? LocalStore.meta.reports.fileId : rec.index.fileId || LocalStore.reportsHint());
 
   function cleanRec(saved) {
     const r = fresh();
@@ -35,6 +39,7 @@
     if (saved.demoSeed) r.demoSeed = saved.demoSeed;
     r.syncedAt = saved.syncedAt || null;
     r.of = saved.of || null;
+    r.scope = saved.scope || '';
     r.dirOf = saved.dirOf || null;
     r.capSig = saved.capSig || null;
     // ვის მიეცა ფაილები როლით (ელფოსტები). ძველ ასლში ცალკე არ ეწერა — capSig-ის პირველი ნაწილია
@@ -50,6 +55,12 @@
     // სხვა კრების (ან სხვა ფაილის) ასლი — აქ არ გამოგვადგება
     const of = owner();
     if (rec.of && of && rec.of !== of) rec = fresh();
+    // სხვა ჯგუფები მიეცა (ან მდივანი გახდა): სარჩევი თავიდან იკითხება, თორემ ახალი ჯგუფი არ გამოჩნდებოდა
+    const key = (scope() || []).join(',');
+    if ((rec.scope || '') !== key) {
+      rec.scope = key;
+      rec.index.sig = null;
+    }
     // დემო: პირველად, ან დემოს ახალი ვერსია (სხვა მაუწყებლები) — ანგარიშები თავიდან
     if (LocalStore.demo && window.UbnebiDemo && UbnebiDemo.reports && (!saved || saved.demoSeed !== UbnebiDemo.VERSION)) {
       rec = fresh();
@@ -100,6 +111,18 @@
     return changed;
   }
 
+  /** საერთო ცხრილები (src/board.js) ჯგუფის ზედამხედველებისთვის: კრების მონაცემებიდან, სტენდისა — stand.json-იდან. */
+  function boardNow() {
+    const B = window.Ubnebi.board;
+    let out = B.later(rec.index.doc.board || null, LocalStore.boardSource());
+    const st = window.StandStore;
+    if (st && LocalStore.data && !LocalStore.demo && !st.info.dirty && st.doc.rev) {
+      const s = LocalStore.data.settings;
+      out = B.later(out, B.fromStand(window.Ubnebi.stand.approvedList(st.doc), st.doc.rev, (e) => window.Ubnebi.domain.nameOf(s, e)));
+    }
+    return out;
+  }
+
   /** სარჩევი ჯგუფების ფაილებიდან (მთავარი პროგრამა). */
   function indexBuild() {
     const src = LocalStore.reportsSource();
@@ -107,6 +130,7 @@
       congregationName: src.name,
       full: rec.index.doc.full,
       offers: rec.index.doc.offers,
+      board: boardNow(),
       groups: Object.entries(rec.groups)
         .filter(([, g]) => g.fileId)
         .map(([gid, g]) => ({ id: gid, name: g.doc.groupName, fileId: g.fileId })),
@@ -306,9 +330,10 @@
       const remote = !rec.index.sig || head.sig !== rec.index.sig ? R.normalizeIndex(await Drive.reports.fetch(id)) : null;
       const doc = await commit(() => {
         // ერთ ჯგუფზე მოწვეულს სხვა ჯგუფების ფაილები არ ეძლევა: სარჩევიდან მხოლოდ მისი ჯგუფები რჩება
-        const only = solo() && Array.isArray(LocalStore.meta.reports.only) ? new Set(LocalStore.meta.reports.only) : null;
+        const only = byLink() && Array.isArray(LocalStore.meta.reports.only) ? new Set(LocalStore.meta.reports.only) : null;
         const whole = remote || rec.index.doc;
-        const known = only ? { ...whole, groups: whole.groups.filter((x) => only.has(x.fileId)) } : whole;
+        const mine = scope();
+        const known = only || mine ? { ...whole, groups: whole.groups.filter((x) => (only ? only.has(x.fileId) : mine.includes(x.id))) } : whole;
         // სხვა მოწყობილობაზე შექმნილი ჯგუფის ფაილი — აქაც ის გამოიყენება (ორჯერ რომ არ შეიქმნას)
         for (const x of known.groups) {
           const g = rec.groups[x.id];
@@ -328,6 +353,7 @@
         // ახალ მოწყობილობაზე სარჩევი წაკითხვამდეც „შეცვლილია“ და ცარიელი სია საერთოს გადაფარავდა
         if (remote && !rec.index.fullEdit) rec.index.doc.full = remote.full;
         if (remote) rec.index.doc.offers = window.Ubnebi.offers.later(rec.index.doc.offers, remote.offers) || undefined;
+        if (remote) rec.index.doc.board = window.Ubnebi.board.later(remote.board || null, rec.index.doc.board || null) || undefined;
         mirror();
         if (remote ? !R.sameIndex(rec.index.doc, remote) : rec.index.dirty) return { ...clone(rec.index.doc), rev: head.rev + 1 };
         Object.assign(rec.index, { sig: head.sig, dirty: false, fullEdit: false });
@@ -375,9 +401,9 @@
       if (!indexId()) return { skipped: true, noFile: true };
       const idx = await syncIndex();
       if (idx === 'hidden') {
-        state.noAccess = solo();
-        state.needPick = solo() ? [] : [indexId()];
-        return solo() ? { noAccess: true } : { needPick: state.needPick };
+        state.noAccess = byLink();
+        state.needPick = byLink() ? [] : [indexId()];
+        return byLink() ? { noAccess: true } : { needPick: state.needPick };
       }
       state.noAccess = false;
       await ensureFiles(false); // სარჩევიდან გაიგო ფაილები — დანარჩენი (ახალი ჯგუფი) იქმნება

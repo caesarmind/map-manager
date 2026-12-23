@@ -1,33 +1,54 @@
 'use strict';
-/* უბნების მენეჯერი — „ცხრილები“: დამტკიცებული განრიგები ყველასთვის, ვინც კრებაშია მოწვეული (ნახვა, ბეჭდვა, სურათი, Excel, გაზიარება),
-   და დამტკიცება პასუხისმგებლის გვერდებზე. ასლები: settings.approved* (src/schedules.js) და stand.json → approved (src/stand.js). */
+/* უბნების მენეჯერი — „ცხრილები“: დამტკიცებული განრიგები და ჯგუფების სია ყველასთვის, ვისაც რაიმე აბარია (ნახვა, ბეჭდვა, სურათი,
+   Excel, გაზიარება). ვისაც მხოლოდ სტენდი ან ჯგუფი აქვს, იმავეს თავისი ფაილიდან კითხულობს (src/board.js).
+   აქვეა დამტკიცება პასუხისმგებლის გვერდებზე. ასლები: settings.approved* (src/schedules.js) და stand.json → approved (src/stand.js). */
 
 const SCHED = {
   midweek: { title: () => _t('შუა კვირის შეხვედრა'), icon: 'calendar', canEdit: () => mwCanEdit() },
   meetings: { title: () => _t('საგუშაგო განრიგი'), icon: 'calendar', canEdit: () => mtCanEdit() },
   cleaning: { title: () => _t('დარბაზის დალაგება'), icon: 'sparkles', canEdit: () => cleanCanEdit() },
   stand: { title: () => _t('სტენდი'), icon: 'stand', canEdit: () => standCanEdit() },
+  groups: { title: () => _t('ჯგუფები'), icon: 'users', canEdit: () => false },
 };
 const schedView = { kind: '', key: '', html: '', fit: null };
 const schedStandOn = () => !SERVER_MODE && !!window.StandStore;
 
+/** კრების მონაცემები ამ მოწყობილობაზე არ არის: მხოლოდ სტენდი ან ანგარიშებია გახსნილი. */
+const schedSolo = () => !SERVER_MODE && (standMode() || reportsMode());
+const schedBoard = () => Ubnebi.board.later(standMode() ? StandStore.doc.board || null : null, reportsMode() ? ReportsStore.index.doc.board || null : null) || {};
+const schedCong = () => (schedSolo() ? (standMode() && StandStore.doc.congregationName) || (reportsMode() && ReportsStore.index.doc.congregationName) : state.settings.congregationName) || '';
+/** სამქადაგებლო ჯგუფები: სახელი, დრო, ზედამხედველი და ვინ არის. */
+const schedGroups = () => (schedSolo() ? schedBoard().groups || [] : Ubnebi.board.groupsOf(Ubnebi.stand.groupBoard(memberGroups(), state.members), memberGroups(), state.members));
+
 /** დამტკიცებული ასლები ერთი ფორმით: [{ key, start, end, at, by, … }] თარიღის რიგით. */
 function schedItems(kind) {
-  if (kind === 'stand') return schedStandOn() ? Ubnebi.stand.approvedList(StandStore.doc).map((x) => ({ ...x, key: x.id, start: x.from, end: x.to })) : [];
+  if (kind === 'groups') {
+    const groups = schedGroups();
+    return groups.length ? [{ key: 'all', start: Ubnebi.dates.localDate(), end: '9999-12-31', groups }] : [];
+  }
+  if (kind === 'stand') {
+    const S = Ubnebi.stand;
+    const doc = schedSolo() && !standMode() ? S.normalize({ approved: schedBoard().stand }) : schedStandOn() ? StandStore.doc : null;
+    return doc ? S.approvedList(doc).map((x) => ({ ...x, key: x.id, start: x.from, end: x.to })) : [];
+  }
+  if (schedSolo()) return ((schedBoard()[kind] || {}).items || []).map((x) => ({ ...x, key: x.start }));
   return Ubnebi.schedules.itemsOf(state.settings[Ubnebi.schedules.KEY[kind]]).map((x) => ({ ...x, key: x.start }));
 }
 function schedLabel(kind, x) {
   if (kind === 'stand') return Ubnebi.stand.rangeTitle({ from: x.from, to: x.to });
   if (kind === 'cleaning') return `${fmtDate(x.start)} – ${fmtDate(x.end)}`;
-  return Ubnebi[kind].rangeLabel(x, true);
+  return kind === 'groups' ? '' : Ubnebi[kind].rangeLabel(x, true);
 }
 /** ასლი იმ ფორმით, რომელსაც stand.js-ის ფუნქციები კითხულობს. */
-const schedStandDoc = (x) => ({ ...x, congregationName: StandStore.doc.congregationName || state.settings.congregationName || '' });
+const schedStandDoc = (x) => ({ ...x, congregationName: schedCong() });
+const schedGroupHead = (g) => Ubnebi.stand.groupHead(g) + (g.overseer ? ` · ${_t('ზედამხ.')} ${g.overseer}` : '');
 
 function schedPaper(kind, x) {
-  if (kind === 'midweek') return Views.midweek.paper(mwPaperModel(x));
-  if (kind === 'meetings') return Views.meetings.paper(mtPaperModel(x));
-  if (kind === 'cleaning') return Views.cleaning.paper(cleanPaperModel(x, x));
+  const congregationName = schedCong();
+  if (kind === 'midweek') return Views.midweek.paper({ ...mwPaperModel(x), congregationName });
+  if (kind === 'meetings') return Views.meetings.paper({ ...mtPaperModel(x), congregationName });
+  if (kind === 'cleaning') return Views.cleaning.paper({ ...cleanPaperModel(x, x), congregationName });
+  if (kind === 'groups') return Views.members.groupsPaper({ title: schedGroupsTitle(), board: x.groups.map((g) => ({ id: g.id, head: schedGroupHead(g), people: g.people.map((name) => ({ id: '', name })) })) });
   const S = Ubnebi.stand;
   const doc = schedStandDoc(x);
   const range = { from: x.from, to: x.to };
@@ -37,8 +58,14 @@ function schedPaper(kind, x) {
     cols: standCols(doc, S.columns(doc, range), null),
   });
 }
+const schedGroupsTitle = () => [_t('სამქადაგებლო ჯგუფები'), schedCong()].filter(Boolean).join(' · ');
 function schedSheet(kind, x) {
-  const congregationName = state.settings.congregationName;
+  const congregationName = schedCong();
+  if (kind === 'groups') {
+    const members = x.groups.flatMap((g, i) => g.people.map((name, j) => ({ id: `${i}-${j}`, name, groupId: g.id })));
+    const over = (g, i) => `${i}-${g.people.indexOf(g.overseer)}`;
+    return Ubnebi.stand.groupsSheet(x.groups.map((g, i) => ({ id: g.id, name: g.name, meetings: g.times, overseerId: over(g, i) })), members, schedGroupsTitle());
+  }
   if (kind === 'cleaning') return Ubnebi.cleaning.sheet(x, { title: x.title, notes: x.notes, congregationName, label: (g) => g.name });
   if (kind === 'stand') return Ubnebi.stand.monthSheet(schedStandDoc(x), { from: x.from, to: x.to });
   return Ubnebi[kind].sheet(x, { congregationName });
@@ -46,8 +73,7 @@ function schedSheet(kind, x) {
 
 /** გახსნილი ცხრილი: { kind, items, item } ან null, თუ დამტკიცებული არაფერია. */
 function schedCurrent() {
-  // სტენდის პასუხისმგებლის მოწყობილობაზე კრების დანარჩენი მონაცემები არ არის
-  const kinds = (standMode() ? ['stand'] : Object.keys(SCHED)).filter((k) => schedItems(k).length);
+  const kinds = Object.keys(SCHED).filter((k) => schedItems(k).length);
   if (!kinds.length) return null;
   if (!kinds.includes(schedView.kind)) Object.assign(schedView, { kind: kinds[0], key: '' });
   const items = schedItems(schedView.kind);
@@ -62,14 +88,15 @@ function renderSchedules() {
   if (!el) return;
   const cur = schedCurrent();
   const page = Views.schedules.page({
-    sub: (standMode() && StandStore.doc.congregationName) || state.settings.congregationName || '',
+    sub: schedCong(),
     tabs: cur ? cur.kinds.map((k) => ({ kind: k, title: SCHED[k].title(), on: k === cur.kind })) : [],
     periods: cur ? [...cur.items].reverse().map((x) => ({ key: x.key, label: schedLabel(cur.kind, x), selected: x.key === cur.item.key })) : [],
-    approved: cur ? `${_t('დამტკიცებულია')}: ${schedWho(cur.item)}` : '',
+    groups: cur && cur.kind === 'groups' ? cur.item.groups.map((g) => ({ name: g.name, when: groupWhen(g), overseer: g.overseer, people: g.people.filter((n) => n !== g.overseer) })) : null,
+    approved: cur && cur.item.at ? `${_t('დამტკიცებულია')}: ${schedWho(cur.item)}` : '',
     id: cur ? `${cur.kind}|${cur.item.key}` : null,
     share: canShareImage(),
     canWithdraw: !!cur && SCHED[cur.kind].canEdit(),
-    pick: schedStandOn() && StandStore.state.needPick,
+    pick: schedStandOn() && !schedSolo() && StandStore.state.needPick,
   });
   const html = cur ? schedPaper(cur.kind, cur.item) : '';
   // ფონური განახლებისას იგივე ცხრილი თავიდან არ იხატება — გადახვეული ადგილი არ იკარგება
@@ -100,7 +127,8 @@ window.addEventListener('resize', () => view === 'schedules' && schedFit());
 let schedStandSig = '';
 function schedRepaint() {
   if (!schedStandOn() || !state) return;
-  const sig = JSON.stringify([StandStore.state.needPick, Ubnebi.stand.approvedList(StandStore.doc).map((x) => [x.id, x.updatedAt])]);
+  const b = schedSolo() ? schedBoard() : {};
+  const sig = JSON.stringify([StandStore.state.needPick, b.rev, b.standRev, Ubnebi.stand.approvedList(StandStore.doc).map((x) => [x.id, x.updatedAt])]);
   if (sig === schedStandSig) return;
   schedStandSig = sig;
   if (view === 'schedules') renderSchedules();
@@ -110,37 +138,43 @@ if (window.StandStore) {
   StandStore.onChange(schedRepaint);
   StandStore.ready.then(schedRepaint).catch(() => {});
 }
+if (window.ReportsStore) ReportsStore.onChange(schedRepaint);
 
 /* ---------------- დაფა ---------------- */
-/** ერთი სტრიქონი თითო ცხრილზე: უახლოესი შეხვედრა, დალაგება ან ცვლა. დამთავრებული ცხრილი დაფაზე აღარ ჩანს. */
+/** 2026-12-24 → { day: 24, dow: 'ხუთ, დეკ', long } */
+const schedDay = (iso) => ({ day: Number(iso.slice(8)), dow: `${WEEKDAYS_SHORT()[(new Date(`${iso}T12:00:00`).getDay() + 6) % 7]}, ${Ubnebi.stand.monthName(Number(iso.slice(5, 7))).slice(0, 3)}`, long: Ubnebi.meetings.longDate(iso) });
+/** ერთი სტრიქონი თითო ცხრილზე: უახლოესი შეხვედრა, დალაგება ან ცვლა, თარიღის რიგით; ბოლოს ჯგუფების სია.
+    დამთავრებული ცხრილი დაფაზე აღარ ჩანს. */
 function schedDashboard() {
   const today = Ubnebi.dates.localDate();
   const out = [];
-  for (const kind of Object.keys(SCHED)) {
+  for (const kind of Object.keys(SCHED).filter((k) => k !== 'groups')) {
     const x = Ubnebi.schedules.current(schedItems(kind), today);
     if (!x || x.end < today) continue;
-    const long = Ubnebi.meetings.longDate;
     let next = '';
     let meta = '';
     if (kind === 'cleaning') {
       const d = x.dates.find((y) => y.date >= today);
-      next = long(d.date);
+      next = d.date;
       meta = `${(x.order.find((g) => g.id === d.groupId) || {}).name || ''}${d.deep ? ` · ${_t('საფუძვლიანი')}` : ''}`;
     } else if (kind === 'stand') {
       const s = [...x.slots].sort((a, b) => a.date.localeCompare(b.date) || a.from.localeCompare(b.from)).find((y) => y.date >= today);
       if (!s) continue;
       const name = new Map(x.members.map((m) => [m.id, m.name]));
-      next = `${long(s.date)}, ${s.from}–${s.to}`;
-      meta = s.memberIds.map((id) => name.get(id)).filter(Boolean).join(', ');
+      next = s.date;
+      meta = [`${s.from}–${s.to}`, s.memberIds.map((id) => name.get(id)).filter(Boolean).join(', ')].filter(Boolean).join(' · ');
     } else {
       const M = Ubnebi[kind];
       const i = x.weeks.findIndex((w, n) => M.dateOf(x, n) >= today);
-      next = long(M.dateOf(x, i));
+      next = M.dateOf(x, i);
       meta = x.weeks[i].chairman ? `${_t('თავმჯდომარე')}: ${x.weeks[i].chairman}` : '';
     }
-    out.push({ id: `${kind}|${x.key}`, title: SCHED[kind].title(), icon: SCHED[kind].icon, next, meta });
+    out.push({ id: `${kind}|${x.key}`, title: SCHED[kind].title(), next, meta });
   }
-  return out;
+  out.sort((a, b) => a.next.localeCompare(b.next));
+  const n = schedGroups().length;
+  if (n) out.push({ id: 'groups|all', title: _t('სამქადაგებლო ჯგუფები'), next: '', meta: _t('{n} ჯგუფის სია', { n }) });
+  return out.map((r) => ({ ...r, ...(r.next ? schedDay(r.next) : {}) }));
 }
 
 /* ---------------- დამტკიცება ---------------- */

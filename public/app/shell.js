@@ -14,15 +14,10 @@ function trackTopBar(bar) {
 }
 
 function render() {
-  // სტენდის პასუხისმგებლის მოწყობილობა: მხოლოდ სტენდის გვერდი
+  // მხოლოდ სტენდი ან ანგარიშებია გახსნილი (ან ორივე): დაფა, თავისი გვერდი და „ცხრილები“
   const solo = standMode();
-  // ანგარიშების პასუხისმგებლის მოწყობილობა: მხოლოდ ანგარიშების გვერდი
   const repSolo = reportsMode();
-  // ერთ ადამიანს ორივე შეიძლება ჰქონდეს: მაშინ მენიუში ორივე გვერდია და მათ შორის გადადის
-  // სტენდის პასუხისმგებელს „ცხრილებიც“ უჩანს: იქ მისი დამტკიცებული ცხრილია
-  const soloViews = [solo && 'stand', repSolo && 'reports', solo && 'schedules'].filter(Boolean);
-  if (soloViews.length && !soloViews.includes(view)) view = soloViews[0];
-  const onStand = solo && (view === 'stand' || view === 'schedules');
+  if ((solo || repSolo) && !['dashboard', solo && 'stand', repSolo && 'reports', 'schedules'].includes(view)) view = 'dashboard';
   if (view === 'stand' && !standOn()) view = 'dashboard';
   if (view === 'reports' && !reportsOn()) view = 'dashboard';
   // როლით შეზღუდულ რედაქტორს სხვისი გვერდი არ ეხსნება („ჩემი საქმის“ ხედი მხოლოდ მენიუს ამოკლებს)
@@ -35,19 +30,18 @@ function render() {
   }
   focusWarmUp();
   document.body.classList.toggle('stand-mode', solo || repSolo);
-  document.body.classList.toggle('stand-solo', solo);
   const navStand = $('#sideNav .nav-stand');
   if (navStand) navStand.hidden = !standOn();
   const navRep = $('#sideNav .nav-reports');
   if (navRep) navRep.hidden = !reportsOn();
   document.body.classList.toggle('viewer', isViewer());
   applyCapStyle();
-  const name = onStand
+  const name = solo
     ? StandStore.doc.congregationName || LocalStore.meta.stand.name
     : repSolo
       ? ReportsStore.index.doc.congregationName || LocalStore.meta.reports.name
       : state.settings.congregationName;
-  $('#congName').textContent = name ? name + (onStand ? ` — ${_t('სტენდი')}` : repSolo ? ` — ${_t('ანგარიშები')}` : '') : _t('კრების მენეჯერი');
+  $('#congName').textContent = name ? name + (solo && view === 'stand' ? ` — ${_t('სტენდი')}` : repSolo && view === 'reports' ? ` — ${_t('ანგარიშები')}` : '') : _t('კრების მენეჯერი');
   document.title = name ? `${name} — ${_t('კრების მენეჯერი')}` : _t('კრების მენეჯერი');
   const foot = $('#footerText');
   if (foot) foot.innerHTML = Views.footerText({ name, app: APP, build: window.UBNEBI_VERSION });
