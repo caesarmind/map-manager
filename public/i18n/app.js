@@ -605,9 +605,27 @@ I18N.add({
   'ახალი როლი {n}': { ru: 'Новая роль {n}', en: 'New role {n}' },
   'როლი დაემატა — მონიშნეთ უფლებები და შეინახეთ': { ru: 'Роль добавлена — отметьте права и сохраните', en: 'Role added — tick its permissions and save' },
   'როლები შეინახა': { ru: 'Роли сохранены', en: 'Roles saved' },
-  'როლი წაიშლება; ვისაც ეს როლი ჰქონდა, „რედაქტორი — ყველაფერი“ გახდება. გავაგრძელოთ?': {
-    ru: 'Роль будет удалена; у кого она была, станет «Редактор — всё». Продолжить?',
-    en: 'The role will be deleted; anyone who had it becomes “Editor — everything”. Continue?',
+  'როლი წაიშლება. გავაგრძელოთ?': { ru: 'Роль будет удалена. Продолжить?', en: 'The role will be deleted. Continue?' },
+  'როლი „{name}“ ახლა აქვს: {people}.': { ru: 'Роль «{name}» сейчас у: {people}.', en: 'The role “{name}” is currently held by: {people}.' },
+  'წაშლის შემდეგ მიენიჭოს': { ru: 'После удаления назначить', en: 'After deleting, assign' },
+  '— აირჩიეთ —': { ru: '— выберите —', en: '— choose —' },
+  'როლის გარეშე — ვერაფერს შეცვლის': { ru: 'Без роли — ничего не сможет изменить', en: 'No role — cannot change anything' },
+  '„როლის გარეშე“ არჩევისას ის კრებას ხედავს, მაგრამ ვერაფერს ცვლის, სანამ წევრების სიაში როლს არ მიანიჭებთ.': {
+    ru: 'С вариантом «Без роли» человек видит собрание, но ничего не может изменить, пока вы не назначите ему роль в списке участников.',
+    en: 'With “No role” the person can see the congregation but cannot change anything until you give them a role in the members list.',
+  },
+  'როლის გარეშე': { ru: 'Без роли', en: 'No role' },
+  'მისი როლი წაიშალა — ვერაფერს შეცვლის. აირჩიეთ როლი.': {
+    ru: 'Его роль удалена — ничего не сможет изменить. Выберите роль.',
+    en: 'Their role was deleted — cannot change anything. Choose a role.',
+  },
+  'ერთ მოწყობილობაზე წაიშალა, მეორეზე კი ამასობაში ვიღაცას მიენიჭა — როლი დარჩა': {
+    ru: 'На одном устройстве удалена, а на другом её тем временем кому-то назначили — роль оставлена',
+    en: 'Deleted on one device while another device assigned it to someone — the role was kept',
+  },
+  'მინიჭებული როლი აღარ არსებობს — ვერაფერს ცვლის, სანამ სხვა როლს არ მიანიჭებთ': {
+    ru: 'Назначенной роли больше нет — ничего не может изменить, пока вы не назначите другую',
+    en: 'The assigned role no longer exists — cannot change anything until you assign another one',
   },
   'როლი წაიშალა': { ru: 'Роль удалена', en: 'Role deleted' },
   'არჩევა': { ru: 'Выбрать', en: 'Choose' },
@@ -1082,6 +1100,31 @@ I18N.add({
   'Drive-ზე ატვირთული ვერსია შეიცავდა ცვლილებებს, რომლებიც მის ავტორს როლით არ ეკუთვნის. ისინი არ მიიღება და წინა მდგომარეობა ყველასთან აღდგება:': {
     ru: 'Загруженная на Drive версия содержала изменения, которые не положены её автору по роли. Они не принимаются, и у всех восстановится прежнее состояние:',
     en: 'A version uploaded to Drive contained changes its author’s role doesn’t allow. They are not accepted, and the previous state will be restored for everyone:',
+  },
+  'როლები და წვდომა': { ru: 'Роли и доступ', en: 'Roles and access' },
+  'Drive-ის ვერსიების ისტორიაში თქვენი გამოქვეყნებული ვერსია აღარ ჩანს, ამიტომ ვერ შემოწმდა, ვინ შეცვალა როლები ბოლოს. გადახედეთ, ვის რა წვდომა აქვს: პარამეტრები → წევრები და წვდომა': {
+    ru: 'В истории версий Drive уже нет опубликованной вами версии, поэтому не удалось проверить, кто последним менял роли. Посмотрите, у кого какой доступ: Настройки → Участники и доступ',
+    en: 'Drive’s version history no longer holds a version you published, so it couldn’t be checked who changed the roles last. Review who has what access: Settings → Members and access',
+  },
+  'Drive-ზე როლები სხვაა, ვიდრე ამ მოწყობილობაზე, და ვერ შემოწმდა, ვინ შეცვალა. დარჩა ამ მოწყობილობის როლები და ისევ ქვეყნდება. თუ როლები ბოლოს სხვა მოწყობილობიდან შეცვალეთ, გადახედეთ: პარამეტრები → წევრები და წვდომა': {
+    ru: 'Роли на Drive отличаются от ролей на этом устройстве, и не удалось проверить, кто их изменил. Оставлены роли этого устройства, они публикуются заново. Если в последний раз вы меняли роли с другого устройства, проверьте: Настройки → Участники и доступ',
+    en: 'The roles on Drive differ from the ones on this device, and it couldn’t be checked who changed them. This device’s roles were kept and are being published again. If you last changed roles from another device, review them: Settings → Members and access',
+  },
+  'Drive-ზე როლები შეცვლილია, მაგრამ ვერ შემოწმდა, ვინ შეცვალა. ამ მოწყობილობაზე წინა როლები რჩება, სანამ კრების მფლობელი შემდეგ ცვლილებას არ გამოაქვეყნებს': {
+    ru: 'Роли на Drive изменены, но не удалось проверить, кто их изменил. На этом устройстве остаются прежние роли, пока владелец собрания не опубликует следующее изменение',
+    en: 'The roles on Drive have changed, but it couldn’t be checked who changed them. This device keeps the previous roles until the congregation owner publishes the next change',
+  },
+  'კრების დანარჩენი მონაცემები განახლდა. ერთი რამ ვერ შემოწმდა:': {
+    ru: 'Остальные данные собрания обновлены. Одно не удалось проверить:',
+    en: 'The rest of the congregation data was updated. One thing couldn’t be checked:',
+  },
+  'თქვენს როლს ამის შეცვლა აღარ შეუძლია; ცვლილება გაუქმდა': {
+    ru: 'Ваша роль больше не позволяет это менять; изменение отменено',
+    en: 'Your role can no longer change this; the change was undone',
+  },
+  'თქვენი როლი შეიცვალა. ამ მოწყობილობაზე მანამდე შეტანილი ეს ცვლილებები მას აღარ შეუძლია, ამიტომ არ გამოქვეყნდა:': {
+    ru: 'Ваша роль изменилась. Эти изменения, внесённые на этом устройстве раньше, ей больше не разрешены, поэтому не опубликованы:',
+    en: 'Your role has changed. These changes, made on this device earlier, are no longer allowed by it, so they were not published:',
   },
   "მფლობელობის გადაცემა": { ru: "Передать права владельца", en: "Transfer ownership" },
   "მიღება": { ru: "Принять", en: "Accept" },

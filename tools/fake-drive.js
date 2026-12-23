@@ -61,6 +61,7 @@
     }
     return out;
   }
+  const lagging = (f) => !!f.lag && f.lag.left > 0;
   function canEdit(f) {
     if (f.ownerEmail === FD.me) return true;
     return allPerms(f).some((p) => p.emailAddress === FD.me && p.role === 'writer');
@@ -92,6 +93,7 @@
 
   function matchQ(f, q) {
     if (/trashed=false/.test(q) && f.trashed) return false;
+    if (/trashed=true/.test(q) && !f.trashed) return false;
     if (/'me' in owners/.test(q) && f.ownerEmail !== FD.me) return false;
     const parent = /'([^']+)' in parents/.exec(q);
     if (parent && !(f.parents || []).includes(parent[1])) return false;
@@ -168,8 +170,17 @@
         // როგორც Drive-ში: შვილზე მშობლისგან მემკვიდრეობით მიღებული უფლებებიც ჩანს (იგივე id-ით)
         const direct = [{ id: `u-${f.ownerEmail}`, type: 'user', role: 'owner', emailAddress: f.ownerEmail, displayName: f.ownerEmail.split('@')[0] }, ...f.permissions];
         const inherited = allPerms(f).filter((p) => !direct.some((d) => d.id === p.id || (p.emailAddress && d.emailAddress === p.emailAddress)));
+        const det = (p, inh) => ({ permissionDetails: [{ permissionType: 'file', role: p.role, inherited: inh }] });
+        // FD.permissionLag: საქაღალდის ცვლილების შემდეგ ფაილი ძველ მემკვიდრეობით უფლებას კიდევ ამდენ წაკითხვაზე აჩვენებს
+        const late = lagging(f) ? [f.lag.old] : [];
+        if (f.lag) f.lag.left--;
         // pendingOwner ფაილ-ფაილ ინიშნება — მემკვიდრეობით არ გადადის
-        return json(200, { permissions: [...direct.map((p) => ({ pendingOwner: false, ...p })), ...inherited.map((p) => ({ ...p, pendingOwner: false }))] });
+        return json(200, {
+          permissions: [
+            ...direct.map((p) => ({ pendingOwner: false, ...p, ...det(p, false) })),
+            ...[...inherited.filter((p) => !late.some((l) => l.id === p.id)), ...late.filter((l) => !direct.some((d) => d.id === l.id))].map((p) => ({ ...p, pendingOwner: false, ...det(p, true) })),
+          ],
+        });
       }
       // მფლობელობის მიღება: მხოლოდ საკუთარ, შეთავაზებულ (pendingOwner) უფლებაზე
       if (req.method === 'PATCH' && url.searchParams.get('transferOwnership') === 'true' && f.ownerEmail !== FD.me) {
@@ -207,6 +218,15 @@
         f.permissions.push(p);
         FD.log.push(`  email → ${canonical}: ${url.searchParams.get('emailMessage')}`);
         return json(200, p);
+      }
+      if ((req.method === 'PATCH' || req.method === 'DELETE') && lagging(f) && f.lag.old.id === m[2]) {
+        f.lag.left--;
+        const reason = req.method === 'PATCH' ? 'cannotModifyInheritedPermission' : 'cannotDeletePermission';
+        return json(403, { error: { code: 403, message: reason, errors: [{ reason }] } });
+      }
+      if (FD.permissionLag && (req.method === 'PATCH' || req.method === 'DELETE')) {
+        const old = f.permissions.find((x) => x.id === m[2]);
+        if (old) for (const c of files.values()) if ((c.parents || []).includes(f.id)) c.lag = { old: { ...old }, left: FD.permissionLag };
       }
       if (req.method === 'PATCH') {
         const body = await req.json();

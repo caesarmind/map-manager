@@ -94,6 +94,59 @@ function browser() {
 
 const run = (w, file) => vm.runInContext(fs.readFileSync(path.join(ROOT, file), 'utf8'), w, { filename: file });
 
+/** ერთი მოწყობილობა. net = { fetch, initTokenClient, picker } — ყალბი Drive (world) ან ნამდვილი Google (tools/real-drive). */
+async function makeDevice(net) {
+  const w = browser();
+  w.UBNEBI_GOOGLE = { clientId: '1-x', apiKey: 'k', appId: '1' };
+  w.UBNEBI_MODE = 'local';
+  w.indexedDB = fakeIndexedDb();
+  w.fetch = net.fetch;
+  w.google = { accounts: { oauth2: { initTokenClient: net.initTokenClient } }, picker: net.picker };
+  w.Diag = { log() {} };
+  vm.createContext(w);
+  for (const f of FILES) run(w, f);
+  await w.LocalStore.ready;
+  await w.StandStore.ready;
+  await w.ReportsStore.ready;
+  await w.Drive.signIn('');
+  w.api = (method, url, body) => w.LocalStore.request(method, url, body);
+  w.join = async (id) => {
+    await w.Drive.connect(id);
+    w.Sync.configure(w.Drive.remote);
+    return w.Sync.pull();
+  };
+  return w;
+}
+
+/** როგორც welcome.js → createOnDrive. */
+async function create(w, name) {
+  const snap = await w.LocalStore.sync.atomic(() => w.LocalStore.sync.snapshot());
+  const data = w.Ubnebi.domain.forNewCongregation(snap.data, name);
+  const stand = await w.StandStore.copy();
+  const reports = await w.ReportsStore.copy();
+  data.rev = 0;
+  data.wid = w.Ubnebi.domain.makeCtx().uuid();
+  data.wids = [data.wid];
+  const folder = await w.Drive.createCongregation(name, data);
+  await w.LocalStore.sync.atomic(() => w.LocalStore.sync.adoptCreated(data, folder.id));
+  if (stand) await w.StandStore.adopt(stand);
+  if (reports) await w.ReportsStore.adopt(reports);
+  w.Sync.configure(w.Drive.remote);
+  await w.Sync.push();
+  return folder;
+}
+
+/** როლის მინიჭება და Drive-ზე წვდომა. preset — ჩაშენებული ნიმუშის id (მაგ. p-territory) ან editor / dispatcher. */
+async function invite(owner, email, role) {
+  const s = owner.LocalStore.data.settings;
+  const p = owner.Ubnebi.domain.PRESET_ROLES.find((x) => x.id === role);
+  const body = { roleOf: { ...s.roleOf, [email]: role } };
+  if (p && !(s.roles || []).some((r) => r.id === role)) body.roles = [...(s.roles || []), { id: p.id, name: p.name, caps: p.caps }];
+  await owner.api('PUT', '/api/settings', body);
+  await owner.Sync.push();
+  await owner.Drive.invite(email, 'writer', '');
+}
+
 /** ახალი ცარიელი Drive და მასზე მიბმული მოწყობილობები. */
 function world() {
   const dw = browser();
@@ -102,63 +155,23 @@ function world() {
   run(dw, 'tools/fake-drive.js');
   const drive = dw.FakeDrive;
 
-  async function device(email) {
-    const w = browser();
-    w.UBNEBI_GOOGLE = { clientId: '1-x', apiKey: 'k', appId: '1' };
-    w.UBNEBI_MODE = 'local';
-    w.indexedDB = fakeIndexedDb();
-    w.fetch = (u, i) => {
-      drive.me = email;
-      return dw.fetch(u, i);
-    };
-    const initTokenClient = (o) => ({
-      requestAccessToken: () => setTimeout(() => o.callback({ access_token: `fake-${email}`, expires_in: 3600, scope: o.scope }), 0),
+  // „ვინ არის შემოსული“ ყალბ Drive-ს ერთი აქვს: ერთდროული მოთხოვნები რიგრიგობით სრულდება, ავტორი რომ არ აირიოს
+  let turn = Promise.resolve();
+  const device = (email) =>
+    makeDevice({
+      fetch: (u, i) => {
+        const res = turn.then(() => {
+          drive.me = email;
+          return dw.fetch(u, i);
+        });
+        turn = res.catch(() => {});
+        return res;
+      },
+      initTokenClient: (o) => ({
+        requestAccessToken: () => setTimeout(() => o.callback({ access_token: `fake-${email}`, expires_in: 3600, scope: o.scope }), 0),
+      }),
+      picker: dw.google.picker,
     });
-    w.google = { accounts: { oauth2: { initTokenClient } }, picker: dw.google.picker };
-    w.Diag = { log() {} };
-    vm.createContext(w);
-    for (const f of FILES) run(w, f);
-    await w.LocalStore.ready;
-    await w.StandStore.ready;
-    await w.ReportsStore.ready;
-    await w.Drive.signIn('');
-    w.api = (method, url, body) => w.LocalStore.request(method, url, body);
-    w.join = async (id) => {
-      await w.Drive.connect(id);
-      w.Sync.configure(w.Drive.remote);
-      return w.Sync.pull();
-    };
-    return w;
-  }
-
-  /** როგორც welcome.js → createOnDrive. */
-  async function create(w, name) {
-    const snap = await w.LocalStore.sync.atomic(() => w.LocalStore.sync.snapshot());
-    const data = w.Ubnebi.domain.forNewCongregation(snap.data, name);
-    const stand = await w.StandStore.copy();
-    const reports = await w.ReportsStore.copy();
-    data.rev = 0;
-    data.wid = w.Ubnebi.domain.makeCtx().uuid();
-    data.wids = [data.wid];
-    const folder = await w.Drive.createCongregation(name, data);
-    await w.LocalStore.sync.atomic(() => w.LocalStore.sync.adoptCreated(data, folder.id));
-    if (stand) await w.StandStore.adopt(stand);
-    if (reports) await w.ReportsStore.adopt(reports);
-    w.Sync.configure(w.Drive.remote);
-    await w.Sync.push();
-    return folder;
-  }
-
-  /** როლის მინიჭება და Drive-ზე წვდომა. preset — ჩაშენებული ნიმუშის id (მაგ. p-territory) ან editor / dispatcher. */
-  async function invite(owner, email, role) {
-    const s = owner.LocalStore.data.settings;
-    const p = owner.Ubnebi.domain.PRESET_ROLES.find((x) => x.id === role);
-    const body = { roleOf: { ...s.roleOf, [email]: role } };
-    if (p && !(s.roles || []).some((r) => r.id === role)) body.roles = [...(s.roles || []), { id: p.id, name: p.name, caps: p.caps }];
-    await owner.api('PUT', '/api/settings', body);
-    await owner.Sync.push();
-    await owner.Drive.invite(email, 'writer', '');
-  }
 
   const files = () => [...drive.files.values()];
   return { drive, device, create, invite, files, file: (name) => files().find((f) => f.name === name) };
@@ -170,4 +183,4 @@ function form(fields) {
   return f;
 }
 
-module.exports = { world, form };
+module.exports = { world, form, makeDevice, create, invite };

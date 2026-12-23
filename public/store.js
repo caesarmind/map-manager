@@ -15,6 +15,8 @@
   // ყოველ დემოს თავისი ბაზა აქვს (ubnebi-demo-<შემთხვევითი>): ძველის წაშლას არ ველოდებით. თუ ძველი დემო-ბაზა
   // სხვა ჩანართში ან მთავარ ეკრანზე დამატებულ პროგრამაში ღიაა, მისი წაშლა ჩერდება და დემო აღარ იხსნებოდა.
   const DEMO_KEY = 'ubnebi.demo';
+  // „ამ მოწყობილობიდან წაშლის“ მერეც რჩება: ენა, Google-ის კლიენტის კონფიგურაცია, დაყენების შეთავაზება, სატესტო რეჟიმი
+  const WIPE_KEEP = ['ubnebi.lang', 'ubnebi.google', 'ubnebi.a2hs', 'ubnebi.remote'];
   const DEMO_PREFIX = 'ubnebi-demo';
   const DEMO_DB = (() => {
     try {
@@ -106,7 +108,11 @@
     });
   }
   const imgGet = (id) => tx('images', 'readonly', (s) => s.get(id));
-  const imgPut = (id, blob) => tx('images', 'readwrite', (s) => s.put(blob, id));
+  // სურათი მხოლოდ რასტრული ტიპით ინახება და იხსნება: სხვა ტიპის (მაგ. SVG) ფაილი blob-მისამართით ახალ ჩანართში
+  // გახსნისას პროგრამის სახელით სკრიპტს გაუშვებდა. იგივე სია — src/imagepack.js-ში.
+  const RASTER = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'image/bmp'];
+  const rasterBlob = (blob) => (!blob || RASTER.includes(String(blob.type || '').toLowerCase()) ? blob : new Blob([blob], { type: 'image/jpeg' }));
+  const imgPut = (id, blob) => tx('images', 'readwrite', (s) => s.put(rasterBlob(blob), id));
   const imgDel = (id) => tx('images', 'readwrite', (s) => s.delete(id));
   const imgKeys = () => tx('images', 'readonly', (s) => s.getAllKeys());
   const kmlGet = (file) => tx('kml', 'readonly', (s) => s.get(file));
@@ -121,8 +127,9 @@
   // remoteSig — Drive-ის db.json-ის ვერსია (headRevisionId), რომელიც ბოლოს ვნახეთ: თუ არ შეცვლილა, ფაილს აღარ ვტვირთავთ
   // dataOf — რომელი კრების (Drive-ის საქაღალდის) მონაცემებია ამ მოწყობილობაზე; null — არცერთის (ახალი ან ლოკალური).
   // ownerSeen — კრების მფლობელი, რომელიც ამ მოწყობილობამ ბოლოს ნახა: მფლობელობის გადაცემისას ამით იცნობს ძველ მფლობელს
+  // heldSig — Drive-ის ვერსია, რომლის როლების პარამეტრებიც არ მიგვიღია (ავტორი ვერ შემოწმდა; sync.js → verifyRemote)
   //   სხვა კრებასთან დაკავშირებისას მონაცემები არ ერწყმის — იცვლება (მომხმარებლის თანხმობით, sync.js / app.js)
-  const META0 = { dirty: false, user: null, role: 'editor', drive: null, lastPullAt: null, lastPushAt: null, remoteSig: null, dataOf: null, stand: null, reports: null, ownerSeen: null, ownerMoved: null };
+  const META0 = { dirty: false, user: null, role: 'editor', drive: null, lastPullAt: null, lastPushAt: null, remoteSig: null, dataOf: null, stand: null, reports: null, ownerSeen: null, ownerMoved: null, heldSig: null };
   let meta = { ...META0 };
   const urls = new Map(); // image id → blob URL
 
@@ -393,6 +400,7 @@
       meta.dirty = false;
       meta.dataOf = folderId || null;
       meta.ownerSeen = meta.ownerMoved = null;
+      meta.heldSig = null;
       meta.lastWid = null;
       meta.remoteSig = sig || null;
       meta.lastPullAt = new Date().toISOString();
@@ -417,6 +425,7 @@
       data.settings = settings;
       meta.dataOf = folderId;
       meta.ownerSeen = meta.ownerMoved = null;
+      meta.heldSig = null;
       meta.lastWid = pushed.wid || null;
       meta.remoteSig = null;
       meta.dirty = true;
@@ -432,6 +441,13 @@
     async noteRemote(sig) {
       if ((meta.remoteSig || null) === (sig || null)) return;
       meta.remoteSig = sig || null;
+      await commit({ meta });
+    },
+
+    /** ამ ვერსიიდან როლების პარამეტრები არ მიგვიღია (ავტორის შემოწმება ვერ მოხერხდა): ჩვენი ასლი მისგან განსხვავდება. */
+    async noteHeld(sig) {
+      if ((meta.heldSig || null) === (sig || null)) return;
+      meta.heldSig = sig || null;
       await commit({ meta });
     },
 
@@ -505,7 +521,7 @@
     for (const id of wanted) {
       if (urls.has(id)) continue;
       const blob = await imgGet(id);
-      if (blob) urls.set(id, URL.createObjectURL(blob));
+      if (blob) urls.set(id, URL.createObjectURL(rasterBlob(blob))); // ადრე შენახულიც მოწმდება
     }
     for (const [id, url] of urls) {
       if (!wanted.has(id)) {
@@ -881,9 +897,11 @@
       data = domain.empty();
       meta = { ...META0 };
       try {
-        localStorage.removeItem('ubnebi.gtoken');
-        localStorage.removeItem('ubnebi.join');
-        localStorage.removeItem('ubnebi.creating');
+        // ყველაფერი, რაც პროგრამამ ამ მოწყობილობაზე შეინახა: Google-ის სესია, Gemini-ს გასაღები, სახელები,
+        // ტექნიკური ჟურნალი, ბმულების გასაღებები. რჩება მხოლოდ მოწყობილობის პარამეტრები.
+        const keys = [];
+        for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
+        for (const k of keys) if (k && k.startsWith('ubnebi.') && !WIPE_KEEP.includes(k)) localStorage.removeItem(k);
       } catch (e) {
         /* ignore */
       }

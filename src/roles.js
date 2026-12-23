@@ -47,6 +47,8 @@
     { id: 'dispatcher', name: _t('უბნების გამცემი — მხოლოდ გაცემა/დაბრუნება'), caps: ['assign'], builtin: true },
   ];
   const allRoles = (s) => [...BUILTIN_ROLES, ...((s && s.roles) || [])];
+  /** როლი წაიშალა და ადამიანს სხვა არ მიენიჭა: ვერაფერს ცვლის, არამკაცრ რეჟიმშიც (იქ ჩანაწერის გარეშე სრული რედაქტორი იქნებოდა). */
+  const NO_ROLE = 'none';
   /** მზა როლები პასუხისმგებლობით. მოწვევისას ირჩევა და მაშინვე ჩვეულებრივ როლად (settings.roles) ინახება,
    *  ამიტომ ძველი ვერსიის მოწყობილობაც სწორად კითხულობს. id-ები უცვლელია.
    *  legacy — ძველი გაერთიანებული როლი: ვისაც უკვე აქვს, რჩება, ახალ არჩევანში კი აღარ ჩანს (შუა კვირისა და კვირის
@@ -101,6 +103,15 @@
     const short = (p) => ((FOCUS.find((x) => x.id === p.focus) || p).name || '').split(' — ')[0];
     const name = presets.map(short).join(' + ');
     return { id: roleId, name: name.length > 60 ? `${name.slice(0, 59)}…` : name, caps: ALL_CAPS.filter((c) => all.has(c)) };
+  }
+  /** როლი id-ით: კრებაში შენახული; თუ იქ აღარ არის — მზა როლი ან კომბინაცია, რომელიც თვითონ id-დან აღდგება
+   *  (ერთ მოწყობილობაზე გამოუყენებელი კომბინაცია სიიდან ქრება, მეორეზე კი ამასობაში ვიღაცას ენიჭება). სხვა id-ზე — null. */
+  function roleFor(s, id) {
+    if (!id) return null;
+    const stored = allRoles(s).find((r) => r.id === id);
+    if (stored) return stored;
+    const preset = PRESET_ROLES.find((p) => p.id === id);
+    return preset ? { id: preset.id, name: preset.name, caps: preset.caps } : comboRole(id);
   }
   /** როლების სია იმ კომბინაციების გარეშე, რომლებიც აღარავის აქვს მინიჭებული (ხელით შექმნილ როლებს არ ეხება). */
   function pruneCombos(roles, roleOf) {
@@ -159,8 +170,9 @@
    *  არ უჩანს, თუმცა შეცვლა შეუძლია). null — ყველაფერი (სრული რედაქტორი, ან როლის გარეშე არამკაცრ რეჟიმში). */
   function viewCapsOf(s, email) {
     const id = roleIdOf(s, email);
-    const role = id && allRoles(s).find((r) => r.id === id);
-    if (!role) return s && s.strictRoles ? [] : null;
+    if (!id) return s && s.strictRoles ? [] : null;
+    const role = roleFor(s, id);
+    if (!role) return []; // მინიჭებული როლი აღარ არსებობს — არაფერი
     const caps = role.caps.filter((c) => CAPS[c]);
     return EDITOR_CAPS.every((c) => caps.includes(c)) ? null : caps;
   }
@@ -200,11 +212,15 @@
     const n = nameOf(s, email);
     return n ? n.split(/\s+/)[0] : null;
   };
-  /** რედაქტორის უფლებები: მინიჭებული როლის; როლის გარეშე — ყველაფერი, მკაცრ რეჟიმში კი არაფერი. */
+  /** რედაქტორის უფლებები: მინიჭებული როლის; როლის გარეშე — ყველაფერი, მკაცრ რეჟიმში კი არაფერი.
+   *  მინიჭებული როლი, რომელიც აღარ არსებობს, არაფერს იძლევა (არც არამკაცრ რეჟიმში): შეზღუდული ადამიანი
+   *  როლის გაქრობით სრული რედაქტორი არ უნდა გახდეს. */
   function capsOf(s, email) {
     const id = roleIdOf(s, email);
-    const role = id && allRoles(s).find((r) => r.id === id);
-    if (role) return withImplied(role.caps.filter((c) => CAPS[c]));
+    if (id) {
+      const role = roleFor(s, id);
+      return role ? withImplied(role.caps.filter((c) => CAPS[c])) : [];
+    }
     return s && s.strictRoles ? [] : EDITOR_CAPS;
   }
 
@@ -216,6 +232,8 @@
     withImplied,
     BUILTIN_ROLES,
     allRoles,
+    NO_ROLE,
+    roleFor,
     PRESET_ROLES,
     comboId,
     comboParts,

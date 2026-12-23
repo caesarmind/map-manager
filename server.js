@@ -71,17 +71,19 @@ app.use('/vendor/qrcode', express.static(path.join(__dirname, 'node_modules', 'q
 app.use('/vendor/fonts', express.static(path.join(__dirname, 'node_modules', '@fontsource', 'noto-sans-georgian', 'files')));
 app.use('/uploads', express.static(db.UPLOADS_DIR));
 
+// მხოლოდ რასტრული სურათები: SVG /uploads-იდან გახსნისას სკრიპტს გაუშვებდა
+const IMAGE_EXT = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif', 'image/avif': '.avif', 'image/bmp': '.bmp' };
+
 const upload = multer({
   storage: multer.diskStorage({
     destination: (req, file, cb) => cb(null, db.UPLOADS_DIR),
     filename: (req, file, cb) => {
-      const ext = path.extname(file.originalname).toLowerCase().replace(/[^a-z0-9.]/g, '') || '.jpg';
-      cb(null, `${uuid()}${ext}`);
+      cb(null, `${uuid()}${IMAGE_EXT[file.mimetype]}`); // გაფართოება ტიპიდან: ფაილის სახელით .svg ან .html ვერ შემოვა
     },
   }),
   limits: { fileSize: 25 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
-    if (/^image\//.test(file.mimetype)) cb(null, true);
+    if (IMAGE_EXT[file.mimetype]) cb(null, true);
     else cb(new HttpError(400, 'მხოლოდ სურათის ატვირთვაა შესაძლებელი'));
   },
 });

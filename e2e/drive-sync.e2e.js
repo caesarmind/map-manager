@@ -45,6 +45,20 @@ async function shot(p, name) {
 const openSettings = (p, sub = 'access') => p.eval(`(openSettingsAt(${JSON.stringify(sub)}), true)`);
 const syncRun = (p, kind) => p.eval(`runSync(${JSON.stringify(kind)}).then((r) => r && { status: r.status, report: r.report || null })`);
 const dataOf = (p) => p.eval(`JSON.parse(JSON.stringify(LocalStore.data))`);
+/** გადაკეთებული კლიენტი: ამ მოწყობილობის მონაცემები Drive-ზე იწერება პროგრამის საკუთარი შემოწმების (dropOwnRejected) გარეშე. */
+const forgedPush = (p) =>
+  p.eval(`(async () => {
+    const R = Drive.remote;
+    const r = await R.fetch(await R.head());
+    const snap = await LocalStore.sync.atomic(() => LocalStore.sync.snapshot());
+    const d = snap.data;
+    d.rev = r.rev + 1;
+    d.wid = 'forged-' + d.rev + '-' + Date.now();
+    d.wids = [d.wid, ...(d.wids || [])];
+    const res = await R.store(d, r.rev);
+    await LocalStore.sync.atomic(() => LocalStore.sync.markSynced(d, snap.stamp, res.sig));
+    return true;
+  })()`);
 const metaOf = (p) => p.eval(`JSON.parse(JSON.stringify(LocalStore.meta))`);
 const terrNumbers = (d) => d.territories.map((t) => t.number).sort();
 // უბნები ბრაუზერულ რეჟიმშიც FormData-თი იგზავნება (როგორც ფორმიდან)
@@ -433,11 +447,17 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     assert.ok(viewerNames.includes('რბოლა-მფლობელი'), `მეორესთან: ${viewerNames.join(', ')}`);
   });
 
-  it('UC13 db.json ნაგავშია: მფლობელი ახლიდან ქმნის ლოკალური ასლიდან; რედაქტორს ფაილის ხელახლა არჩევა სჭირდება', async (t) => {
+  it('UC13 db.json ნაგავშია: მფლობელის აპი იმავე ფაილს აბრუნებს; სამუდამოდ წაშლილს ახლიდან ქმნის და რედაქტორს ხელახლა არჩევა სჭირდება', async (t) => {
     if (skip) return t.skip(skip);
     const [db] = env.byName('db.json');
     const before = await env.readJson(db);
     db.trashed = true;
+    await apiCall(owner, 'POST', '/api/members', { name: 'ნაგავში ყოფნისას' });
+    assert.equal((await syncRun(owner, 'push')).status, 'pushed');
+    assert.deepEqual(env.byName('db.json').map((f) => f.id), [db.id], 'იგივე ფაილი დაბრუნდა, მეორე არ შექმნილა');
+    await syncRun(viewer, 'pull');
+    assert.ok((await dataOf(viewer)).members.some((m) => m.name === 'ნაგავში ყოფნისას'), 'რედაქტორი ხელახლა არჩევის გარეშე აგრძელებს');
+    env.FD.files.delete(db.id);
     await apiCall(owner, 'POST', '/api/members', { name: 'ნაგვის შემდეგ' });
     assert.equal((await syncRun(owner, 'push')).status, 'pushed');
     const [db2] = env.byName('db.json');
@@ -1650,7 +1670,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
       d.settings.roleOf[${JSON.stringify(VIEWER)}] = 'editor';
       await LocalStore.sync.save();
     }).then(() => LocalStore.sync.setDirty(true)).then(() => true)`);
-    assert.equal((await syncRun(viewer, 'push')).status, 'pushed');
+    await forgedPush(viewer);
     assert.equal((await remote()).settings.roleOf[VIEWER], 'editor', 'ტესტის პირობა: ყალბი ვერსია Drive-ზეა');
 
     // მფლობელი ჩამოტვირთავს: ყალბი ნაწილი უკუიგდება, დაბრუნება რჩება, ანგარიშში ჩანს ვინ და რა
@@ -1718,7 +1738,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
       LocalStore.data.territories.find((x) => x.id === ${JSON.stringify(terr.id)}).name = 'გრძელ ისტორიაში გადარქმეული';
       await LocalStore.sync.save();
     }).then(() => LocalStore.sync.setDirty(true)).then(() => true)`);
-    assert.equal((await syncRun(viewer, 'push')).status, 'pushed');
+    await forgedPush(viewer);
     await cycle();
     // შუაში სხვა ავტორის (რედაქტორის) ჩვეულებრივი გამოქვეყნება — პირდაპირ Drive-ზე, მისი სახელით
     const [db] = env.byName('db.json');
@@ -1884,7 +1904,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
       LocalStore.data.settings.roleOf['forged-uc44@e2e.test'] = 'editor';
       await LocalStore.sync.save();
     }).then(() => LocalStore.sync.setDirty(true)).then(() => true)`);
-    assert.equal((await syncRun(owner, 'push')).status, 'pushed');
+    await forgedPush(owner);
     const r3 = await syncRun(fresh, 'pull');
     await fresh.eval(`(document.querySelector('#modal-root .overlay') && closeModal(false), true)`);
     assert.deepEqual(((r3.report && r3.report.rejected) || []).map((x) => [x.collection, x.by]), [['settings', OWNER]]);

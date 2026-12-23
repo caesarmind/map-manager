@@ -19,6 +19,19 @@ Views.settings = {
       <div class="form-actions"><button type="button" class="btn" data-close>${_t('დახურვა')}</button></div>
     </div>`,
 
+  /** როლის წაშლა, რომელიც ვიღაცას აქვს: რა როლი მიენიჭოთ. m = { name, people: [სახელი], roles: [{ id, name }] } */
+  roleReplaceBody: (m) => `<form id="roleReplaceForm" class="form">
+      <p>${_t('როლი „{name}“ ახლა აქვს: {people}.', { name: esc(m.name), people: `<b>${m.people.map(esc).join(', ')}</b>` })}</p>
+      <label>${_t('წაშლის შემდეგ მიენიჭოს')}
+        <select name="next" required>
+          <option value="" selected disabled>${_t('— აირჩიეთ —')}</option>
+          ${m.roles.map((r) => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}
+          <option value="none">${_t('როლის გარეშე — ვერაფერს შეცვლის')}</option>
+        </select></label>
+      <p class="hint">${_t('„როლის გარეშე“ არჩევისას ის კრებას ხედავს, მაგრამ ვერაფერს ცვლის, სანამ წევრების სიაში როლს არ მიანიჭებთ.')}</p>
+      <div class="form-actions"><button class="btn" type="button" id="rrNo">${_t('გაუქმება')}</button><button class="btn danger" type="submit">${_t('როლის წაშლა')}</button></div>
+    </form>`,
+
   /** რამდენიმე პასუხისმგებლობის არჩევა. m = { presets: [{ id, name, on }], groups: [{ id, name, on }] } */
   comboBody: (m) => `<form id="comboForm" class="form">
       <p class="hint">${_t('მონიშნეთ ყველა საქმე, რომელიც ამ ადამიანს აბარია — უფლებები გაერთიანდება.')}</p>
@@ -214,25 +227,28 @@ Views.settings = {
   /**
    * „ვის აქვს წვდომა“. m = { roles: [{ id, name }], rows: [p] };
    * p = { id, email, name (სახელი ან ელფოსტა), isMe, editable (მფლობელს შეუძლია შეცვლა), driveRole ('owner'|'writer'|'reader'),
-   *       appRole (აპის როლის id), roleName (აპის როლის სახელი), roleLabel (Drive-ის როლის წარწერა) }
+   *       appRole (აპის როლის id), roleName (აპის როლის სახელი), roleLabel (Drive-ის როლის წარწერა),
+   *       unassigned (რედაქტორია, როლი არ აქვს), lost (მინიჭებული როლი აღარ არსებობს — ვერაფერს ცვლის) }
    */
   driveMembers: (m) =>
     `${m.handover ? Views.settings.handoverNotice(m.handover, m.owner) : ''}<div class="table-wrap"><table class="table"><tbody>${m.rows
       .map((p) => {
-        const warn = p.unassigned
+        const warn = p.lost
+          ? `<div class="small role-warn">${ico('alert')} ${_t('მისი როლი წაიშალა — ვერაფერს შეცვლის. აირჩიეთ როლი.')}</div>`
+          : p.unassigned
           ? `<div class="small role-warn">${ico('alert')} ${
               m.strict
                 ? _t('როლი არ აქვს მინიჭებული — ვერაფერს შეცვლის. აირჩიეთ როლი.')
                 : _t('როლი არ აქვს მინიჭებული — სრული რედაქტორია. თუ ასე არ უნდა იყოს, აირჩიეთ როლი.')
             }${m.owner && !m.strict ? ` <a href="#" data-sub="roles" data-anchor="strictBox">${_t('მკაცრი რეჟიმი')}</a>` : ''}</div>`
           : '';
-        const none = p.unassigned ? `<option value="" selected disabled>${_t('— როლი არ არის —')}</option>` : '';
+        const none = p.unassigned || p.lost ? `<option value="" selected disabled>${_t('— როლი არ არის —')}</option>` : '';
         const control = p.editable
-          ? `<select data-perm="${esc(p.id)}" data-email="${esc(p.email)}" aria-label="${_t('როლი')}">${none}${Views.settings.roleOptions(m.roles, p.driveRole === 'writer' && !p.unassigned ? `writer:${p.appRole}` : '')}<option value="reader" ${p.driveRole === 'reader' ? 'selected' : ''}>${_t('მნახველი — მხოლოდ ნახვა')}</option></select>
+          ? `<select data-perm="${esc(p.id)}" data-email="${esc(p.email)}" aria-label="${_t('როლი')}">${none}${Views.settings.roleOptions(m.roles, p.driveRole === 'writer' && !p.unassigned && !p.lost ? `writer:${p.appRole}` : '')}<option value="reader" ${p.driveRole === 'reader' ? 'selected' : ''}>${_t('მნახველი — მხოლოდ ნახვა')}</option></select>
              ${m.canHand && p.driveRole === 'writer' && !p.isMe ? `<button class="btn sm" data-handover="${esc(p.email)}" title="${_t('მფლობელობის გადაცემა')}">${ico('hand-out', '', _t('მფლობელობის გადაცემა'))}</button>` : ''}
              <button class="btn sm danger" data-revoke="${esc(p.id)}" title="${_t('წვდომის მოხსნა')}">${ico('trash', '', _t('წვდომის მოხსნა'))}</button>`
           : p.driveRole === 'writer'
-            ? esc(p.roleName)
+            ? esc(p.lost ? _t('როლის გარეშე') : p.roleName)
             : p.roleLabel;
         const rename = m.owner
           ? ` <button class="btn sm rename-btn" data-rename="${esc(p.email)}" data-name="${esc(p.given || '')}" title="${_t('სახელის შეცვლა')}">${ico('edit', '', _t('სახელის შეცვლა'))}</button>`

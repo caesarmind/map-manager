@@ -194,9 +194,9 @@ function dashboardModel() {
     hello: SERVER_MODE ? null : Ubnebi.domain.firstName(state.settings, (window.Drive && Drive.state.email) || (window.LocalStore && LocalStore.meta.user)),
     a2hs: needsA2hs(),
     search: solo ? null : searchBoxModel(),
-    // მკაცრი რეჟიმი და ჩემთვის როლი ვერ მოიძებნა — რატომ ვერაფერს ვცვლი
+    // ჩემთვის როლი ვერ მოიძებნა (მკაცრი რეჟიმი) ან ჩემი როლი წაიშალა — რატომ ვერაფერს ვცვლი
     noRole:
-      !SERVER_MODE && !isViewer() && !!state.settings.strictRoles && LocalStore.meta.role !== 'owner' && !LocalStore.capabilities().length
+      !SERVER_MODE && !isViewer() && !!(LocalStore.meta.drive || LocalStore.meta.dataOf) && LocalStore.meta.role !== 'owner' && !LocalStore.capabilities().length
         ? { email: LocalStore.meta.user || '' }
         : null,
     total: T.length,

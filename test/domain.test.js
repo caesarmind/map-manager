@@ -242,7 +242,7 @@ test('როლები: Gmail-ის წერტილები, +ნიშ�
   assert.deepEqual(domain.capsOf(data.settings, 'userone@org.ge'), domain.EDITOR_CAPS);
 });
 
-test('როლები: მკაცრ რეჟიმში როლის გარეშე — არაფერი; წაშლილი როლი — „რედაქტორი“', () => {
+test('როლები: მკაცრ რეჟიმში როლის გარეშე — არაფერი; წაშლილი როლის მქონე სრული რედაქტორი არ ხდება', () => {
   const { data } = seed();
   domain.settings.update(data, { roles: [{ id: 'r1', name: 'შენიშვნები', caps: ['map'] }], roleOf: { 'a@gmail.com': 'r1', 'b@gmail.com': 'editor' } }, ctx());
   // ჩვეულებრივ რეჟიმში როლის გარეშე — ყველაფერი
@@ -252,10 +252,36 @@ test('როლები: მკაცრ რეჟიმში როლის 
   assert.deepEqual(domain.capsOf(data.settings, null), []);
   assert.deepEqual(domain.capsOf(data.settings, 'a@gmail.com'), ['map']);
   assert.deepEqual(domain.capsOf(data.settings, 'B@gmail.com'), domain.EDITOR_CAPS);
-  // მკაცრ რეჟიმში როლის წაშლა წვდომას არ აკარგვინებს
+  // როლის წაშლა მის მფლობელს სრულ რედაქტორად არ აქცევს: მკაცრ რეჟიმში როლის გარეშე რჩება
   domain.settings.update(data, { roles: [] }, ctx());
-  assert.equal(domain.roleIdOf(data.settings, 'a@gmail.com'), 'editor');
-  assert.deepEqual(domain.capsOf(data.settings, 'a@gmail.com'), domain.EDITOR_CAPS);
+  assert.equal(domain.roleIdOf(data.settings, 'a@gmail.com'), null);
+  assert.deepEqual(domain.capsOf(data.settings, 'a@gmail.com'), []);
+  assert.deepEqual(domain.capsOf(data.settings, 'b@gmail.com'), domain.EDITOR_CAPS);
+  // არამკაცრ რეჟიმში ჩანაწერის გარეშე სრული რედაქტორი იქნებოდა — ამიტომ ცალსახად იწერება, რომ ვერაფერს ცვლის
+  domain.settings.update(data, { strictRoles: false, roles: [{ id: 'r2', name: 'ბარათები', caps: ['cards'] }], roleOf: { 'a@gmail.com': 'r2' } }, ctx());
+  domain.settings.update(data, { roles: [] }, ctx());
+  assert.equal(domain.roleIdOf(data.settings, 'a@gmail.com'), domain.NO_ROLE);
+  assert.deepEqual(domain.capsOf(data.settings, 'a@gmail.com'), []);
+  assert.deepEqual(domain.viewCapsOf(data.settings, 'a@gmail.com'), []);
+  // სხვის როლის შეცვლა ამ ნიშანს არ შლის
+  domain.settings.update(data, { roleOf: { ...data.settings.roleOf, 'c@gmail.com': 'dispatcher' } }, ctx());
+  assert.equal(domain.roleIdOf(data.settings, 'a@gmail.com'), domain.NO_ROLE);
+  // მფლობელი წაშლისას სხვა როლს ირჩევს: იმავე მოთხოვნაში მოდის და მოქმედებს
+  domain.settings.update(data, { roles: [{ id: 'r3', name: 'რუკა', caps: ['map'] }], roleOf: { 'a@gmail.com': 'r3' } }, ctx());
+  domain.settings.update(data, { roles: [], roleOf: { 'a@gmail.com': 'dispatcher' } }, ctx());
+  assert.deepEqual(domain.capsOf(data.settings, 'a@gmail.com'), ['assign']);
+  // ძველი ფანჯარა როლის წაშლასთან ერთად მასზე მიბმულ ჩანაწერსაც აგზავნის: ჩანაწერი არ ქრება (თორემ სრული რედაქტორი გახდებოდა)
+  domain.settings.update(data, { roles: [{ id: 'r4', name: 'რუკა', caps: ['map'] }], roleOf: { 'a@gmail.com': 'r4' } }, ctx());
+  domain.settings.update(data, { roles: [], roleOf: { 'a@gmail.com': 'r4', 'c@gmail.com': 'dispatcher' } }, ctx());
+  assert.equal(domain.roleIdOf(data.settings, 'a@gmail.com'), domain.NO_ROLE);
+  assert.deepEqual(domain.capsOf(data.settings, 'a@gmail.com'), []);
+  // როლის id „none“ დაკავებულია
+  assert.throws(() => domain.settings.update(data, { roles: [{ id: 'none', name: 'x', caps: ['map'] }] }, ctx()));
+  // უცნობი id (დაზიანებული მონაცემი) — არაფერი, არც არამკაცრ რეჟიმში
+  assert.deepEqual(domain.capsOf({ roleOf: { 'z@x.ge': 'gone' } }, 'z@x.ge'), []);
+  // მზა როლი და კომბინაცია id-დანვე იკითხება, თუნდაც სიაში არ ეწეროს
+  assert.deepEqual(domain.capsOf({ roleOf: { 'z@x.ge': 'p-stand' }, strictRoles: true }, 'z@x.ge'), ['stand']);
+  assert.deepEqual(domain.capsOf({ roleOf: { 'z@x.ge': 'c-cle-sta' }, strictRoles: true }, 'z@x.ge'), ['stand', 'cleaning']);
   // ძველი მონაცემები (strictRoles-ის გარეშე) — ჩვეულებრივი რეჟიმი
   assert.equal(domain.normalize({}).settings.strictRoles, false);
 });

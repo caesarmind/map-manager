@@ -57,11 +57,11 @@
   /* ---------------- როლები ----------------
      როლები, უფლებები, „ჩემი საქმე“ და ელფოსტის შედარება — src/roles.js. აქ მხოლოდ შენახვისას შემოწმება (cleanRoles)
      და ვერსიების ისტორიით დაცვა (verifyStep) რჩება. */
-  const { CAPS, ALL_CAPS, EDITOR_CAPS, CAP_IMPLIES, withImplied, BUILTIN_ROLES, allRoles, PRESET_ROLES, comboId, comboParts, comboRole, comboChecked, pickablePresets, pruneCombos, FOCUS, focusKey, cleanFocus, focusOf, FOCUS_GROUP, focusItems, focusGroups, focusCaps, viewCapsOf, canonEmail, roleIdOf, nameOf, displayName, firstName, capsOf } = roles;
+  const { CAPS, ALL_CAPS, EDITOR_CAPS, CAP_IMPLIES, withImplied, BUILTIN_ROLES, allRoles, NO_ROLE, roleFor, PRESET_ROLES, comboId, comboParts, comboRole, comboChecked, pickablePresets, pruneCombos, FOCUS, focusKey, cleanFocus, focusOf, FOCUS_GROUP, focusItems, focusGroups, focusCaps, viewCapsOf, canonEmail, roleIdOf, nameOf, displayName, firstName, capsOf } = roles;
 
   function cleanRoles(list) {
     if (!Array.isArray(list)) fail(400, _t('არასწორი როლები'));
-    const seen = new Set(BUILTIN_ROLES.map((r) => r.id));
+    const seen = new Set([...BUILTIN_ROLES.map((r) => r.id), NO_ROLE]);
     return list.slice(0, 30).map((r) => {
       const name = str(r && r.name).slice(0, 60);
       if (!name) fail(400, _t('როლს სახელი სჭირდება'));
@@ -1402,6 +1402,7 @@
         if (b.reportsFileId && STAND_ID.test(String(b.reportsFileId))) s.reportsFileId = String(b.reportsFileId);
         else delete s.reportsFileId;
       }
+      const hadRoles = new Set(allRoles(s).map((r) => r.id));
       if (b.roles !== undefined) s.roles = cleanRoles(b.roles);
       if (b.strictRoles !== undefined) s.strictRoles = bool(b.strictRoles, false);
       if (b.roleOf !== undefined) {
@@ -1410,16 +1411,18 @@
         const out = {};
         for (const [email, id] of Object.entries(b.roleOf)) {
           const e = str(email).toLowerCase();
-          if (e && id && ids.has(id)) out[e] = id;
+          // ამავე მოთხოვნით წაშლილ როლზე მიბმული ჩანაწერი ქვემოთ წყდება — აქ უბრალოდ არ უნდა გაქრეს
+          if (e && id && (ids.has(id) || id === NO_ROLE || hadRoles.has(id))) out[e] = id;
         }
         s.roleOf = out;
       }
-      // წაშლილ როლზე მიბმული ადამიანი — „რედაქტორი“ (მკაცრ რეჟიმში ცალსახად, რომ წვდომა არ დაკარგოს)
-      if (b.roles !== undefined && s.roleOf) {
+      // წაშლილ როლზე მიბმული ადამიანი სრული რედაქტორი არ ხდება: მფლობელი წაშლისას სხვა როლს ირჩევს (roleOf იმავე
+      // მოთხოვნაში); ვისაც არ მიენიჭა, ვერაფერს ცვლის — მკაცრ რეჟიმში ჩანაწერის გარეშე, არამკაცრში NO_ROLE-ით
+      if ((b.roles !== undefined || b.roleOf !== undefined) && s.roleOf) {
         const ids = new Set(allRoles(s).map((r) => r.id));
         s.roleOf = Object.fromEntries(
           Object.entries(s.roleOf)
-            .map(([e, id]) => [e, ids.has(id) ? id : s.strictRoles ? 'editor' : null])
+            .map(([e, id]) => [e, ids.has(id) || id === NO_ROLE ? id : s.strictRoles ? null : NO_ROLE])
             .filter(([, id]) => id)
         );
       }
@@ -1615,7 +1618,7 @@
   }
 
   /** roleOf-ის შერწყმა თითოეული ელფოსტის (canonEmail) დონეზე, რომ შეზღუდული როლი არ დაიკარგოს. */
-  function mergeRoleOf(baseMap, localMap, remoteMap, validRoleIds, report, strict) {
+  function mergeRoleOf(baseMap, localMap, remoteMap, validRoleIds, report, strict, need) {
     const byCanon = (obj) => {
       const m = new Map();
       for (const [email, roleId] of Object.entries(obj || {})) {
@@ -1661,10 +1664,18 @@
           remote: r ? _t('შეცვლილი') : _t('წაშლილი'),
         });
       }
-      // წაშლილი როლი: მკაცრ რეჟიმში „რედაქტორი“ რჩება (როგორც settings.update-ში), თორემ ადამიანი უფლებებს დაკარგავდა
+      // როლი ერთ მხარეს წაიშალა (ან გამოუყენებელი კომბინაცია სიიდან გაქრა), მეორეზე კი ამასობაში მიენიჭა: ადამიანს
+      // ზუსტად ის როლი რჩება, რაც მიენიჭა, და როლი სიაში ბრუნდება (need.revive). სრული რედაქტორი არასოდეს ხდება;
+      // თუ როლის აღწერა ვერსად მოიძებნა — ვერაფერს ცვლის, როგორც settings.update-ში
       if (pick && pick.roleId) {
-        if (validRoleIds.has(pick.roleId)) out[pick.email] = pick.roleId;
-        else if (strict) out[pick.email] = 'editor';
+        if (validRoleIds.has(pick.roleId) || pick.roleId === NO_ROLE) out[pick.email] = pick.roleId;
+        else if (need && need.known(pick.roleId)) {
+          out[pick.email] = pick.roleId;
+          need.revive.add(pick.roleId);
+        } else {
+          if (need) need.lost.push(pick.email);
+          if (!strict) out[pick.email] = NO_ROLE;
+        }
       }
     }
     return out;
@@ -1874,7 +1885,17 @@
     }
     s.roles = mergeRoles(base.settings.roles, local.settings.roles, remote.settings.roles, report);
     const validRoleIds = new Set(allRoles(s).map((r) => r.id));
-    s.roleOf = mergeRoleOf(base.settings.roleOf, local.settings.roleOf, remote.settings.roleOf, validRoleIds, report, !!s.strictRoles);
+    // წაშლილი როლის აღწერა: რომელიმე მხარის სიიდან (მფლობელის მორგებული), თორემ id-დან (მზა როლი, კომბინაცია)
+    const lostRole = (id) => [remote, local, base].map((d) => (d.settings.roles || []).find((r) => r.id === id)).find(Boolean) || roleFor(null, id);
+    const need = { known: (id) => !!lostRole(id), revive: new Set(), lost: [] };
+    s.roleOf = mergeRoleOf(base.settings.roleOf, local.settings.roleOf, remote.settings.roleOf, validRoleIds, report, !!s.strictRoles, need);
+    for (const id of need.revive) {
+      const role = lostRole(id);
+      s.roles = [...s.roles, { id: role.id, name: role.name, caps: [...role.caps] }];
+      // კომბინაცია და მზა როლი თავისით იქმნება და ქრება — მფლობელს მხოლოდ ხელით შექმნილი როლის დაბრუნებას ვეუბნებით
+      if (!comboParts(id)) report.dropped.push({ collection: 'settings', id: `roles:${id}`, label: `${describe('settings', 'roles')} (${role.name})`, reason: _t('ერთ მოწყობილობაზე წაიშალა, მეორეზე კი ამასობაში ვიღაცას მიენიჭა — როლი დარჩა') });
+    }
+    for (const email of need.lost) report.dropped.push({ collection: 'settings', id: `roleOf:${email}`, label: `${describe('settings', 'roleOf')} (${email})`, reason: _t('მინიჭებული როლი აღარ არსებობს — ვერაფერს ცვლის, სანამ სხვა როლს არ მიანიჭებთ') });
     out.settings = { ...DEFAULT_SETTINGS, ...s };
 
     // საფლავის ქვები: ორივე მხარის გაერთიანება; აღდგენილი ჩანაწერის ქვა იშლება; ძველი — იწმინდება
@@ -2157,6 +2178,8 @@
     focusGroups,
     viewCapsOf,
     allRoles,
+    NO_ROLE,
+    roleFor,
     canonEmail,
     roleIdOf,
     nameOf,

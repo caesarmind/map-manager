@@ -57,6 +57,21 @@ async function cancelHandover(btn, box) {
   if (box && box.isConnected) loadDriveMembers(box);
 }
 
+/**
+ * ადამიანი, რომელსაც მფლობელობა აქვს შეთავაზებული, რედაქტორი აღარ რჩება (მნახველი ხდება ან წვდომა ეხსნება): ჯერ შეთავაზება
+ * უქმდება — თორემ შეთავაზებისას მიცემული ანგარიშების ფაილები და Drive-ის ნიშანი „მომავალი მფლობელი“ მას დარჩებოდა.
+ * ცვლილება მომდევნო გამოქვეყნებას მიჰყვება. აბრუნებს true-ს, თუ შეთავაზება მისი იყო.
+ */
+async function dropOfferTo(email) {
+  const h = state.settings.handover;
+  const c = Ubnebi.domain.canonEmail;
+  if (!h || !email || c(h.to) !== c(email)) return false;
+  await Drive.offerOwnership(h.to, false, { had: h.had, role: reportsByRole(h.to) });
+  await api('PUT', '/api/settings', { handover: null });
+  await refresh();
+  return true;
+}
+
 /** შეთავაზება ამ ანგარიშისთვის (ახალი მფლობელის მხარე) ან null. */
 function handoverForMe() {
   const h = state && state.settings && state.settings.handover;

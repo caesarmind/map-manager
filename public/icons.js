@@ -110,9 +110,11 @@
   if (document.body) inject();
   else document.addEventListener('DOMContentLoaded', inject);
   /** ico('edit') → <svg class="ico"><use href="#i-edit"/></svg>; cls — დამატებითი კლასი, label — sr-only წარწერა */
+  const plain = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  // label ჩვეულებრივი ტექსტია (მაგ. მაუწყებლის სახელი) — HTML-ად არასდროს იწერება, გამომძახებელი წინასწარ არ ამუშავებს
   window.ico = function (name, cls, label) {
     if (!P[name] && name !== 'logo') name = 'circle';
-    return `<svg class="ico${cls ? ' ' + cls : ''}" aria-hidden="true"><use href="#i-${name}"/></svg>${label ? `<span class="sr-only">${label}</span>` : ''}`;
+    return `<svg class="ico${cls ? ' ' + cls : ''}" aria-hidden="true"><use href="#i-${name}"/></svg>${label ? `<span class="sr-only">${plain(label)}</span>` : ''}`;
   };
   /** Google-ის ფერადი „G“ — შესვლის ღილაკებისთვის (Google-ის ბრენდინგის წესით ლოგო არ იცვლება) */
   window.googleG = function () {

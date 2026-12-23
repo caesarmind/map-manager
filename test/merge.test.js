@@ -201,7 +201,7 @@ test('ძველი ჩანაწერები updatedAt-ის გარ�
   assert.equal(data.territories.length, 1);
 });
 
-test('მკაცრ რეჟიმში წაშლილი როლის მქონე შერწყმის შემდეგ „რედაქტორი“ რჩება, უფლებებს არ კარგავს', () => {
+test('ერთ მოწყობილობაზე წაშლილი როლი, რომელიც მეორეზე ამასობაში მიენიჭა, შერწყმისას ბრუნდება', () => {
   const { base } = scenario();
   domain.settings.update(base, { roles: [{ id: 'r1', name: 'რუკა', caps: ['map'] }], strictRoles: true }, at(T(1)));
   const l = clone(base);
@@ -209,10 +209,34 @@ test('მკაცრ რეჟიმში წაშლილი როლი�
   // ერთ მოწყობილობაზე როლი იშლება, მეორეზე იმავე დროს ვიღაცას სწორედ ეს როლი ენიჭება
   domain.settings.update(l, { roles: [] }, at(T(2)));
   domain.settings.update(r, { roleOf: { 'new@x': 'r1' } }, at(T(3)));
-  const { data } = domain.merge(base, l, r, mergeCtx);
-  assert.equal(data.settings.roles.length, 0);
-  assert.equal(domain.roleIdOf(data.settings, 'new@x'), 'editor');
-  assert.ok(domain.capsOf(data.settings, 'new@x').length > 0);
+  // როლი ბრუნდება და ადამიანს ზუსტად ის რჩება, რაც მიენიჭა — სრული რედაქტორი არ ხდება; მფლობელი ამას ანგარიშში ხედავს
+  for (const [mine, theirs] of [[l, r], [r, l]]) {
+    const { data, report } = domain.merge(base, mine, theirs, mergeCtx);
+    assert.deepEqual(data.settings.roles.map((x) => x.id), ['r1']);
+    assert.equal(domain.roleIdOf(data.settings, 'new@x'), 'r1');
+    assert.deepEqual(domain.capsOf(data.settings, 'new@x'), ['map']);
+    assert.equal(report.dropped.length, 1);
+  }
+});
+
+test('გამოუყენებელი კომბინაცია ერთ მოწყობილობაზე სიიდან ქრება, მეორეზე კი ენიჭება: როლი აღდგება, არამკაცრ რეჟიმშიც', () => {
+  for (const strict of [true, false]) {
+    const { base } = scenario();
+    const combo = domain.comboRole('c-cle-mid');
+    domain.settings.update(base, { roles: [combo], roleOf: { 'alice@x': combo.id }, strictRoles: strict }, at(T(1)));
+    const l = clone(base);
+    const r = clone(base);
+    // აქ ალისას როლი ეხსნება და კომბინაცია სიიდან ქრება; იქ იგივე კომბინაცია ბობს ენიჭება
+    domain.settings.update(l, { roles: domain.pruneCombos(l.settings.roles, {}), roleOf: {} }, at(T(2)));
+    domain.settings.update(r, { roleOf: { 'alice@x': combo.id, 'bob@x': combo.id } }, at(T(3)));
+    for (const [mine, theirs] of [[l, r], [r, l]]) {
+      const { data, report } = domain.merge(base, mine, theirs, mergeCtx);
+      assert.equal(domain.roleIdOf(data.settings, 'bob@x'), combo.id);
+      assert.deepEqual(domain.capsOf(data.settings, 'bob@x'), ['midweek', 'cleaning']);
+      assert.ok(data.settings.roles.some((x) => x.id === combo.id), 'ძველი ვერსიის მოწყობილობაც სიიდან კითხულობს');
+      assert.equal(report.notable, 0);
+    }
+  }
 });
 
 test('ერთ მხარეს წაშლილ წევრს მეორეზე იმავე დროს უბანი გაეცა — წევრი აღდგება', () => {

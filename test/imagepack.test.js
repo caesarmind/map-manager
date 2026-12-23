@@ -50,3 +50,16 @@ test('ნაწილობრივი სათავე — ეუბნე�
   assert.ok(partial.need > 20);
   assert.throws(() => pack.readHeader(bytes('NOTAPACK0000')), /ფორმატი/);
 });
+
+test('სურათის ტიპი: პაკეტიდან მხოლოდ რასტრული ტიპი გამოდის — SVG და HTML JPEG-ად ითვლება', () => {
+  assert.equal(pack.safeType('image/png'), 'image/png');
+  assert.equal(pack.safeType('IMAGE/WEBP'), 'image/webp');
+  for (const bad of ['image/svg+xml', 'text/html', 'application/xhtml+xml', '', null, undefined, 5]) assert.equal(pack.safeType(bad), 'image/jpeg');
+  // ჩაწერისას
+  const built = pack.build([{ id: 'x.jpg', type: 'image/svg+xml', bytes: bytes('<svg/>') }]);
+  assert.equal(built.index['x.jpg'][2], 'image/jpeg');
+  // წაკითხვისას: სარჩევი სხვა რედაქტორმა დაწერა
+  const h = { index: { 'x.jpg': [0, 6, 'image/svg+xml'], 'y.jpg': [6, 2, 'text/html'] }, dataStart: 20 };
+  assert.equal(pack.rangeOf(h, 'x.jpg')[2], 'image/jpeg');
+  assert.equal(pack.extract(h, new Uint8Array(40), 'y.jpg').type, 'image/jpeg');
+});

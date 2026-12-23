@@ -19,6 +19,23 @@ async function congregation() {
   return { W, o, folder };
 }
 
+/** პირდაპირ Drive-ზე ჩაწერა ამ ანგარიშით, პროგრამის წესების გვერდის ავლით (გატეხილი ან გადაკეთებული კლიენტი). */
+async function forge(w, fn) {
+  const r = await w.Drive.remote.fetch(await w.Drive.remote.head());
+  const d = r.data;
+  fn(d);
+  d.rev = r.rev + 1;
+  d.wid = 'forged-' + d.rev;
+  d.wids = [d.wid, ...(d.wids || [])];
+  await w.Drive.remote.store(d, r.rev);
+}
+/** Drive ძველ ვერსიებს თვითონ შლის (დაახლოებით 100 ვერსიის ან 30 დღის შემდეგ): ისტორიაში მხოლოდ ბოლო keep რჩება. */
+const forget = (W, keep) => {
+  const f = W.file('db.json');
+  f.revisions = f.revisions.slice(-keep);
+};
+const roleOn = (file, email) => (file.permissions.find((p) => p.emailAddress === email) || {}).role || null;
+
 /** ერთი ჯგუფი ერთი მაუწყებლით და ანგარიშების ფაილი Drive-ზე. */
 async function withReports(o) {
   const m = await o.api('POST', '/api/members', { name: 'მაია' });
@@ -388,8 +405,13 @@ test('მფლობელობა პირდაპირ Drive-ში გ�
   }
   await t.Sync.pull();
   assert.equal(roles(t)['before@x.ge'], 'editor', 'გადაცემამდე გამოქვეყნებული ძალაშია');
+  // ძველი მფლობელის მოწყობილობა თვითონვე ხვდება, რომ მფლობელი აღარ არის: ცვლილებას არ აქვეყნებს და ამას ეუბნება
   await o.api('PUT', '/api/settings', { roleOf: { ...roles(o), 'after@x.ge': 'editor' } });
-  await o.Sync.push();
+  const mine = await o.Sync.push();
+  assert.deepEqual([...mine.report.own].map((x) => x.id), ['roleOf']);
+  assert.equal(roles(o)['after@x.ge'], undefined);
+  // პროგრამის გვერდის ავლით, პირდაპირ Drive-ზე ჩაწერილს კი მესამე მოწყობილობა უარყოფს
+  await forge(o, (d) => { d.settings.roleOf['after@x.ge'] = 'editor'; });
   const r = await t.Sync.pull();
   assert.equal(roles(t)['after@x.ge'], undefined, 'გადაცემის შემდეგ — აღარ');
   assert.ok(r.report && r.report.rejected.length);
@@ -433,4 +455,189 @@ test('უბნების შემქმნელი უბანს ამ�
   await s.Sync.push();
   await o.Sync.pull();
   assert.ok(o.LocalStore.data.assignments.some((a) => a.territoryId === t.id && !a.returnedAt), 'გაცემა მიღებულია');
+});
+
+test('ვერსიების ისტორია აღარ წვდება: როლები შეუმოწმებლად არ მიიღება, დანარჩენი მონაცემები კი მიიღება', async () => {
+  const { W, o, folder } = await congregation();
+  await W.invite(o, 'disp@x.ge', 'dispatcher');
+  await W.invite(o, 'ed@x.ge', 'editor');
+  const d = await W.device('disp@x.ge');
+  const e = await W.device('ed@x.ge');
+  await d.join(folder.id);
+  await e.join(folder.id);
+  await forge(d, (x) => {
+    x.settings.roleOf['disp@x.ge'] = 'editor';
+    x.settings.formerOwners = [{ email: 'disp@x.ge', until: '2099-01-01T00:00:00.000Z' }];
+    x.settings.congregation = 'ახალი სახელი';
+  });
+  forget(W, 1);
+  // რედაქტორის მოწყობილობა: ძველი როლები რჩება და ამას ამბობს
+  const re = await e.Sync.pull();
+  assert.deepEqual([...re.report.unverified], ['held']);
+  assert.equal(e.LocalStore.data.settings.roleOf['disp@x.ge'], 'dispatcher');
+  assert.deepEqual([...e.LocalStore.data.settings.formerOwners], []);
+  // მფლობელის მოწყობილობა: თავის როლებს ტოვებს და ისევ აქვეყნებს
+  const ro = await o.Sync.pull();
+  assert.deepEqual([...ro.report.unverified], ['held-owner']);
+  assert.equal(o.LocalStore.data.settings.roleOf['disp@x.ge'], 'dispatcher');
+  assert.equal(o.LocalStore.meta.dirty, true);
+  await o.Sync.push();
+  const onDrive = (await o.Drive.remote.fetch(await o.Drive.remote.head())).data;
+  assert.equal(onDrive.settings.roleOf['disp@x.ge'], 'dispatcher', 'Drive-ზე როლი გასწორდა');
+  // ყალბი „ყოფილი მფლობელი“ ძალაში არ შესულა: მომდევნო გაყალბება ჩვეულებრივ უარიყოფა
+  await forge(d, (x) => { x.settings.roleOf['disp@x.ge'] = 'editor'; x.territories[0].name = 'გატეხილი'; });
+  const again = await o.Sync.pull();
+  assert.ok(again.report.rejected.length >= 2);
+  assert.equal(o.LocalStore.data.settings.roleOf['disp@x.ge'], 'dispatcher');
+  assert.deepEqual([...names(o, 'territories')], ['A']);
+  // რედაქტორთან მფლობელის გამოქვეყნებული როლები უკვე შემოწმებულად მოდის
+  await o.Sync.push();
+  const last = await e.Sync.pull();
+  assert.ok(!(last.report && last.report.unverified));
+  assert.equal(e.LocalStore.data.settings.roleOf['disp@x.ge'], 'dispatcher');
+});
+
+test('მფლობელის ახალი მოწყობილობა პირველ ჩამოტვირთვაზევე ამოწმებს ავტორებს: ყალბ როლს არ იღებს', async () => {
+  const { W, o, folder } = await congregation();
+  await W.invite(o, 'disp@x.ge', 'dispatcher');
+  const d = await W.device('disp@x.ge');
+  await d.join(folder.id);
+  await forge(d, (x) => { x.settings.roleOf['disp@x.ge'] = 'editor'; });
+  const o2 = await W.device(OWNER);
+  await o2.join(folder.id);
+  assert.equal(o2.LocalStore.data.settings.roleOf['disp@x.ge'], 'dispatcher');
+  // ახალი მოწყობილობა რომ პირველი გამოაქვეყნებს, ყალბი როლი მისი ხელმოწერით აღარ „თეთრდება“
+  await o2.api('POST', '/api/members', { name: 'ახალი' });
+  await o2.Sync.push();
+  await o.Sync.pull();
+  assert.equal(o.LocalStore.data.settings.roleOf['disp@x.ge'], 'dispatcher');
+});
+
+test('როლი შემიცვალეს, სანამ გამოვაქვეყნებდი: რაც აღარ შემიძლია, არ ქვეყნდება და ამას ვიგებ', async () => {
+  const { W, o, folder } = await congregation();
+  await W.invite(o, 'terr@x.ge', 'p-territory');
+  const b = await W.device('terr@x.ge');
+  await b.join(folder.id);
+  await rename(b, 'ჩემი');
+  await o.api('PUT', '/api/settings', { roleOf: { ...o.LocalStore.data.settings.roleOf, 'terr@x.ge': 'dispatcher' } });
+  await o.Sync.push();
+  const r = await b.Sync.push();
+  assert.equal(r.report.own.length, 1);
+  assert.equal(r.report.own[0].collection, 'territories');
+  assert.deepEqual([...names(b, 'territories')], ['A']);
+  // მფლობელთან უარსაყოფი აღარაფერი მიდის
+  const seen = await o.Sync.pull();
+  assert.ok(!(seen.report && seen.report.rejected && seen.report.rejected.length));
+  assert.deepEqual([...names(o, 'territories')], ['A']);
+});
+
+test('წვდომის მოხსნა: ანგარიშების ფაილები პირველი იხსნება; თუ რომელიმეზე ვერ მოიხსნა, ადამიანი სიაში რჩება', async () => {
+  const { W, o } = await congregation();
+  await withReports(o);
+  const e = 'u@x.ge';
+  await o.Drive.invite(e, 'writer', '');
+  const index = o.ReportsStore.index.fileId;
+  await o.Drive.reports.share(index, e, 'reader', false);
+  const group = W.file('reports-g1.json');
+  await o.Drive.reports.share(group.id, e, 'writer', false);
+  const real = o.fetch;
+  o.fetch = (u, i) => (i && i.method === 'DELETE' && String(u.url || u).includes(group.id) ? Promise.resolve(new Response('{"error":{"code":400}}', { status: 400 })) : real(u, i));
+  await assert.rejects(o.Drive.revoke('u-' + e));
+  o.fetch = real;
+  assert.ok((await o.Drive.members()).some((p) => p.id === 'u-' + e), 'წევრების სიაში ისევ ჩანს');
+  assert.ok((await o.Drive.reports.people(index)).some((p) => p.id === 'u-' + e), 'სარჩევზეც');
+  await o.Drive.revoke('u-' + e);
+  for (const f of W.files()) assert.equal(roleOn(f, e), null, f.name);
+});
+
+test('Drive ფაილზე ძველ უფლებას დაგვიანებით ცვლის: მნახველად გადაყვანა და მოხსნა მაინც ბოლომდე სრულდება', async () => {
+  const { W, o } = await congregation();
+  const e = 'late@x.ge';
+  await W.invite(o, e, 'editor');
+  W.drive.permissionLag = 2;
+  await o.Drive.changeRole('u-' + e, 'reader');
+  assert.equal(roleOn(W.file('უბნები — K'), e), 'reader');
+  assert.equal(roleOn(W.file('db.json'), e), null, 'ფაილზე ცალკე უფლება არ გაჩნდა');
+  // ფაილს საკუთარი უფლებაც აქვს (ყოფილი მფლობელი): უარის შემდეგ თავიდან ცდის
+  W.file('db.json').permissions.push({ id: 'u-' + e, type: 'user', role: 'writer', emailAddress: e });
+  await o.Drive.changeRole('u-' + e, 'reader');
+  assert.equal(roleOn(W.file('db.json'), e), 'reader');
+  await o.Drive.revoke('u-' + e);
+  for (const f of W.files()) assert.equal(roleOn(f, e), null, f.name);
+});
+
+test('db.json ნაგავში: მფლობელის აპი იმავე ფაილს აბრუნებს, მეორე არ იქმნება', async () => {
+  const { W, o, folder } = await congregation();
+  await W.invite(o, 'ed@x.ge', 'editor');
+  const e = await W.device('ed@x.ge');
+  await e.join(folder.id);
+  const all = (n) => W.files().filter((f) => f.name === n);
+  const db = W.file('db.json');
+  // მოწვეული ვერ აღადგენს და მეორე ფაილს არ ქმნის
+  db.trashed = true;
+  await e.api('POST', '/api/members', { name: 'ed' });
+  await assert.rejects(e.Sync.push());
+  assert.equal(db.trashed, true);
+  // მფლობელის მოწყობილობა, რომელმაც id იცის, და ახალი, რომელმაც არ იცის
+  await o.api('POST', '/api/members', { name: 'own' });
+  await o.Sync.push();
+  assert.equal(db.trashed, false);
+  db.trashed = W.file('images.pack').trashed = true;
+  const o2 = await W.device(OWNER);
+  await o2.join(folder.id);
+  assert.equal(db.trashed, false);
+  await e.Sync.push();
+  await o.Sync.pull();
+  assert.deepEqual([...o.LocalStore.data.members.map((m) => m.name)].sort(), ['ed', 'own']);
+  assert.equal(all('db.json').length, 1);
+  assert.equal(all('images.pack').length, 1);
+  // სამუდამოდ წაშლილი: მფლობელის ასლიდან ახალი იქმნება
+  W.drive.files.delete(db.id);
+  await o.Sync.push();
+  assert.equal(all('db.json').length, 1);
+});
+
+test('გამოქვეყნება სურათების ფონური ჩამოტვირთვის დროს არ ჩერდება', async () => {
+  const { W, o, folder } = await congregation();
+  await W.invite(o, 'ed@x.ge', 'editor');
+  const add = (w, number) => {
+    const f = new FormData();
+    f.append('number', number);
+    f.append('image', new Blob([new Uint8Array(500).fill(Number(number))], { type: 'image/png' }), 'x.png');
+    return w.api('POST', '/api/territories', f);
+  };
+  for (const n of ['2', '3', '4']) await add(o, n);
+  await o.Sync.push();
+  const e = await W.device('ed@x.ge');
+  const read = e.Drive.remote.readImage;
+  let calls = 0;
+  // ჯერ ფონური ჩამოტვირთვა მთავრდება, მერე — გამოქვეყნებისა
+  e.Drive.remote.readImage = async (id) => {
+    await new Promise((r) => setTimeout(r, ++calls <= 3 ? 40 : 150));
+    return read(id);
+  };
+  await e.join(folder.id);
+  await add(e, '5');
+  const r = await e.Sync.push();
+  assert.equal(r.status, 'pushed');
+  assert.ok(calls >= 6, 'ორივე ჩამოტვირთვა ერთდროულად მიდიოდა');
+  assert.equal(e.Sync.state.images, null);
+  await o.Sync.pull();
+  assert.equal(o.LocalStore.data.territories.filter((t) => t.image).length, 4);
+});
+
+test('მნახველად გადაყვანა ანგარიშების ფაილებს ართმევს; გაუქმებული შეთავაზება რედაქტორობას არ უბრუნებს', async () => {
+  const { W, o } = await congregation();
+  await withReports(o);
+  const e = 'sec@x.ge';
+  await W.invite(o, e, 'p-secretary');
+  const had = await o.Drive.offerOwnership(e, true, { role: true });
+  assert.equal(roleOn(W.file('reports.json'), e), 'writer');
+  await o.Drive.changeRole('u-' + e, 'reader');
+  assert.equal(roleOn(W.file('reports.json'), e), null);
+  assert.equal(roleOn(W.file('reports-g1.json'), e), null);
+  assert.equal(roleOn(W.file('db.json'), e), 'reader');
+  await o.Drive.offerOwnership(e, false, { had, role: false });
+  assert.equal(roleOn(W.file('db.json'), e), 'reader', 'მნახველი რჩება');
+  assert.ok(!W.files().some((f) => f.permissions.some((p) => p.emailAddress === e && p.pendingOwner)));
 });

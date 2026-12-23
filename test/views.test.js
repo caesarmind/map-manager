@@ -108,3 +108,21 @@ test('views იტვირთება Node-ში და აწყობს HT
   const fmt = vm.runInContext('[fmtDate("2026-05-01"), fmtDate("1-1-<img src=x>"), fmtDate(null), fmtWhen("<img>")]', ctx);
   assert.deepEqual(fmt, ['01.05.2026', '—', '—', '—']);
 });
+
+test('ico(): წარწერა ტექსტია — მაუწყებლის სახელი ანგარიშების ცხრილში HTML-ად არ იწერება', () => {
+  const ctx = { _t: (s) => s, I18N: {}, APP: {}, document: { getElementById: () => ({}), body: {} } };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(DIR, '..', 'icons.js'), 'utf8'), ctx);
+  const bad = '"><img src=x onerror=alert(1)>';
+  const label = ctx.ico('more', '', `${bad}: მოქმედებები`);
+  assert.doesNotMatch(label, /<img/);
+  assert.match(label, /&lt;img src=x onerror=alert\(1\)&gt;: მოქმედებები/);
+  assert.match(ctx.ico('more', '', 'A & B'), /A &amp; B/);
+  vm.runInContext(['common.js', 'reports.js'].map((f) => fs.readFileSync(path.join(DIR, f), 'utf8')).join('\n;\n') + '\n;this.Views = Views;', ctx);
+  const row = { id: 'm1', name: bad, done: '', studies: 0, note: bad, pioneer: false };
+  for (const canEdit of [true, false]) {
+    const html = ctx.Views.reports.table({ id: 'g1', canEdit, rows: [row] }, { month: '2026-12' });
+    assert.doesNotMatch(html, /<img/, `canEdit=${canEdit}`);
+  }
+});

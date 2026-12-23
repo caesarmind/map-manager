@@ -146,7 +146,7 @@ Views.week = {
     const did = k.did ? `<div class="mt-did"><span>${ico('check')} ${k.did.label}: <b>${esc(k.did.names)}</b></span><button class="link-btn" ${to('pick')} data-id="${k.did.id}">${_t('შეცვლა')}</button></div>` : '';
     const mins = r.min ? `<div class="mt-min"><span>${_t('ხანგრძლივობა')}</span><button class="icon-btn" ${to('min')} data-id="-1" title="${_t('ერთი წუთით ნაკლები')}">−</button><b>${r.min} ${_t('წთ')}</b><button class="icon-btn" ${to('min')} data-id="1" title="${_t('ერთი წუთით მეტი')}">+</button>${r.del ? `<button class="icon-btn mt-del" ${to('del')} title="${_t('სტრიქონის წაშლა')}">${ico('trash', '', _t('სტრიქონის წაშლა'))}</button>` : ''}</div>` : '';
     const seats = r.kind ? '' : r.vals
-      .map((v, i) => (v ? `<div class="sp-seat sp-seat--on"><span>${esc(v)}</span><button class="icon-btn" ${to('off')} data-id="${r.fields[i]}" title="${_t('მოხსნა')}">${ico('close', '', `${_t('მოხსნა')}: ${esc(v)}`)}</button></div>` : r.vals.length > 1 ? `<div class="sp-seat">${i >= r.need ? _t('მეორე, თუ საჭიროა') : i ? _t('მეორე') : _t('პირველი')}</div>` : ''))
+      .map((v, i) => (v ? `<div class="sp-seat sp-seat--on"><span>${esc(v)}</span><button class="icon-btn" ${to('off')} data-id="${r.fields[i]}" title="${_t('მოხსნა')}">${ico('close', '', `${_t('მოხსნა')}: ${v}`)}</button></div>` : r.vals.length > 1 ? `<div class="sp-seat">${i >= r.need ? _t('მეორე, თუ საჭიროა') : i ? _t('მეორე') : _t('პირველი')}</div>` : ''))
       .join('');
     const body =
       r.kind === 'text' ? `<label>${_t('მოხსენების თემა')}<textarea id="wkVal" rows="3" maxlength="160">${esc(r.vals[0])}</textarea></label>`

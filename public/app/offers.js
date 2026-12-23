@@ -112,7 +112,7 @@ function offerRole() {
     return null;
   }
   if (seen.id === id) return null;
-  const role = Ubnebi.domain.allRoles(state.settings).find((r) => r.id === id);
+  const role = Ubnebi.domain.roleFor(state.settings, id);
   return role ? { action: 'offer-role', id, text: _t('თქვენი პასუხისმგებლობა შეიცვალა: {name}. გვერდები მენიუშია.', { name: _t(role.name) }), label: _t('გასაგებია') } : null;
 }
 

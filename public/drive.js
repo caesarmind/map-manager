@@ -629,43 +629,62 @@
       if (!(e instanceof DriveError && e.status === 404)) throw e;
     });
 
+  /* მემკვიდრეობითი უფლება საქაღალდესთან ერთად თვითონ იცვლება, ოღონდ ფაილზე ძველი როლი ორიოდე წამს კიდევ ჩანს; მისი შეცვლა ან წაშლა კი
+     403-ს აბრუნებს (ნამდვილ Google-ზე ნანახი). ამიტომ მხოლოდ ფაილის საკუთარ უფლებას ვეხებით. */
+  const isInherited = (p) => !!(p.permissionDetails && p.permissionDetails.length) && p.permissionDetails.every((d) => d.inherited);
+  // ფაილზე საკუთარი უფლებაც და მემკვიდრეობითიც თუ არის, Drive უარს ამბობს, სანამ საქაღალდის ცვლილება ფაილამდე მივა — ვიცდით და ვიმეორებთ
+  const LAG_REASONS = ['cannotModifyInheritedPermission', 'cannotDeletePermission'];
+  async function settled(run) {
+    for (let i = 0; ; i++) {
+      try {
+        return await gone404(run());
+      } catch (e) {
+        if (i >= 5 || !LAG_REASONS.includes(e.reason)) throw e;
+        await new Promise((r) => setTimeout(r, 1000 * (i + 1)));
+      }
+    }
+  }
+
   async function directLeft(permissionId) {
     const out = [];
+    const own = (r) => (r.permissions || []).find((x) => x.id === permissionId && !isInherited(x));
     for (const [key, name] of [['dbId', DB_NAME], ['packId', PACK_NAME]]) {
       const f = await locate(key, name);
       if (!f) continue;
-      const r = await drive('GET', `/files/${f.id}/permissions`, { query: { fields: 'permissions(id,role)' } });
-      const p = (r.permissions || []).find((x) => x.id === permissionId);
+      const p = own(await drive('GET', `/files/${f.id}/permissions`, { query: { fields: 'permissions(id,role,permissionDetails)' } }));
       if (p) out.push({ fileId: f.id, role: p.role });
     }
     const sid = standHint();
     if (sid && (await fileMeta(sid))) {
-      const r = await drive('GET', `/files/${sid}/permissions`, { query: { fields: 'permissions(id,role)' } });
-      const p = (r.permissions || []).find((x) => x.id === permissionId);
+      const p = own(await drive('GET', `/files/${sid}/permissions`, { query: { fields: 'permissions(id,role,permissionDetails)' } }));
       if (p) out.push({ fileId: sid, role: p.role });
     }
     return out;
   }
 
   async function changeRole(permissionId, role) {
+    // მნახველს ანგარიშები არ ეკუთვნის. ფაილები კრების საქაღალდის გარეთაა და საქაღალდის როლი მათ არ ეხება — ცალკე იხსნება,
+    // და პირველი: თუ ვერ მოიხსნა, საქაღალდეზე ჯერ არაფერი შეცვლილა და მცდელობა თავიდან მეორდება
+    if (role !== 'writer') await reports.drop(permissionId);
     const res = await drive('PATCH', `/files/${state.folder.id}/permissions/${permissionId}`, { query: { fields: 'id,role' }, body: { role } });
     for (const x of await directLeft(permissionId)) {
-      if (x.role !== role && x.role !== 'owner') await gone404(drive('PATCH', `/files/${x.fileId}/permissions/${permissionId}`, { query: { fields: 'id,role' }, body: { role } }));
+      if (x.role !== role && x.role !== 'owner') await settled(() => drive('PATCH', `/files/${x.fileId}/permissions/${permissionId}`, { query: { fields: 'id,role' }, body: { role } }));
     }
     return res;
   }
 
   async function revoke(permissionId) {
+    // ანგარიშების ფაილები კრების საქაღალდის გარეთაა და ცალკე ეზიარება — მათზეც იხსნება, და პირველი: თუ რომელიმეზე
+    // ვერ მოიხსნა, ადამიანი წევრების სიაში რჩება და მოხსნა თავიდან მეორდება (თორემ სიიდან გაქრებოდა, ფაილი კი დარჩებოდა)
+    await reports.drop(permissionId);
     try {
       await drive('DELETE', `/files/${state.folder.id}/permissions/${permissionId}`);
     } catch (e) {
       if (e.status !== 404) throw e; // საქაღალდეზე უკვე მოხსნილია (შეწყვეტილი მცდელობა) — ფაილებს მაინც ვამოწმებთ
     }
     for (const x of await directLeft(permissionId)) {
-      if (x.role !== 'owner') await gone404(drive('DELETE', `/files/${x.fileId}/permissions/${permissionId}`));
+      if (x.role !== 'owner') await settled(() => drive('DELETE', `/files/${x.fileId}/permissions/${permissionId}`));
     }
-    // ანგარიშების ფაილები კრების საქაღალდის გარეთაა და ცალკე ეზიარება — მათზეც იხსნება
-    await reports.drop(permissionId);
   }
 
   /* ---------------- მფლობელობის გადაცემა ----------------
@@ -808,7 +827,8 @@
         continue;
       }
       if (p.role === 'owner' || (!on && !p.pendingOwner)) continue;
-      await drive('PATCH', `/files/${id}/permissions/${p.id}`, { query: { fields: 'id,role,pendingOwner' }, body: { role: 'writer', pendingOwner: !!on } });
+      // გაუქმებისას როლი არ იცვლება: ამასობაში მნახველად გადაყვანილი ისევ რედაქტორი არ უნდა გახდეს
+      await drive('PATCH', `/files/${id}/permissions/${p.id}`, { query: { fields: 'id,role,pendingOwner' }, body: { role: on ? 'writer' : p.role, pendingOwner: !!on } });
     }
   }
 
@@ -1010,16 +1030,33 @@
   async function locate(key, name) {
     const f = state.folder;
     if (!f) throw new Error(_t('კრება არ არის არჩეული'));
-    let m = await fileMeta(f[key]);
+    const known = f[key];
+    let m = await fileMeta(known);
     if (m) return m;
     if (f[key]) {
       f[key] = null;
       await saveFolder({ ...f });
     }
-    const id = pickFile(await children(f.id, `name='${name}'`), name);
+    const id = pickFile(await children(f.id, `name='${name}'`), name) || (await untrash(f, name, known));
     if (!id) return null;
     await saveFolder({ ...f, [key]: id });
     return fileMeta(id);
+  }
+
+  /** ფაილი ნაგავშია: მფლობელის აპი მას იქიდან აბრუნებს. ახალი რომ შეექმნა, ძველის აღდგენის შემდეგ საქაღალდეში ორი
+      db.json იქნებოდა და მოწყობილობები სხვადასხვა ფაილზე გააგრძელებდნენ. აბრუნებს id-ს ან null-ს (სამუდამოდ წაშლილია). */
+  async function untrash(f, name, known) {
+    if (f.role !== 'owner') return null;
+    const seen = known ? await gone404(drive('GET', `/files/${known}`, { query: { fields: FILE_FIELDS } })) : null;
+    let id = seen && seen.trashed ? seen.id : null;
+    if (!id) {
+      const r = await drive('GET', '/files', { query: { q: `'${f.id}' in parents and trashed=true and name='${name}'`, fields: `files(${FILE_FIELDS})`, pageSize: 100 } });
+      id = pickFile(r.files || [], name);
+    }
+    if (!id) return null;
+    await drive('PATCH', `/files/${id}`, { query: { fields: 'id' }, body: { trashed: false } });
+    if (window.Diag) Diag.log('drive', `${name} was in the trash — restored`);
+    return id;
   }
 
   const media = (id, range) =>
@@ -1341,9 +1378,11 @@
       }
     },
 
-    /** ერთი ადამიანის მოხსნა ანგარიშების ყველა ფაილიდან (სარჩევი და ჯგუფები), რომლებიც ამ აპს უჩანს. */
+    /** ერთი ადამიანის მოხსნა ანგარიშების ყველა ფაილიდან (სარჩევი და ჯგუფები), რომლებიც ამ აპს უჩანს.
+        სარჩევი ბოლოს: თუ შუაში გაწყდა, ადამიანი სარჩევით ისევ ჩანს და თავიდან ცდა დანარჩენსაც პოულობს. */
     async drop(permissionId) {
-      for (const id of await reportIds()) {
+      const ids = await reportIds();
+      for (const id of [...ids.slice(1), ...ids.slice(0, 1)]) {
         const r = await gone404(drive('GET', `/files/${id}/permissions`, { query: { fields: 'permissions(id,role)' } }));
         const p = r && (r.permissions || []).find((x) => x.id === permissionId);
         if (p && p.role !== 'owner') await reports.revoke(id, permissionId);

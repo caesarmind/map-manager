@@ -461,7 +461,12 @@ async function setAppRole(email, roleId, prevEmail) {
   }
   if (hasSync() && (changed || pruned || LocalStore.meta.dirty)) {
     const r = await runSync('push');
-    if (!r || (r.status !== 'pushed' && r.status !== 'nothing') || LocalStore.meta.dirty) return false;
+    if (!r || (r.status !== 'pushed' && r.status !== 'nothing')) return false;
+    // ატვირთვისას ამ მოწყობილობაზე კიდევ რამე შეიცვალა (გამოუქვეყნებელი დარჩა): ეს როლს არ ეხება, თუ ის უკვე საერთო ასლშია
+    if (LocalStore.meta.dirty) {
+      const base = await LocalStore.sync.getBase();
+      if ((Ubnebi.domain.roleIdOf(base && base.settings, e) || '') !== (roleId || '')) return false;
+    }
   }
   return true;
 }
@@ -486,6 +491,30 @@ async function restorePart(b) {
   } catch (e) {
     toast(e.message, 'error');
   }
+}
+
+/** წასაშლელი როლი ვიღაცას აქვს: რა მიენიჭოთ. აბრუნებს როლის id-ს, 'none'-ს (როლის გარეშე), ან null-ს (გაუქმდა). */
+function roleReplaceDialog(name, holders, roles) {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (v) => {
+      if (done) return;
+      done = true;
+      resolve(v);
+    };
+    const m = openModal({
+      title: _t('როლის წაშლა'),
+      body: Views.settings.roleReplaceBody({ name, people: holders.map((e) => personName(e)), roles: roles.map((r) => ({ id: r.id, name: r.name })) }),
+      onClose: () => finish(null),
+    });
+    $('#rrNo', m).onclick = () => closeModal(false);
+    $('#roleReplaceForm', m).addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!e.target.next.value) return;
+      finish(e.target.next.value);
+      closeModal(false);
+    });
+  });
 }
 
 function renderRolesEditor(el) {
@@ -522,10 +551,10 @@ function renderRolesEditor(el) {
     const s = state.settings;
     return Object.keys(s.roleOf || {}).filter((e) => Ubnebi.domain.capsOf(s, e).includes('reports'));
   };
-  const save = async (roles, msg) => {
+  const save = async (roles, msg, extra) => {
     const before = reporters();
     try {
-      await api('PUT', '/api/settings', { roles });
+      await api('PUT', '/api/settings', { roles, ...(extra || {}) });
       await refresh();
       // ვისაც ანგარიშების უფლება მოეხსნა, ფაილებზე წვდომაც ახლავე ეხსნება (თუ ვერ მოხერხდა, სინქრონიზაცია ისევ ცდის)
       const after = reporters();
@@ -546,8 +575,24 @@ function renderRolesEditor(el) {
   $('#roleSave', el).addEventListener('click', () => save(collect(), _t('როლები შეინახა')));
   $$('[data-role-del]', el).forEach((b) =>
     b.addEventListener('click', async () => {
-      const ok = await confirmDialog(_t('როლი წაიშლება; ვისაც ეს როლი ჰქონდა, „რედაქტორი — ყველაფერი“ გახდება. გავაგრძელოთ?'), { okLabel: _t('წაშლა'), danger: true });
-      if (ok) save(collect().filter((r) => r.id !== b.dataset.roleDel), _t('როლი წაიშალა'));
+      const D = Ubnebi.domain;
+      const id = b.dataset.roleDel;
+      const left = collect().filter((r) => r.id !== id);
+      const holders = Object.entries(state.settings.roleOf || {}).filter(([, r]) => r === id).map(([e]) => e);
+      if (!holders.length) {
+        if (await confirmDialog(_t('როლი წაიშლება. გავაგრძელოთ?'), { okLabel: _t('წაშლა'), danger: true })) save(left, _t('როლი წაიშალა'));
+        return;
+      }
+      // ვისაც ეს როლი აქვს, სრული რედაქტორი თავისით არ ხდება: მფლობელი ირჩევს, რა მიენიჭოს
+      const gone = custom.find((r) => r.id === id) || { name: id };
+      const next = await roleReplaceDialog(gone.name, holders, rolesToPick().filter((r) => r.id !== id && (D.comboParts(r.id) || []).length < 2));
+      if (next === null) return;
+      if (next === 'none') return save(left, _t('როლი წაიშალა')); // domain: მკაცრ რეჟიმში ჩანაწერი იშლება, არამკაცრში „none“ იწერება
+      const roleOf = { ...(state.settings.roleOf || {}) };
+      for (const e of holders) roleOf[e] = next;
+      // არჩეული მზა როლი პირველი გამოყენებისას კრების როლებში ინახება, როგორც მოწვევისას
+      const preset = !D.BUILTIN_ROLES.some((r) => r.id === next) && !left.some((r) => r.id === next) ? D.PRESET_ROLES.find((p) => p.id === next) : null;
+      save(preset ? [...left, { id: preset.id, name: preset.name, caps: preset.caps }] : left, _t('როლი წაიშალა'), { roleOf });
     })
   );
 }
@@ -640,6 +685,11 @@ async function loadDriveMembers(box) {
   if (owner) loadSeparate(box, list);
   const me = Drive.state.email;
   const roles = owner ? rolesToPick() : allRoles();
+  // მინიჭებული მზა როლი ან კომბინაცია, რომელიც სიაში (ჯერ) არ წერია, მაინც თავისი სახელით ჩანს
+  for (const p of list) {
+    const r = Ubnebi.domain.roleFor(state.settings, Ubnebi.domain.roleIdOf(state.settings, p.emailAddress));
+    if (r && !roles.some((x) => x.id === r.id)) roles.push(r);
+  }
   const strict = !!state.settings.strictRoles;
   const handover = state.settings.handover || null;
   el.innerHTML = Views.settings.driveMembers({
@@ -654,6 +704,8 @@ async function loadDriveMembers(box) {
       return {
         // Drive-ზე რედაქტორია, აპში კი როლი ვერ მოიძებნა (სხვა მისამართით შევიდა ან Drive-ში ხელით დაემატა)
         unassigned: p.role === 'writer' && !assigned,
+        // როლი წაიშალა და სხვა არ მიენიჭა (ან ჩანაწერი დაზიანებულია): ვერაფერს ცვლის
+        lost: p.role === 'writer' && !!assigned && !Ubnebi.domain.roleFor(state.settings, assigned),
         id: p.id,
         email: p.emailAddress || '',
         // მფლობელის მითითებული სახელი; თუ არ არის — Google-ის სახელი ან ელფოსტა
@@ -690,6 +742,7 @@ async function loadDriveMembers(box) {
           return;
         }
         if (!cur || cur.role !== driveRole) {
+          if (driveRole !== 'writer') await dropOfferTo(s.dataset.email);
           await Drive.changeRole(s.dataset.perm, driveRole);
           if (cur) cur.role = driveRole;
         }
@@ -735,6 +788,7 @@ async function loadDriveMembers(box) {
       if (!ok) return;
       try {
         const gone = list.find((p) => p.id === b.dataset.revoke);
+        if (gone && gone.emailAddress) await dropOfferTo(gone.emailAddress);
         await Drive.revoke(b.dataset.revoke);
         await offerDrop(b.dataset.revoke);
         // აპის როლიც იშლება (settings.roleOf), რომ როლით მიცემული უფლებები მოგვიანებით თავისით არ დაბრუნდეს
@@ -837,7 +891,8 @@ async function loadSeparate(box, folder) {
       try {
         if (p.stand) await Drive.stand.revoke(m.standId, p.id);
         if (p.reports) {
-          for (const id of p.reports.fileIds) await Drive.reports.revoke(id, p.id);
+          // სარჩევი (პირველი) ბოლოს: სია მისგან იკრიბება — თუ შუაში გაწყდა, ადამიანი სიაში რჩება და მოხსნა მეორდება
+          for (const id of [...p.reports.fileIds.slice(1), p.reports.fileIds[0]]) await Drive.reports.revoke(id, p.id);
           // „ყველა ჯგუფზე მოწვეულთა“ სიაშიც აღარ რჩება, თორემ ახალი ჯგუფის ფაილი ისევ მიეცემოდა
           if (m.full.includes(p.id)) {
             await ReportsStore.refresh();

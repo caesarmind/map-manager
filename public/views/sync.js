@@ -76,7 +76,7 @@ Views.replaceLocal = (m) => `<p>${_t('ამ მოწყობილობა�
           <button class="btn primary" data-choice="save">${ico('download')}${_t('ფაილში შენახვა და ჩანაცვლება')}</button>
         </div>`;
 
-/** შერწყმის ანგარიშის მოდალის შიგთავსი. report = { recovered, conflicts, autoReturned, dropped, renamed, rejected } (Sync-ის პასუხიდან) */
+/** შერწყმის ანგარიშის მოდალის შიგთავსი. report = { recovered, conflicts, autoReturned, dropped, renamed, rejected, own, unverified } (Sync-ის პასუხიდან) */
 Views.syncReport = (report) => {
   const rows = [];
   if (report.recovered) {
@@ -95,10 +95,28 @@ Views.syncReport = (report) => {
   for (const r of report.renamed) rows.push(`<li>${ico('hash')} <b>${esc(r.label)}</b> — ${_t('ეს ნომერი სხვამაც დაამატა')}</li>`);
   const rejected = report.rejected || [];
   for (const x of rejected) rows.push(`<li>${ico('alert')} <b>${esc(x.label)}</b> — ${_t('{who}-ს ამის შეცვლის უფლება არ აქვს; დარჩა წინა მდგომარეობა', { who: esc(x.by) })}</li>`);
-  const onlyRejected = rejected.length && rows.length === rejected.length;
-  const hint = onlyRejected
-    ? _t('Drive-ზე ატვირთული ვერსია შეიცავდა ცვლილებებს, რომლებიც მის ავტორს როლით არ ეკუთვნის. ისინი არ მიიღება და წინა მდგომარეობა ყველასთან აღდგება:')
-    : _t('თქვენი და სხვების ცვლილებები ერთმანეთს შეერწყა. ეს ჩანაწერები ორივე მხარეს იყო შეცვლილი — გადაამოწმეთ:');
+  // ჩემი ცვლილებები, რომლებიც ჩემს ახლანდელ როლს აღარ შეუძლია: არ გამოქვეყნდა (sync.js → dropOwnRejected)
+  const own = report.own || [];
+  for (const x of own) rows.push(`<li>${ico('alert')} <b>${esc(x.label)}</b> — ${_t('თქვენს როლს ამის შეცვლა აღარ შეუძლია; ცვლილება გაუქმდა')}</li>`);
+  // ავტორის შემოწმება ვერ მოხერხდა (Drive-ის ვერსიების ისტორია აქამდე აღარ წვდება): როლები შეუმოწმებლად არ მიიღება
+  const unverified = (report.unverified || [])[0];
+  if (unverified) {
+    const text =
+      unverified === 'join'
+        ? _t('Drive-ის ვერსიების ისტორიაში თქვენი გამოქვეყნებული ვერსია აღარ ჩანს, ამიტომ ვერ შემოწმდა, ვინ შეცვალა როლები ბოლოს. გადახედეთ, ვის რა წვდომა აქვს: პარამეტრები → წევრები და წვდომა')
+        : unverified === 'held-owner'
+          ? _t('Drive-ზე როლები სხვაა, ვიდრე ამ მოწყობილობაზე, და ვერ შემოწმდა, ვინ შეცვალა. დარჩა ამ მოწყობილობის როლები და ისევ ქვეყნდება. თუ როლები ბოლოს სხვა მოწყობილობიდან შეცვალეთ, გადახედეთ: პარამეტრები → წევრები და წვდომა')
+          : _t('Drive-ზე როლები შეცვლილია, მაგრამ ვერ შემოწმდა, ვინ შეცვალა. ამ მოწყობილობაზე წინა როლები რჩება, სანამ კრების მფლობელი შემდეგ ცვლილებას არ გამოაქვეყნებს');
+    rows.push(`<li>${ico('alert')} <b>${_t('როლები და წვდომა')}</b> — ${text}</li>`);
+  }
+  const guarded = rejected.length + own.length + (unverified ? 1 : 0);
+  const hint = !(guarded && rows.length === guarded)
+    ? _t('თქვენი და სხვების ცვლილებები ერთმანეთს შეერწყა. ეს ჩანაწერები ორივე მხარეს იყო შეცვლილი — გადაამოწმეთ:')
+    : rejected.length
+      ? _t('Drive-ზე ატვირთული ვერსია შეიცავდა ცვლილებებს, რომლებიც მის ავტორს როლით არ ეკუთვნის. ისინი არ მიიღება და წინა მდგომარეობა ყველასთან აღდგება:')
+      : own.length
+        ? _t('თქვენი როლი შეიცვალა. ამ მოწყობილობაზე მანამდე შეტანილი ეს ცვლილებები მას აღარ შეუძლია, ამიტომ არ გამოქვეყნდა:')
+        : _t('კრების დანარჩენი მონაცემები განახლდა. ერთი რამ ვერ შემოწმდა:');
   return `<p class="hint">${hint}</p>
       <ul class="sync-report">${rows.join('')}</ul>
       <div class="form-actions"><button class="btn primary" data-close>${_t('გასაგებია')}</button></div>`;

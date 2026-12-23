@@ -466,7 +466,7 @@ function focusDuties() {
   const id = D.roleIdOf(state.settings, m.user);
   const short = (p) => ((D.FOCUS.find((f) => f.id === p.focus) || p).name || '').split(' — ')[0];
   const parts = (D.comboParts(id) || []).map((x) => D.PRESET_ROLES.find((p) => p.id === x)).filter(Boolean);
-  const role = D.allRoles(state.settings).find((r) => r.id === id);
+  const role = D.roleFor(state.settings, id);
   return [...(parts.length ? parts.map(short) : role ? [role.name] : []), focusMyGroups().length && over].filter(Boolean);
 }
 

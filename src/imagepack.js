@@ -29,11 +29,16 @@
    * ააწყობს პაკეტს. entries: [{ id, type, bytes: Uint8Array }] — აბრუნებს { parts: Uint8Array[], index, size }.
    * parts ერთმანეთის მიყოლებით არის ფაილი (Blob-ად: new Blob(parts)).
    */
+  // სურათის ტიპი პაკეტის სარჩევიდან მოდის, ანუ მას ნებისმიერი რედაქტორი წერს. SVG ან HTML ტიპით
+  // შენახული ფაილი ახალ ჩანართში გახსნისას სკრიპტს გაუშვებდა, ამიტომ მხოლოდ რასტრული ტიპები რჩება.
+  const RASTER = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'image/bmp'];
+  const safeType = (type) => (RASTER.includes(String(type || '').toLowerCase()) ? String(type).toLowerCase() : 'image/jpeg');
+
   function build(entries) {
     const index = {};
     let offset = 0;
     for (const e of entries) {
-      index[e.id] = [offset, e.bytes.length, e.type || 'image/jpeg'];
+      index[e.id] = [offset, e.bytes.length, safeType(e.type)];
       offset += e.bytes.length;
     }
     const indexBytes = enc(JSON.stringify(index));
@@ -59,7 +64,7 @@
   function rangeOf(header, id) {
     const e = header.index[id];
     if (!e) return null;
-    return [header.dataStart + e[0], header.dataStart + e[0] + e[1] - 1, e[2]];
+    return [header.dataStart + e[0], header.dataStart + e[0] + e[1] - 1, safeType(e[2])];
   }
 
   /** სრული პაკეტიდან ერთი სურათის ამოღება. */
@@ -72,5 +77,5 @@
 
   const empty = () => build([]);
 
-  return { MAGIC, HEADER, build, readHeader, rangeOf, extract, empty };
+  return { MAGIC, HEADER, RASTER, safeType, build, readHeader, rangeOf, extract, empty };
 });
