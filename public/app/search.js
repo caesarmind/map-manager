@@ -58,7 +58,6 @@ function searchSource(pages) {
 
 function searchResultsModel(q, pages) {
   const r = Ubnebi.search.search(q, searchSource(pages));
-  const groups = new Map(memberGroups().map((g) => [g.id, g.name]));
   const STATUS = { dueSoon: _t('ვადა ახლოვდება'), overdue: _t('ვადაგადაცილებული') };
   return {
     q,
@@ -76,7 +75,7 @@ function searchResultsModel(q, pages) {
     members: r.members.map(({ m }) => ({
       id: m.id,
       name: m.name,
-      meta: [groups.get(m.groupId), state.territories.filter((t) => t.current && t.current.memberId === m.id).map((t) => `№${t.number}`).join(', ')].filter(Boolean).join(' · '),
+      meta: [groupLabel(m.groupId), state.territories.filter((t) => t.current && t.current.memberId === m.id).map((t) => `№${t.number}`).join(', ')].filter(Boolean).join(' · '),
     })),
     pages: r.pages.map((p) => ({ i: pages.indexOf(p), label: p.label, meta: p.meta, icon: p.icon })),
   };

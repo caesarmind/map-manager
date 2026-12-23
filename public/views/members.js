@@ -4,7 +4,7 @@
 Views.members = {
   /**
    * გვერდის ჩარჩო; ფილტრებსა და სიას app/members.js ავსებს.
-   * m = { wide (კომპიუტერი: ცხრილი და გვერდითი პანელი), tab: 'list' | 'groups', total, groupCount, search, menu („⋯“-ის პუნქტები) }
+   * m = { wide (კომპიუტერი: ცხრილი და გვერდითი პანელი), tab: 'list' | 'groups', total, groupCount, search, menu („⋯“-ის პუნქტები), pick (რამდენიმეს მონიშვნა შეიძლება) }
    */
   page: (m) => {
     const list = m.tab !== 'groups';
@@ -21,11 +21,12 @@ Views.members = {
     <div class="${m.wide ? 'sd-tabs' : 'sp-tabs'} no-print" role="tablist" id="memberTabs">${tab('list', _t('სია'), m.total)}${tab('groups', _t('ჯგუფები'), m.groupCount)}</div>
     ${
       list && m.total
-        ? `<div class="${m.wide ? 'tw-bar' : 'tp-bar'}"><div class="toolbar"><label class="search"><span class="sr-only">${_t('ძებნა')}</span>${ico('search')}<input type="search" id="memberSearch" placeholder="${_t('სახელი ან ტელეფონი')}" value="${esc(m.search)}" autocomplete="off"></label></div><div id="memberChips"></div></div>`
+        ? `<div class="${m.wide ? 'tw-bar' : 'tp-bar'}"><div class="toolbar"><label class="search"><span class="sr-only">${_t('ძებნა')}</span>${ico('search')}<input type="search" id="memberSearch" placeholder="${_t('სახელი ან ტელეფონი')}" value="${esc(m.search)}" autocomplete="off"></label>${m.pick && !m.wide ? `<button class="btn mb-pickbtn" data-action="member-picking" data-id="1" title="${_t('რამდენიმეს მონიშვნა')}">${ico('check-circle', '', _t('რამდენიმეს მონიშვნა'))}</button>` : ''}</div><div id="memberChips"></div></div>`
         : ''
     }
     <div id="memberGroups"></div>
-    <div id="memberList"></div></div>`;
+    <div id="memberList"></div>
+    ${list ? '<div id="memberBulk" class="no-print"></div>' : ''}</div>`;
   },
 
   /** ფილტრები, ან ძებნისას — რამდენი მოიძებნა. m = { found (რიცხვი ან null), active, chips: [{ id, label, n }] } */
@@ -53,6 +54,12 @@ Views.members = {
       )
       .join('')}</div>`,
 
+  /** ჯგუფები ნომრით ჩანს, სანამ ზედამხედველი მითითებული არ არის. n — ასეთი ჯგუფების რაოდენობა */
+  bare: (n) =>
+    n
+      ? `<div class="notification notification--info mb-bare"><span>${_t('{n} ჯგუფს ზედამხედველი არ აქვს მითითებული, ამიტომ სახელით ჩანს. მიუთითეთ და ყველგან მისი გვარი გამოჩნდება.', { n })}</span><button class="btn sm" data-action="group-overseers">${_t('მითითება')}</button></div>`
+      : '',
+
   /**
    * ორჯერ ჩაწერილი მაუწყებლების გაფრთხილება. list = [{ name, count, groups: [ჯგუფის სახელი] }]
    * ორ ჯგუფში ერთი ადამიანი მხოლოდ ასე შეიძლება მოხვდეს: ორი ჩანაწერი, თითო — სხვა ჯგუფში.
@@ -71,12 +78,13 @@ Views.members = {
 
   /**
    * სამქადაგებლო ჯგუფების ჩანართი: თითო ჯგუფი — სვეტი (სტენდის ცხრილი მათი შეხვედრის დროს ითვალისწინებს).
-   * m = { board: [{ id, head, people }], groupCount, looseCount, twice }
+   * m = { board: [{ id, head, people }], groupCount, looseCount, bare (ზედამხედველის გარეშე), twice }
    */
   groups: (m) => `<div class="panel">
       <div class="btn-row no-print">
         <button class="btn primary" data-action="group-add">${ico('plus')}${_t('ჯგუფის დამატება')}</button>
         ${m.groupCount ? `<button class="btn sheet-only" data-action="group-sheet" title="${_t('ჯგუფების შევსება Excel-ივით: სახელების აკრეფა ან ჩასმა სვეტებად')}">${ico('list')}${_t('ცხრილის რეჟიმი')}</button>` : ''}
+        ${m.groupCount ? `<button class="btn" data-action="group-view">${ico('eye')}${_t('ნახვა')}</button>` : ''}
         ${m.groupCount ? `<button class="btn" data-action="group-print">${ico('print')}${_t('ბეჭდვა')}</button><button class="btn" data-action="group-xlsx">${ico('download')}${_t('Excel ფაილი (A4)')}</button>` : ''}
       </div>
       ${
@@ -84,6 +92,7 @@ Views.members = {
           ? `<div class="notification notification--warning"><span>${_t('{n} მაუწყებელი ჯგუფში არ არის განაწილებული — ბოლო სვეტშია.', { n: m.looseCount })}</span></div>`
           : ''
       }
+      ${Views.members.bare(m.bare)}
       ${Views.members.twice(m.twice || [])}
       ${
         m.groupCount
@@ -92,8 +101,9 @@ Views.members = {
       }
     </div>`,
 
-  /** ჯგუფები ტელეფონზე: მოკლე სია, დაჭერა ხალხს ხსნის. m = { list: [{ id, label, when, count, loose }], twice } */
+  /** ჯგუფები ტელეფონზე: მოკლე სია, დაჭერა ხალხს ხსნის. m = { list: [{ id, label, when, count, loose }], bare, twice } */
   groupList: (m) =>
+    Views.members.bare(m.bare) +
     Views.members.twice(m.twice || []) +
     (m.list.length
       ? `<ul class="tp-list">${m.list
@@ -103,9 +113,9 @@ Views.members = {
           .join('')}</ul>`
       : `<div class="empty"><p>${_t('ჯგუფები ჯერ არ არის.')}</p><button class="btn primary" data-action="group-add">${ico('plus')}${_t('ჯგუფის დამატება')}</button></div>`),
 
-  /** ერთი ჯგუფი ტელეფონზე. g = { id, overseer, when, people: [{ id, name }] }; id '' — ჯგუფის გარეშე დარჩენილები */
+  /** ერთი ჯგუფი ტელეფონზე. g = { id, own (ჯგუფის საკუთარი სახელი, თუ სათაურში გვარია), overseer, when, people: [{ id, name }] }; id '' — ჯგუფის გარეშე დარჩენილები */
   groupCard: (g) => `<div class="sp-sheet tp-sheet">
-      ${g.id ? `<dl class="mb-facts"><dt>${_t('ზედამხედველი')}</dt><dd>${g.overseer ? esc(g.overseer) : _t('არ არის მითითებული')}</dd><dt>${_t('იკრიბება')}</dt><dd>${g.when ? esc(g.when) : _t('დრო მითითებული არ არის')}</dd></dl>` : ''}
+      ${g.id ? `<dl class="mb-facts"><dt>${_t('ზედამხედველი')}</dt><dd>${g.overseer ? esc(g.overseer) : _t('არ არის მითითებული')}</dd>${g.own ? `<dt>${_t('ჯგუფის სახელი')}</dt><dd>${esc(g.own)}</dd>` : ''}<dt>${_t('იკრიბება')}</dt><dd>${g.when ? esc(g.when) : _t('დრო მითითებული არ არის')}</dd></dl>` : ''}
       <h3>${_t('{n} მაუწყებელი', { n: g.people.length })}</h3>
       ${g.people.map((p) => `<button class="sp-row" data-action="member-show" data-id="${esc(p.id)}"><span class="sp-row__main">${esc(p.name)}</span>${ico('chevron-right')}</button>`).join('')}
       ${g.id && g.canEdit ? `<div class="form-actions"><button class="btn primary" data-action="group-edit" data-id="${esc(g.id)}">${ico('edit')}${_t('ჯგუფის რედაქტირება')}</button></div>` : ''}
@@ -169,7 +179,7 @@ Views.members = {
    */
   groupForm: (f) => `<form id="groupForm" class="form">
       <label>${_t('ჯგუფის სახელი')} *<input name="name" required maxlength="60" value="${esc(f.group ? f.group.name : '')}" placeholder="${_t('მაგ. ჯგუფი 1 ან ხელმძღვანელის გვარი')}"></label>
-      <label>${_t('ჯგუფის ზედამხედველი (დალაგების გრაფიკში ეს სახელი ჩანს)')}<select name="overseerId"><option value="">${_t('— არ არის მითითებული —')}</option>${f.members.map((x) => `<option value="${x.id}"${x.id === f.overseerId ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
+      <label>${_t('ჯგუფის ზედამხედველი (ჯგუფი ყველგან მისი გვარით ჩანს)')}<select name="overseerId"><option value="">${_t('— არ არის მითითებული —')}</option>${f.members.map((x) => `<option value="${x.id}"${x.id === f.overseerId ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
       <fieldset class="group-days"><legend>${_t('სამქადაგებლო შეხვედრის დრო (რომელ დღესაც არ არის, ცარიელი დატოვეთ)')}</legend>
         ${f.days.map((d) => `<label>${esc(d.label)}${timeInput(`t${d.value}`, d.time)}</label>`).join('')}
       </fieldset>
@@ -188,15 +198,48 @@ Views.members = {
       <div class="form-actions"><button type="button" class="btn" data-close>${_t('გაუქმება')}</button><button type="submit" class="btn primary">${_t('შენახვა')}</button></div>
     </form>`,
 
+  /** ყველა ჯგუფის ზედამხედველი. list = [{ id, name, when, who (რამდენიმე სახელი), overseerId, guessed, mine: [მაუწყებელი], others: [მაუწყებელი] }] */
+  overseersForm: (list) => {
+    const opts = (people, on) => people.map((x) => `<option value="${esc(x.id)}"${x.id === on ? ' selected' : ''}>${esc(x.name)}</option>`).join('');
+    return `<form id="overseersForm" class="form sp-sheet tp-sheet">
+      <p class="hint">${_t('ჯგუფი ყველგან ზედამხედველის გვარით გამოჩნდება: სიებში, ანგარიშებში, დალაგების გრაფიკში და დაბეჭდილზე.')}</p>
+      ${list
+        .map(
+          (g) => `<label>${esc(g.name)}${g.when ? ` · ${esc(g.when)}` : ''}<select name="${esc(g.id)}"><option value="">${_t('— არ არის მითითებული —')}</option><optgroup label="${_t('ამ ჯგუფიდან')}">${opts(g.mine, g.overseerId)}</optgroup><optgroup label="${_t('სხვები')}">${opts(g.others, g.overseerId)}</optgroup></select><small class="muted">${g.guessed ? _t('მოწვევის მიხედვით შევარჩიეთ, გადაამოწმეთ.') : g.who ? `${esc(g.who)}…` : _t('ჯგუფში ჯერ არავინ არის.')}</small></label>`
+        )
+        .join('')}
+      <div class="form-actions"><button type="button" class="btn" data-close>${_t('გაუქმება')}</button><button type="submit" class="btn primary">${_t('შენახვა')}</button></div>
+    </form>`;
+  },
+
+  /** ჩექბოქსი სტრიქონში */
+  pick: (x, picked) => `<label class="mb-pick"><input type="checkbox" data-pick="${esc(x.id)}"${picked.has(x.id) ? ' checked' : ''} aria-label="${esc(x.name)}"></label>`,
+
+  /**
+   * მონიშნულების ზოლი ქვემოთ. m = { n (რამდენია მონიშნული), more (ნაჩვენებიდან რამდენია მოუნიშნავი), shown, groups: [{ id, name }],
+   *   pioneer, active: 'true' | 'false' | 'mixed', undo }
+   */
+  bulk: (m) => {
+    const box = (field, label) => `<button type="button" class="mb-check" role="checkbox" aria-checked="${m[field]}" data-action="member-bulk" data-id="${field}"${m.n ? '' : ' disabled'}>${label}</button>`;
+    return `<div class="sp-foot mb-bulk">
+      <p><b>${m.n ? _t('{n} მონიშნულია', { n: m.n }) : _t('მონიშნეთ მაუწყებლები')}</b>${m.more ? ` · <button class="link-btn" data-action="member-pick-all">${_t('ყველას მონიშვნა ({n})', { n: m.shown })}</button>` : ''}${m.undo ? ` · <button class="link-btn" data-action="member-bulk-undo">${_t('ცვლილების დაბრუნება')}</button>` : ''}</p>
+      <div class="mb-bulk__row">
+        ${m.groups.length ? `<select id="memberBulkGroup" aria-label="${_t('ჯგუფში გადაყვანა')}"${m.n ? '' : ' disabled'}><option value="">${_t('ჯგუფში გადაყვანა')}</option>${m.groups.map((g) => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('')}<option value="-">${_t('ჯგუფის გარეშე')}</option></select>` : ''}
+        ${box('pioneer', _t('პიონერი'))}${box('active', _t('სტენდი'))}
+        <button type="button" class="btn" data-action="member-picking" data-id="">${_t('მზადაა')}</button>
+      </div></div>`;
+  },
+
   /**
    * სია: კომპიუტერზე ცხრილი, ტელეფონზე სტრიქონები დარეკვის ღილაკით.
-   * m = { items: [{ ...member, group (სახელი ან ''), terrs: [{ number, cls, left }] }], total, sort ({ k, d } — ცხრილისთვის; ტელეფონზე null) }
+   * m = { items: [{ ...member, group (სახელი ან ''), terrs: [{ number, cls, left }] }], total, sort ({ k, d } — ცხრილისთვის; ტელეფონზე null),
+   *   picked (მონიშნულების Set) ან null, თუ ჩექბოქსები არ ჩანს }
    */
   list: (m) =>
     m.items.length
       ? m.sort
         ? Views.members.table(m)
-        : `<ul class="tp-list">${m.items.map(Views.members.row).join('')}</ul>`
+        : `<ul class="tp-list">${m.items.map((x) => (m.picked ? Views.members.pickRow(x, m.picked) : Views.members.row(x))).join('')}</ul>`
       : m.total
         ? `<p class="empty">${_t('მაუწყებელი ვერ მოიძებნა')}</p>`
         : `<div class="empty"><p>${_t('სია ჯერ ცარიელია.')}</p><button class="btn primary" data-action="member-add">${ico('plus')}${_t('მაუწყებლის დამატება')}</button> <button class="btn" data-action="member-import">${ico('list')}${_t('სიის ჩასმა')}</button></div>`,
@@ -207,9 +250,9 @@ Views.members = {
       const on = m.sort.k === k;
       return `<th${cls ? ` class="${cls}"` : ''}${on ? ` aria-sort="${m.sort.d > 0 ? 'ascending' : 'descending'}"` : ''}><button data-action="member-sort" data-id="${k}">${name}${on ? (m.sort.d > 0 ? ' ↑' : ' ↓') : ''}</button></th>`;
     };
-    return `<table class="tw-table mb-table"><thead><tr>${th('name', _t('სახელი'))}${th('group', _t('ჯგუფი'))}<th>${_t('ტელეფონი')}</th>${th('stand', _t('სტენდი'), 'tw-x')}${th('terr', _t('უბანი'), 'tw-x')}</tr></thead><tbody>${m.items
+    return `<table class="tw-table mb-table"><thead><tr>${m.picked ? `<th class="mb-pickcell"><label class="mb-pick"><input type="checkbox" id="memberPickAll" aria-label="${_t('ყველას მონიშვნა')}"></label></th>` : ''}${th('name', _t('სახელი'))}${th('group', _t('ჯგუფი'))}<th>${_t('ტელეფონი')}</th>${th('stand', _t('სტენდი'), 'tw-x')}${th('terr', _t('უბანი'), 'tw-x')}</tr></thead><tbody>${m.items
       .map(
-        (x) => `<tr data-action="member-show" data-id="${x.id}"><td><span class="mb-line"><button class="mb-name" data-action="member-show" data-id="${x.id}">${esc(x.name)}</button>${Views.members.tags(x)}</span></td><td>${x.group ? esc(x.group) : `<span class="c-dueSoon">${_t('ჯგუფის გარეშე')}</span>`}</td><td class="tw-date">${x.phone ? esc(x.phone) : '<span class="muted">—</span>'}</td><td class="tw-x">${x.active ? _t('დგას') : `<span class="muted">${_t('არა')}</span>`}</td><td class="tw-x">${x.terrs.map((t) => `<span class="nowrap ${t.cls}" title="${esc(t.left)}">№${esc(t.number)}</span>`).join(', ')}</td></tr>`
+        (x) => `<tr data-action="member-show" data-id="${x.id}">${m.picked ? `<td class="mb-pickcell">${Views.members.pick(x, m.picked)}</td>` : ''}<td><span class="mb-line"><button class="mb-name" data-action="member-show" data-id="${x.id}">${esc(x.name)}</button>${Views.members.tags(x)}</span></td><td>${x.group ? esc(x.group) : `<span class="c-dueSoon">${_t('ჯგუფის გარეშე')}</span>`}</td><td class="tw-date">${x.phone ? esc(x.phone) : '<span class="muted">—</span>'}</td><td class="tw-x">${x.active ? _t('დგას') : `<span class="muted">${_t('არა')}</span>`}</td><td class="tw-x">${x.terrs.map((t) => `<span class="nowrap ${t.cls}" title="${esc(t.left)}">№${esc(t.number)}</span>`).join(', ')}</td></tr>`
       )
       .join('')}</tbody></table>`;
   },
@@ -224,6 +267,10 @@ Views.members = {
   marking: (items) =>
     `${items.length ? `<ul class="tp-list">${items.map((x) => `<li class="tp-row mb-mark"><span class="tp-text">${esc(x.name)}<small>${x.group ? esc(x.group) : _t('ჯგუფის გარეშე')}</small></span>${Views.members.marks(x)}</li>`).join('')}</ul>` : `<p class="empty">${_t('მაუწყებელი ვერ მოიძებნა')}</p>`}
     <div class="sp-foot"><p>${_t('დაჭერა მაშინვე ინახება, მეორე დაჭერა ხსნის.')}</p><button class="btn primary" data-action="member-marking" data-id="">${_t('მზადაა')}</button></div>`,
+
+  /** ტელეფონზე მონიშვნისას მთელი სტრიქონი ჩექბოქსია */
+  pickRow: (x, picked) =>
+    `<li class="tp-row"><label class="mb-pick mb-pick--row"><input type="checkbox" data-pick="${esc(x.id)}"${picked.has(x.id) ? ' checked' : ''}><span class="tp-text"><span class="mb-line">${esc(x.name)}${Views.members.tags(x)}</span><small class="mb-line">${x.group ? esc(x.group) : _t('ჯგუფის გარეშე')}${x.active ? `<span class="mb-tag mb-tag--st">${_t('სტენდი')}</span>` : ''}</small></span></label></li>`,
 
   row: (x) =>
     `<li class="tp-row"><button class="tp-open" data-action="member-show" data-id="${x.id}"><span class="tp-text"><span class="mb-line">${esc(x.name)}${Views.members.tags(x)}</span><small class="mb-line">${x.group ? esc(x.group) : _t('ჯგუფის გარეშე')}${x.active ? `<span class="mb-tag mb-tag--st">${_t('სტენდი')}</span>` : ''}</small></span></button>${

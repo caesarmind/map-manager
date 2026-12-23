@@ -115,7 +115,7 @@ function terrBlock() {
   const who = (t) => [terrTitle(t), t.current.memberName].filter(Boolean).join(' · ');
   const tasks = [];
   if (late.length) tasks.push({ tone: 'late', lead: _t('{n} უბანს ვადა გადასცდა', { n: late.length }), rows: late.map((t) => ({ title: who(t), meta: _t('{n} დღე გადაცდა', { n: -t.current.daysLeft }) })), total: late.length, action: 'goto-terr', id: 'overdue' });
-  if (soon.length) tasks.push({ tone: 'warn', lead: _t('{n} უბანს ვადა უახლოვდება', { n: soon.length }), rows: soon.map((t) => ({ title: who(t), meta: fmtDate(t.current.dueAt) })), total: soon.length, action: 'goto-terr', id: 'assigned' });
+  if (soon.length) tasks.push({ tone: 'warn', lead: _t('{n} უბანს ვადა უახლოვდება', { n: soon.length }), rows: soon.map((t) => ({ title: who(t), meta: fmtDate(t.current.dueAt) })), total: soon.length, action: 'goto-terr', id: 'dueSoon' });
   return { id: 'terr', title: _t('უბნები'), icon: 'shape', view: 'territories', more: _t('უბნების გახსნა'), stats: true, tone: tasks.length ? 'warn' : 'ok', lead: tasks.length ? '' : _t('ვადაგადაცილებული უბანი არ არის'), tasks, alert: '' };
 }
 

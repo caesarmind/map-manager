@@ -316,7 +316,8 @@ async function runSync(kind, opts) {
   if (kind === 'pull') scheduleAutoPush(1000);
   // მაუწყებლების სია სტენდის ცხრილშიც ახლდება და ანგარიშებშიც (სახელები, ჯგუფები, პიონერობა); დღის ასლი — ორივეს
   // შემდეგ, თორემ სტენდისა და ანგარიშების წინა დღის მდგომარეობა ჩაიწერებოდა
-  Promise.all([standAfterMainSync(), reportsAfterMainSync()]).then(backupOnce);
+  // ანგარიშები სტენდის შემდეგ: მათ სარჩევში დამტკიცებული სტენდის ასლიც იწერება (ჯგუფის ზედამხედველებისთვის)
+  standAfterMainSync().then(reportsAfterMainSync).then(backupOnce);
   return r;
 }
 

@@ -410,7 +410,7 @@
       data.wids = [...(pushed.wids || [])];
       // წინა კრების როლები, გადაცემა და ფაილების id-ები აქ აღარ მოქმედებს (domain.forNewCongregation)
       const settings = { ...data.settings, congregationName: pushed.settings.congregationName };
-      for (const k of domain.ROLE_KEYS) {
+      for (const k of [...domain.ROLE_KEYS, 'focus']) {
         if (pushed.settings[k] === undefined) delete settings[k];
         else settings[k] = clone(pushed.settings[k]);
       }
@@ -917,14 +917,14 @@
     // ქაღალდის ისტორიიდან შემოტანილი სახელი (ვინც ოდესღაც უბანი წაიღო) ანგარიშებში მაუწყებლად არ ითვლება, სანამ ჯგუფს არ მიეკუთვნება
     reportsSource: () => ({
       members: (data ? data.members : []).filter((m) => m.groupId || !domain.paperOnly(m)).map((m) => ({ id: m.id, name: m.name, active: m.active, pioneer: m.pioneer, gender: m.gender, groupId: m.groupId })),
-      groups: (data && data.settings.groups) || [],
+      groups: data ? window.Ubnebi.stand.namedGroups(data.settings.groups, data.members) : [],
       name: data ? data.settings.congregationName : '',
     }),
     /** საერთო ცხრილები (src/board.js) იმათთვის, ვისაც კრება არ აქვს. null — გაუგზავნელი ცვლილებაა (ვერსია ჯერ არ არსებობს) ან მნახველია. */
     boardSource: () => (!data || DEMO || meta.dirty || !meta.drive || meta.stand || meta.reports || meta.role === 'viewer' ? null : window.Ubnebi.board.from(data, window.Ubnebi.stand.groupBoard)),
     standSource: () => ({
       members: (data ? data.members : []).map((m) => ({ id: m.id, name: m.name, phone: m.phone, active: m.active, gender: m.gender, pioneer: m.pioneer, groupId: m.groupId })),
-      groups: (data && data.settings.groups) || [],
+      groups: data ? window.Ubnebi.stand.namedGroups(data.settings.groups, data.members) : [],
       name: data ? data.settings.congregationName : '',
     }),
     capFor, // რომელი უფლება სჭირდება მოთხოვნას (ტესტებისთვისაც)

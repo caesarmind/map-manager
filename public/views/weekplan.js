@@ -14,9 +14,10 @@ Views.week = {
    */
   page: (m) => {
     const to = (a) => `data-action="${m.pre}-${a}"`;
+    const see = `<button class="btn" ${to('view')} title="${_t('როგორ გამოიყურება მზა ცხრილი')}">${m.phone ? ico('eye', '', _t('ნახვა')) : ico('eye') + _t('ნახვა')}</button>`;
     const head = m.phone
-      ? `<button class="btn" ${to('menu')} title="${_t('მოქმედებები')}">${ico('more', '', _t('მოქმედებები'))}</button>`
-      : `<button class="btn" ${to('print')}>${ico('print')}${_t('ბეჭდვა')}</button>${Views.territories.dropMenu(m.menu)}`;
+      ? `${see}<button class="btn" ${to('menu')} title="${_t('მოქმედებები')}">${ico('more', '', _t('მოქმედებები'))}</button>`
+      : `${see}<button class="btn" ${to('print')}>${ico('print')}${_t('ბეჭდვა')}</button>${Views.territories.dropMenu(m.menu)}`;
     if (!m.period)
       return `<div class="mt${m.phone ? ' sp' : ''}">${pageHead(m.title, m.sub)}
         <div class="mt-empty"><p>${m.canEdit ? _t('განრიგი ჯერ არ არის. მიუთითეთ პირველი შეხვედრის თარიღი და კვირების რაოდენობა.') : _t('განრიგი ჯერ არ არის შედგენილი.')}</p>

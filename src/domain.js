@@ -378,8 +378,13 @@
   /** არსებული მონაცემებით ახალი კრების შექმნა (მაგ. მფლობელი აღარ არის და სხვა იწყებს თავიდან): წინა კრების Drive-ზე
       მიბმული რჩება იქ — ვინ რომელ როლშია, გადაცემა, ყოფილი მფლობელები, სტენდისა და ანგარიშების ფაილების id-ები.
       როლების აღწერა და ადამიანების სახელები გადმოდის. მკაცრი რეჟიმი თავიდანვე ჩართულია. */
-  function forNewCongregation(data, name) {
+  function forNewCongregation(data, name, me) {
     const settings = { ...data.settings, strictRoles: true, roleOf: {}, handover: null, formerOwners: [] };
+    // ჯგუფის ზედამხედველობა წინა კრებაში მიცემული წვდომაა: ახალში სხვებს თავიდან ეძლევათ (me — ვინც კრებას ქმნის)
+    if (settings.focus) {
+      const kept = Object.entries(settings.focus).map(([k, ids]) => [k, me && canonEmail(k) === canonEmail(me) ? ids : ids.filter((id) => !id.startsWith('group:'))]);
+      settings.focus = Object.fromEntries(kept.filter(([, ids]) => ids.length));
+    }
     delete settings.standFileId;
     delete settings.reportsFileId;
     if (name) settings.congregationName = str(name);

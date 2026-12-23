@@ -240,6 +240,16 @@
     const lost = emails.filter((e) => !(h && c(h.to) === c(e)));
     if (!lost.length || !rec.index.fileId) return;
     await Drive.reports.dropEmails(lost, rec.index.doc.full || [], [rec.index.fileId, ...Object.values(rec.groups).map((g) => g.fileId)].filter(Boolean));
+    // ჯგუფის ზედამხედველობა როლისგან დამოუკიდებელია: ვისაც ჯგუფი აბარია, სარჩევი წაკითხვით და თავისი ფაილი რჩება
+    const D = window.Ubnebi.domain;
+    const s = (LocalStore.data && LocalStore.data.settings) || {};
+    for (const e of lost) {
+      const files = D.focusGroups(D.focusOf(s, e)).map((gid) => rec.groups[gid] && rec.groups[gid].fileId).filter(Boolean);
+      if (!files.length) continue;
+      for (const [id, role] of [[rec.index.fileId, 'reader'], ...files.map((f) => [f, 'writer'])]) {
+        if (!(await Drive.reports.people(id)).some((p) => c(p.emailAddress || '') === c(e))) await Drive.reports.share(id, e, role, false);
+      }
+    }
   }
 
   /** მფლობელი: ფაილები კრების საქაღალდის გარეთ, ცალკე საქაღალდეშია — კრების ყველა მოწვეულს რომ არ უჩანდეს.
@@ -438,7 +448,10 @@
   /** ჯგუფები ეკრანისთვის: სარჩევის რიგით (პასუხისმგებელი) ან კრების ჯგუფების რიგით (მთავარი), „ჯგუფის გარეშე“ ბოლოს. */
   function groupList() {
     let order;
-    if (solo()) order = rec.index.doc.groups.map((g) => g.id);
+    // როლი შეიცვალა (მაგ. მდივანი ახლა მხოლოდ ერთი ჯგუფის ზედამხედველია): სხვა ჯგუფების ძველი ასლი მაშინვე აღარ ჩანს,
+    // სინქრონიზაციის გარეშეც
+    const mine = byLink() ? null : scope();
+    if (solo()) order = rec.index.doc.groups.map((g) => g.id).filter((gid) => !mine || mine.includes(gid));
     else {
       const src = LocalStore.reportsSource();
       order = R.groupsFor(src.members, src.groups).map((g) => g.id);

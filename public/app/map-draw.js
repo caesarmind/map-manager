@@ -378,12 +378,7 @@ async function deleteGeometry() {
 
 function focusTerritory(id) {
   const t = byId(state.territories, id);
-  if (!t) return;
-  closeModal(true);
-  if (view !== 'map') {
-    view = 'map';
-    render();
-  }
+  if (!t || !openMapView()) return;
   $('#mapSel').value = id;
   updateMapToolbar();
   map.invalidateSize();
@@ -399,12 +394,7 @@ function focusTerritory(id) {
 
 function editTerritoryGeometry(id) {
   const t = byId(state.territories, id);
-  if (!t) return;
-  closeModal(true);
-  if (view !== 'map') {
-    view = 'map';
-    render();
-  }
+  if (!t || !openMapView()) return;
   $('#mapSel').value = id;
   updateMapToolbar();
   map.invalidateSize();

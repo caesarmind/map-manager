@@ -41,6 +41,6 @@ test('board.from: დამტკიცებული და ჯგუფებ
     settings: { names: { 'a@x.ge': 'შოთა' }, groups: [{ id: 'g', name: 'ა', meetings: [{ weekday: 6, time: '10:00' }], overseerId: 'm2' }] },
   };
   const b = B.from(data, S.groupBoard);
-  assert.deepEqual(b.groups, [{ id: 'g', name: 'ა', times: [{ weekday: 6, time: '10:00' }], overseer: 'გელა', people: ['გელა', 'ნინო'] }]);
+  assert.deepEqual(b.groups, [{ id: 'g', name: 'გელა', times: [{ weekday: 6, time: '10:00' }], overseer: 'გელა', people: ['გელა', 'ნინო'] }]);
   assert.doesNotMatch(JSON.stringify(b), /555|@/);
 });

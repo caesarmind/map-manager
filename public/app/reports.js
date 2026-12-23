@@ -35,6 +35,11 @@ function repByName() {
     return false;
   }
 }
+/** ჯგუფები, რომელთა ფაილი Drive-ზეა, მაგრამ ამ მოწყობილობაზე ჯერ არ გახსნილა. მთავარ პროგრამაში ცარიელი (წაშლილი) ჯგუფი არ ითვლება. */
+function repUnopened() {
+  const hidden = new Set(ReportsStore.state.needPick || []);
+  return hidden.size ? ReportsStore.groups().filter((g) => hidden.has(g.fileId) && (reportsMode() || g.doc.members.length)) : [];
+}
 /** ჯგუფები, რომლებიც ამ ხედში ჩანს („ჩემი საქმე“ — მხოლოდ ჩემი ჯგუფი). */
 function reportsShown(groups) {
   const only = focusReportGroups();
@@ -202,7 +207,8 @@ function reportsModel() {
     };
   });
   const parts = list.filter((g) => g.send);
-  const sending = own || !parts.length ? null : { sent: parts.filter((g) => g.send.state !== 'draft').length, total: parts.length, waits: canEdit ? parts.filter((g) => g.send.waits).length : 0 };
+  const shut = own || month < R.SEND_FROM ? 0 : repUnopened().length; // გაუხსნელი ჯგუფიც აკლია ჯამს
+  const sending = own || !(parts.length + shut) ? null : { sent: parts.filter((g) => g.send.state !== 'draft').length, total: parts.length + shut, waits: canEdit ? parts.filter((g) => g.send.waits).length : 0 };
 
   let access = null;
   if (scoped) access = null; // წვდომა მთელი კრების საქმეა
@@ -628,6 +634,10 @@ async function reportsSetFull(pid, on) {
  * აბრუნებს { email, link, group, offered, mailed } — უკვე მოწვეულს წერილი მეორედ არ მიდის.
  */
 async function reportsSendInvite(email, gid, text) {
+  const canon = Ubnebi.domain.canonEmail;
+  const member = (await Drive.members()).find((p) => canon(p.emailAddress || '') === canon(email));
+  // მნახველის პროგრამაში ანგარიშების გვერდი არ არის: უფლება Drive-ზე მიეცემოდა, ის კი ვერ გახსნიდა
+  if (member && !['writer', 'owner'].includes(member.role)) throw new Error(_t('{email} კრებაში მნახველია და ანგარიშებს ვერ გახსნის. ჯერ „პარამეტრებში“, წევრების სიაში პასუხისმგებლობა მიეცით.', { email }));
   await ReportsStore.refresh();
   reportsView.loaded = true;
   const file = () => ReportsStore.groups().find((g) => g.id === gid && g.fileId);
@@ -642,7 +652,6 @@ async function reportsSendInvite(email, gid, text) {
   if (!fids.length) throw new Error(_t('ჯგუფი ვერ მოიძებნა'));
   if (reportsView.people === null) await reportsLoadPeople();
   // უკვე მოწვეულს მხოლოდ ის ფაილები ემატება, რომლებიც არ აქვს
-  const canon = Ubnebi.domain.canonEmail;
   const had = (reportsView.people || []).find((p) => canon(p.email) === canon(email));
   const carriers = await offerCarriers(email);
   for (const fid of fids) if (!had || !had.fileIds.includes(fid)) await Drive.reports.share(fid, email, 'writer', false);
@@ -654,7 +663,7 @@ async function reportsSendInvite(email, gid, text) {
   const ids = wide ? fileIds : [...new Set([...(had ? had.fileIds : []), ...fids])];
   const group = gid ? repGroupName(file()) : _t('ყველა ჯგუფი');
   // კრების წევრი ბმულს ვერ გამოიყენებს: მის პროგრამაში ჯგუფი პარამეტრებიდან ირკვევა
-  if (gid && !wide && (await Drive.members()).some((p) => canon(p.emailAddress || '') === canon(email))) {
+  if (gid && !wide && member) {
     await focusGroupsSet(email, [...Ubnebi.domain.focusGroups(Ubnebi.domain.focusOf(state.settings, email)), gid]);
     if (hasSync()) await runSync('push');
   }
@@ -742,6 +751,12 @@ async function reportsRevoke(pid) {
     if (p) await Drive.reports.revoke(fid, p.id);
   }
   await reportsSetFull(pid, false);
+  // კრების წევრი: ჯგუფის ზედამხედველად აღარ ითვლება, თორემ პროგრამა გაუხსნელ ფაილს მუდმივად შესთავაზებდა
+  const email = (who && who.email) || '';
+  if (email && Ubnebi.domain.focusGroups(Ubnebi.domain.focusOf(state.settings, email)).length) {
+    await focusGroupsSet(email, []);
+    if (hasSync()) await runSync('push');
+  }
   await offerDrop(pid);
   reportsSyncSoon(0);
 }
@@ -751,6 +766,10 @@ async function reportsRevoke(pid) {
 async function reportsJoin(inv) {
   await Drive.reports.pick([inv.id, ...(inv.files || [])]);
   if ((await Drive.reports.hidden([inv.id])).length) return false;
+  // სხვა ჯგუფი უკვე გახსნილი აქვს: თუ ახლებიდან არცერთი არ მონიშნა, შეთავაზება რჩება
+  const had = reportsMode() ? new Set(ReportsStore.info.fileIds) : null;
+  const added = had ? (inv.files || []).filter((id) => !had.has(id)) : [];
+  if (added.length && (await Drive.reports.hidden(added)).length === added.length) return false;
   await LocalStore.sync.setReports({ fileId: inv.id, name: inv.name || '', only: inv.only ? inv.files || [] : null });
   await ReportsStore.refresh();
   await ReportsStore.resetIndex();

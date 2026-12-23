@@ -105,7 +105,7 @@ function terrMenu(t) {
   const id = t.id;
   return [
     (t.imageUrl || t.geometry || t.mapLink) && { action: 'terr-share', id, icon: 'send', label: _t('რუკის გაზიარება') },
-    t.geometry && { action: 'terr-map', id, icon: 'map', label: _t('რუკაზე ნახვა') },
+    t.geometry && mapShown() && { action: 'terr-map', id, icon: 'map', label: _t('რუკაზე ნახვა') },
     // საზღვრის ხაზვა ტელეფონზე მხოლოდ რუკის გვერდიდანაა
     !terrNarrow.matches && can('territories') && { action: 'terr-geom', id, icon: 'pen-tool', label: t.geometry ? _t('საზღვრის რედაქტირება') : _t('საზღვრის დახაზვა') },
     can('cards') && { href: `card.html?t=${id}`, icon: 'card', label: _t('ბარათის რედაქტორი') },
@@ -161,7 +161,7 @@ function showTerritory(id) {
     terrModal(id, {
       title: terrTitle(t),
       extra: !terrNarrow.matches ? Views.territories.dropMenu(terrMenu(t), 'icon-btn tp-more') : `<button class="icon-btn tp-more" data-action="terr-more" data-id="${id}">${ico('more', '', _t('მოქმედებები'))}</button>`,
-      body: Views.territories.panel({ t, notes: terrNotesModel(id), history, canAssign: can('assign'), canHistory: can('history'), canMark: canMark() }),
+      body: Views.territories.panel({ t, notes: terrNotesModel(id), history, canAssign: can('assign'), canHistory: can('history'), canMark: canMark(), canMap: mapShown() }),
     });
     detailCtx = { type: 'territory', id }; // წინა ფანჯრის დახურვას შეიძლება თავისი უბანი დაებრუნებინა
     return;
@@ -172,6 +172,7 @@ function showTerritory(id) {
     body: Views.territories.detail({
       t,
       canMark: canMark(),
+      canMap: mapShown(),
       statusLabel: STATUS[t.status].label,
       send: t.current ? sendModel(t) : null,
       notes: terrNotesModel(id),

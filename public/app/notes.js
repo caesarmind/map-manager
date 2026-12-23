@@ -174,9 +174,7 @@ function setNotesVisible(on) {
 /** შენიშვნის ჩვენება რუკაზე. */
 function focusNote(id) {
   const n = byId(notes(), id);
-  if (!n) return;
-  closeModal(true);
-  goToMapView();
+  if (!n || !goToMapView()) return;
   if (!notesVisible) setNotesVisible(true);
   congFitPending = false;
   map.setView([n.lat, n.lng], Math.max(map.getZoom(), 17));

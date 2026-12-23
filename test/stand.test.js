@@ -202,6 +202,22 @@ test('gaps: ვინ არ არის ჯგუფში და ვის �
   assert.deepEqual(g.noGender.map((m) => m.id), ['m8']);
 });
 
+test('groupNames: ჯგუფი ზედამხედველის გვარით; ერთნაირი გვარი სახელით განირჩევა, ზედამხედველის გარეშე ჯგუფის სახელი რჩება', () => {
+  const m = [
+    { id: 'a', name: 'გელა  ლომიძე ' },
+    { id: 'b', name: 'დათო ლომიძე' },
+    { id: 'c', name: 'ნიკა ბერიძე' },
+  ];
+  const names = (over) => [...stand.groupNames(over.map((o, i) => ({ id: `g${i}`, name: `ჯგუფი ${i + 1}`, ...(o ? { overseerId: o } : {}) })), m).values()];
+  assert.deepEqual(names(['a', 'c', '', 'gone']), ['ლომიძე', 'ბერიძე', 'ჯგუფი 3', 'ჯგუფი 4']);
+  assert.deepEqual(names(['a', 'b', 'c']), ['გელა  ლომიძე', 'დათო ლომიძე', 'ბერიძე']);
+  assert.deepEqual(names(['c', 'c']), ['ბერიძე · ჯგუფი 1', 'ბერიძე · ჯგუფი 2']);
+  // ფაილში ჩაწერილ სახელს (ზედამხედველის id-ის გარეშე) მეორედ აღარ ეხება
+  const saved = stand.namedGroups([{ id: 'g1', name: 'ჯგუფი 1', overseerId: 'a' }], m);
+  assert.equal(saved[0].name, 'ლომიძე');
+  assert.equal(stand.groupNames([{ id: 'g1', name: saved[0].name }], m).get('g1'), 'ლომიძე');
+});
+
 test('twice: ერთი ადამიანი სიაში ორჯერ — სიტყვების რიგი და ასოები არ ითვლება, ჩანს ორივე ჯგუფი', () => {
   const groups = [{ id: 'g1', name: 'ჯგუფი 1' }, { id: 'g2', name: 'ჯგუფი 2' }];
   const members = [
@@ -401,7 +417,7 @@ test('ჯგუფების დაფა: ზედამხედველ�
   const sheet = stand.groupsSheet([{ ...GROUPS[0], overseerId: 'm1' }, GROUPS[1]], people, 'ჯგუფები · ვაკე');
   assert.equal(sheet.rows[0][0].v, 'ჯგუფები · ვაკე');
   assert.deepEqual(sheet.rows[1].map((c) => c.s), ['green', 'green', 'head']);
-  assert.equal(sheet.rows[1][0].v, `ჯგუფი 1\nხუთშაბათი 10:00\nზედამხ. ${people.find((m) => m.id === 'm1').name}`);
+  assert.equal(sheet.rows[1][0].v, `${people.find((m) => m.id === 'm1').name}\nხუთშაბათი 10:00`);
   assert.equal(sheet.rows.length, 2 + 4);
   assert.deepEqual(sheet.rows.slice(2, 5).map((r) => r[0].v), ['ნინო ბერიძე', 'შოთა გოგია', 'მაია ლომიძე'], 'Excel-შიც ზედამხედველი პირველია');
   assert.equal(sheet.rows[5][0].v, '');
@@ -533,4 +549,12 @@ test('სტენდის დღის ასლიდან აღდგე�
   const ok = (d) => d.slots.filter((s) => !s.deletedAt).map((s) => s.id + ':' + s.memberIds.join()).sort();
   assert.deepEqual(ok(doc), ['s1:m1,m2', 's2:m4']);
   assert.deepEqual(ok(stand.merge(damaged, doc, {})), ['s1:m1,m2', 's2:m4']);
+});
+
+test('თვის შევსება მიმდინარე დღიდან: გასულ დღეებში ცვლა არ ემატება', () => {
+  const doc = seed();
+  stand.pattern.create(doc, { weekday: 4, from: '11:00', to: '17:00', len: 60, who: 'pioneers' }, ctx());
+  assert.equal(stand.fillMonth(doc, 2026, 12, { ...ctx(), today: '2026-12-17' }), 18, '17, 24 და 31 დეკემბერი');
+  assert.equal(stand.monthSlots(doc, 2026, 12)[0].date, '2026-12-17');
+  assert.equal(stand.fillMonth(doc, 2026, 11, { ...ctx(), today: '2026-12-17' }), 0);
 });

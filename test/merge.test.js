@@ -384,3 +384,10 @@ test('ახალი კრება ძველი კრების მო�
   assert.equal(base.settings.standFileId, 's1', 'წყარო არ იცვლება');
   assert.equal(domain.forNewCongregation(base, '').settings.congregationName, 'ძველი');
 });
+
+test('ახალი კრება: ჯგუფის ზედამხედველობა მხოლოდ შემქმნელს რჩება', () => {
+  const { base } = scenario();
+  base.settings.focus = { 'o@x': ['group:g1', 'p-stand'], 'ov@x': ['group:g2'], 'mix@x': ['group:g1', 'p-cleaning'] };
+  assert.deepEqual(domain.forNewCongregation(base, 'ახალი', 'O@x').settings.focus, { 'o@x': ['group:g1', 'p-stand'], 'mix@x': ['p-cleaning'] });
+  assert.deepEqual(Object.keys(base.settings.focus), ['o@x', 'ov@x', 'mix@x'], 'წყარო არ იცვლება');
+});

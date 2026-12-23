@@ -10,11 +10,12 @@ Views.cleaning = {
    *              off (დალაგება არ არის), note, name, sub, deep, moved }] }] }
    */
   page: (m) => {
+    const see = `<button class="btn" data-action="cl-view" title="${_t('როგორ გამოიყურება მზა ცხრილი')}">${m.phone ? ico('eye', '', _t('ნახვა')) : ico('eye') + _t('ნახვა')}</button>`;
     const head = m.missing
       ? ''
       : m.phone
-        ? `<button class="btn" data-action="cl-menu" title="${_t('მოქმედებები')}">${ico('more', '', _t('მოქმედებები'))}</button>`
-        : `<button class="btn" data-action="cl-print">${ico('print')}${_t('ბეჭდვა')}</button>${m.canEdit ? `<button class="btn" data-action="cl-setup">${ico('settings')}${_t('წესები')}</button>` : ''}${Views.territories.dropMenu(m.menu)}`;
+        ? `${see}<button class="btn" data-action="cl-menu" title="${_t('მოქმედებები')}">${ico('more', '', _t('მოქმედებები'))}</button>`
+        : `${see}<button class="btn" data-action="cl-print">${ico('print')}${_t('ბეჭდვა')}</button>${m.canEdit ? `<button class="btn" data-action="cl-setup">${ico('settings')}${_t('წესები')}</button>` : ''}${Views.territories.dropMenu(m.menu)}`;
     const wrap = (body) => `<div class="cl${m.phone ? ' sp' : ''}">${pageHead(_t('დარბაზის დალაგება'), m.sub, head)}${body}</div>`;
     if (m.missing)
       return wrap(`<div class="mt-empty"><p>${

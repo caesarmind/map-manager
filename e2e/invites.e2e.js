@@ -247,6 +247,66 @@ describe('მოწვევა პასუხისმგებლობის
     quiet(p);
   });
 
+  it('რუკის გარეშე როლი: „რუკაზე ნახვა“ ღილაკი არ უჩანს და პირდაპირი გახსნაც შეცდომის გარეშე ჩერდება', async (t) => {
+    if (skip) return t.skip(skip);
+    const p = people.mix;
+    const r = await p.eval(`(() => {
+      switchView('cleaning');
+      const id = 't-e2e';
+      state.territories.push({ id, number: '99', name: 'სატესტო', type: 'house', geometry: { type: 'Polygon', coordinates: [[[44, 41], [44.01, 41], [44.01, 41.01], [44, 41]]] } });
+      focusTerritory(id);
+      const toast = document.querySelector('#toast').textContent;
+      editTerritoryGeometry(id);
+      const ok = goToMapView();
+      state.territories.pop();
+      return { shown: mapShown(), ok, view, toast };
+    })()`);
+    assert.deepEqual([r.shown, r.ok, r.view], [false, false, 'cleaning']);
+    assert.match(r.toast, /რუკა თქვენს მენიუში არ არის/);
+    quiet(p);
+  });
+
+  it('ჯგუფი „ანგარიშების“ სიიდან იხსნება: ზედამხედველობაც ეხსნება და პროგრამა ფაილს აღარ სთხოვს', async (t) => {
+    if (skip) return t.skip(skip);
+    await owner.eval(`(closeModal(false), reportsSendInvite(${JSON.stringify(MIX)}, 'g2', (link) => link).then(() => runSync('push')).then(() => true))`);
+    assert.deepEqual([has('reports.json', MIX), has('reports-g2.json', MIX)], ['reader', 'writer']);
+    const groups = () => owner.eval(`Ubnebi.domain.focusGroups(Ubnebi.domain.focusOf(state.settings, ${JSON.stringify(MIX)}))`);
+    assert.deepEqual(await groups(), ['g2']);
+    await owner.eval(`(async () => { await reportsLoadPeople(); await reportsRevoke(reportsView.people.find((x) => x.email === ${JSON.stringify(MIX)}).id); return true; })()`);
+    assert.deepEqual([has('reports.json', MIX), has('reports-g2.json', MIX)], [null, null]);
+    assert.deepEqual(await groups(), []);
+    await owner.waitFor('!LocalStore.meta.dirty && !Sync.state.busy', { message: 'გამოქვეყნდა' });
+    await people.mix.eval(`runSync('pull').then(() => (render(), true))`);
+    assert.deepEqual(await navOf(people.mix), ['cleaning']);
+  });
+
+  it('მნახველი ჯგუფის ზედამხედველად: ახსნა ჩანს, უფლება არსად ეძლევა', async (t) => {
+    if (skip) return t.skip(skip);
+    const who = 'reader@e2e.test';
+    const text = await owner.eval(`reportsSendInvite('${who}', 'g2', (link) => link).then(() => '', (e) => e.message)`);
+    assert.match(text, /მნახველია/);
+    assert.deepEqual([has('reports.json', who), has('reports-g2.json', who)], [null, null]);
+  });
+
+  it('მდივანი ერთი ჯგუფის ზედამხედველიც არის: როლის მოხსნისას თავისი ჯგუფი რჩება', async (t) => {
+    if (skip) return t.skip(skip);
+    const who = 'p-secretary@e2e.test';
+    const role = (id) => owner.eval(`(async () => {
+      const k = Object.keys(state.settings.roleOf).find((x) => Ubnebi.domain.canonEmail(x) === '${who}');
+      await api('PUT', '/api/settings', { roleOf: { ...state.settings.roleOf, [k]: '${id}' } });
+      await refresh();
+      await runSync('push');
+      await reportsShareByRole();
+      return true;
+    })()`);
+    await owner.eval(`focusGroupsSet('${who}', ['g2']).then(() => true)`);
+    await role('p-cleaning');
+    assert.deepEqual([has('reports.json', who), has('reports-g2.json', who), has('reports-g1.json', who)], ['reader', 'writer', null]);
+    await owner.eval(`focusGroupsSet('${who}', []).then(() => true)`);
+    await role('p-secretary');
+    assert.deepEqual([has('reports.json', who), has('reports-g1.json', who)], ['writer', 'writer'], 'მდივანს ისევ ყველაფერი აქვს');
+  });
+
   /* ---------- პროგრამაში უკვე მყოფი: ახალი წვდომა ბმულის გარეშე ---------- */
   const bar = (p) => p.eval(`document.querySelector('#offerBar').hidden ? '' : document.querySelector('#offerBar').textContent.replace(/\s+/g, ' ').trim()`);
   const doneText = () => owner.eval(`document.querySelector('#inviteDoneLink').closest('.form').textContent`);

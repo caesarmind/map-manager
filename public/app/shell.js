@@ -24,10 +24,7 @@ function render() {
   if (!focusWide() && !viewShown(view)) view = 'dashboard';
   // გვერდითი პანელი სხვა გვერდს არ მიჰყვება
   const sidePanel = $('#modal-root .overlay--side');
-  if (sidePanel && sidePanel.dataset.view !== view) {
-    modalOnClose = null;
-    closeModal(true);
-  }
+  if (sidePanel && sidePanel.dataset.view !== view) closeModal(true); // თავისი onClose-ით: არჩეული სტრიქონიც იხსნება, დაბრუნებისას პანელი თავისით რომ არ გაიხსნას
   focusWarmUp();
   document.body.classList.toggle('stand-mode', solo || repSolo);
   const navStand = $('#sideNav .nav-stand');

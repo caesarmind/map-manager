@@ -17,16 +17,23 @@ async function offerCarriers(email) {
   const [stand, reports] = await Promise.all([has(window.StandStore, StandStore.info.fileId, Drive.stand.people), has(window.ReportsStore, ReportsStore.info.fileId, Drive.reports.people)]);
   return { stand, reports };
 }
-/** change(offers) → ახალი სია, იმ ფაილ(ებ)ში, რომლებიც მითითებულია. აბრუნებს, ჩაიწერა თუ არა. */
-async function offerWrite(where, change) {
+/** change(offers) → ახალი სია, იმ ფაილ(ებ)ში, რომლებიც მითითებულია; need(offers) — საჭიროა თუ არა ჩაწერა. აბრუნებს, ჩაიწერა თუ არა.
+ *  სია მთლიანად იცვლება, ამიტომ ჯერ Drive-იდან ახლდება: მეორე მოწყობილობაზე ამასობაში დამატებული შეთავაზება არ იკარგება. */
+async function offerWrite(where, change, need = () => true) {
   try {
     if (where.stand) {
-      await StandStore.mutate((doc) => void (doc.offers = change(doc.offers)));
       await StandStore.sync();
+      if (need(StandStore.doc.offers)) {
+        await StandStore.mutate((doc) => void (doc.offers = change(doc.offers)));
+        await StandStore.sync();
+      }
     }
     if (where.reports) {
-      await ReportsStore.setOffers(change);
       await ReportsStore.sync();
+      if (need(ReportsStore.index.doc.offers)) {
+        await ReportsStore.setOffers(change);
+        await ReportsStore.sync();
+      }
     }
     return !!(where.stand || where.reports);
   } catch (e) {
@@ -41,7 +48,7 @@ const offerSend = (carriers, offer) =>
 /** წვდომა მოიხსნა — დარჩენილი შეთავაზებაც იშლება. */
 const offerDrop = (pid) => {
   const has = (o) => !!o && o.list.some((x) => x.to === pid);
-  return offerWrite({ stand: has(StandStore.doc.offers), reports: has(ReportsStore.index.doc.offers) }, (o) => Ubnebi.offers.drop(o, pid, new Date().toISOString()));
+  return offerWrite({ stand: !!StandStore.info.fileId, reports: !!ReportsStore.info.fileId }, (o) => Ubnebi.offers.drop(o, pid, new Date().toISOString()), has);
 };
 
 /* ---------------- მოწვეული ---------------- */

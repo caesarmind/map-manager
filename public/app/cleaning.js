@@ -15,6 +15,8 @@ const cleanCanEdit = () => !isViewer() && can('cleaning');
 const cleanPlan = () => Ubnebi.cleaning.plan(cleanCfg(), cleanGroups());
 /** სტრიქონის სახელი: ზედამხედველი, თუ მითითებულია; თორემ ჯგუფის სახელი. */
 const cleanLabel = (g) => Ubnebi.cleaning.overseerOf(g, state.members) || g.name;
+/** მოკლედ, ღილაკებისთვის: ზედამხედველის გვარი. */
+const cleanShort = (g) => groupLabel(g.id, g.name);
 
 function cleanTable(p, long = false) {
   const C = Ubnebi.cleaning;
@@ -22,10 +24,7 @@ function cleanTable(p, long = false) {
   const next = (p.dates.find((d) => d.date >= today) || {}).date;
   return {
     dates: p.dates.map((d) => ({ date: d.date, label: long ? C.longDate(d.date) : C.shortDate(d.date), next: d.date === next, past: d.date < today })),
-    rows: p.order.map((g, i) => {
-      const overseer = C.overseerOf(g, state.members);
-      return { id: g.id, no: i + 1, name: overseer || g.name, sub: overseer ? g.name : '', cells: p.dates.map((d) => ({ on: d.groupId === g.id, deep: d.deep, moved: d.moved && d.groupId === g.id })) };
-    }),
+    rows: p.order.map((g, i) => ({ id: g.id, no: i + 1, name: cleanLabel(g), sub: '', cells: p.dates.map((d) => ({ on: d.groupId === g.id, deep: d.deep, moved: d.moved && d.groupId === g.id })) })),
   };
 }
 const cleanSkipped = (p) => p.skipped.map((s) => ({ label: Ubnebi.cleaning.shortDate(s.date), note: s.note }));
@@ -63,8 +62,8 @@ function cleanMonths(p, phone) {
       dim: other,
       off: !!d.off,
       note: d.note || '',
-      name: g ? g.name : '',
-      sub: g ? C.overseerOf(g, state.members) : '',
+      name: g ? cleanLabel(g) : '',
+      sub: '',
       deep: !!d.deep,
       moved: !!d.moved,
     });
@@ -106,16 +105,16 @@ function cleanModel() {
     menu: cleanMenu(step),
     tab: clTab,
     step,
-    chips: p.order.map((x) => ({ id: x.id, name: x.name, on: x.id === clGroup })),
+    chips: p.order.map((x) => ({ id: x.id, name: cleanShort(x), on: x.id === clGroup })),
     // მთლიან ცხრილში ყველა ჯგუფი ერთად ჩანს — არჩევა მხოლოდ დღეების სიას ეხება
-    group: g && clTab === 'days' ? { id: g.id, name: g.name, sub: C.overseerOf(g, state.members), n: C.datesOf(p, g.id).filter((d) => d.date >= today).length } : null,
+    group: g && clTab === 'days' ? { id: g.id, name: cleanLabel(g), sub: '', n: C.datesOf(p, g.id).filter((d) => d.date >= today).length } : null,
     past: { n: p.dates.filter((d) => d.date < today).length, open: clPast },
     over: !p.dates.some((d) => d.date >= today),
     months: cleanMonths(p, phone),
     table: cleanTable(p),
     cols: (clCols = cleanCols()),
     skipped: cleanSkipped(p),
-    waiting: p.waiting.map((x) => x.name),
+    waiting: p.waiting.map(cleanShort),
   };
 }
 
@@ -183,7 +182,7 @@ function cleanPicker() {
   const title = `${C.longDate(d.date)}, ${WEEKDAYS_LONG()[cleanWeekday(d.date)]}`;
   const html = Views.cleaning.picker({
     deep: d.deep,
-    groups: cleanPlan().order.map((g) => ({ id: g.id, name: g.name, sub: C.overseerOf(g, state.members), on: g.id === d.groupId, base: d.moved && g.id === d.baseGroupId })),
+    groups: cleanPlan().order.map((g) => ({ id: g.id, name: cleanLabel(g), sub: '', on: g.id === d.groupId, base: d.moved && g.id === d.baseGroupId })),
   });
   const open = $('#clSheet');
   if (open) {
@@ -230,10 +229,7 @@ function cleanForm() {
       cycles: cfg.cycles || C.fillCycles(cfg.weekdays && cfg.weekdays.length ? cfg : { ...cfg, weekdays: [1, 2] }, cleanGroups()),
       deepAuto: (cfg.deep && cfg.deep.auto) || 'off',
       deepN: (cfg.deep && cfg.deep.n) || 4,
-      groups: groups.map((g) => {
-        const overseer = C.overseerOf(g, state.members);
-        return { id: g.id, name: g.name, sub: overseer, on: !skip.has(g.id) };
-      }),
+      groups: groups.map((g) => ({ id: g.id, name: cleanLabel(g), sub: '', on: !skip.has(g.id) })),
       off: cfg.off || [],
       title: cfg.title || C.DEFAULT_TITLE(),
       notes: cfg.notes == null ? C.DEFAULT_NOTES() : cfg.notes,
@@ -351,6 +347,12 @@ const cleaningActions = {
     if (!p.dates.length) return;
     printHtml(Views.cleaning.paper(cleanPaperModel(p)));
   },
+  'cl-view': () => {
+    const p = cleanPlan();
+    if (!p.dates.length) return;
+    if (clPick) closeModal(false);
+    paperView({ title: _t('დარბაზის დალაგება'), html: Views.cleaning.paper(cleanPaperModel(p)), file: `${_t('დარბაზის დალაგება')} ${p.dates[0].date}`, xlsx: cleaningActions['cl-xlsx'] });
+  },
   'cl-xlsx': () => {
     const p = cleanPlan();
     if (!p.dates.length) return;
@@ -360,7 +362,7 @@ const cleaningActions = {
   'cl-copy': async (id) => {
     const g = cleanGroups().find((x) => x.id === id);
     if (!g) return;
-    const text = Ubnebi.cleaning.textFor(cleanPlan(), g, state.settings.congregationName);
+    const text = Ubnebi.cleaning.textFor(cleanPlan(), { ...g, name: cleanLabel(g) }, state.settings.congregationName);
     try {
       await navigator.clipboard.writeText(text);
       toast(_t('ტექსტი დაკოპირდა — გაუგზავნეთ ჯგუფის ზედამხედველს'));

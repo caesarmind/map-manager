@@ -41,14 +41,13 @@ function schedLabel(kind, x) {
 }
 /** ასლი იმ ფორმით, რომელსაც stand.js-ის ფუნქციები კითხულობს. */
 const schedStandDoc = (x) => ({ ...x, congregationName: schedCong() });
-const schedGroupHead = (g) => Ubnebi.stand.groupHead(g) + (g.overseer ? ` · ${_t('ზედამხ.')} ${g.overseer}` : '');
 
 function schedPaper(kind, x) {
   const congregationName = schedCong();
   if (kind === 'midweek') return Views.midweek.paper({ ...mwPaperModel(x), congregationName });
   if (kind === 'meetings') return Views.meetings.paper({ ...mtPaperModel(x), congregationName });
   if (kind === 'cleaning') return Views.cleaning.paper({ ...cleanPaperModel(x, x), congregationName });
-  if (kind === 'groups') return Views.members.groupsPaper({ title: schedGroupsTitle(), board: x.groups.map((g) => ({ id: g.id, head: schedGroupHead(g), people: g.people.map((name) => ({ id: '', name })) })) });
+  if (kind === 'groups') return Views.members.groupsPaper({ title: schedGroupsTitle(), board: x.groups.map((g) => ({ id: g.id, head: Ubnebi.stand.groupHead(g), people: g.people.map((name) => ({ id: '', name })) })) });
   const S = Ubnebi.stand;
   const doc = schedStandDoc(x);
   const range = { from: x.from, to: x.to };

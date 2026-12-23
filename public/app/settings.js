@@ -535,7 +535,9 @@ function renderRolesEditor(el) {
       }
       if (view === 'settings') renderSettings();
       toast(msg);
-      if (hasSync()) runSync('push');
+      if (hasSync()) await runSync('push');
+      // როლს ანგარიშების უფლება დაემატა: ვისაც ეს როლი აქვს, ფაილები მაშინვე ეზიარება
+      if (after.some((e) => !before.includes(e)) && window.ReportsStore && ReportsStore.info.online && Drive.state.folder.role === 'owner') await reportsShareByRole();
     } catch (e) {
       toast(e.message, 'error');
     }
@@ -698,6 +700,8 @@ async function loadDriveMembers(box) {
         // მნახველს აპის როლი აღარ აქვს: სიაში დარჩენილი ჩანაწერით ანგარიშების ფაილები მოგვიანებით ისევ გაეზიარებოდა
         if (driveRole !== 'writer') await setAppRole(s.dataset.email, '');
         if (hadReports && !(driveRole === 'writer' && byRole())) await Drive.reports.drop(s.dataset.perm);
+        // ახლა გახდა მდივანი: ანგარიშების ფაილები მაშინვე ეზიარება, როგორც მოწვევისას
+        if (!hadReports && driveRole === 'writer' && byRole()) await reportsShareByRole();
         // ჯგუფის ზედამხედველობა როლისგან დამოუკიდებელია: ყოფილ მდივანს თავისი ჯგუფი რჩება, მნახველს — არა
         if (driveRole !== 'writer') groups = [];
         if (groups.join() !== hadGroups.join() || (groups.length && hadReports !== byRole())) await setOverseer(s.dataset.email, groups);

@@ -361,8 +361,10 @@
       .sort((a, b) => a.date.localeCompare(b.date) || a.from.localeCompare(b.from));
   }
 
-  /** პერიოდის შევსება კვირის განრიგით: ემატება მხოლოდ ის, რაც ჯერ არ არის. აბრუნებს დამატებული ცვლების რაოდენობას. */
+  /** პერიოდის შევსება კვირის განრიგით: ემატება მხოლოდ ის, რაც ჯერ არ არის. აბრუნებს დამატებული ცვლების რაოდენობას.
+   *  ctx.today: გასულ დღეებში აღარაფერი ემატება. */
   function fillMonth(doc, year, month, ctx) {
+    const today = (ctx && ctx.today) || '';
     ctx = makeCtx(ctx);
     const r = rangeOf(year, month);
     const pats = live(doc.pattern);
@@ -370,6 +372,7 @@
     const have = new Set(live(doc.slots).map((s) => `${s.date}|${s.from}`));
     let added = 0;
     for (let date = r.from; date <= r.to; date = addDays(date, 1)) {
+      if (date < today) continue;
       const wd = weekdayOf(date);
       for (const p of pats) {
         if (p.weekday !== wd) continue;
@@ -566,7 +569,30 @@
     return last(a.name).localeCompare(last(b.name)) || a.name.localeCompare(b.name);
   };
 
-  /** სამქადაგებლო ჯგუფების დაფა: [{ id, name, times: [{ weekday, time }], members: [member] }] + ბოლოს ჯგუფის გარეშე დარჩენილები (id ''). მხოლოდ აქტიურები. */
+  /**
+   * ჯგუფის სახელი ისე, როგორც ხალხი იცნობს: ზედამხედველის გვარი. ორ ჯგუფს ერთი გვარი თუ შეხვდა — სახელიც და გვარიც;
+   * ზედამხედველი თუ მითითებული არ არის — ჯგუფის საკუთარი სახელი. → Map(id → სახელი)
+   */
+  function groupNames(groups, members) {
+    const by = new Map((members || []).map((m) => [m.id, String(m.name || '').trim()]));
+    const rows = (groups || []).map((g) => ({ id: g.id, own: g.name, full: by.get(g.overseerId) || '' }));
+    const last = (n) => n.split(/\s+/).pop();
+    const lone = (n, of) => rows.filter((r) => (r.full ? of(r.full) : r.own) === n).length === 1;
+    return new Map(
+      rows.map((r) => {
+        if (!r.full) return [r.id, r.own];
+        const s = last(r.full);
+        return [r.id, lone(s, last) ? s : lone(r.full, (n) => n) ? r.full : `${s} · ${r.own}`];
+      })
+    );
+  }
+  /** იგივე ჯგუფები ხალხისთვის ნაცნობი სახელით (ფაილებისთვის, სადაც ზედამხედველის ვინაობა არ წერია). */
+  const namedGroups = (groups, members) => {
+    const names = groupNames(groups, members);
+    return (groups || []).map((g) => ({ ...g, name: names.get(g.id) }));
+  };
+
+  /** სამქადაგებლო ჯგუფების დაფა: [{ id, name (ზედამხედველის გვარი), overseer (სახელი და გვარი), times: [{ weekday, time }], members: [member] }] + ბოლოს ჯგუფის გარეშე დარჩენილები (id ''). მხოლოდ აქტიურები. */
   function groupBoard(groups, members) {
     const act = members || [];
     const ids = new Set((groups || []).map((g) => g.id));
@@ -575,12 +601,16 @@
       const rank = (m) => (overseerId && m.id === overseerId ? 0 : m.gender === 'm' ? 1 : m.gender === 'f' ? 2 : 3);
       return (a, b) => rank(a) - rank(b) || bySurname(a, b);
     };
-    const out = (groups || []).map((g) => ({ id: g.id, name: g.name, times: g.meetings || [], members: act.filter((m) => m.groupId === g.id).sort(order(g.overseerId)) }));
+    const names = groupNames(groups, members);
+    const full = new Map(act.map((m) => [m.id, m.name]));
+    const out = (groups || []).map((g) => ({ id: g.id, name: names.get(g.id), overseer: full.get(g.overseerId) || '', times: g.meetings || [], members: act.filter((m) => m.groupId === g.id).sort(order(g.overseerId)) }));
     const loose = act.filter((m) => !ids.has(m.groupId)).sort(order(''));
     if (loose.length) out.push({ id: '', name: _t('ჯგუფის გარეშე'), times: [], members: loose });
     return out;
   }
-  const groupHead = (g) => [g.name, ...g.times.map((t) => `${dayName(t.weekday)} ${t.time}`)].join(' · ');
+  const headParts = (g) => [g.overseer || g.name, ...g.times.map((t) => `${dayName(t.weekday)} ${t.time}`)];
+  /** სვეტის სათაური: ზედამხედველი (ან ჯგუფის სახელი) და შეხვედრის დრო */
+  const groupHead = (g) => headParts(g).join(' · ');
 
   /** 0 → A, 26 → AA */
   const colLetter = (i) => {
@@ -596,17 +626,12 @@
   const fitCol = (texts, min, max) => Math.max(min, Math.min(max, Math.ceil(Math.max(0, ...texts.map((t) => String(t || '').length)) * 1.2 + 2)));
 
   /**
-   * ჯგუფების Excel-ის ფურცელი, ერთი A4: თითო ჯგუფი — სვეტი; ზემოთ სახელი, შეხვედრის დრო და ზედამხედველი.
+   * ჯგუფების Excel-ის ფურცელი, ერთი A4: თითო ჯგუფი — სვეტი; ზემოთ ზედამხედველი (ან ჯგუფის სახელი) და შეხვედრის დრო.
    * ფურცლის მობრუნება და ჯგუფების რიგები (ბევრი ჯგუფი ორ-სამ რიგად) ისე ირჩევა, რომ სახელები რაც შეიძლება მსხვილად დაიბეჭდოს.
    */
   function groupsSheet(groups, members, title) {
     const board = groupBoard(groups, members);
-    const overseer = (id) => {
-      const g = (groups || []).find((x) => x.id === id);
-      const m = g && g.overseerId ? (members || []).find((x) => x.id === g.overseerId) : null;
-      return m ? `${_t('ზედამხ.')} ${m.name}` : '';
-    };
-    const heads = board.map((g) => [g.name, ...g.times.map((t) => `${dayName(t.weekday)} ${t.time}`), overseer(g.id)].filter(Boolean));
+    const heads = board.map(headParts);
     const n = board.length || 1;
     const colW = fitCol(board.flatMap((g) => g.members.map((m) => m.name)), 20, 44);
     // სათაური ვიწრო სვეტში ორ სტრიქონად იკეცება — ერთი სტრიქონი მარაგად
@@ -844,7 +869,7 @@
    * [{ name, members: [member], groups: [ჯგუფის სახელი] }] — groups-ში ორი და მეტია, თუ ჩანაწერები სხვადასხვა ჯგუფშია.
    */
   function twice(members, groups) {
-    const gname = new Map((groups || []).map((g) => [g.id, g.name]));
+    const gname = groupNames(groups, members);
     const by = new Map();
     for (const m of members || []) {
       const k = nameKey(m.name);
@@ -1054,6 +1079,8 @@
   }
 
   return {
+    groupNames,
+    namedGroups,
     VERSION,
     COLLECTIONS,
     MAX_PER_SLOT,

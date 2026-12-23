@@ -34,7 +34,7 @@ Views.territories = {
 
   /**
    * დეტალების ფანჯრის შიგთავსი (რუკიდან, დაფიდან და სხვა გვერდებიდან გახსნილი).
-   * m = { t (უბანი current-ით), canMark, statusLabel, send (Views.sendMenu-ის model ან null), notes (Views.territories.notes-ის model), history: [ჩანაწერი] }
+   * m = { t (უბანი current-ით), canMark, canMap, statusLabel, send (Views.sendMenu-ის model ან null), notes (Views.territories.notes-ის model), history: [ჩანაწერი] }
    */
   detail: (m) => {
     const t = m.t;
@@ -80,19 +80,19 @@ Views.territories = {
           }
           ${
             t.geometry
-              ? `<button class="btn" data-action="terr-map" data-id="${t.id}">${ico('map')}${_t('რუკაზე')}</button>
+              ? `${m.canMap ? `<button class="btn" data-action="terr-map" data-id="${t.id}">${ico('map')}${_t('რუკაზე')}</button>` : ''}
                  <button class="btn" data-action="terr-geom" data-id="${t.id}">${ico('pen-tool')}${_t('საზღვრის რედაქტირება')}</button>`
               : `<button class="btn" data-action="terr-geom" data-id="${t.id}">${ico('pen-tool')}${_t('საზღვრის დახაზვა')}</button>`
           }
           <a class="btn" href="card.html?t=${t.id}" title="${_t('უბნის ბარათის რედაქტორი — ჩარჩო, ნახაზები, QR, ამობეჭდვა')}">${ico('card')}${_t('ბარათი')}${t.hasCard ? ico('check') : ''}</a>
-          <button class="btn" data-action="terr-card-lost" data-id="${t.id}" title="${_t('ქაღალდის ბარათი არ გვაქვს — დასაბეჭდია')}">${ico(t.cardLostAt ? 'check' : 'alert')}${t.cardLostAt ? _t('ბარათი გვაქვს') : _t('ბარათი დაკარგულია')}</button>
+          ${m.canMark ? `<button class="btn" data-action="terr-card-lost" data-id="${t.id}" title="${_t('ქაღალდის ბარათი არ გვაქვს — დასაბეჭდია')}">${ico(t.cardLostAt ? 'check' : 'alert')}${t.cardLostAt ? _t('ბარათი გვაქვს') : _t('ბარათი დაკარგულია')}</button>` : ''}
           <button class="btn" data-action="terr-edit" data-id="${t.id}">${ico('edit')}${_t('რედაქტირება')}</button>
           <button class="btn danger" data-action="terr-delete" data-id="${t.id}">${ico('trash')}${_t('წაშლა')}</button>
         </div>
       </div>
     </div>
     <h3>${_t('შენიშვნები და ხარვეზები რუკაზე')}</h3>
-    ${Views.territories.notes(m.notes)}
+    ${Views.territories.notes(m.notes, true, m.canMap)}
     <h3>${_t('გაცემის ისტორია')}</h3>
     ${Views.territories.history(m.history)}`;
   },
@@ -111,8 +111,8 @@ Views.territories = {
           .join('')}</tbody></table></div>`
       : `<p class="empty">${_t('ისტორია ცარიელია')}</p>`,
 
-  /** უბანზე მიბმული შენიშვნები. items = [{ note, icon (სახეობის იკონი) }]; add — დამატების ღილაკებიც */
-  notes: (items, add = true) => {
+  /** უბანზე მიბმული შენიშვნები. items = [{ note, icon (სახეობის იკონი) }]; add — დამატების ღილაკებიც; canMap — რუკის გვერდი აქვს */
+  notes: (items, add = true, canMap = true) => {
     const rows = items
       .map(({ note: n, icon }) => `<li class="note-row${n.resolvedAt ? ' done' : ''}">
         <span class="note-pin ${n.type}${n.resolvedAt ? ' done' : ''}">${ico(n.resolvedAt ? 'check' : icon)}</span>
@@ -120,7 +120,7 @@ Views.territories = {
           String(n.createdAt).slice(0, 10)
         )}</span></span>
         <span class="nowrap">
-          <button class="icon-btn" data-action="note-show" data-id="${n.id}" title="${_t('რუკაზე ჩვენება')}">${ico('map', '', _t('რუკაზე ჩვენება'))}</button>
+          ${canMap ? `<button class="icon-btn" data-action="note-show" data-id="${n.id}" title="${_t('რუკაზე ჩვენება')}">${ico('map', '', _t('რუკაზე ჩვენება'))}</button>` : ''}
           <button class="icon-btn" data-action="note-edit" data-id="${n.id}" title="${_t('რედაქტირება')}">${ico('edit', '', _t('რედაქტირება'))}</button>
           <button class="icon-btn" data-action="note-delete" data-id="${n.id}" title="${_t('წაშლა')}">${ico('trash', '', _t('წაშლა'))}</button>
         </span>
@@ -247,7 +247,7 @@ Views.territories = {
       <div class="form-actions"><button type="button" class="btn" data-close>${_t('გაუქმება')}</button><button type="submit" class="btn primary">${_t('შენახვა')}</button></div>
     </form>`,
 
-  /** უბნის ფანჯარა: ტელეფონზე ქვემოდან, კომპიუტერზე გვერდით პანელში. m = { t, notes, history (ახლიდან ძველისკენ), canAssign, canHistory, canMark } */
+  /** უბნის ფანჯარა: ტელეფონზე ქვემოდან, კომპიუტერზე გვერდით პანელში. m = { t, notes, history (ახლიდან ძველისკენ), canAssign, canHistory, canMark, canMap } */
   panel: (m) => {
     const t = m.t;
     const past = m.history.filter((a) => a.returnedAt);
@@ -263,7 +263,7 @@ Views.territories = {
       ${t.description ? `<p>${esc(t.description)}</p>` : ''}
       ${t.notes ? `<p class="muted small line">${ico('note')}${esc(t.notes)}</p>` : ''}
       ${t.mapLink ? `<p class="small line">${ico('map')}<a href="${esc(t.mapLink)}" target="_blank" rel="noopener noreferrer">${_t('რუკის ბმული')}</a></p>` : ''}
-      ${m.notes.length ? `<h3>${_t('შენიშვნები და ხარვეზები რუკაზე')}</h3>${Views.territories.notes(m.notes, false)}` : ''}
+      ${m.notes.length ? `<h3>${_t('შენიშვნები და ხარვეზები რუკაზე')}</h3>${Views.territories.notes(m.notes, false, m.canMap)}` : ''}
       <h3>${_t('ვის ჰქონდა')}</h3>
       ${past.slice(0, 3).map(row).join('') || `<p class="hint">${_t('ჯერ არავის.')}</p>`}
       ${past.length > 3 ? `<details class="sp-more"><summary>${_t('კიდევ {n} ჩანაწერი', { n: past.length - 3 })}</summary>${past.slice(3).map(row).join('')}</details>` : ''}

@@ -141,6 +141,29 @@ describe('საგუშაგო განრიგი', { concurrency: false 
     assert.deepEqual(cards, [5, true]);
   });
 
+  it('ნახვა დამტკიცებამდე: იგივე ფურცელი კომპიუტერზეც და ტელეფონზეც; გადიდება, Excel და ბეჭდვა იქვეა', async (t) => {
+    if (skip) return t.skip(skip);
+    for (const w of [1280, 375]) {
+      await page.send('Emulation.setDeviceMetricsOverride', { width: w, height: 812, deviceScaleFactor: 1, mobile: w < 700 });
+      await page.eval(`(document.querySelector('#toast').click(), true)`); // წინა შენახვის შეტყობინება ტელეფონზე ღილაკს ეფარება
+      await page.waitFor(`!!document.querySelector('#view-meetings .sp') === ${w < 700} && document.querySelector('#view-meetings .page-head [data-action="mt-view"]')`, { message: 'ღილაკი „ნახვა“' });
+      await page.clickEl('#view-meetings .page-head [data-action="mt-view"]');
+      await page.waitFor(`document.querySelector('#paperView .paper-sheet')`, { message: 'ფურცელი' });
+      assert.equal(await page.eval(`(() => { const d = document.createElement('div'); d.innerHTML = Views.meetings.paper(mtPaperModel(mtPeriod())); return document.querySelector('#paperView .paper-sheet').textContent === d.textContent; })()`), true, 'ზუსტად ის, რაც დაიბეჭდება');
+      const fits = () => page.eval(`(() => { const b = document.querySelector('#paperView'); return b.scrollWidth <= b.clientWidth + 1; })()`);
+      assert.equal(await fits(), true, 'მთელი ფურცელი ეტევა');
+      if (w === 375) {
+        await page.clickEl('#paperViewZoom');
+        assert.equal(await fits(), false, 'გადიდებულია');
+        await page.clickEl('#paperViewZoom');
+        assert.equal(await fits(), true);
+      }
+      assert.deepEqual(await page.eval(`['#paperViewPrint', '#paperViewXlsx'].map((x) => !!document.querySelector(x))`), [true, true]);
+      await page.eval('(closeModal(true), true)');
+    }
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+  });
+
   it('ფურცელი და Excel იმავე მონაცემს აჩვენებს', async (t) => {
     if (skip) return t.skip(skip);
     const paper = await page.eval(`Views.meetings.paper(mtPaperModel(mtPeriod()))`);

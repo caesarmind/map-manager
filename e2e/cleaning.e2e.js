@@ -74,15 +74,16 @@ describe('დარბაზის დალაგება', { concurrency: fal
     })()`);
     await page.waitFor(`document.querySelectorAll('#view-cleaning .cl-d').length === 8`, { message: 'დღეების სია' });
     assert.deepEqual(await page.eval(`[...document.querySelectorAll('#view-cleaning .cl-month h2')].map((x) => x.textContent)`), ['დეკემბერი 2036', 'იანვარი 2037']);
-    assert.deepEqual(await list(), ['17 ოთხ ჯგუფი ა', '20 შაბ ჯგუფი ა', '24 ოთხ ჯგუფი ბ', '27 შაბ დალაგება არ არის', '31 ოთხ ჯგუფი ა', '3 შაბ ჯგუფი ა', '7 ოთხ ჯგუფი ბ', '10 შაბ ჯგუფი ბ']);
+    assert.deepEqual(await list(), ['17 ოთხ გელა ზედამხედველი', '20 შაბ გელა ზედამხედველი', '24 ოთხ ჯგუფი ბ', '27 შაბ დალაგება არ არის', '31 ოთხ გელა ზედამხედველი', '3 შაბ გელა ზედამხედველი', '7 ოთხ ჯგუფი ბ', '10 შაბ ჯგუფი ბ']);
     assert.match(await page.eval(`document.querySelector('#view-cleaning .cl-d--off').textContent`), /კონგრესი/);
     await tab('all');
     await page.waitFor(`document.querySelectorAll('#view-cleaning .cl-date').length === 7`, { message: 'გრაფიკის სვეტები' });
     assert.deepEqual(await dates(), ['17 დეკ', '20 დეკ', '24 დეკ', '31 დეკ', '3 იან', '7 იან', '10 იან']);
     assert.equal(await row(0), 'xx.xx..');
     assert.equal(await row(1), '..x..xx');
-    // სტრიქონში მხოლოდ ზედამხედველის სახელია (ჯგუფის სახელი — მინიშნებაში); ზედამხედველის გარეშე — ჯგუფის სახელი
-    assert.deepEqual(await page.eval(`[...document.querySelectorAll('#view-cleaning tbody .cl-name')].map((c) => [c.textContent.trim(), c.title])`), [['გელა ზედამხედველი', 'ჯგუფი ა'], ['ჯგუფი ბ', '']]);
+    // სტრიქონში მხოლოდ ზედამხედველის სახელია; ზედამხედველის გარეშე — ჯგუფის სახელი
+    assert.deepEqual(await page.eval(`[...document.querySelectorAll('#view-cleaning tbody .cl-name')].map((c) => c.textContent.trim())`), ['გელა ზედამხედველი', 'ჯგუფი ბ']);
+    assert.deepEqual(await page.eval(`(cleanModel().chips.map((c) => c.name))`), ['ზედამხედველი', 'ჯგუფი ბ'], 'ღილაკებზე გვარია');
     assert.match(await page.eval(`document.querySelector('#view-cleaning').textContent`), /27 დეკ \(კონგრესი\)/);
   });
 
@@ -104,6 +105,29 @@ describe('დარბაზის დალაგება', { concurrency: fal
     assert.equal(await row(1), '..x..xx');
     assert.deepEqual(await page.eval('state.settings.cleaning.swaps'), {});
     await close();
+  });
+
+  it('ნახვა დამტკიცებამდე: იგივე ფურცელი კომპიუტერზეც და ტელეფონზეც; გადიდება, Excel და ბეჭდვა იქვეა', async (t) => {
+    if (skip) return t.skip(skip);
+    for (const w of [1280, 375]) {
+      await page.send('Emulation.setDeviceMetricsOverride', { width: w, height: 812, deviceScaleFactor: 1, mobile: w < 700 });
+      await page.eval(`(document.querySelector('#toast').click(), true)`); // წინა შენახვის შეტყობინება ტელეფონზე ღილაკს ეფარება
+      await page.waitFor(`!!document.querySelector('#view-cleaning .sp') === ${w < 700} && document.querySelector('#view-cleaning .page-head [data-action="cl-view"]')`, { message: 'ღილაკი „ნახვა“' });
+      await page.clickEl('#view-cleaning .page-head [data-action="cl-view"]');
+      await page.waitFor(`document.querySelector('#paperView .paper-sheet')`, { message: 'ფურცელი' });
+      assert.equal(await page.eval(`(() => { const d = document.createElement('div'); d.innerHTML = Views.cleaning.paper(cleanPaperModel(cleanPlan())); return document.querySelector('#paperView .paper-sheet').textContent === d.textContent; })()`), true, 'ზუსტად ის, რაც დაიბეჭდება');
+      const fits = () => page.eval(`(() => { const b = document.querySelector('#paperView'); return b.scrollWidth <= b.clientWidth + 1; })()`);
+      assert.equal(await fits(), true, 'მთელი ფურცელი ეტევა');
+      if (w === 375) {
+        await page.clickEl('#paperViewZoom');
+        assert.equal(await fits(), false, 'გადიდებულია');
+        await page.clickEl('#paperViewZoom');
+        assert.equal(await fits(), true);
+      }
+      assert.deepEqual(await page.eval(`['#paperViewPrint', '#paperViewXlsx'].map((x) => !!document.querySelector(x))`), [true, true]);
+      await page.eval('(closeModal(true), true)');
+    }
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
   });
 
   it('სწრაფი ცვლილებები ერთმანეთს არ შლის', async (t) => {

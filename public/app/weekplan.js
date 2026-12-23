@@ -390,6 +390,13 @@ function weekPage(K) {
     },
     // ახლახან აკრეფილიც რომ მოხვდეს, ჯერ რიგი უნდა დაიცალოს
     print: () => queued(() => period() && printHtml(K.paper(period()))),
+    view: () => {
+      if (P.pick) closeModal(false);
+      queued(() => {
+        const p = period();
+        if (p) paperView({ title: `${K.title()} — ${M.rangeLabel(p, true)}`, html: K.paper(p), file: `${K.title()} ${p.start}`, xlsx: acts.xlsx });
+      });
+    },
     xlsx: () => queued(() => period() && saveXlsx([M.sheet(period(), { congregationName: state.settings.congregationName })], K.title())),
   };
   // სტრიქონები, რომელთა რაოდენობა და ხანგრძლივობა იცვლება (შუა კვირა)

@@ -25,7 +25,7 @@ Views.stand = {
 
   /** პერიოდი და მის გვერდით ის, რაც ყოველთვის საჭიროა */
   periodBar: (m) => {
-    const print = m.slotCount ? `<button class="btn" data-action="stand-print" title="${_t('ჯერ ირჩევთ, რა დაიბეჭდოს, და ხედავთ, როგორ გამოვა')}">${ico('print')}${_t('ბეჭდვა და Excel')}</button>` : '';
+    const print = m.slotCount ? `<button class="btn" data-action="stand-view" title="${_t('როგორ გამოიყურება მზა ცხრილი')}">${ico('eye')}${_t('ნახვა')}</button><button class="btn" data-action="stand-print" title="${_t('ჯერ ირჩევთ, რა დაიბეჭდოს, და ხედავთ, როგორ გამოვა')}">${ico('print')}${_t('ბეჭდვა და Excel')}</button>` : '';
     const menu = m.menu.length
       ? `<details class="send-menu sd-menu"><summary class="btn" title="${_t('მოქმედებები')}">${ico('more', '', _t('მოქმედებები'))}</summary>
         <div class="send-menu__list" role="menu">${m.menu.map((x) => `<a role="menuitem" href="#"${x.danger ? ' class="sp-danger"' : ''} data-action="${x.action}"${x.id ? ` data-id="${esc(x.id)}"` : ''}>${ico(x.icon)}${esc(x.label)}</a>`).join('')}</div></details>`
@@ -125,6 +125,7 @@ Views.stand = {
         `<span class="stand-status stand-status--${m.status.kind}" id="standStatus">${m.status.kind === 'busy' ? '<span class="spinner"></span>' : ''}${esc(m.status.text)}</span>`,
         `
          ${m.status.canSync ? `<button class="btn" data-action="stand-sync" title="${_t('ცხრილის სინქრონიზაცია Google Drive-თან')}">${ico('refresh')}<span class="sr-only">${_t('სინქრონიზაცია')}</span></button>` : ''}
+         ${m.slotCount ? `<button class="btn" data-action="stand-view" title="${_t('როგორ გამოიყურება მზა ცხრილი')}">${ico('eye', '', _t('ნახვა'))}</button>` : ''}
          ${m.canEdit || m.slotCount ? `<button class="btn" data-action="stand-menu" title="${_t('მოქმედებები')}">${ico('more')}<span class="sr-only">${_t('მოქმედებები')}</span></button>` : ''}`
       )}
       ${Views.stand.notice(m.notice)}
@@ -153,14 +154,14 @@ Views.stand = {
   /** ერთი დღე: ცვლა მთლიანად ღილაკია. d = { title, today, pioneers, slots } */
   phoneDay: (d, edit) => {
     const row = (s) => {
-      const free = s.count - s.names.length;
+      const free = d.past ? 0 : s.count - s.names.length; // გასულ დღეს აღარაფერი აკლია
       const body = `<span class="sp-time">${esc(s.from)}<small>${esc(s.to)}</small></span>
         <span class="sp-who">${s.names.map((n) => `<span class="sp-name sp-name--${n.gender || 'x'}">${Views.stand.name(n)}</span>`).join('')}${
         free > 0 ? `<span class="sp-name sp-name--free">${s.names.length ? _t('აკლია {n}', { n: free }) : _t('თავისუფალია')}</span>` : ''
       }${s.pioneers && !d.pioneers ? `<small>${_t('მხოლოდ პიონერები')}</small>` : ''}${s.notes ? `<small>${esc(s.notes)}</small>` : ''}</span>`;
       return edit ? `<button class="sp-shift" data-action="stand-open" data-id="${s.id}">${body}${ico('chevron-right')}</button>` : `<div class="sp-shift">${body}</div>`;
     };
-    return `<section class="sp-day${d.today ? ' sp-day--today' : ''}"><h2>${d.today ? `${_t('დღეს')} · ` : ''}${esc(d.title)}${d.pioneers ? ` <small>${_t('პიონერები')}</small>` : ''}</h2>${d.slots.map(row).join('')}</section>`;
+    return `<section class="sp-day${d.today ? ' sp-day--today' : ''}${d.past ? ' sp-day--past' : ''}"><h2>${d.today ? `${_t('დღეს')} · ` : ''}${esc(d.title)}${d.pioneers ? ` <small>${_t('პიონერები')}</small>` : ''}</h2>${d.slots.map(row).join('')}</section>`;
   },
 
   /** მთავარი ღილაკი: რა არის შემდეგი ნაბიჯი. foot.kind: '' | 'pattern' | 'fill' | 'auto' | 'approve' | 'changed' | 'next' */
@@ -244,7 +245,7 @@ Views.stand = {
 
   notice: (n) => {
     if (!n) return '';
-    const btn = n.action ? `<button class="btn sm" data-action="${n.action}">${esc(n.actionLabel)}</button>` : '';
+    const btn = n.action ? `<button class="btn sm" data-action="${n.action}"${n.id ? ` data-id="${esc(n.id)}"` : ''}>${esc(n.actionLabel)}</button>` : '';
     return `<div class="notification notification--${n.tone || 'info'} stand-notice no-print"><span>${esc(n.text)}</span>${btn}</div>`;
   },
 
@@ -287,6 +288,19 @@ Views.stand = {
         ? `<div class="stand-cols" style="--stand-cols:${p.cols.length}">${p.cols.map((c) => `<div class="stand-col">${c.days.map(Views.stand.dayCard).join('')}</div>`).join('')}</div>`
         : `<p class="stand-paper__sub">${_t('არაფერია არჩეული.')}</p>`
     }</div>`,
+
+  /** ცხრილის ნახვა ფანჯარაში (app/stand.js → paperView). f = { canShare, xlsx } */
+  paperView: (f) => `<div class="form paper-view">
+      <p id="paperViewFit"></p>
+      <button type="button" class="btn sm" id="paperViewZoom">${ico('zoom-in')}${_t('გადიდება')}</button>
+      <div class="stand-preview" id="paperView" tabindex="0" role="region" aria-label="${_t('ფურცელი')}"></div>
+      <div class="form-actions">
+        <button type="button" class="btn" data-close>${_t('დახურვა')}</button>
+        ${f.xlsx ? `<button type="button" class="btn" id="paperViewXlsx">${ico('download')}Excel</button>` : ''}
+        ${f.canShare ? `<button type="button" class="btn" id="paperViewShare">${ico('send')}${_t('გაზიარება')}</button>` : `<button type="button" class="btn" id="paperViewImage">${ico('image')}${_t('სურათი')}</button>`}
+        <button type="button" class="btn primary" id="paperViewPrint">${ico('print')}${_t('ბეჭდვა')}</button>
+      </div>
+    </div>`,
 
   /** ბეჭდვამდე ან გაზიარებამდე: რომელი დღეები გვინდა და როგორ გამოიყურება. f = { parts: [{ key, label, checked }], share, canShare, canCopy } */
   printForm: (f) => `<form id="standPrintForm" class="form">

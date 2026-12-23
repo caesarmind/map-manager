@@ -608,3 +608,37 @@ test('გაგზავნა: მდივნის შესწორებ�
   R.send(doc, M, { by: 'ov', ...T('08') });
   assert.deepEqual([R.sentChanges(doc, M, 'ov').length, R.sentChanges(doc, M)[0].a.hours], [0, 50]);
 });
+
+test('გაგზავნა: ორმა ერთდროულად სხვადასხვა მაუწყებელი გაასწორა და გაგზავნა — არცერთის შესწორება არ იკარგება', () => {
+  const M = R.SEND_FROM;
+  const T = (h) => ({ now: `2027-01-02T${h}:00:00.000Z` });
+  const clone = (x) => R.normalizeGroup(JSON.parse(JSON.stringify(x)));
+  const hours = (d) => Object.fromEntries(R.sentOf(d, M).entries.map((e) => [e.memberId, e.hours]));
+  const doc = R.emptyGroup('g1', 'ჯგუფი 1');
+  doc.members = ['m1', 'm2', 'm3'].map((id) => ({ id, name: id, active: true, pioneer: true }));
+  for (const id of ['m1', 'm2', 'm3']) R.setEntry(doc, M, id, { hours: 40 }, T('01'));
+  R.send(doc, M, { by: 'ov', ...T('02') });
+  const ov = clone(doc);
+  const sec = clone(doc);
+  R.startEdit(ov, M, { by: 'ov', ...T('03') });
+  R.setEntry(ov, M, 'm1', { hours: 51 }, T('04'));
+  R.send(ov, M, { by: 'ov', ...T('05') });
+  R.startEdit(sec, M, { by: 'sec', ...T('03') });
+  R.setEntry(sec, M, 'm2', { hours: 52 }, T('06'));
+  R.send(sec, M, { by: 'sec', ...T('07') });
+  for (const m of [R.mergeGroup(ov, sec), R.mergeGroup(sec, ov)]) {
+    assert.deepEqual(hours(m), { m1: 51, m2: 52, m3: 40 });
+    assert.equal(R.sentOf(m, M).at, T('07').now, 'ბოლო გაგზავნა რჩება');
+    assert.deepEqual(R.sentChanges(m, M).map((c) => c.b.memberId), ['m1'], 'მდივანს ზედამხედველის შესწორება ეცნობება');
+    assert.deepEqual(R.sentChanges(m, M, 'ov').map((c) => c.b.memberId), ['m2'], 'ზედამხედველს — მდივნის');
+    // ხელახლა შერწყმა აღარაფერს ცვლის
+    assert.deepEqual(hours(R.mergeGroup(m, clone(ov))), hours(m));
+    assert.ok(R.sameGroup(R.mergeGroup(m, clone(sec)), m) && R.sameGroup(R.mergeGroup(clone(sec), m), m));
+  }
+  // ჩვეულებრივი შემთხვევა: მეორემ პირველის შესწორება უკვე ნახა და შეცვალა — ძველი აღარ ბრუნდება
+  const later = clone(ov);
+  R.startEdit(later, M, { by: 'ov', ...T('08') });
+  R.setEntry(later, M, 'm1', { hours: 60 }, T('09'));
+  R.send(later, M, { by: 'ov', ...T('10') });
+  for (const m of [R.mergeGroup(ov, later), R.mergeGroup(later, ov)]) assert.equal(hours(m).m1, 60);
+});

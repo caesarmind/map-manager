@@ -200,13 +200,16 @@ function standModel() {
   const filled = ahead.filter((s) => s.memberIds.length).length;
   const canEdit = standCanEdit();
   // დამტკიცებაზე მხოლოდ შემდგენელს ვეუბნებით, და მაშინ, როცა ვინმე უკვე წერია
-  const apprNow = canEdit && list.some((s) => s.memberIds.length) ? S.approvedStatus(doc, range) : { state: '' };
+  const written = list.some((s) => s.memberIds.length);
+  const apprNow = canEdit ? S.approvedStatus(doc, range) : { state: '' };
   const appr = {
-    state: apprNow.state,
+    state: written ? apprNow.state : '',
     id: apprNow.item ? `stand|${apprNow.item.id}` : '',
     by: apprNow.item ? [fmtWhen(apprNow.item.at, true), apprNow.item.by ? personName(apprNow.item.by) : ''].filter(Boolean).join(' · ') : '',
   };
   appr.seeId = appr.id; // „ცხრილები“ სტენდის პასუხისმგებელსაც უჩანს
+  // აქ ყველაფერი წაიშალა, დამტკიცებული ასლი კი სხვებს ისევ უჩანს
+  if (!notice && appr.id && !written) notice = { tone: 'info', text: _t('ამ პერიოდის დამტკიცებული ცხრილი სხვებს ისევ უჩანთ.'), action: 'appr-del', id: appr.id, actionLabel: _t('დამტკიცების გაუქმება') };
   const m = {
     title: _t('სტენდის ცხრილი'),
     sub: doc.congregationName || (solo ? LocalStore.meta.stand.name : state.settings.congregationName) || '',
@@ -370,6 +373,7 @@ async function standSync(manual) {
     await standEnsureFile();
     r = await StandStore.sync();
     standLastSync = Date.now();
+    if (r.pushed && typeof reportsAfterMainSync === 'function') reportsAfterMainSync(); // დამტკიცებული ცხრილის ასლი იქაც წერია
     if (r.crowded) toast(_t('ერთ ცვლაში ორმა ერთდროულად ჩაწერა და ადგილებზე მეტი ადამიანი გამოვიდა: {list}. შეამოწმეთ.', { list: standSlotList(r.crowded.map((id) => Ubnebi.stand.byId(StandStore.doc.slots, id)).filter(Boolean)) }), 'error');
     if (manual && r.skipped) toast(StandStore.info.online ? _t('ცხრილი Drive-ზე ჯერ არ არის') : _t('ჯერ შედით Google-ით'), 'info');
     else if (manual && r.pushed) toast(_t('ცხრილი გაიგზავნა'));
@@ -519,6 +523,58 @@ function paperPreview(el, html, note, fit = fitPaper(html)) {
     note.className = fit.fits ? 'hint' : 'notification notification--warning';
   }
   return fit;
+}
+
+/**
+ * ცხრილის ნახვა ფანჯარაში, სანამ დაამტკიცებენ ან დაბეჭდავენ: ზუსტად ის ფურცელი, რასაც სხვები ნახავენ. საერთოა ყველა ცხრილისთვის.
+ * file — ფაილის სახელი; xlsx() — Excel ფაილი; print() — თუ ბეჭდვამდე კიდევ რამეა ასარჩევი (სტენდი).
+ */
+function paperView({ title, html, file, xlsx, print }) {
+  openModal({
+    title,
+    wide: true,
+    body: Views.stand.paperView({ canShare: canShareImage(), xlsx: !!xlsx }),
+    onMount(modal) {
+      const box = $('#paperView', modal);
+      const fit = paperPreview(box, html, $('#paperViewFit', modal));
+      const sheet = box.firstElementChild;
+      const whole = Number(sheet.style.zoom);
+      const zoom = $('#paperViewZoom', modal);
+      zoom.hidden = whole > 0.95;
+      box.classList.toggle('paper-tap', !zoom.hidden);
+      /** მთელი ფურცელი ↔ ნამდვილი ზომა; x, y (0–1) — რა ადგილი დარჩეს თვალწინ */
+      const toggle = (x = 0, y = 0) => {
+        const big = Number(sheet.style.zoom) <= whole;
+        sheet.style.zoom = big ? 1 : whole;
+        zoom.innerHTML = `${ico(big ? 'zoom-out' : 'zoom-in')}${big ? _t('მთელი ფურცელი') : _t('გადიდება')}`;
+        box.scrollLeft = big ? x * box.scrollWidth - box.clientWidth / 2 : 0;
+        box.scrollTop = big ? y * box.scrollHeight - box.clientHeight / 2 : 0;
+      };
+      zoom.addEventListener('click', () => toggle());
+      box.addEventListener('click', (e) => {
+        if (zoom.hidden) return;
+        const r = sheet.getBoundingClientRect();
+        toggle((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+      });
+      const on = (id, fn) => {
+        const b = $(id, modal);
+        if (b)
+          b.addEventListener('click', async () => {
+            b.disabled = true;
+            try {
+              await fn();
+            } catch (e) {
+              toast(e.message, 'error');
+            }
+            b.disabled = false;
+          });
+      };
+      on('#paperViewPrint', () => (print ? print() : printHtml(html, fit)));
+      on('#paperViewXlsx', () => xlsx());
+      on('#paperViewImage', async () => saveFile((await paperImage(html, fit)).blob, `${file}.png`, 'image/png'));
+      on('#paperViewShare', async () => shareImage((await paperImage(html, fit)).blob, `${file}.png`, title));
+    },
+  });
 }
 
 /** HTML-ის დაბეჭდვა: გვერდზე დროებით მხოლოდ ის რჩება, ერთ A4 ფურცელზე მორგებული (fitPaper). */
@@ -980,8 +1036,10 @@ const standActions = {
   'stand-sync': () => standSync(true),
   'stand-create': () => standSync(true),
   'stand-fill': async () => {
-    const r = await standDo((doc) => Ubnebi.stand.fillMonth(doc, standRange()));
-    if (r.ok) toast(r.value ? _t('დაემატა {n} ცვლა', { n: r.value }) : _t('ამ პერიოდის ყველა ცვლა უკვე ცხრილშია'), r.value ? 'ok' : 'info');
+    const today = Ubnebi.dates.localDate();
+    const over = standRange().to < today;
+    const r = await standDo((doc) => Ubnebi.stand.fillMonth(doc, standRange(), null, { today }));
+    if (r.ok) toast(r.value ? _t('დაემატა {n} ცვლა', { n: r.value }) : over ? _t('ეს პერიოდი უკვე დასრულდა: გასულ დღეებში ცვლები არ ემატება.') : _t('ამ პერიოდის ყველა ცვლა უკვე ცხრილშია'), r.value ? 'ok' : 'info');
   },
   'stand-clear-empty': () => standSweep('empty'),
   'stand-slot-add': () => standSlotForm(),
@@ -999,6 +1057,12 @@ const standActions = {
   'stand-pattern-edit': (id) => standPatternForm(id),
   'stand-pattern-del': (id) => standDo((doc) => Ubnebi.stand.pattern.remove(doc, id)),
   'stand-print': () => standPrintForm(),
+  'stand-view': () => {
+    const range = standRange();
+    const keys = standPrintParts().map((x) => x.key);
+    if (!keys.length) return toast(_t('ამ პერიოდში ცვლები არ არის.'), 'info');
+    paperView({ title: `${_t('სტენდის განრიგი')} — ${Ubnebi.stand.rangeTitle(range)}`, html: standPaper(keys), file: `${_t('სტენდი')} ${Ubnebi.stand.rangeKey(range)}`, print: () => standPrintForm() });
+  },
   'stand-copy-month': () => standCopyTable(StandStore.doc, standRange(), undefined, _t('ცხრილის ტექსტი დაკოპირდა')),
   'stand-share-month': () => standPrintForm({ share: true }),
   'stand-copy-member': (id) => standCopy(Ubnebi.stand.memberText(StandStore.doc, id, standRange()), _t('ტექსტი დაკოპირდა')),

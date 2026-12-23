@@ -181,7 +181,7 @@ function assignmentForm(id) {
   const hasMember = members.some((m) => m.id === a.memberId);
   openModal({
     title: _t('ჩანაწერის რედაქტირება — №{number}', { number: a.territoryNumber }),
-    body: Views.assignments.editForm({ a, members, hasMember, del: terrNarrow.matches }),
+    body: Views.assignments.editForm({ a, members, hasMember, del: can('history') }),
     onMount(el) {
       const form = $('#asgForm', el);
       form.addEventListener('submit', async (e) => {

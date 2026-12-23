@@ -361,7 +361,7 @@ async function createOnDrive(name, setName) {
   // პირდაპირ ასლში იწერება და არა api-ით: მფლობელის გარეშე დარჩენილ კრებაში ამ ადამიანის ძველი როლი ამას კრძალავს,
   // ახალ კრებას კი თვითონ ქმნის თავის Drive-ზე
   const snap = await LocalStore.sync.atomic(() => LocalStore.sync.snapshot());
-  const data = Ubnebi.domain.forNewCongregation(snap.data, setName ? name : '');
+  const data = Ubnebi.domain.forNewCongregation(snap.data, setName ? name : '', LocalStore.meta.user || Drive.state.email);
   // სტენდის ცხრილი და ანგარიშები ცალკე ფაილებია: ამ მოწყობილობის ასლიდან ახალ კრებაში თავიდან შეიქმნება
   const stand = window.StandStore ? await StandStore.copy() : null;
   const reports = window.ReportsStore ? await ReportsStore.copy() : null;
@@ -379,7 +379,10 @@ async function createOnDrive(name, setName) {
     await Promise.resolve(standEnsureFile()).catch(() => {});
   }
   toast(_t('კრება შეიქმნა Drive-ზე — ქვეყნდება…'));
-  return runSync('push');
+  const r = await runSync('push');
+  // ანგარიშებიც მაშინვე აიტვირთება: თორემ მხოლოდ ამ მოწყობილობაზე დარჩებოდა, სანამ გვერდს არ გახსნიდა
+  if (reports) await reportsShareByRole();
+  return r;
 }
 
 /** დემო რეჟიმის ზოლი: გამოგონილი მონაცემები, გასვლა. */

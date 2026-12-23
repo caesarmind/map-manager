@@ -15,11 +15,14 @@ let backHintTimer = 0;
 
 const backHome = () => 'dashboard';
 const backNavOpen = () => document.body.classList.contains('nav-open') && window.matchMedia('(max-width: 899px)').matches;
-const backLayer = () => !!(lightbox || $('#modal-root').firstElementChild || backNavOpen());
+/** ტელეფონზე მაუწყებლების მონიშვნა: „უკან“ ჩვეულებრივ სიას აბრუნებს */
+const backPicking = () => view === 'members' && memberPicking && memberNarrow.matches;
+const backLayer = () => !!(lightbox || $('#modal-root').firstElementChild || backNavOpen() || backPicking());
 function backCloseTop() {
   if (lightbox) closeLightbox();
   else if ($('#modal-root').firstElementChild) softCloseModal(); // შეუნახავ ტექსტზე ჯერ აფრთხილებს
-  else $('#navScrim').click();
+  else if (backNavOpen()) $('#navScrim').click();
+  else memberGroupActions['member-picking']('');
 }
 
 function backWrite(how, i, v, layer = false) {

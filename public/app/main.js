@@ -345,16 +345,20 @@ function registerServiceWorker() {
   navigator.serviceWorker.register('sw.js').catch(() => {});
   let hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (hadController) {
-      // ახალი ვერსია ჩვეულებრივ გახსნიდან რამდენიმე წამში მოდის. თუ ჯერ არაფერი დაგვიწყია (ფანჯარა არ არის ღია),
-      // გვერდი თვითონ გადაიტვირთება — თორემ ტელეფონზე ძველი კოდი რჩება და ახალი ღილაკები არ ჩანს
-      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
-      const busy = $('#modal-root').children.length || editing || noteMode || typing; // ხატვა ან აკრეფა არ უნდა დაიკარგოს
-      if (performance.now() < 30000 && !busy) return location.reload();
-      toast(_t('პროგრამის ახალი ვერსია ჩაიტვირთა — გადატვირთეთ გვერდი'));
-    }
+    if (hadController) freshVersion();
     hadController = true;
   });
+}
+/** ახალი ვერსია ჩვეულებრივ გახსნიდან რამდენიმე წამში მოდის. თუ ჯერ არაფერი დაგვიწყია (ფანჯარა არ არის ღია),
+ *  გვერდი თვითონ გადაიტვირთება — თორემ ტელეფონზე ძველი კოდი რჩება და ახალი ღილაკები არ ჩანს. */
+function freshVersion() {
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
+  // ხატვა, აკრეფა, Google-ში შესვლა ან კრების შექმნა შუა გზაზე არ უნდა გაწყდეს
+  const busy = $('#modal-root').children.length || editing || noteMode || typing || welcome.busy || settingsBusy;
+  if (performance.now() >= 30000 || busy) return toast(_t('პროგრამის ახალი ვერსია ჩაიტვირთა — გადატვირთეთ გვერდი'));
+  // სინქრონიზაცია რამდენიმე წამში მთავრდება — ველოდებით
+  if ([window.Sync, window.StandStore, window.ReportsStore].some((s) => s && s.state && s.state.busy)) return setTimeout(freshVersion, 500);
+  location.reload();
 }
 
 document.addEventListener('DOMContentLoaded', init);

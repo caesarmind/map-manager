@@ -590,6 +590,27 @@ describe('მსახურების ანგარიშები Google D
     await repSync(owner);
   });
 
+  it('R9e გაუხსნელი ჯგუფი ჯამში და დაფაზე აკლია — „ყველაფერი გაგზავნილია“ არ წერია', async (t) => {
+    if (skip) return t.skip(skip);
+    const r = await owner.eval(`(() => {
+      reportsView.month = Ubnebi.reports.SEND_FROM;
+      const g = ReportsStore.groups().find((x) => x.id === 'g2');
+      const read = () => ({ total: (reportsModel().sending || {}).total, block: focusReportsBlock([]) });
+      const before = read();
+      const old = ReportsStore.state.needPick;
+      ReportsStore.state.needPick = [g.fileId];
+      const members = g.doc.members.length;
+      const after = read();
+      ReportsStore.state.needPick = old;
+      return JSON.parse(JSON.stringify({ before, after, members }));
+    })()`);
+    assert.ok(r.members > 0);
+    assert.equal(r.after.total, r.before.total, 'ჯგუფი ჯამიდან არ ქრება');
+    const text = JSON.stringify(r.after.block);
+    assert.match(text, /1 ჯგუფის ანგარიში ამ მოწყობილობაზე ჯერ არ გახსნილა/);
+    assert.equal(r.after.block.tone, 'warn');
+  });
+
   it('R10 ახალი ჯგუფი ეძლევა მხოლოდ ყველა ჯგუფზე მოწვეულს, ზედამხედველს — არა', async (t) => {
     if (skip) return t.skip(skip);
     const groups = await owner.eval(`JSON.parse(JSON.stringify(state.settings.groups))`);

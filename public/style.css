@@ -1099,6 +1099,31 @@ button.sd-shift:focus-visible { outline: 2px solid var(--link); outline-offset: 
 @media (min-width: 760px) and (max-width: 1000px) { .mb-table .tw-x { display: table-cell; } }
 .mb-marks { flex: none; display: flex; gap: .375rem; } .mb-view .mb-marks { margin-top: .875rem; } .mb-view .mb-marks .sp-chip { flex: 1; }
 .mb-mark { gap: .5rem; padding: .375rem .5rem .375rem .75rem; } .mb-mark .tp-text { flex: 1; } .mb-marks .sp-chip { padding: 0 .75rem; } .tw #memberList:has(.mb-mark) { max-width: 40rem; } .tw #memberList .sp-foot { margin: 0; }
+/* ჩექბოქსები სიაში და მონიშნულების ზოლი */
+#memberBulk { display: contents; } /* ზოლი მთელ სიას მიჰყვება და არა საკუთარ ჩარჩოს */
+#overseersForm small { font-weight: 400; }
+.mb-pick { display: grid; place-items: center; min-width: 44px; min-height: 44px; margin: 0; cursor: pointer; }
+.mb-pick input { width: 20px; height: 20px; margin: 0; accent-color: var(--link); cursor: pointer; }
+.mb-table .mb-pickcell { width: 44px; padding: 0; } .mb-table .mb-pickcell .mb-pick { min-height: 36px; }
+.mb-table tr:has([data-pick]:checked) { background: var(--bg-selected); }
+.mb-pick--row { flex: 1; display: flex; align-items: center; gap: .75rem; min-height: 60px; padding: .5rem .5rem .5rem .75rem; font-weight: inherit; color: inherit; }
+.mb-pick--row input { flex: none; appearance: none; width: 26px; height: 26px; border: 2px solid var(--border-input, var(--gray-500)); border-radius: 50%; background: var(--bg-card); }
+.mb-pick--row input:checked { border-color: var(--link); background: var(--link) var(--mb-tick) center / 16px no-repeat; }
+.tp-row:has([data-pick]:checked) { background: var(--bg-selected); }
+.mb { --mb-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8.5l3.5 3.5L13 4.5'/%3E%3C/svg%3E"); --mb-dash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M3.5 8h9'/%3E%3C/svg%3E"); }
+.mb-check { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 44px; padding: 0 .75rem; background: var(--bg-card); border: 1px solid var(--border-default); border-radius: var(--radius-md); color: inherit; font: inherit; font-size: .9375rem; cursor: pointer; }
+.mb-check::before { content: ''; flex: none; width: 20px; height: 20px; box-sizing: border-box; border: 2px solid var(--gray-500); border-radius: 4px; }
+.mb-check:is([aria-checked=true], [aria-checked=mixed])::before { border-color: var(--link); background: var(--link) var(--mb-tick) center / 14px no-repeat; }
+.mb-check[aria-checked=mixed]::before { background-image: var(--mb-dash); }
+.mb-check:disabled { opacity: .5; cursor: default; }
+.mb-bulk p { text-align: left; color: var(--text-default); }
+.mb-bulk__row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.mb-bulk__row select { flex: 1 1 55%; min-width: 0; min-height: 44px; margin: 0; } .mb-bulk__row .mb-check { flex: 1 1 40%; } .mb-bulk__row .btn { width: auto; min-height: 44px; }
+.sp .mb-bulk__row .mb-check { order: 1; }
+.tw .mb-bulk { margin: .75rem 0 0; padding: .625rem .75rem; border: 1px solid var(--border-default); border-radius: var(--radius-lg); box-shadow: 0 -4px 16px #0002; bottom: .75rem; }
+.tw .mb-bulk__row :is(select, .mb-check) { flex: none; width: auto; } .tw .mb-bulk__row .btn { margin-left: auto; }
+.mb.sp .toolbar { display: flex; gap: .5rem; } .mb.sp .toolbar .search { flex: 1; min-width: 0; } .mb-pickbtn { flex: none; width: 48px; padding: 0; justify-content: center; }
+.mb-bare { align-items: center; } .mb-bare span { flex: 1; min-width: 0; } .mb-bare .btn { flex: none; }
 .mb-n { font-weight: 400; color: var(--text-subdued); }
 .mb .page-head { align-items: center; }
 .mb.sp .page-head .btn { width: 44px; padding: 0; justify-content: center; }
@@ -1167,6 +1192,7 @@ body.stand-mode .side-nav__bottom, body.stand-mode .layout__footer-links .tab-li
 .stand-paper .stand-note { color: #444; }
 .stand-paper .stand-row, .stand-paper .stand-daycard__head, .stand-paper .group-col__head { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .stand-preview { max-height: 56vh; overflow: auto; border: 1px solid var(--border-card); border-radius: var(--radius-sm); margin: .5rem 0 .75rem; padding: 8px; background: #8a8a8a; }
+.paper-view #paperViewFit { margin: 0; } .paper-view .stand-preview { margin: 0; } .paper-tap { cursor: zoom-in; } .paper-view #paperViewZoom { justify-self: start; align-self: flex-start; }
 .paper-sheet { box-sizing: border-box; margin: 0 auto; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .4); }
 .paper-sheet .stand-paper, .paper-measure .stand-paper { padding: 0; }
 .paper-measure { position: absolute; left: -10000px; top: 0; visibility: hidden; }

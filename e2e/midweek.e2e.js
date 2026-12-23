@@ -149,6 +149,29 @@ describe('შუა კვირის შეხვედრა', { concurrency:
     assert.deepEqual(cards, [3, true]);
   });
 
+  it('ნახვა დამტკიცებამდე: იგივე ფურცელი კომპიუტერზეც და ტელეფონზეც; გადიდება, Excel და ბეჭდვა იქვეა', async (t) => {
+    if (skip) return t.skip(skip);
+    for (const w of [1280, 375]) {
+      await page.send('Emulation.setDeviceMetricsOverride', { width: w, height: 812, deviceScaleFactor: 1, mobile: w < 700 });
+      await page.eval(`(document.querySelector('#toast').click(), true)`); // წინა შენახვის შეტყობინება ტელეფონზე ღილაკს ეფარება
+      await page.waitFor(`!!document.querySelector('#view-midweek .sp') === ${w < 700} && document.querySelector('#view-midweek .page-head [data-action="mw-view"]')`, { message: 'ღილაკი „ნახვა“' });
+      await page.clickEl('#view-midweek .page-head [data-action="mw-view"]');
+      await page.waitFor(`document.querySelector('#paperView .paper-sheet')`, { message: 'ფურცელი' });
+      assert.equal(await page.eval(`(() => { const d = document.createElement('div'); d.innerHTML = Views.midweek.paper(mwPaperModel(mwPeriod())); return document.querySelector('#paperView .paper-sheet').textContent === d.textContent; })()`), true, 'ზუსტად ის, რაც დაიბეჭდება');
+      const fits = () => page.eval(`(() => { const b = document.querySelector('#paperView'); return b.scrollWidth <= b.clientWidth + 1; })()`);
+      assert.equal(await fits(), true, 'მთელი ფურცელი ეტევა');
+      if (w === 375) {
+        await page.clickEl('#paperViewZoom');
+        assert.equal(await fits(), false, 'გადიდებულია');
+        await page.clickEl('#paperViewZoom');
+        assert.equal(await fits(), true);
+      }
+      assert.deepEqual(await page.eval(`['#paperViewPrint', '#paperViewXlsx'].map((x) => !!document.querySelector(x))`), [true, true]);
+      await page.eval('(closeModal(true), true)');
+    }
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+  });
+
   it('ფურცელი და Excel იმავე მონაცემს აჩვენებს; ორი გვერდის ღილაკები ერთმანეთს არ ერევა', async (t) => {
     if (skip) return t.skip(skip);
     const paper = await page.eval(`Views.midweek.paper(mwPaperModel(mwPeriod()))`);

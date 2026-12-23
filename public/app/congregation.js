@@ -59,7 +59,7 @@ function fitCongregation() {
 }
 
 function focusCongPart(id) {
-  goToMapView();
+  if (!goToMapView()) return;
   if (!congVisible) setCongVisible(true);
   const layer = congLayerById[id];
   if (!layer) return toast(_t('ამ ნაწილს საზღვარი ჯერ არ აქვს — დააჭირეთ „საზღვრის დახაზვას“'), 'error');
@@ -67,15 +67,21 @@ function focusCongPart(id) {
   map.fitBounds(layer.getBounds(), { padding: [30, 30], maxZoom: 17 });
 }
 
-/** რუკის ხედზე გადასვლა (მოდალის დახურვით). */
-function goToMapView() {
+/** რუკის ხედის გახსნა (მოდალის დახურვით). false — ამ ადამიანს რუკის გვერდი არ აქვს: სად იყო, იქ რჩება. */
+function openMapView() {
+  if (!mapShown()) return toast(_t('რუკა თქვენს მენიუში არ არის'), 'info'), false;
   closeModal(true);
   if (view !== 'map') {
     view = 'map';
     render();
   }
+  return true;
+}
+function goToMapView() {
+  if (!openMapView()) return false;
   map.invalidateSize();
   map.closePopup();
+  return true;
 }
 
 /** ახალი ნაწილის ან დასახელების ფორმა. */

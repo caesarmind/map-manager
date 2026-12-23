@@ -73,6 +73,8 @@ const NAV_CAPS = {
 /** შესადგენი განრიგები: მნახველს დამუშავების ეტაპი არ უჩანს — დამტკიცებულს „ცხრილებში“ ხედავს. */
 const DRAFT_VIEWS = ['cleaning', 'midweek', 'meetings'];
 const viewShown = (v) => (!NAV_CAPS[v] || sees(...NAV_CAPS[v])) && !(DRAFT_VIEWS.includes(v) && isViewer());
+/** რუკის გვერდი ეხსნება? იგივე პირობა, რითაც render() სხვის გვერდს ხურავს. */
+const mapShown = () => focusWide() || viewShown('map');
 
 /** render()-იდან, სტენდის/ანგარიშების პუნქტების შემდეგ: რაც არ ეხება, იმალება; ცარიელი ჯგუფიც. */
 function applyFocusNav() {
@@ -112,7 +114,10 @@ function applyFocusNav() {
 
 function focusSwitchModel() {
   const ids = focusIds();
-  return { mode: focusMode(), names: [...Ubnebi.domain.FOCUS.filter((f) => ids.includes(f.id)).map((f) => _t(f.name)), ...focusMyGroups().map((g) => g.name)] };
+  return { mode: focusMode(), names: [...Ubnebi.domain.FOCUS.filter((f) => ids.includes(f.id)).map((f) => _t(f.name)), ...focusMyGroups().map((g) => {
+    const label = groupLabel(g.id, g.name);
+    return label === g.name ? label : _t('ჯგუფი: {name}', { name: label });
+  })] };
 }
 
 /** ჩემი ჯგუფები (სადაც ზედამხედველი ვარ) — მხოლოდ ისინი, რომლებიც კრებაში ჯერ კიდევ არსებობს. */
@@ -159,7 +164,7 @@ function focusPick() {
     title: _t('ჩემი საქმე'),
     body: Views.focusPick({
       items: Ubnebi.domain.focusItems(mine).map((f) => ({ ...f, name: _t(f.name) })),
-      groups: !focusGroupsOn() || repScoped() ? [] : (state.settings.groups || []).map((g) => ({ id: `group:${g.id}`, name: g.name + groupOverseerTail(g.id), on: mine.includes(`group:${g.id}`) })),
+      groups: !focusGroupsOn() || repScoped() ? [] : (state.settings.groups || []).map((g) => ({ id: `group:${g.id}`, name: groupLabel(g.id, g.name), on: mine.includes(`group:${g.id}`) })),
     }),
     onMount: () => {
       const form = $('#focusForm');
@@ -348,7 +353,8 @@ function focusReportsBlock(own = []) {
   const all = ReportsStore.groups().filter((g) => !hidden.has(g.fileId));
   if (!all.length) return { ...base, lead: _t('ანგარიშები ჯერ არ არის გახსნილი') };
   const groups = all.filter((g) => !own.includes(g.id));
-  if (!groups.length) return null;
+  const shut = repUnopened().filter((g) => !own.includes(g.id)); // ფაილი ამ მოწყობილობაზე ჯერ არ გახსნილა: გაგზავნილია თუ არა, აქედან არ ჩანს
+  if (!groups.length && !shut.length) return null;
   const docs = all.map((g) => g.doc);
   if (month >= R.SEND_FROM) {
     // მდივანს ის აინტერესებს, რომელმა ჯგუფმა გაუგზავნა: შევსებულის შუალედი რიცხვები აქ არ ჩანს
@@ -362,17 +368,20 @@ function focusReportsBlock(own = []) {
     const changed = list.filter((g) => g.changed).length;
     const late = month < today.slice(0, 7) || today.slice(8, 10) >= '28';
     const names = (f) => list.filter(f).map((g) => ({ title: g.title, meta: '' }));
+    const total = list.length + shut.length;
+    const closed = shut.length ? _t('{n} ჯგუფის ანგარიში ამ მოწყობილობაზე ჯერ არ გახსნილა', { n: shut.length }) : '';
     return {
       ...base,
-      pct: focusPct(list.length - waits, list.length),
+      pct: focusPct(list.length - waits, total),
       tasks: [
         waits && late && { tone: 'late', lead: _t('{month}: {n} ჯგუფს ანგარიში არ გამოუგზავნია', { month: R.monthLabel(month), n: waits }), rows: names((g) => !g.sent), total: waits },
+        closed && { tone: 'warn', lead: closed, rows: shut.map((g) => ({ title: repGroupName(g), meta: '' })), total: shut.length },
         changed && { tone: 'warn', lead: _t('გაგზავნილი ანგარიში გასწორდა: {n} ჯგუფი', { n: changed }), rows: names((g) => g.changed), total: changed },
         owed && late && { tone: 'warn', lead: _t('გამოგზავნილ ანგარიშებში {n} მაუწყებელს ჯერ არ ჩაუბარებია', { n: owed }), rows: list.filter((g) => g.missing).map((g) => ({ title: g.title, meta: String(g.missing) })) },
       ].filter(Boolean),
-      tone: changed || ((waits || owed) && late) ? 'warn' : waits || owed ? '' : 'ok',
-      lead: `${R.monthLabel(month)}: ${_t('გაგზავნილია {a} ჯგუფი {b}-დან', { a: list.length - waits, b: list.length })}${owed ? ` · ${_t('{n} მაუწყებელს ჯერ არ ჩაუბარებია', { n: owed })}` : ''}`,
-      alert: changed ? _t('ანგარიშები, {month}: გაგზავნილი გასწორდა ({n} ჯგუფი)', { month: R.monthLabel(month), n: changed }) : waits && late ? _t('ანგარიშები, {month}: {n} ჯგუფს ჯერ არ გაუგზავნია', { month: R.monthLabel(month), n: waits }) : '',
+      tone: closed || changed || ((waits || owed) && late) ? 'warn' : waits || owed ? '' : 'ok',
+      lead: `${R.monthLabel(month)}: ${_t('გაგზავნილია {a} ჯგუფი {b}-დან', { a: list.length - waits, b: total })}${owed ? ` · ${_t('{n} მაუწყებელს ჯერ არ ჩაუბარებია', { n: owed })}` : ''}`,
+      alert: changed ? _t('ანგარიშები, {month}: გაგზავნილი გასწორდა ({n} ჯგუფი)', { month: R.monthLabel(month), n: changed }) : waits && late ? _t('ანგარიშები, {month}: {n} ჯგუფს ჯერ არ გაუგზავნია', { month: R.monthLabel(month), n: waits }) : closed ? `${title}: ${closed}` : '',
     };
   }
   const { total, missing } = R.summary(groups.map((g) => g.doc), month); // მაუწყებელი ერთხელ ითვლება, ჯგუფის შეცვლის თვეშიც
@@ -476,8 +485,8 @@ function focusBlocks() {
   if (!SERVER_MODE && isViewer()) return out;
   // „ჩემ საქმეში“ ჯგუფის ზედამხედველს თავისი ჯგუფი უჩანს; მთელი კრების ანგარიშები — მდივანს
   const mine = focusWide() && focusMode() === 'mine';
-  const myGroups = (mine || !focusWide()) && reportsOn() ? focusMyGroups() : [];
-  myGroups.forEach((g) => out.push(focusMyGroupBlock(g)));
+  const myGroups = (mine || !focusWide() || repScoped()) && reportsOn() ? focusMyGroups() : [];
+  myGroups.forEach((g) => out.push(focusMyGroupBlock({ id: g.id, name: groupLabel(g.id, g.name) })));
   if (sees('reports') && reportsOn() && !repScoped() && (!mine || focusIds().includes('secretary'))) out.push(focusReportsBlock(myGroups.map((g) => g.id)));
   if (sees('groups', 'members')) out.push(focusGroupsBlock());
   if (sees('stand') && standOn()) out.push(focusStandBlock());

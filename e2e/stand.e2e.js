@@ -592,6 +592,11 @@ describe('სტენდის ცხრილი Google Drive-ზე', { concu
 
       await click('.sp-foot [data-action="stand-auto"]');
       await foot('[data-action="appr-put"]', 'ბოლოს — დამტკიცება');
+      // დამტკიცებამდე ჩანს მზა ფურცელი, პიონერების ცვლებიანად
+      await click('.page-head [data-action="stand-view"]');
+      await p.waitFor(`document.querySelector('#paperView .paper-sheet')`, { message: 'ნახვა' });
+      assert.equal(await p.eval(`document.querySelectorAll('#paperView tbody tr, #paperView .stand-row').length >= Ubnebi.stand.monthSlots(StandStore.doc, standRange()).length`), true, 'ყველა ცვლა ფურცელზეა');
+      await p.eval(`(closeModal(true), true)`);
       // შეტყობინება დაჭერას თვითონ იღებს
       const hit = await p.eval(`(() => { const r = document.querySelector('#toast').getBoundingClientRect(); const e = document.elementFromPoint(innerWidth / 2, r.top + r.height / 2); return document.querySelector('#toast.show') ? !!(e && e.closest('#toast')) : 'დაიხურა'; })()`);
       assert.notEqual(hit, false);
@@ -656,6 +661,11 @@ describe('სტენდის ცხრილი Google Drive-ზე', { concu
       // ერთი კაცი წერია, დანარჩენი ცარიელია: მთავარი ღილაკი განაწილებაა, დამტკიცება მენიუდან
       await q(`standDo((d) => { const o = { today: Ubnebi.dates.localDate() }, r = standRange(); Ubnebi.stand.clearAssigned(d, r, null, o); const s = Ubnebi.stand.aheadSlots(d, r, null, o)[0]; Ubnebi.stand.slots.update(d, s.id, { memberIds: [d.members[0].id] }); }).then((r) => r.ok)`);
       assert.deepEqual(await primary(), ['stand-auto']);
+      await p.clickEl('.sd-bar [data-action="stand-view"]');
+      await p.waitFor(`document.querySelector('#paperView .paper-sheet')`, { message: 'ნახვა' });
+      await p.clickEl('#paperViewPrint');
+      await p.waitFor(`document.querySelector('#standPrintForm')`, { message: 'ბეჭდვამდე დღეები ირჩევა' });
+      await q('(closeModal(true), true)');
       const items = await menu();
       for (const a of ['stand-slot-add', 'stand-fill', 'appr-put', 'stand-refill', 'stand-clear-assigned', 'stand-clear-empty', 'stand-clear-all']) assert.ok(items.includes(a), a);
       await p.clickEl('.sd-menu summary');

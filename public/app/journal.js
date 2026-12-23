@@ -84,7 +84,7 @@ const isDay = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
 const isStamp = (v) => /^\d{4}-\d{2}-\d{2}T/.test(v || '');
 /** თარიღი და დრო ფაილისა და ბეჭდვისთვის: „დღეს“ იქ ხვალვე აღარაფერს ნიშნავს */
 const fmtStamp = (iso) => `${fmtDate(Ubnebi.dates.localDate(new Date(iso)))} ${fmtWhen(iso).slice(-5)}`;
-const fmtVal = (v, field) => (field === 'groupId' ? (memberGroups().find((g) => g.id === v) || { name: _t('(წაშლილი ჯგუფი)') }).name : isDay(v) ? fmtDate(v) : isStamp(v) ? fmtWhen(v, true) : v);
+const fmtVal = (v, field) => (field === 'groupId' ? groupLabel(v, _t('(წაშლილი ჯგუფი)')) : isDay(v) ? fmtDate(v) : isStamp(v) ? fmtWhen(v, true) : v);
 
 /** სამსახურებრივი წელი: 1 სექტემბერი — 31 აგვისტო. offset 0 — მიმდინარე, -1 — წინა. */
 function serviceYear(offset) {
@@ -176,7 +176,7 @@ function renderMoves(box) {
     layout: movesLayout,
     mark,
     newCount,
-    viewer: isViewer(),
+    viewer: isViewer() || !can('assign'),
     syLabel: serviceYear(0).label,
     prevSyLabel: serviceYear(-1).label,
     congName: state.settings.congregationName,

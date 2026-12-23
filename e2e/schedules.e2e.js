@@ -185,7 +185,7 @@ describe('დამტკიცებული ცხრილები', { conc
     await owner.eval(`standSync(false).then(() => reportsSync(true)).then(() => true)`);
     const std = env.byName('stand.json')[0];
     const board = (await env.readJson(std)).board;
-    assert.deepEqual(board.groups.map((g) => [g.name, g.overseer, g.people]), [['ჯგუფი ა', 'გელა ზედამხედველი', ['გელა ზედამხედველი']]]);
+    assert.deepEqual(board.groups.map((g) => [g.name, g.overseer, g.people]), [['ზედამხედველი', 'გელა ზედამხედველი', ['გელა ზედამხედველი']]]);
     assert.ok(board.midweek.items.length && board.cleaning.items.length);
     assert.doesNotMatch(JSON.stringify(board), /555|@/, 'ტელეფონი და ელფოსტა არ ხვდება');
     // ანგარიშების სარჩევში სტენდის ცხრილიც წერია: ჯგუფის ზედამხედველს stand.json არ აქვს
@@ -216,7 +216,7 @@ describe('დამტკიცებული ცხრილები', { conc
     assert.match(await text(solo, '#schedPaper'), /შოთა/);
     assert.match(await text(solo, '#schedPaper'), /ცხრილების კრება/);
     await solo.eval(`(scheduleActions['sched-tab']('groups'), true)`);
-    assert.match(await text(solo, '.sched-group'), /ჯგუფი ა[\s\S]*გელა ზედამხედველი/);
+    assert.match(await text(solo, '.sched-group'), /^\s*ზედამხედველი[\s\S]*გელა ზედამხედველი/);
     assert.equal(await solo.eval(`document.querySelectorAll('#view-schedules [data-action="appr-del"]').length`), 0);
     assert.ok(await solo.eval(`(() => { const c = schedCurrent(); return Ubnebi.xlsx.build([schedSheet(c.kind, c.item)]).length; })()`) > 500);
     assert.ok((await solo.eval(`paperImage(schedView.html, schedView.fit).then((x) => x.width)`)) > 1000, 'ჯგუფების სურათი');
@@ -233,7 +233,7 @@ describe('დამტკიცებული ცხრილები', { conc
     await go(ov, 'dashboard');
     await ov.waitFor(`document.querySelectorAll('.sched-home .todo__row').length === 4`, { message: 'ზედამხედველის დაფაზე ყველა ცხრილი' });
     assert.match(await text(ov, '.dash-duties'), /^ჯგუფის ზედამხედველი$/);
-    assert.match(await text(ov, '.dash-mine .focus-block'), /ჯგუფი ა/);
+    assert.match(await text(ov, '.dash-mine .focus-block'), /ზედამხედველი/);
     await ov.eval(`(scheduleActions['sched-open']('stand'), true)`);
     assert.match(await text(ov, '#schedPaper'), /გელა ზედამხედველი/);
     for (const p of [solo, ov]) assert.deepEqual(p.consoleErrors.filter((x) => !/Failed to load|net::/.test(x)), []);

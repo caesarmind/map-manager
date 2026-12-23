@@ -415,24 +415,63 @@
       if (!r || e.updatedAt > r.updatedAt) map.set(e.id, e);
     }
     out.entries = [...map.values()];
-    out.sent = mergeSent(L.sent, R.sent);
+    out.sent = mergeSent(L.sent, R.sent, L.entries, R.entries);
     // წასულების სახელები ორივე მხრიდან; ვინც ერთ მხარეს ჯერ კიდევ სიაშია, მისი სახელიც გამოდგება
     out.gone = goneFor(out, [...R.gone, ...L.gone, ...R.members, ...L.members]);
     return out;
   }
 
-  /** გაგზავნილი თვეები: ბოლო გაგზავნა რჩება; ერთი და იგივე გაგზავნისას „ვნახე“ და „გასწორება“ ორივე მხრიდან ერთიანდება. */
-  function mergeSent(a, b) {
+  /** გაგზავნილი თვეები: ბოლო გაგზავნა რჩება, მაგრამ თუ მეორემ იმავე დროს სხვა მაუწყებელი გაასწორა და გაგზავნა, ისიც შედის;
+      ერთი და იგივე გაგზავნისას „ვნახე“ და „გასწორება“ ორივე მხრიდან ერთიანდება. aLive, bLive — მხარეების ჩანაწერები. */
+  function mergeSent(a, b, aLive, bLive) {
     const map = new Map(b.map((s) => [s.month, s]));
     for (const s of a) {
       const r = map.get(s.month);
-      if (!r || s.at > r.at) map.set(s.month, s);
-      else if (s.at === r.at) {
+      if (!r) map.set(s.month, s);
+      else if (s.at > r.at) map.set(s.month, joinSent(s, r, aLive, bLive));
+      else if (s.at < r.at) map.set(s.month, joinSent(r, s, bLive, aLive));
+      else {
         const e = s.editAt > r.editAt ? s : r;
-        map.set(s.month, { ...r, base: s.base && r.base ? r.base : null, ovBase: s.ovBase && r.ovBase ? r.ovBase : null, editing: e.editing, editBy: e.editBy, editAt: e.editAt });
+        const same = JSON.stringify(s.entries) === JSON.stringify(r.entries);
+        // ერთ მხარეს ამ გაგზავნას მეორის შესწორება უკვე დამატებული აქვს (joinSent) — უფრო სრული რჩება, თავისი სიახლეებით
+        const full = same || !unseen(r, s, bLive, aLive).size ? r : unseen(s, r, aLive, bLive).size ? joinSent(r, s, bLive, aLive) : s;
+        const seen = same ? { base: s.base && r.base ? r.base : null, ovBase: s.ovBase && r.ovBase ? r.ovBase : null } : {};
+        map.set(s.month, { ...full, ...seen, editing: e.editing, editBy: e.editBy, editAt: e.editAt });
       }
     }
     return [...map.values()].sort((x, y) => x.month.localeCompare(y.month));
+  }
+
+  /** ვისი ჩანაწერია l-ში ისეთი, რომელიც w-ს გამგზავნს არ უნახავს: მის ასლში (wLive) უფრო ძველი დრო აწერია. */
+  function unseen(w, l, wLive, lLive) {
+    const at = (list, id) => {
+      const e = list.find((x) => x.memberId === id && x.month === w.month);
+      return e ? e.updatedAt : '';
+    };
+    const taken = new Set(l.entries.filter((e) => e.updatedAt > at(wLive, e.memberId)).map((e) => e.memberId));
+    // l-ის გამგზავნმა ჩანაწერი გაასუფთავა და ისე გაგზავნა (ახლა არ ასწორებს): w-შიც აღარ რჩება
+    if (!l.editing) for (const e of w.entries) if (!l.entries.some((x) => x.memberId === e.memberId) && at(lLive, e.memberId) > at(wLive, e.memberId)) taken.add(e.memberId);
+    return taken;
+  }
+
+  /** ორი გაგზავნა ერთ თვეზე: w — გვიანდელი, l — წინა. ჩვეულებრივ w უკვე შეიცავს l-ს და არაფერი იცვლება;
+      თუ ორივემ ერთდროულად გაასწორა, l-ის უნახავი ჩანაწერებიც ემატება. */
+  function joinSent(w, l, wLive, lLive) {
+    const taken = unseen(w, l, wLive, lLive);
+    if (!taken.size) return w;
+    const swap = (list, from, ids) => [...list.filter((e) => !ids(e.memberId)), ...from.filter((e) => ids(e.memberId))];
+    const has = (id) => taken.has(id);
+    const entries = swap(w.entries, l.entries, has);
+    // თითოეულს მხოლოდ მეორის შესწორება ეცნობება: თავისი სიახლე არ არის
+    const key = (s) => (s.by === 'sec' ? 'ovBase' : 'base');
+    const out = { ...w, entries, base: null, ovBase: null };
+    if (key(w) === key(l)) out[key(w)] = w[key(w)] || l[key(l)];
+    else {
+      if (w[key(w)]) out[key(w)] = swap(w[key(w)], entries, has);
+      if (l[key(l)]) out[key(l)] = swap(l[key(l)], entries, (id) => !has(id));
+    }
+    for (const k of ['base', 'ovBase']) if (out[k] && !differ(out[k], entries).length) out[k] = null;
+    return cleanSent(out);
   }
 
   function sameGroup(a, b) {

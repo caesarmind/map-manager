@@ -114,7 +114,7 @@ function dashMine(m, counts) {
 const terrStats = (c) => `<div class="stats">
         ${stat(_t('გასაცემი'), c.available, 'available', 'available')}
         ${stat(_t('გაცემული'), c.assigned, 'assigned', 'assigned')}
-        ${stat(_t('ვადა ახლოვდება'), c.dueSoon, c.dueSoon ? 'dueSoon' : '', 'assigned')}
+        ${stat(_t('ვადა ახლოვდება'), c.dueSoon, c.dueSoon ? 'dueSoon' : '', c.dueSoon ? 'dueSoon' : 'assigned')}
         ${stat(_t('ვადა გადასცდა'), c.overdue, c.overdue ? 'overdue' : '', 'overdue')}
       </div>`;
 
