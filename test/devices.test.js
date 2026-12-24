@@ -641,3 +641,64 @@ test('მნახველად გადაყვანა ანგარი
   assert.equal(roleOn(W.file('db.json'), e), 'reader', 'მნახველი რჩება');
   assert.ok(!W.files().some((f) => f.permissions.some((p) => p.emailAddress === e && p.pendingOwner)));
 });
+
+/* Drive სხვის ჩაწერას რამდენიმე წამის დაგვიანებით აჩვენებს: ერთდროულ გამოქვეყნებაზე ერთი მეორეს ფარავს (ნამდვილ Google-ზე ნანახი). */
+async function pair() {
+  const { W, o, folder } = await congregation();
+  await W.invite(o, 'g@x.ge', 'editor');
+  const g = await W.device('g@x.ge');
+  await g.join(folder.id);
+  await g.Sync.pull();
+  return { o, g };
+}
+/** g-ს ატვირთვის წინ სხვა მოწყობილობა ასწრებს: g მის ჩაწერას ვერ ხედავს და ფარავს. */
+const raceBefore = (g, fn) => {
+  const f = g.fetch;
+  let raced = false;
+  g.fetch = async (u, i) => {
+    if (!raced && i && i.method === 'PATCH' && String(u).includes('/upload/')) {
+      raced = true;
+      await fn();
+    }
+    return f(u, i);
+  };
+  return () => raced;
+};
+const settle = async (...ws) => {
+  for (let i = 0; i < 3; i++)
+    for (const w of ws) {
+      await w.Sync.pull();
+      if (w.LocalStore.meta.dirty) await w.Sync.push();
+    }
+};
+const people = (w) => Array.from(w.LocalStore.data.members.filter((m) => !m.deletedAt).map((m) => m.name)).sort();
+
+test('ზედიზედ ორი გამოქვეყნება გადაიფარა: არცერთი არ იკარგება', async () => {
+  const { o, g } = await pair();
+  await g.api('POST', '/api/members', { name: 'გიორგი' });
+  const raced = raceBefore(g, async () => {
+    await o.api('POST', '/api/members', { name: 'პირველი' });
+    await o.Sync.push();
+    await o.api('POST', '/api/members', { name: 'მეორე' });
+    await o.Sync.push();
+  });
+  await g.Sync.push();
+  assert.equal(raced(), true);
+  await settle(o, g);
+  for (const w of [o, g]) assert.deepEqual(people(w), ['გიორგი', 'მეორე', 'პირველი']);
+});
+
+test('გადაფარვის მერე ახალი ველი ძველით არ იცვლება: შერწყმა იმ ასლიდან ითვლება, რომელიც მეორე მხარემ ნახა', async () => {
+  const { o, g } = await pair();
+  await rename(o, 'N1');
+  await o.Sync.push();
+  await g.Sync.pull(); // g-მ N1 ნახა
+  await rename(o, 'N2');
+  await new Promise((r) => setTimeout(r, 5));
+  await g.api('PUT', '/api/territories/' + g.LocalStore.data.territories[0].id, form({ number: '1', notes: 'შენიშვნა' }));
+  const raced = raceBefore(g, () => o.Sync.push());
+  await g.Sync.push();
+  assert.equal(raced(), true);
+  await settle(o, g);
+  for (const w of [o, g]) assert.deepEqual([w.LocalStore.data.territories[0].name, w.LocalStore.data.territories[0].notes], ['N2', 'შენიშვნა']);
+});

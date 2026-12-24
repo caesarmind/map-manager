@@ -506,14 +506,19 @@
       !restored &&
       mine &&
       widOf(base) === mine &&
-      r.rev >= base.rev &&
+      // ნომერი შეიძლება ჩვენსაზე ნაკლებიც იყოს: მან ერთი გამოაქვეყნა, ჩვენ კი იმავე დროს ორი
+      (r.rev >= base.rev || (hasWids && !(base.wids || []).includes(remoteWid))) &&
       remoteWid !== mine &&
       // wids ბოლო WID_MAX გამოქვეყნებას ინახავს: თუ მას შემდეგ მეტი გამოქვეყნდა, ჩვენი ნიშანი სიიდან
       // უბრალოდ ამოვარდა და ეს გადაფარვას არ ნიშნავს (თორემ prevBase-თან შერწყმა წაშლილს გააცოცხლებდა)
       (hasWids ? !r.data.wids.includes(mine) && r.rev - base.rev < (domain.WID_MAX || 100) : base.rev === r.rev);
     if (overwritten) {
       // ჩვენი გამოქვეყნება სხვამ გადაფარა (მაშინაც, თუ მას შემდეგ კიდევ გამოაქვეყნეს) — სამმხრივი შერწყმა prevBase-თან
-      const prev = await LocalStore.sync.getPrevBase();
+      // რომელ ასლზე ააშენა მეორე მხარემ: ჩვენი წინა გამოქვეყნება თუ არ უნახავს (Drive-მა დაგვიანებით აჩვენა), ის ასლი,
+      // რომელიც ორივეს გვქონდა. თორემ ჩვენი ნაჩვენები ცვლილება „მან წაშალა“-დ ჩაითვლებოდა და დაიკარგებოდა
+      let prev = await LocalStore.sync.getPrevBase();
+      const old = await LocalStore.sync.getOldBase();
+      if (old && !(prev && hasWids && r.data.wids.includes(widOf(prev)))) prev = old;
       const report = withRejected(await mergeIn(prev, r), rejected);
       report.recovered = true;
       report.notable = (report.notable || 0) + 1;

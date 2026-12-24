@@ -7,6 +7,7 @@
    ========================================================= */
 (function () {
   'use strict';
+  const SETTLE_MS = 2 * 60 * 1000; // ამდენ ხანში გამოქვეყნებული ყველას უჩანს (markSynced)
 
   const { domain, kml, dates } = window.Ubnebi;
 
@@ -352,6 +353,12 @@
       const b = await kvGet('prevBase');
       return b ? domain.normalize(b) : null;
     },
+    /** ბოლო ასლი, რომელიც სხვებისგან მივიღეთ, სანამ ზედიზედ რამდენჯერმე გამოვაქვეყნებდით (იხ. markSynced); სხვა დროს null. */
+    async getOldBase() {
+      await ready;
+      const b = meta.lastWid ? await kvGet('oldBase') : null;
+      return b ? domain.normalize(b) : null;
+    },
 
     /** მონაცემების სრული ჩანაცვლება (pull/merge-ის შემდეგ); sig — Drive-ის ვერსია, რომელიც ახლა ავიღეთ. */
     async replace(next, { base, dirty, sig }) {
@@ -375,7 +382,14 @@
      * გამოუქვეყნებლად რჩება (base = pushed, dirty = true) და შემდეგ გამოქვეყნებაზე წავა.
      */
     async markSynced(pushed, atStamp, sig) {
-      const prevBase = (await kvGet('base')) || null;
+      const last = (await kvGet('base')) || null;
+      const older = (await kvGet('prevBase')) || null;
+      // Drive სხვის ჩაწერას დაგვიანებით აჩვენებს: ჩვენი წინა გამოქვეყნებაც შეიძლება უკვე გადაფარულია და ეს ჯერ არ ვიცით.
+      // ამიტომ მოკლე შუალედში, წინა საერთო ასლთან (prevBase) ერთად, ის ასლიც რჩება, რომელიც ბოლოს სხვებისგან მივიღეთ (oldBase).
+      // რომელთან შევადაროთ, გადაფარვისას ირკვევა: იმასთან, რომელიც მეორე მხარემ ნამდვილად ნახა (sync.js)
+      const unsure = !!(last && older && meta.lastWid && last.wid === meta.lastWid && Date.now() - Date.parse(meta.lastPushAt) < SETTLE_MS);
+      const oldBase = unsure ? (await kvGet('oldBase')) || older : null;
+      const prevBase = last;
       const changedMeanwhile = stamp !== atStamp;
       if (changedMeanwhile) {
         data.rev = pushed.rev;
@@ -388,7 +402,7 @@
       meta.lastPushAt = new Date().toISOString();
       meta.lastPullAt = meta.lastPushAt;
       // წინა საერთო ასლი რჩება: თუ ჩვენს გამოქვეყნებას ვინმე გადაფარავს, ამით აღვადგენთ (sync.js)
-      await commit({ data, meta, base: clone(pushed), prevBase });
+      await commit({ data, meta, base: clone(pushed), prevBase, oldBase });
     },
 
     /**
@@ -404,7 +418,7 @@
       meta.lastWid = null;
       meta.remoteSig = sig || null;
       meta.lastPullAt = new Date().toISOString();
-      await commit({ data, meta, base: clone(next), prevBase: null });
+      await commit({ data, meta, base: clone(next), prevBase: null, oldBase: null });
       await refreshUrls();
     },
 
@@ -429,7 +443,7 @@
       meta.lastWid = pushed.wid || null;
       meta.remoteSig = null;
       meta.dirty = true;
-      await commit({ data, meta, base: clone(pushed), prevBase: null });
+      await commit({ data, meta, base: clone(pushed), prevBase: null, oldBase: null });
     },
 
     isEmpty,
