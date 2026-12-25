@@ -141,6 +141,8 @@
     const needed = usedImages(data);
     const idx = (await remote.imageIndex()) || {};
     const absent = needed.filter((id) => !idx[id]);
+    // დაშიფრულ კრებაში „კრებას აქვს“ და „ახლა ჩამოიტვირთება“ სხვადასხვა რამეა (secure-pack.js)
+    const here = absent.length && remote.imagesNow ? (await remote.imagesNow()) || {} : idx;
     if (!absent.length) return;
     const have = new Set(await LocalStore.sync.images.keys());
     // რომელიც არც Drive-ზეა და არც აქ, ამ მოწყობილობიდან ვერ აღდგება — პაკეტის თავიდან ატვირთვა ვერაფერს შეცვლის
@@ -152,13 +154,13 @@
     const recentPack = !info || !info.modifiedTime || Date.now() - Date.parse(info.modifiedTime) < RECENT_PACK_MS;
     const foreignIds = recentPack ? Object.keys(idx).filter((id) => !knownInBase.has(id) && !needed.includes(id)) : [];
     const allIds = [...needed, ...foreignIds];
-    await downloadMissing(allIds.filter((id) => !have.has(id) && idx[id]), 'down');
+    await downloadMissing(allIds.filter((id) => !have.has(id) && here[id]), 'down');
     const entries = [];
     const lost = [];
     for (const id of allIds) {
       const blob = await LocalStore.sync.images.get(id);
       if (blob) entries.push({ id, blob });
-      else if (idx[id]) lost.push(id); // Drive-ზეა, ჩვენთან ვერ ჩამოვიდა — პაკეტიდან არ უნდა ამოვარდეს
+      else if (here[id]) lost.push(id); // Drive-ზეა, ჩვენთან ვერ ჩამოვიდა — პაკეტიდან არ უნდა ამოვარდეს
     }
     if (lost.length) {
       throw new Error(_t('{n} სურათი Drive-იდან ვერ ჩამოვიდა. პაკეტი რომ არ დაზიანდეს, გამოქვეყნება შეჩერდა — ცვლილებები ამ მოწყობილობაზე შენახულია, სცადეთ ცოტა ხანში', { n: lost.length }));
@@ -192,7 +194,7 @@
       const have = new Set(await LocalStore.sync.images.keys());
       const wanted = usedImages(data).filter((id) => !have.has(id));
       if (!wanted.length) return;
-      const idx = await remote.imageIndex();
+      const idx = await (remote.imagesNow ? remote.imagesNow(wanted) : remote.imageIndex());
       if (!idx) return;
       const missing = wanted.filter((id) => idx[id]);
       if (!missing.length) return;
@@ -203,8 +205,22 @@
       if (window.Diag) Diag.log('images', e.message);
       notify();
     } finally {
+      try {
+        if (remote && remote.imagesAfter) await remote.imagesAfter();
+      } catch (e) {
+        if (window.Diag) Diag.log('images', e.message); // შემდეგ სინქრონიზაციაზე თავიდან
+      }
       pullingImages = false;
+      imageWaiters.splice(0).forEach((r) => r());
     }
+  }
+  const imageWaiters = [];
+  /** ფონური ჩამოტვირთვის დასრულება. აბრუნებს, რამდენი გამოყენებული სურათი აკლია ამ მოწყობილობას. */
+  async function imagesReady() {
+    if (pullingImages) await new Promise((r) => imageWaiters.push(r));
+    await pullImages();
+    const have = new Set(await LocalStore.sync.images.keys());
+    return usedImages(LocalStore.data).filter((id) => !have.has(id)).length;
   }
 
   async function parallel(items, fn) {
@@ -272,6 +288,8 @@
    * როლები ისედაც ემთხვევა; 'join' — პირველი მიღებაა და სანდო წერტილი ვერ მოიძებნა (ვიღებთ, რაც არის).
    */
   async function verifyRemote(r, base) {
+    const signed = remote.verify ? await remote.verify(r, base) : null; // დაშიფრული კრება: ავტორს ხელმოწერა ადასტურებს
+    if (signed) return signed;
     if (!remote.revisions) return { r, rejected: [] };
     const since = base ? LocalStore.meta.remoteSig : null;
     if (since && since === r.sig) return { r, rejected: [] };
@@ -493,6 +511,22 @@
       return noted({ status: 'updated', rev: r.rev, discarded: true, ...(rejected.length ? { report: rejectedReport(rejected) } : {}) });
     }
     const remoteWid = widOf(r.data);
+    if (r.fork) {
+      // დაშიფრული კრება: ისტორია გაიყო (secure.js). ყველა, ვისაც ჩვენი მხარე აქვს, თვითონ ურწყამს, თორემ ის დაიკარგებოდა
+      const prev = [await LocalStore.sync.getPrevBase(), await LocalStore.sync.getOldBase()].find((b) => b && widOf(b) === widOf(r.fork)) || r.fork;
+      const wrote = LocalStore.meta.dirty || LocalStore.meta.lastWid === widOf(base);
+      const report = withRejected(await mergeIn(prev, r), rejected);
+      const left = window.Ubnebi.secure.diff(incomingOf(r), LocalStore.data);
+      const same = !Object.keys(left.set).length && !Object.keys(left.del).length && !mayCorrect(rejected);
+      // ჩვენი მხარის ნიშანი ისტორიაში არ იწერება: შეზღუდულ როლს შეიძლება ყველაფრის გადატანა არ შეეძლო და დანარჩენს სხვა ურწყამს
+      await LocalStore.sync.replace({ ...LocalStore.data, wids: (r.data.wids || []).slice() }, { dirty: !same });
+      if (wrote) {
+        report.recovered = true;
+        report.notable = (report.notable || 0) + 1;
+      }
+      if (held) await LocalStore.sync.noteHeld(r.sig);
+      return noted({ status: 'merged', rev: r.rev, report });
+    }
     if (base && base.rev === r.rev && widOf(base) === remoteWid) {
       await LocalStore.sync.noteRemote(r.sig);
       return { status: 'current', rev: r.rev };
@@ -559,6 +593,21 @@
     return { head, unchanged };
   }
 
+  /** დაშიფრულ კრებაში (secure.js) ფაილი შეიძლება მონაცემის გარეშე იყოს: r.state ამბობს, რატომ. */
+  async function settleEmpty(r) {
+    if (r.state === 'current') await LocalStore.sync.atomic(() => LocalStore.sync.noteRemote(r.sig));
+    return { status: r.state, rev: r.rev };
+  }
+  /** „მივიღე“, მოთხოვნები და წაშლა. ჩავარდნა სინქრონიზაციას არ აჩერებს: შემდეგზე თავიდან სრულდება. */
+  async function afterSync() {
+    if (!remote || !remote.after) return;
+    try {
+      await remote.after();
+    } catch (e) {
+      if (window.Diag) Diag.log('secure', e.message);
+    }
+  }
+
   /** opts.replace — ამ მოწყობილობის სხვა კრების მონაცემები ჩანაცვლდეს (მომხმარებლის თანხმობით). */
   function pull(opts) {
     if (!remote) return Promise.resolve({ status: 'no-remote' });
@@ -566,13 +615,15 @@
       const { head, unchanged } = await peek();
       if (unchanged) {
         state.lastPullAt = new Date().toISOString();
+        await afterSync();
         pullImages();
         return { status: 'current', rev: head.rev };
       }
       const r = await remote.fetch(head);
       state.lastPullAt = new Date().toISOString();
       if (!r) return { status: 'empty' };
-      const res = await integrate(r, opts);
+      const res = r.state ? await settleEmpty(r) : await integrate(r, opts);
+      if (res.status !== 'foreign') await afterSync();
       if (res.status !== 'foreign') pullImages();
       return res;
     });
@@ -585,54 +636,64 @@
   function push() {
     if (!remote) return Promise.resolve({ status: 'no-remote' });
     return run(_t('გამოქვეყნება…'), async () => {
-      let report = null;
-      for (let attempt = 0; attempt < 3; attempt++) {
-        // remote არ შეცვლილა ბოლო ნახვის შემდეგ → db.json-ს აღარ ვტვირთავთ
-        const { head, unchanged } = await peek();
-        const r = unchanged ? null : await remote.fetch(head);
-        const exists = unchanged || !!r;
-        const remoteRev = unchanged ? head.rev : r ? r.rev : 0;
-        let behind = false;
-        if (r) {
-          const res = await integrate(r);
-          if (res.status === 'foreign') return res;
-          behind = res.status !== 'current';
-          if (res.report) report = report ? mergeReports(report, res.report) : res.report;
-          if (res.status === 'updated' && !LocalStore.meta.dirty) {
-            // ჩვენი არაფერი გვაქვს გამოსაქვეყნებელი — უბრალოდ ავიღეთ ახალი
-            // (თუ უფლების გარეშე ცვლილება გავასწორეთ, dirty-ა და გასწორება ქვეყნდება)
-            state.lastPullAt = new Date().toISOString();
-            pullImages();
-            return { status: 'updated', rev: remoteRev, report };
-          }
-        }
-        try {
-          const own = exists ? await LocalStore.sync.atomic(dropOwnRejected) : [];
-          if (own.length) {
-            report = report || rejectedReport([]);
-            report.own = [...(report.own || []), ...own];
-            report.notable = (report.notable || 0) + own.length;
-          }
-          // სურათები ყოველთვის მოწმდება — თუ პაკეტს რამე აკლია, აღდგება (მონაცემები არც კი უნდა იყოს შეცვლილი)
-          await pushImages(LocalStore.data);
-          // ატვირთვა ასლით: ატვირთვისას შეტანილი ახალი ცვლილება არ უნდა ჩაითვალოს გამოქვეყნებულად
-          const snap = await LocalStore.sync.atomic(() => LocalStore.sync.snapshot());
-          if (!snap.dirty && exists) return { status: 'nothing', rev: remoteRev, report };
-          const data = snap.data;
-          data.rev = remoteRev + 1;
-          data.wid = domain.makeCtx().uuid();
-          data.wids = [data.wid, ...(data.wids || []).filter((w) => w !== data.wid)].slice(0, domain.WID_MAX || 100);
-          const res = await remote.store(data, remoteRev);
-          await LocalStore.sync.atomic(() => LocalStore.sync.markSynced(data, snap.stamp, res.sig));
-          state.lastPushAt = new Date().toISOString();
-          if (behind) pullImages();
-          return { status: 'pushed', rev: res.rev, report };
-        } catch (e) {
-          if (!(e instanceof Conflict) || attempt === 2) throw e;
+      const res = await pushNow();
+      if (res.status !== 'foreign') await afterSync();
+      if (res.status !== 'foreign' && remote.imagesAfter) pullImages();
+      return res;
+    });
+  }
+  async function pushNow() {
+    let report = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      // remote არ შეცვლილა ბოლო ნახვის შემდეგ → db.json-ს აღარ ვტვირთავთ
+      const { head, unchanged } = await peek();
+      const r = unchanged ? null : await remote.fetch(head);
+      const exists = unchanged || !!r;
+      const remoteRev = unchanged ? head.rev : r ? r.rev : 0;
+      let behind = false;
+      if (r && r.state) {
+        const res = await settleEmpty(r);
+        // ასლი ჯერ არ მიგვიღია: ჩვენი ცვლილებები აქ რჩება და მიღების მერე გაიგზავნება
+        if (res.status !== 'current') return res;
+      } else if (r) {
+        const res = await integrate(r);
+        if (res.status === 'foreign') return res;
+        behind = res.status !== 'current';
+        if (res.report) report = report ? mergeReports(report, res.report) : res.report;
+        if (res.status === 'updated' && !LocalStore.meta.dirty) {
+          // ჩვენი არაფერი გვაქვს გამოსაქვეყნებელი — უბრალოდ ავიღეთ ახალი
+          // (თუ უფლების გარეშე ცვლილება გავასწორეთ, dirty-ა და გასწორება ქვეყნდება)
+          state.lastPullAt = new Date().toISOString();
+          pullImages();
+          return { status: 'updated', rev: remoteRev, report };
         }
       }
-      return { status: 'nothing', report };
-    });
+      try {
+        const own = exists ? await LocalStore.sync.atomic(dropOwnRejected) : [];
+        if (own.length) {
+          report = report || rejectedReport([]);
+          report.own = [...(report.own || []), ...own];
+          report.notable = (report.notable || 0) + own.length;
+        }
+        // სურათები ყოველთვის მოწმდება — თუ პაკეტს რამე აკლია, აღდგება (მონაცემები არც კი უნდა იყოს შეცვლილი)
+        await pushImages(LocalStore.data);
+        // ატვირთვა ასლით: ატვირთვისას შეტანილი ახალი ცვლილება არ უნდა ჩაითვალოს გამოქვეყნებულად
+        const snap = await LocalStore.sync.atomic(() => LocalStore.sync.snapshot());
+        if (!snap.dirty && exists) return { status: 'nothing', rev: remoteRev, report };
+        const data = snap.data;
+        data.rev = remoteRev + 1;
+        data.wid = domain.makeCtx().uuid();
+        data.wids = [data.wid, ...(data.wids || []).filter((w) => w !== data.wid)].slice(0, domain.WID_MAX || 100);
+        const res = await remote.store(data, remoteRev);
+        await LocalStore.sync.atomic(() => LocalStore.sync.markSynced(data, snap.stamp, res.sig));
+        state.lastPushAt = new Date().toISOString();
+        if (behind) pullImages();
+        return { status: 'pushed', rev: res.rev, report };
+      } catch (e) {
+        if (!(e instanceof Conflict) || attempt === 2) throw e;
+      }
+    }
+    return { status: 'nothing', report };
   }
 
   function mergeReports(a, b) {
@@ -647,7 +708,7 @@
   }
 
   function configure(r) {
-    remote = r || null;
+    remote = (window.Secure ? Secure.wrap(r) : r) || null;
     notify();
   }
 
@@ -711,6 +772,7 @@
     pull,
     push,
     pullImages,
+    imagesReady,
     onChange: (fn) => listeners.add(fn),
   };
 })();

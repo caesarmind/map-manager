@@ -446,6 +446,20 @@
       await commit({ data, meta, base: clone(pushed), prevBase: null, oldBase: null });
     },
 
+    /** დაშიფრული კრება ამ მოწყობილობის მონაცემით გრძელდება (secure.js): ბოლო ასლი თითქოს აქედან იყო, ეს კი გამოსაქვეყნებელია. */
+    async continueFrom(folderId, { rev, wid, sig }) {
+      data.rev = rev;
+      data.wid = wid;
+      data.wids = [wid, ...(data.wids || []).filter((w) => w !== wid)].slice(0, domain.WID_MAX || 100);
+      if (meta.dataOf !== folderId) meta.ownerSeen = meta.ownerMoved = null;
+      meta.dataOf = folderId;
+      meta.heldSig = null;
+      meta.lastWid = null;
+      meta.remoteSig = sig;
+      meta.dirty = true;
+      await commit({ data, meta, base: clone(data), prevBase: null, oldBase: null });
+    },
+
     isEmpty,
     counts() {
       return { territories: data.territories.length, members: data.members.length };
@@ -684,7 +698,7 @@
    */
   function importFolder(fileList) {
     return atomic(() => {
-      if (meta.role === 'viewer' || !can(importCap())) throw new Error(_t('ასლის აღდგენა კრების მფლობელს შეუძლია'));
+      if (viewing() || !can(importCap())) throw new Error(_t('ასლის აღდგენა კრების მფლობელს შეუძლია'));
       return importFolderNow(fileList);
     });
   }
@@ -852,15 +866,18 @@
   /** იმპორტი როლებს არ ცვლის: ძველი ასლის აღდგენა მფლობელის ახლანდელ განაწილებას არ აბრუნებს. */
   function keepRoles(next) {
     if (!connected()) return next;
-    for (const k of window.Ubnebi.domain.ROLE_KEYS) next.settings = { ...next.settings, [k]: data.settings[k] };
+    for (const k of [...window.Ubnebi.domain.ROLE_KEYS, 'devices']) next.settings = { ...next.settings, [k]: data.settings[k] };
+    if (!data.settings.devices) delete next.settings.devices;
     return next;
   }
 
+  /** მხოლოდ ნახვა: Drive-ის მკითხველი, ან დაშიფრულ კრებაში მფლობელის ჩანაწერით (roles.js, VIEW_ROLE). */
+  const viewing = () => meta.role === 'viewer' || (meta.role !== 'owner' && !meta.stand && !meta.reports && !!(meta.drive || meta.dataOf) && !!data && domain.viewOnly(data.settings, meta.user));
   /** ამ მომხმარებლის უფლებები: მფლობელს და Drive-ის გარეშე — ყველა; მნახველს — არცერთი. */
   function capabilities() {
     // სტენდის ან ანგარიშების პასუხისმგებელი: მხოლოდ თავისი გვერდები (ერთ ადამიანს ორივე შეიძლება ჰქონდეს)
     if (meta.stand || meta.reports) return [meta.stand && 'stand', meta.reports && 'reports'].filter(Boolean);
-    if (meta.role === 'viewer') return [];
+    if (viewing()) return [];
     // ყველა უფლება: მფლობელს, ან მოწყობილობას, რომელიც კრებასთან არასოდეს ყოფილა (ლოკალური/დემო).
     // კრების მოხსნის შემდეგ ბოლო როლი მოქმედებს (dataOf რჩება), თორემ მოხსნა შეზღუდვის გვერდის ავლა იქნებოდა.
     if (meta.role === 'owner' || (!meta.drive && !meta.dataOf)) return [...domain.ALL_CAPS, 'owner'];
@@ -873,7 +890,7 @@
   }
 
   async function route(method, url, body) {
-    if (method !== 'GET' && meta.role === 'viewer') {
+    if (method !== 'GET' && viewing()) {
       throw new Error(_t('მხოლოდ ნახვის უფლება გაქვთ — ცვლილება მფლობელმა ან რედაქტორმა უნდა შეიტანოს'));
     }
     if (method !== 'GET') {
@@ -931,9 +948,50 @@
     /** მონაცემების ასლი (დროებითი ბმულისთვის — share-core.js ფილტრავს). */
     copyData: () => atomic(() => JSON.parse(JSON.stringify(data))),
     importFolder,
+    /** სარეზერვო ფაილისთვის (devices.js): { data, files: [{ id, type, bytes }], missing } — უბნების სურათებით. */
+    backupSource: () =>
+      atomic(async () => {
+        const files = [];
+        let missing = 0;
+        for (const id of new Set(data.territories.map((t) => t.image).filter(Boolean))) {
+          const b = await imgGet(id);
+          if (b) files.push({ id, type: b.type || 'image/jpeg', bytes: new Uint8Array(await b.arrayBuffer()) });
+          else missing++;
+        }
+        return { data: clone(data), files, missing };
+      }),
+    /** სარეზერვო ფაილის აღდგენა: როგორც JSON-ის იმპორტი, ოღონდ სურათებითაც.
+     *  folderId — ამავე კრების ფაილი ცარიელ მოწყობილობაზე: ის ბოლო საერთო ასლად ითვლება და უფრო ახალი მას ჩვეულებრივ ერწყმის. */
+    restoreBackup: (raw, files, folderId) =>
+      atomic(async () => {
+        if (viewing() || !can(importCap())) throw new Error(_t('ასლის აღდგენა კრების მფლობელს შეუძლია'));
+        const imported = domain.importData(raw, ctx(), data);
+        // ცარიელ მოწყობილობაზე შესანარჩუნებელი როლები არ არის: ფაილისა მოქმედებს
+        const as = folderId && meta.dataOf !== folderId && isEmpty() ? folderId : null;
+        const next = as ? domain.normalize(clone(raw)) : !meta.dataOf && isEmpty() ? imported : keepRoles(imported);
+        const used = new Set(next.territories.map((t) => t.image).filter(Boolean));
+        for (const f of files) if (used.has(f.id)) await imgPut(f.id, new Blob([f.bytes], { type: f.type }));
+        if (as) await window.LocalStore.sync.takeAs(next, as, null);
+        else {
+          data = next;
+          await save();
+          await markDirty();
+        }
+        await collectGarbage();
+        await refreshUrls();
+      }),
+    /** დადასტურებული მოწყობილობების სიის ჩაწერა — როლზე არ არის დამოკიდებული: ვინც შემოვიდა, მოთხოვნას თვითონ დებს. */
+    putDevices: (reg) =>
+      atomic(() => {
+        if (meta.role === 'viewer') throw new Error(_t('მხოლოდ ნახვის უფლება გაქვთ — ცვლილება მფლობელმა ან რედაქტორმა უნდა შეიტანოს'));
+        return mutate(() => domain.devices.put(data, reg, ctx()));
+      }),
     wipe,
     capabilities,
     can,
+    get viewing() {
+      return viewing();
+    },
     /** სტენდის ცხრილისთვის (stand-store.js): იგივე ბაზის kv, ფაილის id პარამეტრებიდან, წევრების სარკის წყარო. */
     kv: { get: (k) => ready.then(() => kvGet(k)), put: (k, v, lockName) => ready.then(() => putLocked(lockName, { [k]: v })) },
     standHint: () => (data && data.settings.standFileId) || null,
@@ -942,7 +1000,7 @@
     /** კრების წევრი, რომელსაც როლით ანგარიშები არ აქვს, მაგრამ ჯგუფის ზედამხედველია (settings.focus): [ჯგუფის id]; სხვაგვარად null.
      *  ფაილებზე უფლებას Drive იძლევა — აქ მხოლოდ ირკვევა, რომელი ჯგუფები უნდა გაიხსნას. */
     reportsScope() {
-      if (!data || meta.reports || meta.role === 'viewer' || !(meta.drive || meta.dataOf) || !data.settings.reportsFileId || can('reports')) return null;
+      if (!data || meta.reports || viewing() || !(meta.drive || meta.dataOf) || !data.settings.reportsFileId || can('reports')) return null;
       const ids = domain.focusGroups(domain.focusOf(data.settings, meta.user));
       return ids.length ? ids : null;
     },
@@ -953,7 +1011,7 @@
       name: data ? data.settings.congregationName : '',
     }),
     /** საერთო ცხრილები (src/board.js) იმათთვის, ვისაც კრება არ აქვს. null — გაუგზავნელი ცვლილებაა (ვერსია ჯერ არ არსებობს) ან მნახველია. */
-    boardSource: () => (!data || DEMO || meta.dirty || !meta.drive || meta.stand || meta.reports || meta.role === 'viewer' ? null : window.Ubnebi.board.from(data, window.Ubnebi.stand.groupBoard)),
+    boardSource: () => (!data || DEMO || meta.dirty || !meta.drive || meta.stand || meta.reports || viewing() ? null : window.Ubnebi.board.from(data, window.Ubnebi.stand.groupBoard)),
     standSource: () => ({
       members: (data ? data.members : []).map((m) => ({ id: m.id, name: m.name, phone: m.phone, active: m.active, gender: m.gender, pioneer: m.pioneer, groupId: m.groupId })),
       groups: data ? window.Ubnebi.stand.namedGroups(data.settings.groups, data.members) : [],

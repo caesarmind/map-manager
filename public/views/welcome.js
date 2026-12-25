@@ -229,7 +229,7 @@ Views.home = (m) => {
 
     <footer class="site-foot"><div class="site-in">
       <p>${_t('კრების მენეჯერი: უფასო, არაოფიციალური პროგრამა')}</p>
-      <a href="features.html">${_t('შესაძლებლობები')}</a><a href="about.html">${_t('შესახებ')}</a><a href="about.html#privacy">${_t('კონფიდენციალურობა')}</a><a href="about.html#faq">${_t('ხშირი კითხვები')}</a><a href="${m.eldersHref}">${_t('უხუცესებისთვის')}</a>
+      <a href="features.html">${_t('შესაძლებლობები')}</a><a href="how.html">${_t('როგორ მუშაობს')}</a><a href="about.html">${_t('შესახებ')}</a><a href="about.html#privacy">${_t('კონფიდენციალურობა')}</a><a href="about.html#faq">${_t('ხშირი კითხვები')}</a><a href="${m.eldersHref}">${_t('უხუცესებისთვის')}</a>
       <button type="button" class="link-btn" id="wcDiag">${_t('ტექნიკური ინფორმაცია')}</button>
       ${m.app && m.app.version ? `<span>${_t('კრების მენეჯერი')}${appVersionHtml(m.app, m.build)}</span>` : ''}
     </div></footer>

@@ -1,6 +1,6 @@
 {
   "name": "ubnebi",
-  "version": "1.37.0",
+  "version": "1.38.0",
   "description": "კრების მენეჯერი — უბნები, შეხვედრები, სტენდი, დალაგება და ანგარიშები",
   "main": "server.js",
   "private": true,

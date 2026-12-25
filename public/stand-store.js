@@ -13,7 +13,8 @@
   const KEY = 'stand';
   const REC0 = { doc: null, dirty: false, fileId: null, sig: null, syncedAt: null, of: null, base: null };
   let rec = { ...REC0, doc: S.empty() };
-  const state = { busy: false, error: null, needPick: false, noAccess: false };
+  // wait — დაშიფრული ფაილის ახალი ასლი ჯერ ვერ მივიღეთ (public/secure-files.js): 'missed', 'wait', …
+  const state = { busy: false, error: null, needPick: false, noAccess: false, wait: null };
   const listeners = new Set();
   const notify = () => listeners.forEach((fn) => { try { fn(); } catch (e) { /* */ } });
   const locked = LocalStore.lock('ubnebi-stand');
@@ -93,7 +94,7 @@
 
   /**
    * სინქრონიზაცია Drive-თან: ჩამოტვირთვა → შერწყმა → (თუ რამე შეიცვალა) ატვირთვა.
-   * აბრუნებს { skipped } | { needPick } | { noAccess } | { pulled, pushed }.
+   * აბრუნებს { skipped } | { needPick } | { noAccess } | { wait } | { pulled, pushed }.
    */
   async function sync() {
     await ready;
@@ -118,9 +119,11 @@
           return solo() ? { noAccess: true } : { needPick: true };
         }
         state.needPick = state.noAccess = false;
+        state.wait = head.wait || null;
+        if (head.wait) return { wait: head.wait }; // ცვლილებები აქ რჩება და ასლის მიღების მერე იგზავნება
         const ro = readOnly();
         // უფლება მოეხსნა და გაუგზავნელი ცვლილება დარჩა — ის უკვე ვერ აიტვირთება, ფაილი თავიდან იკითხება
-        const remote = head.sig !== rec.sig || !rec.sig || (ro && rec.dirty) ? S.normalize(await Drive.stand.fetch(id)) : null;
+        const remote = !head.force && (head.sig !== rec.sig || !rec.sig || (ro && rec.dirty)) ? S.normalize(await Drive.stand.fetch(id)) : null;
         // აქედან ატვირთვამდე ლოდინი არ არის: start აჩვენებს, რა ვერსიიდან აიგო merged
         const start = JSON.stringify(rec.doc);
         let merged = S.normalize(JSON.parse(start));
@@ -140,7 +143,7 @@
           changedMirror = S.mirrorMembers(merged, src.members, src.name, src.groups);
         }
         const shared = putBoard(merged);
-        const push = shared || !ro && (rec.dirty || changedMirror || (remote && !S.same(merged, remote)));
+        const push = shared || head.push || !ro && (rec.dirty || changedMirror || (remote && !S.same(merged, remote)));
         let sig = head.sig;
         if (push) {
           merged.rev = head.rev + 1;
@@ -164,6 +167,7 @@
           rec.of = owner();
           await save();
         });
+        if (window.SecureFiles) await SecureFiles.after(id, sig);
         result = { pulled, pushed: !!push, ...(crowded.length ? { crowded: [...new Set(crowded)] } : {}) };
       }
       if (!result) throw new Error(_t('ცხრილი ვერ აიტვირთა: სხვა მოწყობილობა ერთდროულად წერს. სცადეთ თავიდან.'));

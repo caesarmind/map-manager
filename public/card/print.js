@@ -304,7 +304,7 @@
     } catch (e) {
       return toast(_t('მონაცემები ვერ ჩაიტვირთა: {error}', { error: e.message }), 'error');
     }
-    if (!SERVER_MODE && LocalStore.meta.role === 'viewer') document.body.classList.add('viewer');
+    if (!SERVER_MODE && LocalStore.viewing) document.body.classList.add('viewer');
     if (!SERVER_MODE && LocalStore.onExternalChange) LocalStore.onExternalChange(() => busy || reloadData().catch(() => {}));
     renderList();
     const params = new URLSearchParams(location.search);

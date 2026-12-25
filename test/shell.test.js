@@ -11,7 +11,7 @@ const vm = require('node:vm');
 
 const ROOT = path.join(__dirname, '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
-const PAGES = ['index.html', 'card.html', 'print.html', 'view.html', 'about.html', 'features.html'];
+const PAGES = ['index.html', 'card.html', 'print.html', 'view.html', 'about.html', 'features.html', 'how.html'];
 
 function shell() {
   const sw = read('public', 'sw.js');

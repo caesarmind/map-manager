@@ -176,8 +176,10 @@ function dashboardModel() {
   const blocks = viewer ? [] : [terrBlock(), compact ? null : createBlock(), ...focusBlocks()].filter(Boolean);
   const terr = !solo && sees(...TERR_CAPS);
   // ცარიელი კრება — „საიდან დავიწყოთ“ მხოლოდ იმას აჩვენებს, რისი უფლებაც აქვს
-  const start = !T.length && !isViewer() && (canT || canM) ? { territories: canT, members: canM, settings: can('settings') } : null;
-  const todo = todoModel(blocks, compact);
+  const start = !T.length && !isViewer() && !secureEmpty() && (canT || canM) ? { territories: canT, members: canM, settings: can('settings') } : null;
+  let todo = todoModel(blocks, compact);
+  const devs = devTodo(); // დადასტურება ყველას ეხება, ვისაც თავისი საქმე არ აქვს, იმასაც
+  if (devs.length) todo = { ...(todo || { calm: [], busy: false }), items: [...devs, ...(todo ? todo.items : [])] };
   return {
     solo,
     duties: focusDuties(),

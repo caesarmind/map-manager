@@ -24,7 +24,7 @@ const reportsLink = (id, files, name, only) => {
   if (only) q.set('g', '1'); // მხოლოდ ეს ჯგუფები: დანარჩენი ამ ადამიანს არ ეძლევა და არც უჩანს
   return `${location.origin + location.pathname}?${q}`;
 };
-const reportsCanEdit = () => reportsOn() && !ReportsStore.state.noAccess;
+const reportsCanEdit = () => reportsOn() && !ReportsStore.state.noAccess && !sideLocked(ReportsStore);
 const repGroupName = (g) => groupLabel(g.id, g.doc.groupName || (g.id === Ubnebi.reports.NO_GROUP ? _t('ჯგუფის გარეშე') : g.id));
 /** სია ანბანით არის არჩეული? ნაგულისხმევად ზედამხედველი თავშია, მერე ძმები და დები. ამ მოწყობილობაზე ახსოვს. */
 const REP_ORDER_KEY = 'ubnebi.repOrder';
@@ -129,6 +129,7 @@ function reportsModel() {
   else if (!info.online) status = hasDrive() && (solo || Drive.state.folder) ? { kind: 'warn', text: _t('Google-ში შესვლაა საჭირო') } : { kind: 'local', text: _t('მხოლოდ ამ მოწყობილობაზე') };
   else if (st.error) status = { kind: 'error', text: st.error };
   else if (!info.fileId) status = { kind: 'local', text: _t('Drive-ზე ჯერ არ არის') };
+  else if (st.wait) status = { kind: 'warn', text: _t('ახალ ასლს ელოდება') };
   else if (info.dirty) status = { kind: 'dirty', text: _t('ცვლილებები იგზავნება…') };
   else status = { kind: 'ok', text: info.syncedAt ? _t('სინქრონიზებულია {when}', { when: fmtWhen(info.syncedAt) }) : _t('სინქრონიზაცია საჭიროა') };
   status.canSync = info.online && !!info.fileId && !st.busy;
@@ -136,6 +137,7 @@ function reportsModel() {
   let notice = null;
   if (solo && !signedIn) notice = { tone: 'warning', text: _t('ცვლილებები ამ მოწყობილობაზე ინახება. სხვებს რომ გამოუჩნდეს, შედით Google-ით.'), action: 'rep-login', actionLabel: _t('შესვლა Google-ით') };
   else if (solo && st.noAccess) notice = { tone: 'warning', text: _t('ანგარიშების ფაილი ამ ანგარიშს არ უჩანს: ან სხვა Gmail-ით ხართ შესული, ან წვდომა მოგიხსნეს.'), action: 'rep-repick', actionLabel: _t('ფაილების მონიშვნა') };
+  else if (st.wait) notice = sideNotice(st.wait);
   else if (hiddenIds.size) notice = { tone: 'warning', text: _t('ზოგი ჯგუფის ფაილი ამ მოწყობილობაზე ჯერ არ გახსნილა (მაგალითად, ახალი ჯგუფი დაემატა). Google-ის ფანჯარაში მონიშნეთ ფაილები reports….'), action: 'rep-repick', actionLabel: _t('ფაილების მონიშვნა') };
 
   const docs = groups.filter((g) => !hiddenIds.has(g.fileId)).map((g) => g.doc);
@@ -551,7 +553,7 @@ async function reportsSync(manual) {
     await reportsKeepId();
     if (manual && r.skipped) toast(ReportsStore.info.online ? _t('ანგარიშები Drive-ზე ჯერ არ არის') : _t('ჯერ შედით Google-ით'), 'info');
     else if (manual && r.pushed) toast(_t('ანგარიშები გაიგზავნა'));
-    else if (manual && !r.needPick && !r.noAccess) toast(r.pulled ? _t('ანგარიშები განახლდა') : _t('უკვე უახლესი ანგარიშები გაქვთ'));
+    else if (manual && !r.needPick && !r.noAccess && !r.wait) toast(r.pulled ? _t('ანგარიშები განახლდა') : _t('უკვე უახლესი ანგარიშები გაქვთ'));
   } catch (e) {
     if (manual) toast(_t('ანგარიშები ვერ დასინქრონდა: {error}', { error: e.message }), 'error');
   }

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>კრების მენეჯერი: როგორ მუშაობს</title>
+  <meta name="description" content="სად ინახება კრების ინფორმაცია, რომელი ფაილი ვის უჩანს და რა ხდება, როცა რამეს ცვლით.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' fill='%23e36600'/%3E%3Cpath d='M6 21 24 8l18 13M15 42v-3a9 9 0 0 1 18 0v3' fill='none' stroke='%23fff' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cg fill='%23fff'%3E%3Ccircle cx='24' cy='24' r='5'/%3E%3Ccircle cx='9' cy='32' r='4'/%3E%3Ccircle cx='39' cy='32' r='4'/%3E%3C/g%3E%3C/svg%3E">
+  <meta name="theme-color" content="#373433">
+  <link rel="stylesheet" href="fonts.css">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="site.css">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    })();
+  </script>
+  <script src="version.js"></script>
+  <script src="i18n.js"></script>
+  <script src="i18n/common.js"></script>
+  <script src="i18n/features.js"></script>
+  <script src="i18n/how.js"></script>
+</head>
+<body class="site-page site">
+  <header class="site-top">
+    <div class="site-in">
+      <a class="site-brand" href="./"><span class="site-logo" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 21 24 9l17 12"/><path d="M16.5 38.5V37a7.5 7.5 0 0 1 15 0v1.5M7.5 38.5v-1a6 6 0 0 1 5.5-6M40.5 38.5v-1a6 6 0 0 0-5.5-6"/><g fill="currentColor" stroke="none"><circle cx="24" cy="23" r="4"/><circle cx="12.5" cy="26.5" r="3"/><circle cx="35.5" cy="26.5" r="3"/></g></svg></span>კრების მენეჯერი</a>
+      <nav aria-label="საიტის გვერდები"><a href="features.html">შესაძლებლობები</a><a href="how.html" aria-current="page">როგორ მუშაობს</a><a href="about.html">შესახებ</a></nav>
+      <span id="langPick"></span>
+    </div>
+  </header>
+
+  <main class="site-in">
+    <div class="site-head">
+      <h1>როგორ მუშაობს</h1>
+      <p>კრების ინფორმაციის შენახვის ორი მეთოდია. მფლობელი ირჩევს, რომლით იმუშაოს კრებამ.</p>
+    </div>
+
+    <section class="how-method" id="drive">
+      <div class="how-name"><h2>1. Google Drive-ზე ინახება</h2><span class="how-badge how-badge--ok">მუშაობს</span></div>
+      <div class="how-map">
+        <div class="how-box"><h3>თქვენი მოწყობილობა</h3><p>ასლი</p></div>
+        <div class="how-arrow"><svg viewBox="0 0 48 16" aria-hidden="true"><path d="M2 8h44M9 2 2 8l7 6M39 2l7 6-7 6"/></svg></div>
+        <div class="how-box how-box--main"><h3>მფლობელის Google Drive</h3><p>საერთო ასლი, მუდმივად</p></div>
+        <div class="how-arrow"><svg viewBox="0 0 48 16" aria-hidden="true"><path d="M2 8h44M9 2 2 8l7 6M39 2l7 6-7 6"/></svg></div>
+        <div class="how-box"><h3>მოწვეულების მოწყობილობები</h3><p>ასლი</p></div>
+      </div>
+      <div class="how-pc">
+        <div class="how-plus"><h3>უპირატესობები</h3><ul><li>შედიხართ Google-ით და მაშინვე მუშაობთ</li><li>ახალ მოწყობილობაზე მონაცემი თავისით ჩამოდის</li><li>Drive-ზე ყოველდღიური ასლები ინახება</li></ul></div>
+        <div class="how-minus"><h3>მინუსები</h3><ul><li>ფაილები Drive-ზე მუდმივად და დაუშიფრავად დევს</li><li>მათი წაკითხვა შეუძლია ყველას, ვინც წვდომის მქონე ანგარიშში შევა</li></ul></div>
+      </div>
+    </section>
+    <section class="how-method" id="devices">
+      <div class="how-name"><h2>2. მხოლოდ მოწყობილობებზე ინახება</h2><span class="how-badge">მზადდება</span></div>
+      <div class="how-map">
+        <div class="how-box how-box--main"><h3>თქვენი მოწყობილობა</h3><p>ინახება აქ</p></div>
+        <div class="how-arrow"><svg viewBox="0 0 48 16" aria-hidden="true"><path d="M2 8h44M9 2 2 8l7 6M39 2l7 6-7 6"/></svg></div>
+        <div class="how-box how-box--temp"><h3>მფლობელის Google Drive</h3><p>დაშიფრული ასლი, დროებით</p></div>
+        <div class="how-arrow"><svg viewBox="0 0 48 16" aria-hidden="true"><path d="M2 8h44M9 2 2 8l7 6M39 2l7 6-7 6"/></svg></div>
+        <div class="how-box how-box--main"><h3>მოწვეულების მოწყობილობები</h3><p>ინახება აქ</p></div>
+      </div>
+      <div class="how-pc">
+        <div class="how-plus"><h3>უპირატესობები</h3><ul><li>Drive-ზე მხოლოდ დაშიფრული ასლია და ისიც დროებით</li><li>წაკითხვა მხოლოდ დადასტურებულ მოწყობილობებს შეუძლიათ</li><li>მფლობელი ხედავს, რომელ მოწყობილობებზეა მონაცემი</li></ul></div>
+        <div class="how-minus"><h3>მინუსები</h3><ul><li>ახალი მოწყობილობა მფლობელის დადასტურებას ელოდება</li><li>სათადარიგო ფაილი თვითონ უნდა შეინახოთ: თუ ყველა მოწყობილობა დაიკარგა, აღდგენა მხოლოდ მისით შეიძლება</li><li>თუ მოწყობილობა დიდხანს არ გახსნეთ, ახალი ცვლილებები შეიძლება დაგვიანდეს</li></ul></div>
+      </div>
+    </section>
+
+    <section class="how-more">
+      <h2>დეტალები</h2>
+      <details id="compare">
+        <summary><h3>ორი მეთოდის შედარება</h3></summary>
+        <div class="how-body">
+            <p class="site-sub">მეორე მეთოდი ჯერ ჩართული არ არის. პირველი დარჩება და მფლობელი აირჩევს.</p>
+      <table class="how-table how-table--cmp">
+        <thead><tr><th></th><th>1. Google Drive-ზე</th><th>2. მოწყობილობებზე</th></tr></thead>
+        <tbody>
+          <tr><td>სად ინახება მუდმივად</td><td><b class="how-l">1. Google Drive-ზე</b>Drive-ზე და მოწყობილობებზე</td><td><b class="how-l">2. მოწყობილობებზე</b>მხოლოდ მოწყობილობებზე</td></tr>
+          <tr><td>როდის იშლება Drive-დან</td><td><b class="how-l">1. Google Drive-ზე</b>როცა მფლობელი წაშლის</td><td><b class="how-l">2. მოწყობილობებზე</b>როცა ყველა მიიღებს ან დაახლოებით 24 საათში</td></tr>
+          <tr><td>ვის შეუძლია Drive-ზე წაკითხვა</td><td><b class="how-l">1. Google Drive-ზე</b>ვისაც ფაილზე წვდომა აქვს</td><td><b class="how-l">2. მოწყობილობებზე</b>მხოლოდ დადასტურებულ მოწყობილობას</td></tr>
+          <tr><td>ახალი მოწყობილობა</td><td><b class="how-l">1. Google Drive-ზე</b>Google-ით შესვლა საკმარისია</td><td><b class="how-l">2. მოწყობილობებზე</b>მფლობელმა უნდა დაადასტუროს</td></tr>
+          <tr><td>ყველა მოწყობილობა თუ დაიკარგა</td><td><b class="how-l">1. Google Drive-ზე</b>მონაცემი Drive-ზეა</td><td><b class="how-l">2. მოწყობილობებზე</b>აღდგება მხოლოდ სათადარიგო ფაილით</td></tr>
+        </tbody>
+      </table>
+      <p class="site-sub">იშიფრება ყველა ფაილი: უბნები და მათი სურათები, მაუწყებლები, შეხვედრები, სტენდი და ანგარიშები.</p>
+        </div>
+      </details>
+      <p class="how-note">ქვემოთ პირველი მეთოდია აღწერილი, რომელიც დღეს მუშაობს.</p>
+      <details id="files">
+        <summary><h3>რომელი ფაილი ვის უჩანს</h3></summary>
+        <div class="how-body">
+            <p class="site-sub">Drive-ზე ინფორმაცია რამდენიმე ფაილადაა დაყოფილი. მფლობელს ყველა უჩანს, დანარჩენებს ის, რაც მათ საქმეს სჭირდება.</p>
+      <table class="how-table">
+        <thead><tr><th>ფაილი</th><th>რა წერია</th><th>ვის უჩანს</th></tr></thead>
+        <tbody>
+          <tr><td><code>db.json</code></td><td><b class="how-l">რა წერია</b>უბნები, მაუწყებლები, გაცემის ისტორია, შეხვედრების განრიგი, დალაგება, ჟურნალი</td><td><b class="how-l">ვის უჩანს</b>კრებაზე მოწვეულს</td></tr>
+          <tr><td><code>images.pack</code></td><td><b class="how-l">რა წერია</b>უბნების სურათები</td><td><b class="how-l">ვის უჩანს</b>კრებაზე მოწვეულს</td></tr>
+          <tr><td><code>stand.json</code></td><td><b class="how-l">რა წერია</b>სტენდის ცვლები, სახელები და ტელეფონები</td><td><b class="how-l">ვის უჩანს</b>კრებაზე მოწვეულს და სტენდის პასუხისმგებელს</td></tr>
+          <tr><td><code>reports.json</code>, <code>reports-….json</code></td><td><b class="how-l">რა წერია</b>თვიური ანგარიშები, თითო ჯგუფი ცალკე ფაილად</td><td><b class="how-l">ვის უჩანს</b>მდივანს ყველა ჯგუფი, ზედამხედველს მხოლოდ თავისი</td></tr>
+        </tbody>
+      </table>
+        </div>
+      </details>
+      <details id="change">
+        <summary><h3>რა ხდება, როცა რამეს ცვლით</h3></summary>
+        <div class="how-body">
+            <ol class="site-steps"><li><h3>ინახება თქვენთან</h3><p>ცვლილება მაშინვე თქვენს მოწყობილობაზე იწერება, ინტერნეტი თუ არ არის, მაშინაც.</p></li><li><h3>ადის Drive-ზე</h3><p>რამდენიმე წამში საერთო ასლი ახლდება. უინტერნეტოდ ცვლილება ელოდება და კავშირის დაბრუნებისას იგზავნება.</p></li><li><h3>მიდის სხვებთან</h3><p>სხვების პროგრამა ახალს თვითონ იღებს. ერთდროული ცვლილებები ერწყმის, ჟურნალში კი ჩანს, ვინ რა შეცვალა.</p></li></ol>
+        </div>
+      </details>
+      <details id="site">
+        <summary><h3>რას იგებს საიტი და ავტორი</h3></summary>
+        <div class="how-body">
+      <div class="how-side">
+        <div class="how-box how-box--out"><h3>ჩვენი საიტი</h3><p>აწვდის მხოლოდ პროგრამას. კრების მონაცემი იქ არ გადის. გამონაკლისია დროებითი ბმული „საიტზე“: დაშიფრული შემოკლებული ასლი ვადის გასვლამდე.</p></div>
+        <div class="how-box how-box--out"><h3>პროგრამის ავტორი</h3><p>იგებს მხოლოდ კრების სახელს, ანონიმურ კოდს, პროგრამის ვერსიას და ბოლო აქტივობის თარიღს.</p></div>
+      </div>
+        </div>
+      </details>
+      <details id="if">
+        <summary><h3>თუ რამე მოხდა</h3></summary>
+        <div class="how-body">
+            <dl class="how-if"><div><dt>ინტერნეტი არ არის</dt><dd>პროგრამა მოწყობილობაზე არსებული ასლით მუშაობს.</dd></div><div><dt>ტელეფონი დაიკარგა</dt><dd>მონაცემი Drive-ზე რჩება და ახალ ტელეფონზე შესვლისას ჩამოდის. დაკარგულზე ასლი რჩება, ამიტომ ეკრანის დაბლოკვა აუცილებელია.</dd></div><div><dt>ფაილი Drive-დან წაიშალა</dt><dd>აღდგება ნებისმიერი მოწყობილობის ასლიდან ან ყოველდღიური ასლიდან.</dd></div><div><dt>ანგარიშში სხვა შევიდა</dt><dd>ის იმ ფაილებს დაინახავს, რომლებზეც ამ ანგარიშს წვდომა აქვს. ჩართეთ Google-ის ორსაფეხურიანი დადასტურება, მფლობელმა კი ასეთ ანგარიშს წვდომა მოუხსნას.</dd></div></dl>
+        </div>
+      </details>
+      <p><a href="about.html#data">სრული ჩამონათვალი და კონფიდენციალურობის პოლიტიკა</a></p>
+    </section>
+  </main>
+
+  <footer class="site-foot">
+    <div class="site-in">
+      <p>კრების მენეჯერი: უფასო, არაოფიციალური პროგრამა</p>
+      <a href="./">პროგრამის გახსნა</a><a href="features.html">შესაძლებლობები</a><a href="how.html">როგორ მუშაობს</a><a href="about.html">შესახებ</a><a href="about.html#privacy">კონფიდენციალურობა</a><a href="elders/" data-elders>უხუცესებისთვის</a>
+    </div>
+  </footer>
+
+  <script>
+    document.querySelectorAll('a[data-elders]').forEach(function (a) { a.href = 'elders/' + ({ ru: 'ru.html', en: 'en.html' }[I18N.lang] || ''); });
+    // ბმული დაკეცილ ნაწილზე (how.html#files) მას ხსნის
+    (function open() { var d = location.hash && document.getElementById(location.hash.slice(1)); if (d && d.tagName === 'DETAILS') d.open = true; window.onhashchange = open; })();
+    document.getElementById('langPick').innerHTML = I18N.langSelect('langSel');
+    I18N.bindLangSelect(document.getElementById('langSel'));
+    (function () {
+      var a = window.UBNEBI_APP, f = document.querySelector('.site-foot .site-in');
+      if (a && f) f.insertAdjacentHTML('beforeend', '<a href="' + a.changelog + '" target="_blank" rel="noopener">v' + a.version + '</a><span>© ' + a.year + '</span>');
+      var m = document.querySelector('meta[name="description"]');
+      if (m) m.content = _t(m.content);
+    })();
+  </script>
+</body>
+</html>

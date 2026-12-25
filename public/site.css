@@ -24,7 +24,7 @@ html:has(body.site-page) { scroll-padding-top: 1rem; }
 .site-logo { display: grid; place-items: center; flex: none; width: 40px; height: 40px; background: #e36600; color: #fff; }
 .site-logo svg { width: 36px; height: 36px; }
 .site-top nav { display: flex; gap: 24px; }
-.site-top nav a { display: flex; align-items: center; min-height: 44px; color: #fff; font-size: .9375rem; text-decoration: none; }
+.site-top nav a { display: flex; white-space: nowrap; align-items: center; min-height: 44px; color: #fff; font-size: .9375rem; text-decoration: none; }
 .site-top nav a:hover { text-decoration: underline; }
 .site-top nav a[aria-current] { box-shadow: inset 0 -3px #fff; }
 .site .lang-sel { font: inherit; font-size: .9375rem; min-height: 36px; padding: 4px 8px; color: #fff; background: transparent; border: 1px solid #8b8684; cursor: pointer; }
@@ -99,6 +99,54 @@ html:has(body.site-page) { scroll-padding-top: 1rem; }
 .site-note { padding: 18px 20px; background: var(--bg-card); border: 1px solid var(--border-default); }
 .site .site-note p + p { margin-top: 8px; }
 
+/* როგორ მუშაობს (how.html): დიაგრამა HTML-ითაა, რომ ითარგმნოს და ტელეფონზე სვეტად დაეწყოს */
+.how-map { display: grid; grid-template-columns: minmax(0, 1fr) 88px minmax(0, 1fr) 88px minmax(0, 1fr); }
+.how-map > .how-arrow { align-content: center; }
+.how-method + .how-method { margin-top: 28px; padding-top: 28px; border-top: 1px solid var(--border-default); }
+.how-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 16px; }
+.how-badge--ok { color: var(--badge-success-text) !important; background: var(--badge-success-bg) !important; }
+.site .how-note { margin: 24px 0 12px; color: var(--text-subdued); }
+.how-pc { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 40px; margin-top: 20px; }
+.site .how-pc h3 { font-size: 1rem; }
+.site .how-pc ul { list-style: none; margin-top: 6px; padding: 0; display: grid; gap: 6px; }
+.how-pc li { position: relative; padding-left: 24px; }
+.how-pc li::before { position: absolute; left: 4px; font-weight: 700; }
+.how-plus li::before { content: '+'; color: var(--status-success); }
+.how-minus li::before { content: '−'; color: var(--text-subdued); }
+.site .how-more { margin-block: clamp(40px, 6vw, 72px); }
+.how-more details { border-top: 1px solid var(--border-default); }
+.how-more details:last-of-type { border-bottom: 1px solid var(--border-default); }
+.how-more > h2 { margin-bottom: 16px; }
+.how-more summary { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 12px 4px; cursor: pointer; list-style: none; }
+.how-more summary::-webkit-details-marker { display: none; }
+.how-more summary::after { content: ''; flex: none; width: 9px; height: 9px; margin: 0 6px 0 auto; border: solid var(--link); border-width: 0 2px 2px 0; transform: translateY(-3px) rotate(45deg); }
+.how-more details[open] > summary::after { transform: translateY(3px) rotate(225deg); }
+.how-more summary:hover h3 { text-decoration: underline; }
+.how-body { padding: 4px 4px 32px; }
+.how-body .site-sub { max-width: 44rem; }
+.site .how-body .how-side { margin-top: 20px; }
+.site .how-body .site-steps { margin-block: 8px 0; }
+.site .how-more > p { margin-top: 24px; }
+.how-box { padding: 18px 20px; background: var(--bg-card); border: 1px solid var(--border-default); }
+.how-box p { margin-top: 4px; color: var(--text-subdued); }
+.how-box--main { border: 2px solid var(--link); }
+.how-box--temp { border: 2px dashed var(--border-input); }
+.how-box--out { background: none; border-style: dashed; }
+.how-arrow { display: grid; justify-items: center; gap: 6px; padding-inline: 8px; text-align: center; font-size: .8125rem; line-height: 1.35; color: var(--text-subdued); }
+.how-arrow svg { width: 48px; height: 16px; fill: none; stroke: var(--link); stroke-width: 2; }
+.how-side { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.how-table { width: 100%; margin-top: 24px; border-collapse: collapse; background: var(--bg-card); }
+.how-table th, .how-table td { padding: 12px 16px; text-align: left; vertical-align: top; border: 1px solid var(--border-default); }
+.how-table code { overflow-wrap: anywhere; }
+.how-l { display: none; font-size: .8125rem; font-weight: 400; color: var(--text-subdued); }
+.how-table--cmp { margin-bottom: 20px; }
+.how-table--cmp td:first-child { font-weight: 700; }
+.site .how-if { display: grid; gap: 20px; margin-top: 24px; }
+.how-if > div { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 4px 32px; }
+.how-if dt { font-weight: 700; }
+.how-if dd { color: var(--text-subdued); }
+.site .how-badge { padding: 2px 10px; font-size: .875rem; color: var(--badge-warning-text); background: var(--badge-warning-bg); }
+
 /* მთავარი გვერდი პროგრამის გარსში: ზედა ზოლში საიტის ბმულები */
 .top-nav__site { display: none; }
 @media (min-width: 700px) {
@@ -111,6 +159,9 @@ html:has(body.site-page) { scroll-padding-top: 1rem; }
 
 @media (max-width: 860px) {
   .site-hero > .site-in, .site-roles, .site-data, .site-feat, .site-feat--text { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .how-map { grid-template-columns: minmax(0, 1fr); }
+  .how-arrow { grid-template-columns: 24px auto; justify-content: center; align-items: center; padding-block: 10px; gap: 10px; }
+  .how-arrow svg { width: 32px; transform: rotate(90deg); }
   .site .site-shots .pc { width: 100%; margin-left: 8%; }
   .site .site-shots .ph { left: 0; width: 30%; }
   .site .site-parts, .site .site-steps { grid-template-columns: minmax(0, 1fr); }
@@ -121,8 +172,18 @@ html:has(body.site-page) { scroll-padding-top: 1rem; }
 @media (max-width: 640px) {
   .site-top .site-in { flex-wrap: wrap; gap: 0 10px; padding-top: 4px; }
   .site a.site-brand { flex: 1 1 0; line-height: 1.25; }
-  .site-top nav { order: 3; flex: 1 1 100%; gap: 20px; }
+  .site-top nav { order: 3; flex: 1 1 100%; flex-wrap: wrap; gap: 0 12px; }
+  .site-top nav a { font-size: .8125rem; }
   .site-hero .site-btns .btn { width: 100%; }
+  .how-box { padding: 12px 16px; }
+  .how-side, .how-pc, .how-if > div { grid-template-columns: minmax(0, 1fr); }
+  .how-table, .how-table tbody, .how-table tr, .how-table td { display: block; }
+  .how-table { background: none; }
+  .how-table thead { display: none; }
+  .how-table tr { margin-bottom: 12px; padding: 14px 16px; background: var(--bg-card); border: 1px solid var(--border-default); }
+  .how-table td { padding: 0; border: 0; }
+  .how-table td + td { margin-top: 10px; }
+  .how-table .how-l { display: block; }
   .site-feat .phone-only { display: block; width: 62%; margin-inline: auto; }
   .site-feat .wide-only { display: none; }
 }

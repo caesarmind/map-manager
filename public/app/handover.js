@@ -22,6 +22,22 @@ function handoverDialog(email) {
   });
 }
 
+/** ახალი მფლობელის აღდგენის ფურცელი: კოდი, ბეჭდვა, ბოლო ოთხი ნიშანი. false — დახურა. */
+function handoverSheet(code) {
+  return new Promise((resolve) => {
+    let ok = false;
+    const m = openModal({ title: _t('აღდგენის ფურცელი'), body: Views.devices.setup(code), onClose: () => resolve(ok) });
+    $('#devPrint', m).onclick = () => devPrint(code);
+    $('#devSetup', m).addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!Devices.codeMatches(e.target.last.value)) return toast(_t('ბოლო ოთხი ნიშანი არ ემთხვევა. შეამოწმეთ ფურცელზე'), 'error');
+      ok = true;
+      closeModal(false);
+      resolve(true);
+    });
+  });
+}
+
 /** ანგარიშები როლით ეკუთვნის — გაუქმებული შეთავაზება ფაილებს არ ართმევს. */
 const reportsByRole = (email) => Ubnebi.domain.capsOf(state.settings, email).includes('reports');
 
@@ -29,8 +45,16 @@ async function offerHandover(email, box) {
   const keep = await handoverDialog(email);
   if (keep === null) return;
   try {
+    // დაშიფრულ კრებაში ახალ მფლობელს მფლობელის გასაღებიც სჭირდება: მხოლოდ მისი დადასტურებული მოწყობილობა გახსნის
+    const key = secureNow() ? await Devices.offerKey(email) : null;
     const had = await Drive.offerOwnership(email, true, { role: reportsByRole(email) });
-    await api('PUT', '/api/settings', { handover: { from: Drive.state.email, to: email, keep, at: new Date().toISOString(), had } });
+    // ანგარიშები ახალ მფლობელს შეიძლება აქამდე არ ჰქონია: მისი მოწყობილობებისთვის ასლი ახლავე იდება
+    if (key) {
+      const c = Ubnebi.domain.canonEmail;
+      SecureFiles.welcome(Devices.approved().filter((d) => c(d.email) === c(email)).map((d) => d.id));
+      standLastSync = reportsLastSync = 0;
+    }
+    await api('PUT', '/api/settings', { handover: { from: Drive.state.email, to: email, keep, at: new Date().toISOString(), had, ...(key ? { key } : {}) } });
     await refresh();
     await runSync('push');
     toast(_t('შეთავაზება გაიგზავნა. {email} პროგრამაში შესვლისას დაინახავს და დაადასტურებს.', { email: personName(email) }));
@@ -100,7 +124,7 @@ function renderHandoverBar() {
 }
 
 async function acceptHandover(btn) {
-  const h = handoverForMe();
+  let h = handoverForMe();
   if (!h) return;
   const ok = await confirmDialog(
     _t('თქვენ გახდებით კრების მფლობელი, ფაილები თქვენს Google Drive-ზე გადმოვა. {from} {after}. გავაგრძელოთ?', {
@@ -114,6 +138,9 @@ async function acceptHandover(btn) {
   try {
     // ჯერ უახლესი ასლი — სანამ ძველი მფლობელი ჯერ კიდევ მფლობელია, მისი ცვლილებები ჩვეულებრივ მოწმდება
     await runSync('pull');
+    h = handoverForMe();
+    if (!h) throw new Error(_t('შეთავაზება გაუქმდა'));
+    const secure = secureNow();
     // სტენდის ცხრილიც კრების ფაილია: სანამ ამ აპს არ უჩანს, Drive საქაღალდეს არ გადმოსცემს
     const sid = state.settings.standFileId;
     if (sid && !(await Drive.stand.pick(sid))) throw new Error(_t('კრებას სტენდის ცხრილიც აქვს. მფლობელობის მისაღებად Google-ის ფანჯარაში მონიშნეთ ფაილი stand.json.'));
@@ -124,9 +151,25 @@ async function acceptHandover(btn) {
       if (!(await Drive.reports.pick([rid]))) throw new Error(msg);
       const idx = Ubnebi.reports.normalizeIndex(await Drive.reports.fetch(rid));
       if (!(await Drive.reports.pick(idx.groups.map((g) => g.fileId)))) throw new Error(msg);
+      // დაშიფრულ კრებაში Drive-ზე შეიძლება მხოლოდ სათავეა: ყველა ფაილი ამ მოწყობილობას წინასწარ უნდა ჰქონდეს, ძველი მფლობელი კი შეიძლება მიდის
+      if (secure) for (const g of idx.groups) await Drive.reports.fetch(g.fileId);
+    }
+    if (secure) {
+      if (sid) await Drive.stand.fetch(sid);
+      const missing = await Sync.imagesReady();
+      if (missing && !(await confirmDialog(_t('ამ მოწყობილობას ჯერ {n} სურათი აკლია. დაელოდეთ, სანამ ძველი მფლობელი აპს გახსნის და ისინი მოვა. თუ მაინც გააგრძელებთ, შეიძლება დაიკარგოს.', { n: missing }), { okLabel: _t('გაგრძელება'), danger: true }))) {
+        btn.disabled = false;
+        return;
+      }
+      // აღდგენის ფურცელი Drive-ის გადმოცემამდე: მერე გასაღების გარეშე ვერავინ დაადასტურებდა მოწყობილობებს
+      if (!(await handoverSheet(await Devices.takeKey(h.key)))) {
+        btn.disabled = false;
+        return;
+      }
     }
     const got = await Drive.acceptOwnership();
     if (!got) throw new Error(_t('Drive-მა მფლობელობა ვერ გადმოგცათ. სცადეთ თავიდან.'));
+    if (secure) await Devices.becomeOwner({ from: h.from, keep: h.keep });
     // წვდომის მოხსნა — სანამ შეთავაზება მონაცემებში წერია: თუ აქ შეწყდა, ზოლი რჩება და „მიღება“ თავიდან ცდის
     if (!h.keep) await Drive.removeEverywhere(h.from);
     const c = Ubnebi.domain.canonEmail;

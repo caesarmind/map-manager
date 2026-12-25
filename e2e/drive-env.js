@@ -226,4 +226,4 @@ async function startDrive() {
   return { base, FD, hooks, person, tab, files, byName, folder, readJson, doc, stop, shareClock, browser, driveRoute };
 }
 
-module.exports = { startDrive };
+module.exports = { startDrive, personScript };

@@ -43,6 +43,7 @@ module.exports = [
 
   { id: 'about', label: 'პროგრამის შესახებ', page: () => 'about.html' },
   { id: 'features', label: 'შესაძლებლობები', page: () => 'features.html' },
+  { id: 'how', label: 'როგორ მუშაობს', page: () => 'how.html' },
   { id: 'card', label: 'ბარათის დამხაზველი', page: () => 'card.html?new=1', wait: 1200 },
   { id: 'print', label: 'ბარათების ბეჭდვა', page: () => 'print.html', wait: 800 },
   { id: 'view', label: 'გაზიარებული რუკა (view.html)', page: () => 'view.html', share: true, wait: 1500, ready: `document.querySelector('.leaflet-container') || document.querySelector('.view-error, .error')` },

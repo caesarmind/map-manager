@@ -11,7 +11,7 @@ const { startDrive } = require('./drive-env');
 
 const VIBER =
   'Mozilla/5.0 (Linux; Android 13; SM-A525F Build/TP1A.220624.014; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.6099.230 Mobile Safari/537.36 Viber/22.4.0.3';
-const PAGES = ['/', '/about.html', '/features.html', '/card.html?new=1', '/print.html', '/view.html'];
+const PAGES = ['/', '/about.html', '/features.html', '/how.html', '/card.html?new=1', '/print.html', '/view.html'];
 
 let env = null;
 let skip = false;

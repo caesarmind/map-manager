@@ -45,6 +45,7 @@ function renderSync() {
   el.innerHTML = Views.syncBar({
     mode: 'sync',
     expired,
+    held: secureHeld(),
     busy: st.busy,
     busyText: st.busyText,
     error: st.error,
@@ -287,10 +288,14 @@ async function runSync(kind, opts) {
     pushed: _t('ცვლილებები გამოქვეყნდა'),
     nothing: _t('გამოსაქვეყნებელი ცვლილება არ არის'),
   };
+  // დაშიფრულ კრებაში ახალი ასლი ჯერ ვერ მივიღეთ: ერთი და იგივე ფონურად ერთხელ ითქმება
+  const held = secureText(r.status);
+  if (held && (!auto || runSync.heldShown !== r.status)) toast(held, r.status === 'missed' ? 'info' : 'error');
+  runSync.heldShown = held ? r.status : null;
   // მონაცემი შეიცვალა? თუ არა (მხოლოდ გამოქვეყნება ან „უკვე უახლესია“), გვერდს არ ვხატავთ თავიდან —
   // თორემ ავტომატური გამოქვეყნება ღია ფორმას წაშლიდა და კურსორს წაართმევდა
   // r.report — გამოქვეყნებამდე სხვისი ცვლილებები შემოერწყა, ანუ ლოკალური მონაცემი შეიცვალა
-  const changed = r.discarded || !!r.report || !['pushed', 'nothing', 'current'].includes(r.status);
+  const changed = r.discarded || !!r.report || !(held || ['pushed', 'nothing', 'current'].includes(r.status));
   if (changed) {
     await refresh();
     if (view === 'settings') renderSettings(); // თარიღები/ვერსია პანელშიც განახლდეს
@@ -317,7 +322,8 @@ async function runSync(kind, opts) {
   // მაუწყებლების სია სტენდის ცხრილშიც ახლდება და ანგარიშებშიც (სახელები, ჯგუფები, პიონერობა); დღის ასლი — ორივეს
   // შემდეგ, თორემ სტენდისა და ანგარიშების წინა დღის მდგომარეობა ჩაიწერებოდა
   // ანგარიშები სტენდის შემდეგ: მათ სარჩევში დამტკიცებული სტენდის ასლიც იწერება (ჯგუფის ზედამხედველებისთვის)
-  standAfterMainSync().then(reportsAfterMainSync).then(backupOnce);
+  devicesAfterSync();
+  standAfterMainSync().then(reportsAfterMainSync).then(secureFinish).then(backupOnce);
   return r;
 }
 
@@ -325,6 +331,8 @@ async function runSync(kind, opts) {
 let backupRunning = false;
 async function backupOnce() {
   if (backupRunning || !hasDrive() || !Drive.connected() || Drive.state.folder.role !== 'owner') return;
+  // დაშიფრული კრების ღია ასლი Drive-ზე არ უნდა გაჩნდეს: მის ნაცვლად სარეზერვო ფაილია
+  if (window.Secure && (Secure.on || Secure.status.state)) return;
   const day = Ubnebi.dates.localDate();
   if (!Drive.backupDue(day)) return;
   backupRunning = true;

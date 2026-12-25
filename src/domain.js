@@ -10,9 +10,9 @@
  * ctx: { now(): ISO, today(): 'YYYY-MM-DD', user: string|null, uuid(): string }
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./dates'), require('./roles'));
-  else (root.Ubnebi = root.Ubnebi || {}).domain = factory(root.Ubnebi.dates, root.Ubnebi.roles);
-})(typeof self !== 'undefined' ? self : this, function (dates, roles) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./dates'), require('./roles'), require('./keys'));
+  else (root.Ubnebi = root.Ubnebi || {}).domain = factory(root.Ubnebi.dates, root.Ubnebi.roles, root.Ubnebi.keys);
+})(typeof self !== 'undefined' ? self : this, function (dates, roles, deviceKeys) {
   'use strict';
 
   // თარგმანი (public/i18n.js): ბრაუზერში self._t, Node-ში — ქართული ცვლადებით
@@ -57,11 +57,11 @@
   /* ---------------- როლები ----------------
      როლები, უფლებები, „ჩემი საქმე“ და ელფოსტის შედარება — src/roles.js. აქ მხოლოდ შენახვისას შემოწმება (cleanRoles)
      და ვერსიების ისტორიით დაცვა (verifyStep) რჩება. */
-  const { CAPS, ALL_CAPS, EDITOR_CAPS, CAP_IMPLIES, withImplied, BUILTIN_ROLES, allRoles, NO_ROLE, roleFor, PRESET_ROLES, comboId, comboParts, comboRole, comboChecked, pickablePresets, pruneCombos, FOCUS, focusKey, cleanFocus, focusOf, FOCUS_GROUP, focusItems, focusGroups, focusCaps, viewCapsOf, canonEmail, roleIdOf, nameOf, displayName, firstName, capsOf } = roles;
+  const { CAPS, ALL_CAPS, EDITOR_CAPS, CAP_IMPLIES, withImplied, BUILTIN_ROLES, allRoles, NO_ROLE, VIEW_ROLE, FIXED_ROLES, viewOnly, roleFor, PRESET_ROLES, comboId, comboParts, comboRole, comboChecked, pickablePresets, pruneCombos, FOCUS, focusKey, cleanFocus, focusOf, FOCUS_GROUP, focusItems, focusGroups, focusCaps, viewCapsOf, canonEmail, roleIdOf, nameOf, displayName, firstName, capsOf } = roles;
 
   function cleanRoles(list) {
     if (!Array.isArray(list)) fail(400, _t('არასწორი როლები'));
-    const seen = new Set([...BUILTIN_ROLES.map((r) => r.id), NO_ROLE]);
+    const seen = new Set([...BUILTIN_ROLES.map((r) => r.id), ...FIXED_ROLES]);
     return list.slice(0, 30).map((r) => {
       const name = str(r && r.name).slice(0, 60);
       if (!name) fail(400, _t('როლს სახელი სჭირდება'));
@@ -325,6 +325,11 @@
       if (!s[k]) delete s[k];
     }
     s.focus = cleanFocus(s.focus);
+    // დადასტურებული მოწყობილობების სია (src/keys.js); ხელმოწერებს მოწყობილობები თვითონ ამოწმებენ
+    if (s.devices !== undefined) {
+      s.devices = deviceKeys.clean(s.devices);
+      if (!s.devices) delete s.devices;
+    }
     return s;
   }
 
@@ -387,6 +392,7 @@
     }
     delete settings.standFileId;
     delete settings.reportsFileId;
+    delete settings.devices; // დადასტურებები წინა კრებისაა
     if (name) settings.congregationName = str(name);
     return { ...data, settings };
   }
@@ -1352,6 +1358,17 @@
   }
 
   /* ---------------- settings ---------------- */
+  /** დადასტურებული მოწყობილობების სია — მხოლოდ public/devices.js წერს. */
+  const devices = {
+    put(data, reg, ctx) {
+      const next = deviceKeys.clean(reg);
+      if (!next) fail(400, _t('არასწორი ფაილის ფორმატი'));
+      data.settings = { ...data.settings, devices: next };
+      touch(data, null, makeCtx(ctx));
+      return next;
+    },
+  };
+
   const settings = {
     update(data, body, ctx) {
       ctx = makeCtx(ctx);
@@ -1412,7 +1429,7 @@
         for (const [email, id] of Object.entries(b.roleOf)) {
           const e = str(email).toLowerCase();
           // ამავე მოთხოვნით წაშლილ როლზე მიბმული ჩანაწერი ქვემოთ წყდება — აქ უბრალოდ არ უნდა გაქრეს
-          if (e && id && (ids.has(id) || id === NO_ROLE || hadRoles.has(id))) out[e] = id;
+          if (e && id && (ids.has(id) || FIXED_ROLES.includes(id) || hadRoles.has(id))) out[e] = id;
         }
         s.roleOf = out;
       }
@@ -1422,7 +1439,7 @@
         const ids = new Set(allRoles(s).map((r) => r.id));
         s.roleOf = Object.fromEntries(
           Object.entries(s.roleOf)
-            .map(([e, id]) => [e, ids.has(id) || id === NO_ROLE ? id : s.strictRoles ? null : NO_ROLE])
+            .map(([e, id]) => [e, ids.has(id) || FIXED_ROLES.includes(id) ? id : s.strictRoles ? null : NO_ROLE])
             .filter(([, id]) => id)
         );
       }
@@ -1433,6 +1450,8 @@
           if (!isObj(h) || !str(h.to).includes('@') || !str(h.from).includes('@')) fail(400, _t('არასწორი შეთავაზება'));
           s.handover = { from: str(h.from).toLowerCase(), to: str(h.to).toLowerCase(), keep: h.keep !== false, at: str(h.at) || new Date().toISOString() };
           // ანგარიშების ფაილები, რომლებიც ცალკე მოწვევით უკვე ჰქონდა — გაუქმებისას მხოლოდ ეს რჩება
+          // დაშიფრულ კრებაში: მფლობელის გასაღები, მხოლოდ ახალი მფლობელის მოწყობილობებისთვის ჩაკეტილი (public/devices.js)
+          if (isObj(h.key) && JSON.stringify(h.key).length < 20000) s.handover.key = h.key;
           if (Array.isArray(h.had) && h.had.length) s.handover.had = h.had.filter(safeId).slice(0, 60);
         }
       }
@@ -1548,6 +1567,7 @@
     roleOf: _t('როლების მინიჭება'),
     focus: _t('„ჩემი საქმის“ არჩევანი'),
     strictRoles: _t('მკაცრი რეჟიმი'),
+    devices: _t('დადასტურებული მოწყობილობები'),
     names: _t('სახელები'),
   };
 
@@ -1668,7 +1688,7 @@
       // ზუსტად ის როლი რჩება, რაც მიენიჭა, და როლი სიაში ბრუნდება (need.revive). სრული რედაქტორი არასოდეს ხდება;
       // თუ როლის აღწერა ვერსად მოიძებნა — ვერაფერს ცვლის, როგორც settings.update-ში
       if (pick && pick.roleId) {
-        if (validRoleIds.has(pick.roleId) || pick.roleId === NO_ROLE) out[pick.email] = pick.roleId;
+        if (validRoleIds.has(pick.roleId) || FIXED_ROLES.includes(pick.roleId)) out[pick.email] = pick.roleId;
         else if (need && need.known(pick.roleId)) {
           out[pick.email] = pick.roleId;
           need.revive.add(pick.roleId);
@@ -1866,7 +1886,10 @@
       const r = remote.settings[k];
       const cl = !same(b, l);
       const cr = !same(b, r);
-      if (cl && cr && !same(l, r) && DEEP_SETTINGS.has(k)) {
+      if (k === 'devices' && l && r && l.root === r.root) {
+        // ორი ტელეფონის ერთდროული მოთხოვნა ან დადასტურება: ორივე რჩება, კონფლიქტი არ არის
+        s[k] = deviceKeys.union(l, r);
+      } else if (cl && cr && !same(l, r) && DEEP_SETTINGS.has(k)) {
         // განრიგები, ჯგუფები, „ჩემი საქმე“: ორივემ შეცვალა — შიგნით ერწყმის (სხვადასხვა კვირა, ჯგუფი, ადამიანი ორივე რჩება)
         const st = { conflict: false };
         s[k] = merge3(b, l, r, st);
@@ -2069,6 +2092,15 @@
     const keys = new Set([...Object.keys(prev.settings), ...Object.keys(cur.settings)]);
     for (const k of keys) {
       if (same(prev.settings[k], cur.settings[k])) continue;
+      if (k === 'devices') {
+        // მოთხოვნას ნებისმიერი როლი წერს, წაშლა კი არავის შეუძლია; ახალი სია (სხვა root) მხოლოდ მფლობელისაა
+        const a = prev.settings[k];
+        const b = cur.settings[k];
+        const next = a && b && a.root === b.root ? deviceKeys.union(a, b) : owner ? b || a : a;
+        if (next) out.settings[k] = next;
+        else delete out.settings[k];
+        continue;
+      }
       const touched = !base || !same(base.settings[k], cur.settings[k]);
       const ok = touched && (owner || (!ROLE_KEYS.includes(k) && (caps.has('settings') || caps.has(SETTINGS_KEY_CAP[k]))));
       if (ok) continue;
@@ -2179,6 +2211,8 @@
     viewCapsOf,
     allRoles,
     NO_ROLE,
+    VIEW_ROLE,
+    viewOnly,
     roleFor,
     canonEmail,
     roleIdOf,
@@ -2187,6 +2221,7 @@
     firstName,
     capsOf,
     ROLE_KEYS,
+    devices,
     CAP_IMPLIES,
     SETTINGS_KEY_CAP,
     cleanSettings,

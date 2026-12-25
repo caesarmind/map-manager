@@ -58,7 +58,7 @@ function standWaitsOwner() {
   if (standMode() || isDemo() || !hasDrive() || !Drive.state.folder) return false;
   return Drive.state.folder.role !== 'owner' && !StandStore.info.fileId;
 }
-const standCanEdit = () => standOn() && !StandStore.state.needPick && !StandStore.state.noAccess && !standWaitsOwner();
+const standCanEdit = () => standOn() && !StandStore.state.needPick && !StandStore.state.noAccess && !sideLocked(StandStore) && !standWaitsOwner();
 
 /** ხანგრძლივობა წუთებში → „1 სთ“, „1,5 სთ“, „30 წთ“ */
 const standLen = (min) => (min % 60 === 0 ? _t('{n} სთ', { n: min / 60 }) : min > 60 ? _t('{n} სთ', { n: String(min / 60).replace('.', ',') }) : _t('{n} წთ', { n: min }));
@@ -177,6 +177,7 @@ function standModel() {
   else if (!info.online) status = hasDrive() && (solo || Drive.state.folder) ? { kind: 'warn', text: _t('Google-ში შესვლაა საჭირო') } : { kind: 'local', text: _t('მხოლოდ ამ მოწყობილობაზე') };
   else if (st.error) status = { kind: 'error', text: st.error };
   else if (!info.fileId) status = { kind: 'local', text: _t('Drive-ზე ჯერ არ არის') };
+  else if (st.wait) status = { kind: 'warn', text: _t('ახალ ასლს ელოდება') };
   else if (info.dirty) status = { kind: 'dirty', text: _t('ცვლილებები იგზავნება…') };
   else status = { kind: 'ok', text: info.syncedAt ? _t('სინქრონიზებულია {when}', { when: fmtWhen(info.syncedAt) }) : _t('სინქრონიზაცია საჭიროა') };
   status.canSync = info.online && !!info.fileId && !st.busy;
@@ -185,6 +186,7 @@ function standModel() {
   if (solo && !signedIn) notice = { tone: 'warning', text: _t('ცვლილებები ამ მოწყობილობაზე ინახება. სხვებს რომ გამოუჩნდეს, შედით Google-ით.'), action: 'stand-login', actionLabel: _t('შესვლა Google-ით') };
   else if (solo && st.noAccess) notice = { tone: 'warning', text: _t('ცხრილის ფაილი ამ ანგარიშს არ უჩანს: ან სხვა Gmail-ით ხართ შესული, ან წვდომა მოგიხსნეს.'), action: 'stand-repick', actionLabel: _t('ფაილის მონიშვნა') };
   else if (!solo && st.needPick) notice = { tone: 'warning', text: _t('სტენდის ცხრილი Drive-ზე არის, მაგრამ ამ მოწყობილობაზე ჯერ არ გახსნილა. Google-ის ფანჯარაში მონიშნეთ ფაილი stand.json.'), action: 'stand-repick', actionLabel: _t('ფაილის მონიშვნა') };
+  else if (st.wait) notice = sideNotice(st.wait);
   else if (standWaitsOwner()) notice = { tone: 'info', text: _t('კრების მფლობელს სტენდის ცხრილი ჯერ არ შეუნახავს Drive-ზე. როგორც კი შეინახავს, აქ გამოჩნდება.') };
 
   let access = null;
@@ -377,11 +379,11 @@ async function standSync(manual) {
     if (r.crowded) toast(_t('ერთ ცვლაში ორმა ერთდროულად ჩაწერა და ადგილებზე მეტი ადამიანი გამოვიდა: {list}. შეამოწმეთ.', { list: standSlotList(r.crowded.map((id) => Ubnebi.stand.byId(StandStore.doc.slots, id)).filter(Boolean)) }), 'error');
     if (manual && r.skipped) toast(StandStore.info.online ? _t('ცხრილი Drive-ზე ჯერ არ არის') : _t('ჯერ შედით Google-ით'), 'info');
     else if (manual && r.pushed) toast(_t('ცხრილი გაიგზავნა'));
-    else if (manual && !r.needPick && !r.noAccess) toast(r.pulled ? _t('ცხრილი განახლდა') : _t('უკვე უახლესი ცხრილი გაქვთ'));
+    else if (manual && !r.needPick && !r.noAccess && !r.wait) toast(r.pulled ? _t('ცხრილი განახლდა') : _t('უკვე უახლესი ცხრილი გაქვთ'));
   } catch (e) {
     if (manual) toast(_t('სტენდის ცხრილი ვერ დასინქრონდა: {error}', { error: e.message }), 'error');
   }
-  if (manual || (r && (r.pulled || r.needPick || r.noAccess))) renderStandIfOpen();
+  if (manual || (r && (r.pulled || r.needPick || r.noAccess || r.wait))) renderStandIfOpen();
   else standRepaint();
   return r;
 }

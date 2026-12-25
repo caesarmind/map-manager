@@ -8,7 +8,7 @@
   const SERVER_MODE = window.UBNEBI_MODE === 'server';
   const CARD = CardModel.CARD;
   // Drive-ის reader — მხოლოდ ნახვა/ბეჭდვა; ცვლილებები არ ინახება (API-ც ბლოკავს)
-  const isViewer = () => !SERVER_MODE && window.LocalStore && LocalStore.meta.role === 'viewer';
+  const isViewer = () => !SERVER_MODE && window.LocalStore && LocalStore.viewing;
   // შავი ბარათი — უბნის გარეშე: ინახება ბრაუზერში (localStorage), „უბნად შენახვისას“ უბანი იქმნება და ბარათი მიება
   const NEW_ID = '__new__';
   const DRAFT_KEY = 'cardDraft';

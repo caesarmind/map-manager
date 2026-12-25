@@ -17,7 +17,9 @@
   const fresh = () => ({ index: { ...FILE0, doc: R.emptyIndex() }, groups: {}, syncedAt: null, of: null, holders: [], unshared: [], offered: null });
   let rec = fresh();
   // needPick — ფაილები, რომლებიც Drive-ზეა, მაგრამ ამ აპს ჯერ არ უჩანს (Picker-ით უნდა მოინიშნოს)
-  const state = { busy: false, error: null, needPick: [], noAccess: false };
+  // wait — დაშიფრული ფაილების ახალი ასლი ჯერ ვერ მივიღეთ (public/secure-files.js)
+  const state = { busy: false, error: null, needPick: [], noAccess: false, wait: null };
+  const settled = (id, sig) => (window.SecureFiles ? SecureFiles.after(id, sig) : null);
   const listeners = new Set();
   const notify = () => listeners.forEach((fn) => { try { fn(); } catch (e) { /* */ } });
   const locked = LocalStore.lock('ubnebi-reports');
@@ -297,8 +299,9 @@
       const id = rec.groups[gid].fileId;
       const head = await Drive.reports.head(id);
       if (!head) return 'hidden';
+      if (head.wait) return `wait:${head.wait}`;
       const known = rec.groups[gid];
-      const remote = !known || !known.sig || head.sig !== known.sig ? R.normalizeGroup(await Drive.reports.fetch(id)) : null;
+      const remote = head.force ? null : !known || !known.sig || head.sig !== known.sig ? R.normalizeGroup(await Drive.reports.fetch(id)) : null;
       // აქედან ატვირთვამდე ლოდინი არ არის: g უახლესი ასლია, start კი აჩვენებს, რა ვერსიიდან აიგო merged
       const g = rec.groups[gid];
       if (!g) return 'same';
@@ -306,7 +309,7 @@
       let merged = R.normalizeGroup(clone(g.doc));
       if (remote) merged = R.mergeGroup(merged, remote, from);
       const pulled = !!remote && !R.sameGroup(merged, g.doc);
-      const push = g.dirty || (remote && !R.sameGroup(merged, remote));
+      const push = g.dirty || head.push || (remote && !R.sameGroup(merged, remote));
       let sig = head.sig;
       if (push) {
         merged.rev = head.rev + 1;
@@ -326,6 +329,7 @@
         cur.dirty = during && !R.sameGroup(cur.doc, merged);
         cur.sig = sig;
       });
+      await settled(id, sig);
       return pulled ? 'pulled' : push ? 'pushed' : 'same';
     }
     throw new Error(_t('ანგარიშები ვერ აიტვირთა: სხვა მოწყობილობა ერთდროულად წერს. სცადეთ თავიდან.'));
@@ -337,7 +341,8 @@
     for (let attempt = 0; attempt < 3; attempt++) {
       const head = await Drive.reports.head(id);
       if (!head) return 'hidden';
-      const remote = !rec.index.sig || head.sig !== rec.index.sig ? R.normalizeIndex(await Drive.reports.fetch(id)) : null;
+      if (head.wait) return `wait:${head.wait}`;
+      const remote = head.force ? null : !rec.index.sig || head.sig !== rec.index.sig ? R.normalizeIndex(await Drive.reports.fetch(id)) : null;
       const doc = await commit(() => {
         // ერთ ჯგუფზე მოწვეულს სხვა ჯგუფების ფაილები არ ეძლევა: სარჩევიდან მხოლოდ მისი ჯგუფები რჩება
         const only = byLink() && Array.isArray(LocalStore.meta.reports.only) ? new Set(LocalStore.meta.reports.only) : null;
@@ -365,12 +370,15 @@
         if (remote) rec.index.doc.offers = window.Ubnebi.offers.later(rec.index.doc.offers, remote.offers) || undefined;
         if (remote) rec.index.doc.board = window.Ubnebi.board.later(remote.board || null, rec.index.doc.board || null) || undefined;
         mirror();
-        if (remote ? !R.sameIndex(rec.index.doc, remote) : rec.index.dirty) return { ...clone(rec.index.doc), rev: head.rev + 1 };
+        if (head.push || (remote ? !R.sameIndex(rec.index.doc, remote) : rec.index.dirty)) return { ...clone(rec.index.doc), rev: head.rev + 1 };
         Object.assign(rec.index, { sig: head.sig, dirty: false, fullEdit: false });
         rec.index.doc.rev = head.rev;
         return null;
       });
-      if (!doc) return solo() && remote ? 'pulled' : 'same';
+      if (!doc) {
+        await settled(id, head.sig);
+        return solo() && remote ? 'pulled' : 'same';
+      }
       try {
         const saved = await Drive.reports.store(id, doc, head.rev);
         await commit(() => {
@@ -378,6 +386,7 @@
           const fullSame = JSON.stringify(now.full) === JSON.stringify(doc.full);
           rec.index = { ...rec.index, doc: { ...now, rev: doc.rev }, sig: saved.sig, dirty: !R.sameIndex(now, doc), fullEdit: !fullSame };
         });
+        await settled(id, saved.sig);
         return 'pushed';
       } catch (e) {
         if (e instanceof Drive.reports.Conflict) continue;
@@ -416,6 +425,8 @@
         return byLink() ? { noAccess: true } : { needPick: state.needPick };
       }
       state.noAccess = false;
+      state.wait = idx.startsWith('wait:') ? idx.slice(5) : null;
+      if (state.wait) return { wait: state.wait };
       await ensureFiles(false); // სარჩევიდან გაიგო ფაილები — დანარჩენი (ახალი ჯგუფი) იქმნება
       await shareNew();
       let pulled = idx === 'pulled' && solo();
@@ -426,6 +437,7 @@
         if (!fid) continue;
         const r = await syncGroup(gid);
         if (r === 'hidden') hidden.push(fid);
+        if (r.startsWith('wait:')) state.wait = r.slice(5);
         if (r === 'pulled') pulled = true;
         if (r === 'pushed') pushed = true;
       }
@@ -434,7 +446,8 @@
         if ((await syncIndex()) === 'pushed') pushed = true;
       }
       await commit(() => Object.assign(rec, { syncedAt: new Date().toISOString(), of: owner() }));
-      return hidden.length ? { needPick: hidden, pulled, pushed } : { pulled, pushed };
+      const res = { pulled, pushed, ...(state.wait ? { wait: state.wait } : {}) };
+      return hidden.length ? { needPick: hidden, ...res } : res;
     } catch (e) {
       state.error = e.message || String(e);
       throw e;

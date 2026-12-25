@@ -701,6 +701,8 @@
      (pendingOwner), ახალი მფლობელი თავისი აპიდან იღებს (transferOwnership) — ასე ორივე ჩვეულებრივ
      Gmail-ზე მუშაობს (შემოწმებულია ნამდვილ Google-ზე, spike/transfer.html). ძველი მფლობელი რედაქტორი ხდება. */
   const canonOf = (e) => window.Ubnebi.domain.canonEmail(e);
+  /** დაშიფრულ კრებაში ანგარიშების სარჩევი ყველას ჩაწერით აქვს: „მივიღე“ ფაილის თვისებებში იწერება (secure-files.js). */
+  const encrypted = () => !!window.Devices && Devices.secureOn();
 
   /** ანგარიშების ფაილები (სარჩევი და ჯგუფები), რომლებიც ამ აპს უჩანს. */
   async function reportIds() {
@@ -709,7 +711,7 @@
     if (rid && (await fileMeta(rid))) {
       rep.push(rid);
       try {
-        const idx = await media(rid).then((r) => r.json());
+        const idx = await reports.fetch(rid);
         for (const g of (idx && idx.groups) || []) if (g && g.fileId && (await fileMeta(g.fileId))) rep.push(g.fileId);
       } catch (e) {
         /* სარჩევი ვერ წაიკითხა — მხოლოდ ის გადადის */
@@ -772,7 +774,7 @@
     const out = [];
     for (const id of ids) {
       const p = await permOf(id, email);
-      if (id === ids[0] && (!p || p.role !== 'reader')) return [];
+      if (id === ids[0] && (!p || (p.role !== 'reader' && !encrypted()))) return [];
       if (p) out.push(id);
     }
     return out;
@@ -791,7 +793,7 @@
       if (!p || p.role === 'owner') continue;
       const all = full.includes(p.id);
       if (!all && !keep.includes(id)) await reports.revoke(id, p.id);
-      else if (id === ids[0] && p.role === 'writer') await drive('PATCH', `/files/${id}/permissions/${p.id}`, { query: { fields: 'id,role' }, body: { role: 'reader' } });
+      else if (id === ids[0] && p.role === 'writer' && !encrypted()) await drive('PATCH', `/files/${id}/permissions/${p.id}`, { query: { fields: 'id,role' }, body: { role: 'reader' } });
     }
   }
 
@@ -999,7 +1001,7 @@
       აბრუნებს true-ს, თუ შეინახა. */
   async function dailyBackup(json, day, more) {
     const f = state.folder;
-    if (!f || f.role !== 'owner' || !signedIn() || !json) return false;
+    if (!f || f.role !== 'owner' || !signedIn() || !json || encrypted()) return false;
     if (!backupDue(day)) return false;
     const dirs = await children(f.id, `mimeType='${FOLDER}' and appProperties has { key='${APP_KEY}' and value='backups' }`);
     let dirId = dirs[0] && dirs[0].id;
@@ -1220,6 +1222,67 @@
     },
   };
 
+  /* db.json დაშიფრულ კრებაში (public/secure.js): შიგთავსი და თვისებები ცალ-ცალკე. */
+  const DROP_MAX = 30; // ერთ სინქრონიზაციაზე წასაშლელი ძველი ვერსიები
+  const files = {
+    meta: fileMeta,
+    read: (id) => media(id).then((r) => r.json()),
+    async write(id, obj, props, kind) {
+      const isOwner = state.folder && state.folder.role === 'owner';
+      const sentAt = Date.now();
+      const saved = await upload('PATCH', `${UPLOAD}/files/${id}`, { ...(isOwner ? { writersCanShare: false } : {}), appProperties: { [APP_KEY]: kind, ...props } }, new Blob([JSON.stringify(obj)], { type: 'application/json' }), { fields: 'id,headRevisionId,md5Checksum,modifiedTime' });
+      noteServerTime(saved.modifiedTime, sentAt);
+      return saved;
+    },
+    /** მხოლოდ თვისებები (null — წაშლა): შიგთავსი და ვერსიები უცვლელია. */
+    props: (id, p) => drive('PATCH', `/files/${id}`, { query: { fields: 'id' }, body: { appProperties: p } }),
+    /** ახლანდელზე ძველი ვერსიების წაშლა (მხოლოდ მფლობელს შეუძლია). აბრუნებს, რამდენი დარჩა. */
+    async dropOld(id) {
+      const m = await fileMeta(id);
+      if (!m) return 0;
+      const list = [];
+      let pageToken;
+      do {
+        const r = await drive('GET', `/files/${id}/revisions`, { query: { fields: 'nextPageToken,revisions(id)', pageSize: 1000, ...(pageToken ? { pageToken } : {}) } });
+        list.push(...(r.revisions || []));
+        pageToken = r.nextPageToken;
+      } while (pageToken);
+      const at = list.findIndex((x) => x.id === m.headRevisionId);
+      const old = at > 0 ? list.slice(0, at) : [];
+      let done = 0;
+      for (const x of old.slice(0, DROP_MAX)) {
+        await gone404(drive('DELETE', `/files/${id}/revisions/${encodeURIComponent(x.id)}`, { raw: true }));
+        done++;
+      }
+      return old.length - done;
+    },
+  };
+  const db = {
+    meta: () => locate('dbId', DB_NAME),
+    packMeta: () => locate('packId', PACK_NAME),
+    read: files.read,
+    async write(obj, props) {
+      const m = await locate('dbId', DB_NAME);
+      if (!m) throw new Error(_t('db.json ვერ მოიძებნა — პარამეტრებში დააჭირეთ „ფაილების არჩევა“'));
+      return files.write(m.id, obj, props, 'db');
+    },
+    props: (p) => files.props(state.folder.dbId, p),
+    dropOld: () => files.dropOld(state.folder.dbId),
+    /** ღია დღიური ასლები: კრების, სტენდისა და ანგარიშების. go — წაშლა; აბრუნებს რაოდენობას. */
+    async openBackups(go) {
+      const dirs = await children(state.folder.id, `mimeType='${FOLDER}' and appProperties has { key='${APP_KEY}' and value='backups' }`);
+      const rep = await drive('GET', '/files', { query: { q: `'me' in owners and mimeType='${FOLDER}' and appProperties has { key='${REPORTS_DIR_PROP}' and value='${state.folder.id}' } and trashed=false`, fields: 'files(id)' } });
+      let n = 0;
+      for (const d of [...dirs, ...(rep.files || [])])
+        for (const x of await children(d.id, `appProperties has { key='${APP_KEY}' and value='backup' }`)) {
+          if (!/^(db|stand|reports)-\d{4}-\d{2}-\d{2}\.json$/.test(x.name)) continue;
+          if (go) await gone404(drive('DELETE', `/files/${x.id}`));
+          n++;
+        }
+      return n;
+    },
+  };
+
   /* ---------------- გახსნისას ---------------- */
   const storedFolder = () => {
     const saved = LocalStore.meta.drive;
@@ -1406,12 +1469,18 @@
         სარჩევი მხოლოდ წაკითხვით ერთ ჯგუფზე მოწვეულს აქვს (როლით — ჩაწერით): ის არ იხსნება, თუნდაც ეს მოწყობილობა ჯერ ძველ როლს იმახსოვრებდეს. */
     async dropEmails(emails, keep, ids) {
       const gone = new Set(emails.map(canonOf));
-      const files = ids || (await reportIds());
-      if (!gone.size || !files.length) return;
-      for (const id of files) {
+      const list = ids || (await reportIds());
+      if (!gone.size || !list.length) return;
+      if (encrypted()) {
+        // სარჩევი აქ ყველას ჩაწერით აქვს: ცალკე, ერთ ჯგუფზე მოწვეული ისაა, ვისაც სარჩევი აქვს და ყველა ჯგუფის ფაილი — არა
+        const have = [];
+        for (const id of list) have.push(new Set((await reports.people(id)).map((p) => canonOf(p.emailAddress || ''))));
+        for (const e of [...gone]) if (have[0].has(e) && have.some((s) => !s.has(e))) gone.delete(e);
+      }
+      for (const id of list) {
         const r = await gone404(drive('GET', `/files/${id}/permissions`, { query: { fields: 'permissions(id,type,role,emailAddress)' } }));
         for (const p of (r && r.permissions) || []) {
-          if (id === files[0] && p.role === 'reader' && p.emailAddress) gone.delete(canonOf(p.emailAddress));
+          if (id === list[0] && p.role === 'reader' && p.emailAddress) gone.delete(canonOf(p.emailAddress));
           if (p.type === 'user' && p.role !== 'owner' && p.emailAddress && gone.has(canonOf(p.emailAddress)) && !(keep || []).includes(p.id)) await reports.revoke(id, p.id);
         }
       }
@@ -1535,6 +1604,9 @@
     backupState,
     backupsToDrop,
     remote,
+    files,
+    setFileRole: (id, permissionId, role) => drive('PATCH', `/files/${id}/permissions/${permissionId}`, { query: { fields: 'id,role' }, body: { role } }),
+    db,
     stand,
     reports,
     onChange: (fn) => listeners.add(fn),

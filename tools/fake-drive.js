@@ -131,6 +131,7 @@
         if (!canEdit(f)) return err(403, 'The user does not have sufficient permissions');
         if (s.metadata.writersCanShare !== undefined && f.ownerEmail !== FD.me) return err(403, 'Only owner can change writersCanShare');
         Object.assign(f, { appProperties: { ...f.appProperties, ...(s.metadata.appProperties || {}) }, ...(s.metadata.writersCanShare !== undefined ? { writersCanShare: s.metadata.writersCanShare } : {}) });
+        for (const k of Object.keys(f.appProperties)) if (f.appProperties[k] === null) delete f.appProperties[k];
         setContent(f, blob);
         return json(200, view(f));
       }
@@ -148,6 +149,7 @@
         if (!canEdit(f)) return err(403, 'The user does not have sufficient permissions');
         if (metadata.writersCanShare !== undefined && f.ownerEmail !== FD.me) return err(403, 'Only owner can change writersCanShare');
         Object.assign(f, { appProperties: { ...f.appProperties, ...(metadata.appProperties || {}) }, ...(metadata.writersCanShare !== undefined ? { writersCanShare: metadata.writersCanShare } : {}) });
+        for (const k of Object.keys(f.appProperties)) if (f.appProperties[k] === null) delete f.appProperties[k];
         setContent(f, blob);
         return json(200, view(f));
       }
@@ -200,7 +202,10 @@
         for (const x of [f, ...kids]) {
           x.ownerEmail = FD.me;
           x.permissions = x.permissions.filter((p) => p.emailAddress !== FD.me);
-          if (!x.permissions.some((p) => p.emailAddress === old)) x.permissions.push({ id: `u-${old}`, type: 'user', role: 'writer', emailAddress: old, displayName: old.split('@')[0] });
+          // ძველ მფლობელს ჩაწერის უფლება რჩება. თუ ფაილი მისსავე საქაღალდეში დევს (ანგარიშების ფაილები), ეს უფლება იმ
+          // საქაღალდიდან მემკვიდრეობითია და ფაილის გატანისას ქრება (ნამდვილ Google-ზე ნანახი)
+          const dir = (x.parents || []).map((id) => files.get(id)).find((p) => p && p.ownerEmail === old && p !== f && !kids.includes(p));
+          if (!x.permissions.some((p) => p.emailAddress === old)) x.permissions.push({ id: `u-${old}`, type: 'user', role: 'writer', emailAddress: old, displayName: old.split('@')[0], ...(dir ? { via: dir.id } : {}) });
         }
         FD.log.push(`  owner ${f.name}: ${old} → ${FD.me}`);
         return json(200, { id: m[2], role: 'owner' });
@@ -264,6 +269,16 @@
       const { blob, ...meta } = r;
       return json(200, meta);
     }
+    if (m && m[2] && req.method === 'DELETE') {
+      const f = files.get(m[1]);
+      if (!f || !canSee(f)) return err(404, 'File not found');
+      if (f.ownerEmail !== FD.me) return err(403, 'The user does not have sufficient permissions');
+      const at = (f.revisions || []).findIndex((r) => revOf(r.blob) === m[2]);
+      if (at < 0) return err(404, 'Revision not found');
+      if (f.revisions.length === 1) return err(400, 'The last revision cannot be deleted');
+      f.revisions.splice(at, 1);
+      return new Response(null, { status: 204 });
+    }
     /** ტესტებისთვის: Drive ძველ ვერსიებს შლის (30 დღე) — ვტოვებთ მხოლოდ ბოლო keep ვერსიას */
     // (FD.pruneRevisions ქვემოთ)
 
@@ -303,6 +318,7 @@
         const rem = url.searchParams.get('removeParents');
         if (add || rem) {
           if (f.ownerEmail !== FD.me) return err(403, 'The user does not have sufficient permissions');
+          if (rem) f.permissions = f.permissions.filter((p) => !p.via || !rem.split(',').includes(p.via));
           f.parents = [...(f.parents || []).filter((x) => !rem || !rem.split(',').includes(x)), ...(add ? add.split(',') : [])];
         }
         return json(200, view(f));

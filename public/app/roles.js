@@ -2,7 +2,7 @@
 /* უბნების მენეჯერი — როლები და უფლებები ინტერფეისში. */
 
 /* ---------------- rendering ---------------- */
-const isViewer = () => !SERVER_MODE && LocalStore.meta.role === 'viewer';
+const isViewer = () => !SERVER_MODE && LocalStore.viewing;
 
 /* ---------------- როლები: რას შეუძლია ამ მომხმარებელს ---------------- */
 const can = (cap) => SERVER_MODE || !window.LocalStore || LocalStore.can(cap);

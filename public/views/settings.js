@@ -390,7 +390,7 @@ Views.settings = {
     const S = Views.settings;
     const body = {
       cong: () => S.secCong(m),
-      access: () => '<section class="panel" id="accessPanel"></section><section class="panel" id="sharePanel"></section>',
+      access: () => '<section class="panel" id="accessPanel"></section><section class="panel" id="devicesPanel" hidden></section><section class="panel" id="sharePanel"></section>',
       roles: () => '<section class="panel" id="rolesPanel"></section>',
       drive: () => `${m.serverMode ? '' : '<section class="panel" id="drivePanel"></section>'}${S.secBackup(m)}`,
       me: () => `${S.secLook(m)}${S.secNotif(m)}`,

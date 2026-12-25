@@ -13,7 +13,9 @@ const FILES = [
   'src/dates.js',
   'src/kml-parse.js',
   'src/roles.js',
+  'src/keys.js',
   'src/domain.js',
+  'src/secure.js',
   'src/imagepack.js',
   'src/offers.js',
   'src/board.js',
@@ -24,6 +26,10 @@ const FILES = [
   'public/sync.js',
   'public/stand-store.js',
   'public/reports-store.js',
+  'public/devices.js',
+  'public/secure.js',
+  'public/secure-files.js',
+  'public/secure-pack.js',
 ];
 
 function fakeStorage() {

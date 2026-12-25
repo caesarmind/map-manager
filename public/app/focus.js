@@ -16,7 +16,7 @@ const focusSolo = () => !SERVER_MODE && (standMode() || reportsMode());
 function focusWide() {
   if (SERVER_MODE || !window.LocalStore) return true;
   const m = LocalStore.meta;
-  if (m.stand || m.reports || m.role === 'viewer') return false;
+  if (m.stand || m.reports || isViewer()) return false;
   if (m.role === 'owner' || (!m.drive && !m.dataOf)) return true;
   return Ubnebi.domain.viewCapsOf(state.settings, m.user) === null;
 }
@@ -44,7 +44,7 @@ function focusMode() {
 function shownCaps() {
   if (focusWide()) return focusMode() === 'mine' ? Ubnebi.domain.focusCaps(focusIds()) : null;
   const m = LocalStore.meta;
-  if (m.stand || m.reports || m.role === 'viewer') return null;
+  if (m.stand || m.reports || isViewer()) return null;
   const caps = Ubnebi.domain.viewCapsOf(state.settings, m.user);
   return caps && repScoped() ? [...new Set([...caps, 'reports'])] : caps; // ჯგუფის ზედამხედველს ანგარიშების გვერდიც უჩანს
 }

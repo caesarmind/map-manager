@@ -59,6 +59,7 @@ const actions = {
   'goto-view': (v) => switchView(v),
   reminders: () => openReminders(),
   search: () => openSearch(),
+  'devices-open': () => openSettingsAt('access', 'devicesPanel'),
   'paper-open': () => paperOpenJournal(),
   'paper-mark': () => paperMarkFromReminders(),
   'a2hs-dismiss': () => {
