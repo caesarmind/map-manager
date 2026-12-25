@@ -662,10 +662,18 @@
     return out;
   }
 
+  /** მფლობელობის გადმოცემის მერე საქაღალდე ძველი მფლობელის „ჩემს Drive“-ში რჩება და ის უფლებას იქიდან იღებს: Drive მის მოხსნასა და
+      როლის შეცვლაზე უარს ამბობს (შემოწმებულია ნამდვილ Google-ზე). ამიტომ საქაღალდე ჩვენს Drive-ში გადმოგვაქვს; სხვების უფლება რჩება. */
+  async function ownPlace() {
+    const m = await drive('GET', `/files/${state.folder.id}`, { query: { fields: 'parents,ownedByMe' } });
+    if (m.ownedByMe && !(m.parents || []).length) await drive('PATCH', `/files/${state.folder.id}`, { query: { addParents: 'root', fields: 'id' }, body: {} });
+  }
+
   async function changeRole(permissionId, role) {
     // მნახველს ანგარიშები არ ეკუთვნის. ფაილები კრების საქაღალდის გარეთაა და საქაღალდის როლი მათ არ ეხება — ცალკე იხსნება,
     // და პირველი: თუ ვერ მოიხსნა, საქაღალდეზე ჯერ არაფერი შეცვლილა და მცდელობა თავიდან მეორდება
     if (role !== 'writer') await reports.drop(permissionId);
+    await ownPlace();
     const res = await drive('PATCH', `/files/${state.folder.id}/permissions/${permissionId}`, { query: { fields: 'id,role' }, body: { role } });
     for (const x of await directLeft(permissionId)) {
       if (x.role !== role && x.role !== 'owner') await settled(() => drive('PATCH', `/files/${x.fileId}/permissions/${permissionId}`, { query: { fields: 'id,role' }, body: { role } }));
@@ -677,6 +685,7 @@
     // ანგარიშების ფაილები კრების საქაღალდის გარეთაა და ცალკე ეზიარება — მათზეც იხსნება, და პირველი: თუ რომელიმეზე
     // ვერ მოიხსნა, ადამიანი წევრების სიაში რჩება და მოხსნა თავიდან მეორდება (თორემ სიიდან გაქრებოდა, ფაილი კი დარჩებოდა)
     await reports.drop(permissionId);
+    await ownPlace();
     try {
       await drive('DELETE', `/files/${state.folder.id}/permissions/${permissionId}`);
     } catch (e) {
@@ -859,6 +868,7 @@
     if (info.role !== 'owner') return null;
     // თუ ადრე ამ კრების მფლობელი ვიყავი, ჩემი მაშინ გატანილი ასლები საქაღალდეში ბრუნდება
     await parkBackups(false).catch(() => {});
+    await ownPlace().catch((e) => window.Diag && Diag.log('drive', e.message));
     // ძველი მფლობელის ბოლო ვერსიის დრო Drive-ის საათით (არა მოწყობილობის): ამის შემდეგ მისი ვერსიები რედაქტორისაა
     let until = null;
     try {
@@ -1382,10 +1392,13 @@
         სარჩევი ბოლოს: თუ შუაში გაწყდა, ადამიანი სარჩევით ისევ ჩანს და თავიდან ცდა დანარჩენსაც პოულობს. */
     async drop(permissionId) {
       const ids = await reportIds();
+      // მფლობელობის გადმოცემის მერე ფაილები ჯერ ძველი მფლობელის საქაღალდეშია და უფლება იქიდანაც მოსდის: სანამ ჩვენთან არ გადმოვა,
+      // Drive მოხსნაზე უარს ამბობს (ნამდვილ Google-ზე ნანახი)
+      if (ids.length && state.folder && state.folder.role === 'owner') await reports.relocate(ids);
       for (const id of [...ids.slice(1), ...ids.slice(0, 1)]) {
         const r = await gone404(drive('GET', `/files/${id}/permissions`, { query: { fields: 'permissions(id,role)' } }));
         const p = r && (r.permissions || []).find((x) => x.id === permissionId);
-        if (p && p.role !== 'owner') await reports.revoke(id, permissionId);
+        if (p && p.role !== 'owner') await settled(() => reports.revoke(id, permissionId));
       }
     },
 
