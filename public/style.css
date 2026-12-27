@@ -1021,6 +1021,7 @@ a.sp-row { text-decoration: none; }
 /* პანელის გვერდით ცხრილი ვიწროვდება; პატარა ფანჯარაში პანელი ზემოდან ადევს */
 @media (min-width: 1101px) {
   body:has(.overlay--side) main { max-width: calc(1280px + 22rem); padding-right: 25rem; }
+  body:has(.overlay--side) :is(.sync-banner, .offer-bar) { margin-right: 25rem; }
   body:has(.overlay--side) .tw-x { display: none; }
   body:has(.overlay--side) :is(.tw-table th, .tw-table td) { padding-left: .5rem; padding-right: .5rem; }
 }

@@ -83,6 +83,15 @@ describe('მაუწყებლები', { concurrency: false }, () => {
     assert.deepEqual(await names(), ['გელა ლომიძე', 'ნინო ბერიძე']);
   });
 
+  it('ფილტრი სტენდით: ვინ დგას და ვინ არა', async (t) => {
+    if (skip) return t.skip(skip);
+    await click('[data-action="member-filter"][data-id="stand"]');
+    assert.deepEqual(await names(), ['ანა წერეთელი', 'გელა ლომიძე', 'დათო კაპანაძე']);
+    await click('[data-action="member-filter"][data-id="nostand"]');
+    assert.deepEqual(await names(), ['ნინო ბერიძე']);
+    await click('[data-action="member-filter"][data-id="g1"]');
+  });
+
   it('Excel: მიდის ის, რაც სიაში ჩანს', async (t) => {
     if (skip) return t.skip(skip);
     assert.equal(await text('[data-action="member-xlsx"] .mb-n'), '2');
@@ -112,6 +121,25 @@ describe('მაუწყებლები', { concurrency: false }, () => {
     await page.waitFor(`document.querySelector('.overlay--side .mb-view') && state.members.find((m) => m.name === 'ნინო ბერიძე').active`, { message: 'შეინახა' });
     assert.equal(await page.eval(`state.members.find((m) => m.name === 'ნინო ბერიძე').gender || ''`), '');
     assert.equal(await page.eval(`document.querySelector('#memberList tr.on').dataset.id`), await idOf('ნინო ბერიძე'));
+  });
+
+  it('ღია პანელი გაფრთხილების ზოლებს არ ფარავს', async (t) => {
+    if (skip) return t.skip(skip);
+    await page.eval(`(closeModal(true), true)`);
+    await open('ნინო ბერიძე');
+    await has('.overlay--side .mb-view', 'პანელი');
+    for (const sel of ['#syncBanner', '#offerBar']) {
+      const [bar, panel] = await page.eval(`(() => {
+        const e = document.querySelector(${J(sel)});
+        const was = e.hidden;
+        e.hidden = false;
+        const r = [e.getBoundingClientRect().right, document.querySelector('.overlay--side').getBoundingClientRect().left];
+        e.hidden = was;
+        return r;
+      })()`);
+      assert.ok(bar > 0 && bar <= panel, `${sel}: ${bar} > ${panel}`);
+    }
+    await page.eval(`(closeModal(true), true)`);
   });
 
   it('პიონერი და სტენდი: ბარათიდან ერთი დაჭერით; მონიშვნის რეჟიმში პირდაპირ სიიდან', async (t) => {

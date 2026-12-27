@@ -3,7 +3,7 @@
 
 /* ---------- members ---------- */
 let memberTab = 'list'; // 'list' | 'groups'
-let memberFilter = 'all'; // 'all' | ჯგუფის id | 'none' (ჯგუფის გარეშე) | 'pio' (პიონერები)
+let memberFilter = 'all'; // 'all' | ჯგუფის id | 'none' (ჯგუფის გარეშე) | 'pio' (პიონერები) | 'stand' / 'nostand' (სტენდზე დგას / არ დგას)
 let memberSort = { k: 'name', d: 1 };
 let memberMarking = false; // მონიშვნის რეჟიმი: სიაში „პიონერი“ და „სტენდი“ ღილაკებია
 let memberPicking = false; // ტელეფონზე ჩექბოქსების რეჟიმი (კომპიუტერზე ჩექბოქსი ყოველთვის ჩანს)
@@ -433,8 +433,8 @@ const memberGroupActions = {
     closeModal(true);
     memberPickStop();
     memberMarking = !!on;
-    // პიონერების ფილტრში მოხსნილი სახელი მაშინვე გაქრებოდა
-    if (on && memberFilter === 'pio') memberFilter = 'all';
+    // პიონერების ან სტენდის ფილტრში შეცვლილი სახელი მაშინვე გაქრებოდა
+    if (on && ['pio', 'stand', 'nostand'].includes(memberFilter)) memberFilter = 'all';
     renderMemberList();
     window.scrollTo(0, 0);
   },
@@ -482,9 +482,11 @@ const MEMBER_FITS = {
   all: () => true,
   none: (m) => !memberGroups().some((g) => g.id === m.groupId),
   pio: (m) => !!m.pioneer,
+  stand: (m) => !!m.active,
+  nostand: (m) => !m.active,
 };
 const memberFits = (m, f) => (MEMBER_FITS[f] ? MEMBER_FITS[f](m) : m.groupId === f);
-/** ფილტრები: ყველა, თითო ჯგუფი ზედამხედველის გვარით, ჯგუფის გარეშე, პიონერები. ცარიელი არ ჩანს. */
+/** ფილტრები: ყველა, თითო ჯგუფი ზედამხედველის გვარით, ჯგუფის გარეშე, პიონერები, სტენდზე დგას / არ დგას. ცარიელი არ ჩანს. */
 function memberChips() {
   const groups = memberGroups();
   return [
@@ -492,6 +494,8 @@ function memberChips() {
     ...groups.map((g) => ({ id: g.id, label: groupLabel(g.id) })),
     ...(groups.length ? [{ id: 'none', label: _t('ჯგუფის გარეშე') }] : []),
     { id: 'pio', label: _t('პიონერები') },
+    { id: 'stand', label: _t('სტენდზე დგას') },
+    { id: 'nostand', label: _t('სტენდზე არ დგას') },
   ]
     .map((c) => ({ ...c, n: state.members.filter((m) => memberFits(m, c.id)).length }))
     .filter((c) => c.n);
