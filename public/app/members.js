@@ -124,7 +124,8 @@ function showGroup(id) {
 }
 
 /** ჯგუფების დაფა: თითო ჯგუფი — სვეტი, ზემოთ ზედამხედველი და შეხვედრის დრო; ბოლოს — ჯგუფის გარეშე დარჩენილები. */
-const groupBoardModel = () => Ubnebi.stand.groupBoard(memberGroups(), state.members).map((g) => ({ id: g.id, head: Ubnebi.stand.groupHead(g), people: g.members.map((m) => ({ id: m.id, name: m.name })) }));
+/** edit — გვერდზე, სადაც ჯგუფები იცვლება, სათაურში ზედამხედველიც წერია; ფურცელზე მხოლოდ დრო */
+const groupBoardModel = (edit = false) => Ubnebi.stand.groupBoard(memberGroups(), state.members).map((g) => ({ id: g.id, head: Ubnebi.stand[edit ? 'groupHeadFull' : 'groupHead'](g), people: g.members.map((m) => ({ id: m.id, name: m.name })) }));
 
 function renderMemberGroups() {
   const el = $('#memberGroups');
@@ -134,7 +135,7 @@ function renderMemberGroups() {
     el.innerHTML = Views.members.groupList({ list: list.map((g) => ({ id: g.id, label: g.name, when: groupWhen(g), count: g.members.length, loose: !g.id })), bare: bareModel(), twice: twiceModel() });
     return;
   }
-  const board = groupBoardModel();
+  const board = groupBoardModel(true);
   const loose = board.find((g) => !g.id);
   el.innerHTML = Views.members.groups({ board, groupCount: memberGroups().length, looseCount: loose ? loose.people.length : 0, bare: bareModel(), twice: twiceModel() });
   markMember();
@@ -412,7 +413,25 @@ async function deleteGroup(id) {
 }
 
 const congTitle = (t) => [t, state.settings.congregationName].filter(Boolean).join(' · ');
-const groupsPaperHtml = () => Views.members.groupsPaper({ title: congTitle(_t('სამქადაგებლო ჯგუფები')), board: groupBoardModel() });
+/** ჯგუფების ფურცელი: ყველა ერთ რიგში, ხუთი და მეტი კი ორ-სამ რიგად, თუ ასე სახელები უფრო მსხვილია ან ორ ხაზად აღარ იშლება. */
+let groupsPaperLast = { key: '', html: '' }; // გაზომვა ძვირია და გვერდი ხშირად იხატება
+function groupsPaperBest(title, board) {
+  const key = JSON.stringify([title, board]);
+  if (groupsPaperLast.key === key) return groupsPaperLast.html;
+  let best = null;
+  for (let bands = 1; bands <= (board.length > 4 ? 3 : 1); bands++) {
+    const html = Views.members.groupsPaper({ title, board, per: Math.ceil(board.length / bands) });
+    if (board.length < 5) best = { html };
+    else {
+      const fit = fitPaper(html);
+      const score = fit.pt - (fit.wrap ? 5 : 0) - (fit.fits ? 0 : 20);
+      if (!best || score >= best.score + 1) best = { html, score };
+    }
+  }
+  groupsPaperLast = { key, html: best.html };
+  return best.html;
+}
+const groupsPaperHtml = () => groupsPaperBest(congTitle(_t('სამქადაგებლო ჯგუფები')), groupBoardModel());
 const memberGroupActions = {
   'group-print': () => printHtml(groupsPaperHtml()),
   'group-view': () => paperView({ title: _t('სამქადაგებლო ჯგუფები'), html: groupsPaperHtml(), file: _t('სამქადაგებლო ჯგუფები'), xlsx: memberGroupActions['group-xlsx'] }),

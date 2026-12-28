@@ -172,7 +172,22 @@ Views.members = {
   }${m.loose.length ? `<p class="hint">${_t('ჯგუფის გარეშე დარჩება ({n}):', { n: m.loose.length })} ${esc(m.loose.slice(0, 12).join(', '))}${m.loose.length > 12 ? ` ${_t('და კიდევ {n}', { n: m.loose.length - 12 })}` : ''}</p>` : ''}`,
 
   /** ჯგუფების ქაღალდი დასაბეჭდად. p = { title, board } */
-  groupsPaper: (p) => `<div class="stand-paper"><h1 class="stand-paper__title">${esc(p.title)}</h1>${Views.members.board(p.board, false)}</div>`,
+  // ერთი ცხრილი და არა ცალკე სვეტები: სტრიქონის ხაზი ყველა ჯგუფზე ერთ სიმაღლეზე გადის.
+  // p.per — რამდენი ჯგუფი დგას ერთ რიგში (ბევრი ჯგუფი ორ რიგად უფრო მსხვილად იბეჭდება)
+  groupsPaper: (p) => {
+    const per = p.per || p.board.length || 1;
+    const band = (list) => {
+      const rows = Array.from({ length: Math.max(0, ...list.map((g) => g.people.length)) }, (_, i) => list.map((g) => g.people[i]));
+      return `<table class="group-sheet" style="width:${(100 * list.length) / per}%"><thead><tr>${list
+        .map((g) => `<th${g.id ? '' : ' class="group-sheet__loose"'}>${esc(g.head)}</th>`)
+        .join('')}</tr></thead><tbody>${rows
+        .map((r, i) => `<tr>${r.map((x) => `<td>${x ? `<span class="group-sheet__no">${i + 1}</span> ${esc(x.name)}` : ''}</td>`).join('')}</tr>`)
+        .join('')}</tbody></table>`;
+    };
+    const bands = [];
+    for (let i = 0; i < p.board.length; i += per) bands.push(band(p.board.slice(i, i + per)));
+    return `<div class="stand-paper"><h1 class="stand-paper__title">${esc(p.title)}</h1>${bands.join('')}</div>`;
+  },
 
   /**
    * ჯგუფის ფორმა. f = { group | null, days: [{ value, label, time }], members: [{ id, name, checked, other (სხვა ჯგუფის სახელი) }] }

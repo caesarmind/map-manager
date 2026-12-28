@@ -255,7 +255,7 @@ input[type="range"] { padding: 0; border: 0; background: none; accent-color: var
 input[type="file"] { padding: .5rem; font-size: .875rem; }
 input[type="search"] { -webkit-appearance: none; }
 textarea { resize: vertical; }
-select { -webkit-appearance: none; appearance: none; padding-right: 2rem; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234171ae' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right .5rem center; background-size: 18px; }
+select { max-width: 100%; overflow: hidden; text-overflow: ellipsis; -webkit-appearance: none; appearance: none; padding-right: 2rem; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234171ae' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right .5rem center; background-size: 18px; }
 .form { display: flex; flex-direction: column; gap: 1rem; }
 .form label { display: flex; flex-direction: column; gap: 4px; font-size: .875rem; font-weight: 700; color: var(--text-label); }
 .form label.check, label.check { flex-direction: row; align-items: center; gap: .25rem; font-weight: 400; font-size: 1rem; color: var(--text-default); cursor: pointer; }
@@ -1255,7 +1255,7 @@ body.stand-mode .side-nav__bottom, body.stand-mode .layout__footer-links .tab-li
 .stand-paper .stand-dot { top: .35em; }
 .stand-paper .stand-name--clash, .stand-paper .stand-name--warn { text-decoration: none; }
 .stand-paper .stand-note { color: #444; }
-.stand-paper .stand-row, .stand-paper .stand-daycard__head, .stand-paper .group-col__head { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.stand-paper .stand-row, .stand-paper .stand-daycard__head, .stand-paper .group-sheet th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .stand-preview { max-height: 56vh; overflow: auto; border: 1px solid var(--border-card); border-radius: var(--radius-sm); margin: .5rem 0 .75rem; padding: 8px; background: #8a8a8a; }
 .paper-view #paperViewFit { margin: 0; } .paper-view .stand-preview { margin: 0; }
 .paper-zoom { display: flex; gap: .5rem; } .paper-zoom[hidden] { display: none; }
@@ -1279,12 +1279,16 @@ body.stand-mode .side-nav__bottom, body.stand-mode .layout__footer-links .tab-li
 .group-col__list li:first-child { border-top: 0; }
 .group-col__list li::before { content: counter(g); flex: none; width: 1.5rem; text-align: right; color: var(--text-subdued); font-variant-numeric: tabular-nums; }
 .group-col__foot { margin: 0; padding: .25rem .75rem .375rem; border-top: 1px solid var(--border-subtle); }
-.stand-paper .group-board { grid-template-columns: repeat(var(--group-cols, 1), minmax(0, 1fr)); gap: 0; margin-top: .8em; border-left: 1px solid #555; }
-.stand-paper .group-col { border: 0; border-radius: 0; background: #fff; border-right: 1px solid #555; border-top: 1px solid #555; border-bottom: 1px solid #555; }
-.stand-paper .group-col__head { background: #92d050; color: #111; font-size: 1em; min-height: 0; padding: .25em .5em; border-bottom: 1px solid #555; justify-content: center; text-align: center; }
-.stand-paper .group-col--loose .group-col__head { background: #e7e7e7; }
-.stand-paper .group-col__list li { min-height: calc(1.25em * var(--paper-stretch, 1)); align-items: center; padding: .15em .5em; border-top: 1px solid #999; color: #111; }
-.stand-paper .group-col__list li::before { color: #666; width: 1.4em; }
+/* ხაზები უჯრებს ცალ-ცალკე აქვს (და არა collapse): ტელეფონზე დაპატარავებულ ფურცელზე ასე არ იკარგება */
+.stand-paper .group-sheet { margin-top: .8em; border-collapse: separate; border-spacing: 0; table-layout: fixed; border-left: 1px solid #555; border-top: 1px solid #555; }
+.stand-paper .group-sheet th, .stand-paper .group-sheet td { border: 0; border-right: 1px solid #555; border-bottom: 1px solid #999; color: #111; }
+.stand-paper .group-sheet th { background: #92d050; padding: .25em .5em; text-align: center; font-weight: 600; border-bottom-color: #555; }
+.stand-paper .group-sheet th.group-sheet__loose { background: #e7e7e7; }
+.stand-paper .group-sheet td { height: calc(1.55em * var(--paper-stretch, 1)); padding: .1em .35em; white-space: nowrap; overflow: hidden; }
+.stand-paper .group-sheet tbody tr:last-child td { border-bottom-color: #555; }
+.paper-wrap .stand-paper .group-sheet td { white-space: normal; overflow-wrap: anywhere; }
+.paper-words .stand-paper .group-sheet td { overflow-wrap: normal; }
+.group-sheet__no { display: inline-block; width: 1.4em; margin-right: .15em; text-align: right; color: #666; font-variant-numeric: tabular-nums; }
 /* printHtml(): ბეჭდვისას გვერდზე მხოლოდ #printRoot რჩება */
 #printRoot { display: none; }
 @media print {
@@ -1293,7 +1297,7 @@ body.stand-mode .side-nav__bottom, body.stand-mode .layout__footer-links .tab-li
   body.print-root-on { background: #fff !important; }
   body.print-root-on #printRoot { display: block; }
   #printRoot .stand-paper { padding: 0; }
-  #printRoot .stand-daycard, #printRoot .group-col__list li { break-inside: avoid; }
+  #printRoot .stand-daycard, #printRoot .group-sheet tr { break-inside: avoid; }
 }
 
 .print-only { display: none; }
@@ -1395,7 +1399,8 @@ body.welcome-mode .layout__content, body.welcome-mode #syncBar, body.welcome-mod
 .welcome__brand { width: 64px; height: 64px; display: grid; place-items: center; background: #e36600; color: #fff; margin: 1.5rem 0 .75rem; }
 .welcome__brand .ico { width: 56px; height: 56px; stroke-width: 2.8; }
 .welcome__title { font-size: 1.75rem; margin: 0 0 .5rem; }
-.welcome__lead { font-size: 1.125rem; color: var(--text-default); margin: 0 0 1.5rem; display: flex; align-items: center; gap: .75rem; justify-content: center; }
+.welcome__lead { font-size: 1.125rem; color: var(--text-default); margin: 0 0 1.5rem; }
+.welcome__lead--busy { display: flex; align-items: center; gap: .75rem; justify-content: center; } /* flex წინადადებას <b>-ზე სვეტებად ხლეჩს */
 .welcome__note { max-width: 30rem; color: var(--text-subdued); margin: 1.25rem 0 0; }
 .welcome__alt { color: var(--text-subdued); font-size: .9375rem; margin: 2rem 0 0; }
 .welcome__who { color: var(--text-subdued); font-size: .9375rem; margin: 1.5rem 0 0; }
@@ -1853,17 +1858,11 @@ button.mt-r { cursor: pointer; } button.mt-r:focus-visible, .mt-all button:focus
 .sched-foot .ico { width: 1rem; height: 1rem; vertical-align: -.15em; }
 .sched-foot .ico { color: var(--status-success); }
 .sched-paper { max-height: none; }
-@media (max-width: 640px) { .sched-paper { max-height: 75vh; } }
+@media (max-width: 640px) { .sched-paper { max-height: 75vh; } /* შემდეგი ჩანართის კიდე უნდა ჩანდეს: ეტყობა, რომ გვერდზე იწევა */ #view-schedules .sp-chip { padding: 0 .5rem; } #view-schedules .page-head { margin-bottom: .5rem; } }
 #view-schedules .mt-pick { max-width: 100%; } #schedPeriod { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .sched-home { margin-bottom: 1.5rem; }
 .sched-day { flex: none; width: 4.5rem; white-space: nowrap; font-size: .8125rem; line-height: 1.3; color: var(--text-subdued); }
 .sched-day b { display: block; font-size: 1.1875rem; line-height: 1.1; color: var(--text-heading); font-variant-numeric: tabular-nums; }
-.sched-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 1rem; align-items: start; }
-.sched-group { padding: .875rem 1rem; border: 1px solid var(--border-card); border-radius: var(--radius-md); background: var(--bg-card); }
-.sched-group h3 { margin: 0; font-size: 1rem; }
-.sched-group p { margin: .125rem 0 0; font-size: .875rem; }
-.sched-group ul { list-style: none; margin: .5rem 0 0; padding: 0; }
-.sched-group li { padding: .25rem 0; overflow-wrap: anywhere; }
 
 /* „ჩემი საქმე / მთელი კრება“: გადამრთველი მენიუს თავში და დაფაზე, პასუხისმგებლობების ბლოკები */
 .focus-switch { display: inline-flex; border: 1px solid var(--border-default, var(--border-subtle)); border-radius: 4px; overflow: hidden; }
@@ -2005,3 +2004,44 @@ button.mt-r { cursor: pointer; } button.mt-r:focus-visible, .mt-all button:focus
 .dev-sheet .dev-code { font-size: 20pt; gap: 6pt 14pt; }
 .dev-sheet h1 { font-size: 20pt; margin: 0 0 6pt; } .dev-sheet p, .dev-sheet li { margin: 0 0 8pt; }
 #devSetup, .dev-approver + .form-actions { margin-top: 1rem; }
+
+/* ---------- ტელეფონი: სათაურები, ჟურნალი, სტატისტიკა, სწრაფი არჩევა ---------- */
+.quick-pick .link-block__item { flex-flow: row nowrap; align-items: center; justify-content: space-between; gap: .75rem; padding: .5rem .75rem; }
+.quick-pick .link-block__main { flex: 1; min-width: 0; }
+.quick-pick .link-block__side { flex: none; width: auto; max-width: none; }
+.stats-fold > summary { display: flex; align-items: center; gap: .625rem; min-height: 1.75rem; list-style: none; cursor: pointer; color: var(--text-heading); }
+.stats-fold > summary::-webkit-details-marker { display: none; }
+.stats-fold > summary b { flex: 1; min-width: 0; }
+.stats-fold > summary .ico { flex: none; width: 1.25rem; height: 1.25rem; color: var(--text-subdued); }
+.stats-fold[open] > summary { margin-bottom: .75rem; }
+.stats-fold[open] > summary .ico:last-child { transform: rotate(180deg); }
+.stats-fold__n { color: var(--text-subdued); font-variant-numeric: tabular-nums; }
+@media screen and (max-width: 640px) {
+  .sp .page-title { font-size: 1.375rem; }
+  .sp .page-head .btn { width: 44px; min-width: 44px; padding: 0; justify-content: center; }
+  .sp .page-head .btn .ico { margin: 0; }
+  .a2hs { flex-wrap: wrap; }
+  .a2hs .notification__body { flex: 1 1 calc(100% - 2.5rem); min-width: 0; }
+  .a2hs > .btn { margin-left: 2rem; }
+  .kpi-grid { grid-template-columns: 1fr 1fr; gap: .5rem; }
+  .kpi { padding: .625rem .75rem; min-width: 0; justify-content: space-between; }
+  .kpi-value { font-size: 1.5rem; }
+  .journal-filters > label:not(.search) { flex: 1 1 100%; min-width: 0; }
+  .journal-filters > label:not(.search) select { flex: 1 1 0; min-width: 0; }
+  .moves-table th, .moves-table td { padding-left: .25rem; padding-right: .375rem; }
+  .moves-table th:last-child, .moves-table td:last-child { display: none; }
+  .log-filters { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+  .log-filters > .search { grid-column: 1 / -1; }
+  .log-filters > select, .log-filters input[type="date"] { width: 100%; min-width: 0; }
+  .log-filters > label input[type="date"] { flex: 1 1 0; }
+  /* „ყველა ქმედება“: ხუთი სვეტის ნაცვლად თითო ჩანაწერი ერთი ბლოკია */
+  .log-table, .log-table tbody { display: block; }
+  .log-table thead { display: none; }
+  .log-table tr { display: grid; grid-template-columns: 1fr auto; gap: .125rem .75rem; padding: .625rem 0; border-bottom: 1px solid var(--border-default); }
+  .log-table td { padding: 0; border: 0; background: none; min-width: 0; overflow-wrap: anywhere; }
+  .log-table td:nth-child(1) { order: 2; color: var(--text-subdued); font-size: .8125rem; }
+  .log-table td:nth-child(3) { order: 1; }
+  .log-table td:nth-child(4) { order: 3; grid-column: 1 / -1; }
+  .log-table td:nth-child(5) { order: 4; grid-column: 1 / -1; color: var(--text-subdued); }
+  .log-table td:nth-child(2) { order: 5; grid-column: 1 / -1; color: var(--text-subdued); }
+}

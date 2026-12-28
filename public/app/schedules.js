@@ -47,7 +47,7 @@ function schedPaper(kind, x) {
   if (kind === 'midweek') return Views.midweek.paper({ ...mwPaperModel(x), congregationName });
   if (kind === 'meetings') return Views.meetings.paper({ ...mtPaperModel(x), congregationName });
   if (kind === 'cleaning') return Views.cleaning.paper({ ...cleanPaperModel(x, x), congregationName });
-  if (kind === 'groups') return Views.members.groupsPaper({ title: schedGroupsTitle(), board: x.groups.map((g) => ({ id: g.id, head: Ubnebi.stand.groupHead(g), people: g.people.map((name) => ({ id: '', name })) })) });
+  if (kind === 'groups') return groupsPaperBest(schedGroupsTitle(), x.groups.map((g) => ({ id: g.id, head: Ubnebi.stand.groupHead(g), people: g.people.map((name) => ({ id: '', name })) })));
   const S = Ubnebi.stand;
   const doc = schedStandDoc(x);
   const range = { from: x.from, to: x.to };
@@ -60,11 +60,8 @@ function schedPaper(kind, x) {
 const schedGroupsTitle = () => [_t('სამქადაგებლო ჯგუფები'), schedCong()].filter(Boolean).join(' · ');
 function schedSheet(kind, x) {
   const congregationName = schedCong();
-  if (kind === 'groups') {
-    const members = x.groups.flatMap((g, i) => g.people.map((name, j) => ({ id: `${i}-${j}`, name, groupId: g.id })));
-    const over = (g, i) => `${i}-${g.people.indexOf(g.overseer)}`;
-    return Ubnebi.stand.groupsSheet(x.groups.map((g, i) => ({ id: g.id, name: g.name, meetings: g.times, overseerId: over(g, i) })), members, schedGroupsTitle());
-  }
+  // ასლში ძმა/და არ წერია, ამიტომ რიგი აქ აღარ იცვლება: ზედამხედველი, ძმები, დები
+  if (kind === 'groups') return Ubnebi.stand.boardSheet(x.groups.map((g) => ({ ...g, members: g.people.map((name) => ({ name })) })), schedGroupsTitle());
   if (kind === 'cleaning') return Ubnebi.cleaning.sheet(x, { title: x.title, notes: x.notes, congregationName, label: (g) => g.name });
   if (kind === 'stand') return Ubnebi.stand.monthSheet(schedStandDoc(x), { from: x.from, to: x.to });
   return Ubnebi[kind].sheet(x, { congregationName });
@@ -87,10 +84,10 @@ function renderSchedules() {
   if (!el) return;
   const cur = schedCurrent();
   const page = Views.schedules.page({
+    phone: weekNarrow.matches,
     sub: schedCong(),
     tabs: cur ? cur.kinds.map((k) => ({ kind: k, title: SCHED[k].title(), on: k === cur.kind })) : [],
     periods: cur ? [...cur.items].reverse().map((x) => ({ key: x.key, label: schedLabel(cur.kind, x), selected: x.key === cur.item.key })) : [],
-    groups: cur && cur.kind === 'groups' ? cur.item.groups.map((g) => ({ name: g.name, when: groupWhen(g), overseer: g.overseer, people: g.people.filter((n) => n !== g.overseer) })) : null,
     approved: cur && cur.item.at ? `${_t('დამტკიცებულია')}: ${schedWho(cur.item)}` : '',
     id: cur ? `${cur.kind}|${cur.item.key}` : null,
     share: canShareImage(),
@@ -101,7 +98,10 @@ function renderSchedules() {
   // ფონური განახლებისას იგივე ცხრილი თავიდან არ იხატება — გადახვეული ადგილი არ იკარგება
   if (el._sig === page + html && el.childElementCount) return;
   el._sig = page + html;
+  const chips = $('.sp-chips', el);
+  const x = chips ? chips.scrollLeft : 0;
   el.innerHTML = page;
+  schedChips(x);
   if (!cur) return;
   if (schedView.html !== html) Object.assign(schedView, { html, fit: fitPaper(html) });
   schedFit();
@@ -111,6 +111,27 @@ function renderSchedules() {
       schedView.key = sel.value;
       renderSchedules();
     });
+}
+/** ტელეფონზე არჩეული ჩანართი ყოველთვის ჩანს: გაწეული ადგილი რჩება, საჭიროების შემთხვევაში კი მისკენ იწევს. */
+function schedChips(x) {
+  const box = $('#view-schedules .sp-chips');
+  if (!box) return;
+  box.scrollLeft = x;
+  const on = $('[aria-pressed=true]', box);
+  const from = on.offsetLeft - box.offsetLeft;
+  if (from < box.scrollLeft || from + on.offsetWidth > box.scrollLeft + box.clientWidth) box.scrollLeft = from - 16;
+}
+weekNarrow.addEventListener('change', () => view === 'schedules' && renderSchedules());
+/** „⋯“ ტელეფონზე */
+function schedMenu() {
+  const cur = schedCurrent();
+  if (!cur) return [];
+  return [
+    { action: 'sched-image', icon: 'image', label: _t('სურათი') },
+    { action: 'sched-xlsx', icon: 'download', label: 'Excel' },
+    { action: 'sched-print', icon: 'print', label: _t('ბეჭდვა / PDF') },
+    SCHED[cur.kind].canEdit() && { action: 'appr-del', id: `${cur.kind}|${cur.item.key}`, icon: 'undo', label: _t('დამტკიცების გაუქმება'), danger: true },
+  ].filter(Boolean);
 }
 /** ფურცელი გვერდის სიგანეზე; ტელეფონზე მთლიანად ჩანს და ორი თითით დიდდება (paperZoom). */
 function schedFit() {
@@ -270,6 +291,7 @@ const scheduleActions = {
     Object.assign(schedView, { kind, key: '' });
     renderSchedules();
   },
+  'sched-menu': () => terrMenuModal(_t('მოქმედებები'), schedMenu()),
   'sched-print': () => schedCurrent() && printHtml(schedView.html, schedView.fit),
   'sched-xlsx': () => {
     const cur = schedCurrent();

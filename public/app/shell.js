@@ -47,9 +47,7 @@ function render() {
   const badge = $('#badgeOverdue');
   badge.hidden = !overdue;
   badge.textContent = overdue;
-  // ზარი: აქტიური შეხსენებები = ვადაგადაცილებული + ვადამოახლოებული + ქაღალდზე გადასატანი უბნები
-  // + სხვა პასუხისმგებლობების მოსაგვარებელი საქმეები (შეუვსებელი ცვლები, განრიგები, ჩაუბარებელი ანგარიშები)
-  const due = overdue + (seesTerrDue() ? state.territories.filter((t) => t.status === 'dueSoon').length + paperCount() : 0) + focusAlerts().length;
+  const due = bellCount();
   const bell = $('#bellBtn');
   $('#bellCount').hidden = !due;
   $('#bellCount').textContent = due > 99 ? '99+' : due;

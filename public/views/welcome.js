@@ -23,7 +23,7 @@ Views.welcome = (m) => {
     `<p class="welcome__who">${_t('შესული ხართ როგორც {email}', { email: `<b>${esc(m.email || '')}</b>` })} · <button class="link-btn" id="wcSwitch">${_t('სხვა ანგარიში')}</button></p>`;
   let body;
   if (m.step === 'busy') {
-    body = `${brand}<p class="welcome__lead"><span class="spinner"></span>${esc(m.busyText)}</p>`;
+    body = `${brand}<p class="welcome__lead welcome__lead--busy"><span class="spinner"></span>${esc(m.busyText)}</p>`;
   } else if (m.step === 'login') {
     const inv = m.invite;
     body = `${brand}
@@ -34,7 +34,7 @@ Views.welcome = (m) => {
         <button class="btn" id="wcCopyLink">${ico('copy')}${_t('ბმულის კოპირება')}</button>
       </section>` : ''}
       <button class="btn btn-google lg" id="wcLogin">${googleG()}${_t('შესვლა Google-ით')}</button>
-      <p class="welcome__note">${_t('კრების მონაცემები მფლობელის Google Drive-ზე ინახება. შედით იმ ანგარიშით, რომლითაც კრება შექმენით ან მოწვევა მიიღეთ.')}</p>
+      <p class="welcome__note">${_t('კრების მონაცემები მფლობელის Google Drive-ზე ინახება.')}</p>
       <p class="welcome__alt"><button class="link-btn" id="wcLocal">${_t('სადემონსტრაციო ვერსიის ნახვა')}</button> — ${_t('გამოგონილი მონაცემებით, ანგარიშის გარეშე; ამ მოწყობილობაზე არაფერი რჩება')}</p>
       ${Views.welcomeInfo(m.eldersHref)}`;
   } else if (m.step === 'noaccess' && m.noAccess && m.noAccess.reports) {
@@ -93,13 +93,13 @@ Views.welcome = (m) => {
     body = `${brand}
       <section class="welcome__card welcome__invite">
         <h2>${ico('mail')}${_t('მოწვევა კრებაში')}${inv.name ? `: ${esc(inv.name)}` : ''}</h2>
-        <p>${_t('გაიხსნება Google-ის ფანჯარა კრების საქაღალდითა და ფაილებით. <b>მონიშნეთ ყველა</b> და დააჭირეთ „Select“ — პროგრამა კრების მონაცემებს ჩამოიტანს.')}</p>
+        <p>${_t('გაიხსნება Google-ის ფანჯარა კრების საქაღალდითა და ფაილებით. <b>მონიშნეთ ყველა</b> და დააჭირეთ „Select“. მერე კრების მონაცემები თავისით ჩამოვა.')}</p>
         <button class="btn primary lg" id="wcAccept">${ico('check')}${_t('მოწვევის მიღება')}</button>
         <button class="link-btn" id="wcIgnore">${_t('ეს მოწვევა არ მინდა')}</button>
       </section>
       ${who()}`;
   } else if (m.step === 'loading') {
-    body = `${brand}<p class="welcome__lead"><span class="spinner"></span>${_t('ვეძებთ თქვენს კრებებს…')}</p>${who()}`;
+    body = `${brand}<p class="welcome__lead welcome__lead--busy"><span class="spinner"></span>${_t('ვეძებთ თქვენს კრებებს…')}</p>${who()}`;
   } else {
     const list = m.list.length
       ? `<h2 class="welcome__h2">${_t('თქვენი კრებები')}</h2>

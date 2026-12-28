@@ -69,6 +69,34 @@ describe('დაფა', { concurrency: false }, () => {
     assert.deepEqual(await page.eval(`[view, terrTab]`), ['territories', 'overdue']);
   });
 
+  run('ზარის რიცხვი დაფის საქმეებს უდრის და არა უბნებს', async () => {
+    await home();
+    const n = (await todo()).length;
+    assert.ok(n >= 1);
+    assert.equal(await page.eval(`document.querySelector('#bellCount').textContent`), String(n));
+  });
+
+  run('ტელეფონი: არცერთი გვერდი ეკრანს არ სცდება', async () => {
+    for (const v of ['territories', 'members', 'journal', 'stand', 'cleaning', 'midweek', 'meetings', 'stats']) {
+      await page.eval(`(switchView('${v}'), true)`);
+      assert.ok(await page.eval(`document.documentElement.scrollWidth <= innerWidth`), v);
+    }
+    await page.eval(`(switchView('journal'), document.querySelector('#view-journal [data-tab="log"], #view-journal [data-action="journal-tab"][data-id="log"]')?.click(), true)`);
+    assert.ok(await page.eval(`document.documentElement.scrollWidth <= innerWidth`), 'ყველა ქმედება');
+  });
+
+  run('სტატისტიკა ტელეფონზე: რიცხვები ორ სვეტად, გრძელი სიები დაკეცილი; კომპიუტერზე გაშლილი', async () => {
+    const cols = () => page.eval(`getComputedStyle(document.querySelector('.kpi-grid')).gridTemplateColumns.split(' ').length`);
+    await page.eval(`(switchView('stats'), true)`);
+    assert.equal(await cols(), 2);
+    assert.deepEqual(await page.eval(`[...document.querySelectorAll('.stats-fold')].map((d) => d.open)`), [false, false, false, false]);
+    assert.equal(await page.eval(`(window.print = () => (window.printedOpen = [...document.querySelectorAll('.stats-fold')].every((d) => d.open)), document.querySelector('#statsPrint').click(), window.printedOpen)`), true);
+    await size(1280);
+    await page.eval(`(render(), true)`);
+    assert.equal(await page.eval(`document.querySelectorAll('.stats-fold').length`), 0);
+    await size(375);
+  });
+
   run('ტელეფონზე ერთი გადამრთველია: დაფაზე, მენიუში არა', async () => {
     await home();
     assert.deepEqual(await switches(), ['page']);

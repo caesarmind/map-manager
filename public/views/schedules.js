@@ -13,15 +13,17 @@ Views.offers = (rows) =>
 
 Views.schedules = {
   /**
-   * გვერდი. m = { sub, tabs: [{ kind, title, icon, on }], periods: [{ key, label, selected }], approved: ტექსტი,
-   *               id: 'სახე|გასაღები' | null, share, canWithdraw, pick (სტენდის ფაილი მოსანიშნია),
-   *               groups: [{ name, when, overseer, people: [სახელი] }] — ჯგუფების სია ფურცლის ნაცვლად }
+   * გვერდი. m = { phone (ღილაკები „⋯“ მენიუშია, ჩანართები ერთ ხაზად), sub, tabs: [{ kind, title, icon, on }], periods: [{ key, label, selected }], approved: ტექსტი,
+   *               id: 'სახე|გასაღები' | null, share, canWithdraw, pick (სტენდის ფაილი მოსანიშნია) }
    */
-  page: (m) => `
+  page: (m) => (m.phone ? `<div class="sp">${Views.schedules.body(m)}</div>` : Views.schedules.body(m)),
+  body: (m) => `
     ${pageHead(
       _t('ცხრილები'),
-      esc(m.sub),
-      m.id
+      m.phone ? '' : esc(m.sub), // ტელეფონზე კრების სახელი ზედა ზოლშია
+      m.id && m.phone
+        ? `${m.share ? `<button class="btn primary" data-action="sched-share" title="${_t('გაზიარება')}">${ico('send', '', _t('გაზიარება'))}</button>` : ''}<button class="btn" data-action="sched-menu" title="${_t('მოქმედებები')}">${ico('more', '', _t('მოქმედებები'))}</button>`
+        : m.id
         ? `${m.share ? `<button class="btn primary" data-action="sched-share">${ico('send')}${_t('გაზიარება')}</button>` : ''}
         <button class="btn" data-action="sched-image" title="${_t('ცხრილის სურათად ჩამოტვირთვა')}">${ico('image')}${_t('სურათი')}</button>
         <button class="btn" data-action="sched-xlsx">${ico('download')}Excel</button>
@@ -33,7 +35,10 @@ Views.schedules = {
         ? `<div class="notification notification--warning stand-notice no-print"><span>${_t('სტენდის ცხრილი რომ გამოჩნდეს, Google-ის ფანჯარაში ერთხელ მონიშნეთ ფაილი stand.json.')}</span><button class="btn sm" data-action="sched-pick">${_t('ფაილის მონიშვნა')}</button></div>`
         : ''
     }
-    ${m.tabs.length ? `<div class="subtabs no-print" role="group" aria-label="${_t('ცხრილები')}">${m.tabs
+    ${m.phone && m.tabs.length > 1 ? `<div class="sp-chips no-print" role="group" aria-label="${_t('ცხრილები')}">${m.tabs
+      .map((t) => `<button type="button" class="sp-chip" data-action="sched-tab" data-id="${t.kind}" aria-pressed="${t.on}">${esc(t.title)}</button>`)
+      .join('')}</div>` : ''}
+    ${!m.phone && m.tabs.length ? `<div class="subtabs no-print" role="group" aria-label="${_t('ცხრილები')}">${m.tabs
       .map((t) => `<button type="button" class="subtab${t.on ? ' active' : ''}" data-action="sched-tab" data-id="${t.kind}" aria-pressed="${t.on}">${esc(t.title)}</button>`)
       .join('')}</div>` : ''}
     ${
@@ -43,17 +48,10 @@ Views.schedules = {
               ? `<label class="mt-pick">${_t('პერიოდი')}<select id="schedPeriod">${m.periods.map((p) => `<option value="${esc(p.key)}"${p.selected ? ' selected' : ''}>${esc(p.label)}</option>`).join('')}</select></label>`
               : ''
           }
-          ${m.groups ? Views.schedules.groups(m.groups) : '<div class="stand-preview sched-paper" id="schedPaper"></div>'}
-          <p class="hint sched-foot" ${m.approved ? '' : 'hidden'}><span>${ico('check-circle')} ${esc(m.approved)}</span>${m.canWithdraw ? ` <button class="btn link" data-action="appr-del" data-id="${esc(m.id)}">${_t('დამტკიცების გაუქმება')}</button>` : ''}</p>`
+          <div class="stand-preview sched-paper" id="schedPaper"></div>
+          <p class="hint sched-foot" ${m.approved ? '' : 'hidden'}><span>${ico('check-circle')} ${esc(m.approved)}</span>${m.canWithdraw && !m.phone ? ` <button class="btn link" data-action="appr-del" data-id="${esc(m.id)}">${_t('დამტკიცების გაუქმება')}</button>` : ''}</p>`
         : `<div class="notification notification--info">${ico('info')}<div class="notification__body">${_t('დამტკიცებული ცხრილი ჯერ არ არის. როცა პასუხისმგებელი განრიგს დაამტკიცებს, აქ გამოჩნდება.')}</div></div>`
     }`,
-
-  /** ჯგუფების სია: ტელეფონზე ერთ სვეტად, ფართო ეკრანზე გვერდიგვერდ. */
-  groups: (list) => `<div class="sched-groups">${list
-    .map(
-      (g) => `<section class="sched-group"><h3>${esc(g.name)}</h3>${g.when ? `<p class="muted">${esc(g.when)}</p>` : ''}<ul>${g.overseer ? `<li><b>${esc(g.overseer)}</b> <span class="muted">${_t('ზედამხედველი')}</span></li>` : ''}${g.people.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></section>`
-    )
-    .join('')}</div>`,
 
   /** დაფის სექცია. rows = [{ id, title, day, dow, long, meta }]; ჯგუფების სიას თარიღი არ აქვს */
   dashboard: (rows) => `<section class="home-section sched-home">

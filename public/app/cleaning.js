@@ -90,9 +90,8 @@ const cleanCols = () => Math.max(6, Math.min(Ubnebi.cleaning.BLOCK, Math.floor((
 function cleanModel() {
   const C = Ubnebi.cleaning;
   const missing = C.missing(cleanCfg(), cleanGroups());
-  const name = state.settings.congregationName || '';
   const phone = weekNarrow.matches;
-  const base = { phone, canEdit: cleanCanEdit(), canGroups: can('groups') && !isViewer(), missing, sub: esc(name) };
+  const base = { phone, canEdit: cleanCanEdit(), canGroups: can('groups') && !isViewer(), missing, sub: '' };
   if (missing) return base;
   const p = cleanPlan();
   const today = Ubnebi.dates.localDate();
@@ -101,7 +100,7 @@ function cleanModel() {
   const step = schedStep('cleaning');
   return {
     ...base,
-    sub: p.dates.length ? `${fmtDate(p.dates[0].date)} – ${fmtDate(p.end)}${name ? ` · ${esc(name)}` : ''}` : esc(name),
+    sub: p.dates.length ? `${fmtDate(p.dates[0].date)} – ${fmtDate(p.end)}` : '',
     menu: cleanMenu(step),
     tab: clTab,
     step,

@@ -476,7 +476,7 @@ async function setAppRole(email, roleId, prevEmail) {
 /** სტენდის ან ანგარიშების დღის ასლის აღდგენა (Drive → „ასლები“): რაც ასლში წერია, ბრუნდება; მას შემდეგ დამატებული რჩება. */
 async function restorePart(b) {
   const stand = b.ubnebiBackup === 'stand';
-  if (SERVER_MODE || !(stand ? b.doc : b.ubnebiBackup === 'reports' && b.groups)) return toast(_t('ფაილი ვერ წაიკითხა — არასწორი JSON'), 'error');
+  if (SERVER_MODE || !(stand ? b.doc : b.ubnebiBackup === 'reports' && b.groups)) return toast(_t('ეს ფაილი პროგრამის ასლი არ არის'), 'error');
   if (isViewer() || !can(stand ? 'stand' : 'reports')) return toast(_t('თქვენს როლს ეს არ შეუძლია (საჭიროა: {cap})', { cap: Ubnebi.domain.CAPS[stand ? 'stand' : 'reports'] }), 'error');
   const ok = await confirmDialog(
     stand
@@ -1170,7 +1170,7 @@ function renderSettings() {
     try {
       parsed = JSON.parse(await file.text());
     } catch (err) {
-      return toast(_t('ფაილი ვერ წაიკითხა — არასწორი JSON'), 'error');
+      return toast(_t('ეს ფაილი პროგრამის ასლი არ არის'), 'error');
     }
     if (parsed && parsed.ubnebiBackup) return restorePart(parsed);
     const ok = await confirmDialog(

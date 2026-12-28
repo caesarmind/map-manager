@@ -324,7 +324,7 @@ Views.settings = {
         <label>${_t('ვადა (დღე)')}<input name="days" type="number" min="1" max="30" value="${esc(m.days)}" required></label>
         <label>${_t('სად ინახება ასლი')}<select name="store">
           <option value="d" ${m.store === 'd' ? 'selected' : ''} ${m.driveOk ? '' : 'disabled'}>${_t('ჩემს Google Drive-ზე')}${m.driveOk ? '' : ` — ${_t('საჭიროა შესვლა')}`}</option>
-          <option value="w" ${m.store === 'w' ? 'selected' : ''}>${_t('საიტზე (დაშიფრული, ვადის შემდეგ თავისით იშლება)')}</option>
+          <option value="w" ${m.store === 'w' ? 'selected' : ''}>${_t('საიტზე (ვადის მერე იშლება)')}</option>
         </select></label>
       </div>
       <div class="btn-row"><button class="btn primary" type="submit" id="shareCreate">${ico('eye')}${_t('ბმულის შექმნა')}</button></div>
@@ -441,7 +441,7 @@ Views.settings = {
       <label>${_t('ენა')}
         ${I18N.langSelect('langSel')}
       </label></div></div>
-      <p class="hint">${_t('იერსახე JW Hub-ის ბრენდ-ბუქს მიჰყვება: თბილი ნაცრისფრები, ლურჯი ღილაკები და ბმულები, Noto Sans Georgian. მუქ თემაში პალიტრა ბრუნდება. არჩევანი ამ ბრაუზერში ინახება (ბმულითაც: <code>?theme=dark</code>).')}</p>
+      <p class="hint">${_t('არჩევანი მხოლოდ ამ მოწყობილობაზე მოქმედებს.')}</p>
     </section>`,
 
   notifLabel: (notif) =>
@@ -466,12 +466,12 @@ Views.settings = {
       ${
         m.serverMode
           ? `<p class="hint">${_t('ყველა მონაცემი ინახება პროგრამის საქაღალდეში: <code>data/db.json</code> (სია, განაწილება, საზღვრები, კრების ტერიტორია), <code>data/uploads/</code> (სურათები) და <code>data/congregation/</code> (კრების ტერიტორიის KML ფაილები). ყოველდღიური ავტომატური ასლები: <code>data/backups/</code>. სრული ასლისთვის დააკოპირეთ მთელი <code>data</code> საქაღალდე.')}</p>`
-          : `<p class="hint">${_t('მონაცემები ამ ბრაუზერშია შენახული. ექსპორტი აძლევს JSON ფაილს (სია, განაწილება, საზღვრები — სურათების გარეშე). ძველი, სერვერული ვერსიიდან გადმოსატანად აირჩიეთ მისი მთელი <code>data</code> საქაღალდე — სურათებიც და KML ფაილებიც გადმოვა.')}</p>`
+          : `<p class="hint">${_t('ასლში შედის სიები, გაცემის ისტორია და უბნების საზღვრები, სურათები არა. ძველი ვერსიიდან გადმოსატანად აირჩიეთ მისი საქაღალდე „data“.')}</p>`
       }
       <div class="btn-row">
-        <button class="btn" id="btnExport">${ico('download')}${_t('ექსპორტი (JSON)')}</button>
-        <label class="btn">${ico('upload')}${_t('იმპორტი (JSON)')} <input type="file" id="importFile" accept="application/json,.json" hidden></label>
-        ${m.serverMode ? '' : `<label class="btn">${ico('folder')}${_t('გადმოტანა data საქაღალდიდან')} <input type="file" id="importDir" webkitdirectory multiple hidden></label>`}
+        <button class="btn" id="btnExport">${ico('download')}${_t('ასლის შენახვა')}</button>
+        <label class="btn">${ico('upload')}${_t('ასლიდან აღდგენა')} <input type="file" id="importFile" accept="application/json,.json" hidden></label>
+        ${m.serverMode ? '' : `<label class="btn">${ico('folder')}${_t('ძველი ვერსიიდან გადმოტანა')} <input type="file" id="importDir" webkitdirectory multiple hidden></label>`}
         ${m.serverMode ? '' : `<button class="btn danger" id="btnWipe">${ico('trash')}${_t('ამ მოწყობილობიდან წაშლა')}</button>`}
       </div>
     </section>`,

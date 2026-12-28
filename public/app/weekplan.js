@@ -107,7 +107,6 @@ function weekPage(K) {
       title: K.title(),
       phone: weekNarrow.matches,
       canEdit: canEdit(),
-      sub: esc(state.settings.congregationName || ''),
       noBrothers: !weekBrothers().length,
       tab: tabOn(),
       period: p ? { label: weekNarrow.matches ? `${M.longDate(p.start)} – ${M.longDate(M.endOf(p))}` : M.rangeLabel(p, true), prev: (list[at - 1] || {}).start || '', next: (list[at + 1] || {}).start || '' } : null,

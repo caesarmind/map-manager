@@ -30,7 +30,7 @@ function remindersModel() {
   const full = seesTerrDue();
   return {
     terr,
-    tasks: focusAlerts(),
+    tasks: bellTasks(),
     overdue: terr ? T.filter((t) => t.status === 'overdue').sort(byDays).map(reminderItem) : [],
     soon: full ? T.filter((t) => t.status === 'dueSoon').sort(byDays).map(reminderItem) : [],
     paper: full ? paperModel() : null,
@@ -116,7 +116,23 @@ function terrBlock() {
   const tasks = [];
   if (late.length) tasks.push({ tone: 'late', lead: _t('{n} უბანს ვადა გადასცდა', { n: late.length }), rows: late.map((t) => ({ title: who(t), meta: _t('{n} დღე გადაცდა', { n: -t.current.daysLeft }) })), total: late.length, action: 'goto-terr', id: 'overdue' });
   if (soon.length) tasks.push({ tone: 'warn', lead: _t('{n} უბანს ვადა უახლოვდება', { n: soon.length }), rows: soon.map((t) => ({ title: who(t), meta: fmtDate(t.current.dueAt) })), total: soon.length, action: 'goto-terr', id: 'dueSoon' });
-  return { id: 'terr', title: _t('უბნები'), icon: 'shape', view: 'territories', more: _t('უბნების გახსნა'), stats: true, tone: tasks.length ? 'warn' : 'ok', lead: tasks.length ? '' : _t('ვადაგადაცილებული უბანი არ არის'), tasks, alert: '' };
+  return { id: 'terr', title: _t('უბნები'), icon: 'shape', view: 'territories', more: _t('უბნების გახსნა'), stats: true, tone: tasks.length ? 'warn' : 'ok', lead: tasks.length ? '' : _t('ვადაგადაცილებული უბანი არ არის'), tasks };
+}
+
+/** საქმეების ბლოკები უბნების გარდა — ერთი წყარო დაფისთვის და ზარისთვის. compact: „მთელი კრება“ */
+const workBlocks = (compact) => [compact ? null : createBlock(), ...focusBlocks()].filter(Boolean);
+
+/** ზარის „მოსაგვარებელი“: იგივე საქმეები, რაც დაფაზეა, უბნების გარდა (მათ ზარში თავისი სიები აქვს). */
+const bellTasks = () =>
+  isViewer() && !focusSolo()
+    ? []
+    : workBlocks(focusWide() && focusMode() === 'all').flatMap((b) => b.tasks.map((t) => ({ text: `${b.title}: ${t.lead}`, view: b.view, icon: b.icon })));
+
+/** ზარის რიცხვი ისევე ითვლის, როგორც დაფა: საქმეებს და არა თითო უბანს. */
+function bellCount() {
+  const has = (s) => (state.territories.some((t) => t.status === s) ? 1 : 0);
+  const full = seesTerrDue();
+  return bellTasks().length + (seesTerrAlerts() ? has('overdue') : 0) + (full ? has('dueSoon') + (paperCount() ? 1 : 0) : 0);
 }
 
 /** უბნების შემქმნელის ბლოკი: რომელ უბანს აკლია საზღვარი. */
@@ -134,7 +150,6 @@ function createBlock() {
     pct: focusPct(T.length - bare.length, T.length),
     lead: _t('{n} უბნიდან {k}-ს საზღვარი დახაზული აქვს', { n: T.length, k: T.length - bare.length }),
     tasks: bare.length ? [{ tone: 'warn', lead: _t('{n} უბანს საზღვარი არ აქვს', { n: bare.length }), rows: bare.map((t) => ({ title: terrTitle(t), meta: '' })), total: bare.length }] : [],
-    alert: '',
   };
 }
 
@@ -173,7 +188,7 @@ function dashboardModel() {
   const viewer = isViewer() && !solo;
   const wide = focusWide() && !viewer;
   const compact = wide && focusMode() === 'all';
-  const blocks = viewer ? [] : [terrBlock(), compact ? null : createBlock(), ...focusBlocks()].filter(Boolean);
+  const blocks = viewer ? [] : [terrBlock(), ...workBlocks(compact)].filter(Boolean);
   const terr = !solo && sees(...TERR_CAPS);
   // ცარიელი კრება — „საიდან დავიწყოთ“ მხოლოდ იმას აჩვენებს, რისი უფლებაც აქვს
   const start = !T.length && !isViewer() && !secureEmpty() && (canT || canM) ? { territories: canT, members: canM, settings: can('settings') } : null;

@@ -19,13 +19,13 @@ Views.week = {
       ? `${see}<button class="btn" ${to('menu')} title="${_t('მოქმედებები')}">${ico('more', '', _t('მოქმედებები'))}</button>`
       : `${see}<button class="btn" ${to('print')}>${ico('print')}${_t('ბეჭდვა')}</button>${Views.territories.dropMenu(m.menu)}`;
     if (!m.period)
-      return `<div class="mt${m.phone ? ' sp' : ''}">${pageHead(m.title, m.sub)}
+      return `<div class="mt${m.phone ? ' sp' : ''}">${pageHead(m.title, '')}
         <div class="mt-empty"><p>${m.canEdit ? _t('განრიგი ჯერ არ არის. მიუთითეთ პირველი შეხვედრის თარიღი და კვირების რაოდენობა.') : _t('განრიგი ჯერ არ არის შედგენილი.')}</p>
         ${m.canEdit ? `<button class="btn primary" ${to('new')}>${ico('plus')}${_t('ახალი პერიოდი')}</button>` : ''}</div></div>`;
     const nav = (id, icon, label) => `<button class="icon-btn" ${to('open')} data-id="${id}"${id ? '' : ' disabled'} title="${label}">${ico(icon, '', label)}</button>`;
     const tab = (id, label) => `<button role="tab" aria-selected="${m.tab === id}" ${to('tab')} data-id="${id}">${label}</button>`;
     return `<div class="mt${m.phone ? ' sp' : ''}">
-      ${pageHead(m.title, m.sub, head)}
+      ${pageHead(m.title, '', head)}
       <div class="mt-period">${nav(m.period.prev, 'chevron-left', _t('წინა პერიოდი'))}<b>${esc(m.period.label)}</b>${nav(m.period.next, 'chevron-right', _t('შემდეგი პერიოდი'))}</div>
       <div class="${m.phone ? 'sp-tabs' : 'sd-tabs'}" role="tablist">${tab('week', _t('კვირებად'))}${tab('all', _t('მთლიანი ცხრილი'))}</div>
       ${m.canEdit && m.noBrothers ? `<p class="hint">${ico('info')} ${_t('სახელების სია რომ გამოჩნდეს, მაუწყებლების გვერდზე ძმებს მიუთითეთ „ძმა“.')}</p>` : ''}

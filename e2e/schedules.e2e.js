@@ -115,6 +115,27 @@ describe('დამტკიცებული ცხრილები', { conc
     }
   });
 
+  run('ტელეფონი: ღილაკები „⋯“ მენიუშია, ცხრილის არჩევა ერთ ხაზად; კომპიუტერზე ყველაფერი გვერდზეა', async () => {
+    const size = (width) => owner.send('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 1, mobile: width < 700 });
+    await size(390);
+    await go(owner, 'schedules');
+    await owner.eval(`(scheduleActions['sched-tab']('stand'), true)`);
+    await owner.waitFor(`document.querySelector('#view-schedules .sp-chips')`, { message: 'ტელეფონის ხედი' });
+    assert.equal(await owner.eval(`document.querySelectorAll('#view-schedules .page-sub, #view-schedules [data-action="sched-xlsx"], #view-schedules [data-action="appr-del"]').length`), 0);
+    assert.ok(await owner.eval(`document.documentElement.scrollWidth <= innerWidth`));
+    // ყველა ჩანართი ერთ ხაზზეა და არჩეული ჩანს
+    assert.equal(await owner.eval(`new Set([...document.querySelectorAll('#view-schedules .sp-chip')].map((b) => b.offsetTop)).size`), 1);
+    await owner.eval(`(scheduleActions['sched-tab']('groups'), true)`);
+    assert.ok(await owner.eval(`(() => { const r = document.querySelector('#view-schedules .sp-chip[aria-pressed=true]').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })()`), 'არჩეული ჩანართი ეკრანზეა');
+    await owner.eval(`(scheduleActions['sched-tab']('meetings'), true)`);
+    await owner.clickEl('#view-schedules [data-action="sched-menu"]');
+    assert.deepEqual(await owner.eval(`[...document.querySelectorAll('.tp-sheet .sp-row')].map((b) => b.dataset.action)`), ['sched-image', 'sched-xlsx', 'sched-print', 'appr-del']);
+    await owner.eval(`(closeModal(false), true)`);
+    await size(1280);
+    await owner.waitFor(`document.querySelector('#view-schedules .subtabs')`, { message: 'კომპიუტერის ხედი' });
+    assert.equal(await owner.eval(`document.querySelectorAll('#view-schedules .page-head [data-action="sched-xlsx"]').length`), 1);
+  });
+
   run('მნახველი ბმულით: ცხრილებს ხედავს, შესადგენ გვერდებს — ვერა, stand.json-ს არ წერს', async () => {
     env.folder().permissions.push({ id: 'pv', type: 'user', role: 'reader', emailAddress: VIEWER });
     viewer = await env.person(VIEWER);
@@ -216,7 +237,8 @@ describe('დამტკიცებული ცხრილები', { conc
     assert.match(await text(solo, '#schedPaper'), /შოთა/);
     assert.match(await text(solo, '#schedPaper'), /ცხრილების კრება/);
     await solo.eval(`(scheduleActions['sched-tab']('groups'), true)`);
-    assert.match(await text(solo, '.sched-group'), /^\s*ზედამხედველი[\s\S]*გელა ზედამხედველი/);
+    // ჯგუფებიც ფურცლად ჩანს, დანარჩენი ცხრილების მსგავსად
+    assert.match(await text(solo, '#schedPaper'), /გელა ზედამხედველი/);
     assert.equal(await solo.eval(`document.querySelectorAll('#view-schedules [data-action="appr-del"]').length`), 0);
     assert.ok(await solo.eval(`(() => { const c = schedCurrent(); return Ubnebi.xlsx.build([schedSheet(c.kind, c.item)]).length; })()`) > 500);
     assert.ok((await solo.eval(`paperImage(schedView.html, schedView.fit).then((x) => x.width)`)) > 1000, 'ჯგუფების სურათი');

@@ -69,7 +69,7 @@ function renderStats() {
   const root = $('#view-stats');
   const today = state.today || Ubnebi.dates.localDate();
   const s = UbnebiStats.compute(state, { today, months: statsMonths, seriesMonths: Math.max(12, 2 * statsMonths) });
-  root.innerHTML = Views.stats.page({ s, months: statsMonths, today, congName: state.settings.congregationName, viewer: isViewer() });
+  root.innerHTML = Views.stats.page({ s, months: statsMonths, today, congName: state.settings.congregationName, viewer: isViewer(), phone: matchMedia('(max-width: 640px)').matches });
 
   $$('[data-months]', root).forEach((b) =>
     b.addEventListener('click', () => {
@@ -77,7 +77,10 @@ function renderStats() {
       renderStats();
     })
   );
-  $('#statsPrint', root).addEventListener('click', () => window.print());
+  $('#statsPrint', root).addEventListener('click', () => {
+    $$('.stats-fold', root).forEach((d) => (d.open = true)); // დაკეცილი ქაღალდზე არ გამოჩნდება
+    window.print();
+  });
   bindTips($('.stats-root', root));
   drawStatsMap(s);
 }

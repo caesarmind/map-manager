@@ -20,7 +20,9 @@ try {
 }
 let journalLog = null; // /api/log-ის პასუხი (ქეში ჩანართზე)
 let logFilter = { q: '', by: '', col: '', from: '', to: '' };
-let logShown = 200;
+// ტელეფონზე ჩანაწერი რამდენიმე სტრიქონია, ამიტომ ერთბაშად ნაკლები ჩანს
+const logPage = () => (matchMedia('(max-width: 640px)').matches ? 50 : 200);
+let logShown = logPage();
 
 const ACTION_LABEL = {
   create: _t('დამატება'),
@@ -359,14 +361,14 @@ async function renderLog(box) {
     const more = $('#logMore', rows);
     if (more)
       more.addEventListener('click', () => {
-        logShown += 500;
+        logShown += logPage() === 50 ? 100 : 500;
         draw();
       });
   };
   const bind = (sel, key, ev = 'change') =>
     $(sel, box).addEventListener(ev, (e) => {
       logFilter[key] = e.target.value;
-      logShown = 200;
+      logShown = logPage();
       draw();
     });
   bind('#logQ', 'q', 'input');

@@ -239,7 +239,7 @@ if (window.StandStore) StandStore.onChange(focusRepaint);
 if (window.ReportsStore) ReportsStore.onChange(focusRepaint);
 
 /* ---------------- დაფის ბლოკები ----------------
-   ბლოკი = { id, title, icon, view, more, lead, tone: 'ok'|'warn'|'', pct: შესრულებული %-ში (თუ აქვს აზრი), alert: ტექსტი ზარისთვის ან '',
+   ბლოკი = { id, title, icon, view, more, lead, tone: 'ok'|'warn'|'', pct: შესრულებული %-ში (თუ აქვს აზრი),
              tasks: [{ tone: 'late'|'warn', lead, rows: [{ title, meta }], total, title, action, id }] — „მოსაგვარებელის“ სტრიქონები }
    'late' (წითელი) — ვადა გადასცდა ან ხვალვეა; 'warn' (ნარინჯისფერი) — დანარჩენი. */
 const focusPct = (a, b) => (b ? Math.round((a / b) * 100) : undefined);
@@ -249,7 +249,7 @@ const focusToday = () => state.today || Ubnebi.dates.localDate();
 function focusScheduleBlock(id, M, cfg, title) {
   const today = focusToday();
   // განრიგი, რომელიც კრებას არასოდეს შეუდგენია, არ „წუწუნებს“
-  if (!M.periodsOf(cfg).length) return { id, title, icon: 'calendar', view: id, more: _t('განრიგის გახსნა'), tone: '', lead: _t('განრიგი ჯერ არ შედგენილა'), tasks: [], alert: '' };
+  if (!M.periodsOf(cfg).length) return { id, title, icon: 'calendar', view: id, more: _t('განრიგის გახსნა'), tone: '', lead: _t('განრიგი ჯერ არ შედგენილა'), tasks: [] };
   const monday = M.addDays(today, -((new Date(`${today}T12:00:00`).getDay() + 6) % 7));
   const byWeek = new Map();
   for (const p of M.periodsOf(cfg)) {
@@ -286,7 +286,7 @@ function focusCleaningBlock() {
   const groups = state.settings.groups || [];
   const cfg = state.settings.cleaning || {};
   const title = _t('დარბაზის დალაგება');
-  const base = { id: 'cleaning', title, icon: 'sparkles', view: 'cleaning', more: _t('გრაფიკის გახსნა'), tone: '', tasks: [], alert: '' };
+  const base = { id: 'cleaning', title, icon: 'sparkles', view: 'cleaning', more: _t('გრაფიკის გახსნა'), tone: '', tasks: [] };
   if (C.missing(cfg, groups)) return { ...base, lead: _t('გრაფიკი ჯერ არ შედგენილა') };
   const next = C.plan(cfg, groups).dates.filter((d) => d.date >= today);
   // გრაფიკი მომდევნო 3 კვირას უნდა ფარავდეს: ბოლო თარიღი მანამდე თუ მთავრდება, წინასწარ ვაფრთხილებთ
@@ -298,13 +298,12 @@ function focusCleaningBlock() {
     tone: covered ? 'ok' : 'warn',
     lead: covered ? _t('გრაფიკი შედგენილია {date}-მდე', { date: fmtDate(last) }) : ending,
     tasks: covered ? [] : [{ tone: last ? 'warn' : 'late', lead: ending, rows: [] }],
-    alert: covered ? '' : `${title}: ${ending}`,
   };
 }
 
 function focusStandBlock() {
   const title = _t('სტენდი');
-  const base = { id: 'stand', title, icon: 'stand', view: 'stand', more: _t('ცხრილის გახსნა'), tone: '', tasks: [], alert: '' };
+  const base = { id: 'stand', title, icon: 'stand', view: 'stand', more: _t('ცხრილის გახსნა'), tone: '', tasks: [] };
   const doc = window.StandStore && StandStore.doc;
   if (focusWarm.stand < 2 || !doc) return { ...base, lead: _t('იტვირთება…') };
   const S = Ubnebi.stand;
@@ -316,7 +315,7 @@ function focusStandBlock() {
   if (!S.live(doc.slots).length) return { ...base, lead: _t('ცხრილი ჯერ არ შედგენილა') };
   if (!slots.length) {
     const lead = _t('მომდევნო {w} კვირაზე ცვლები არ არის შედგენილი', { w: FOCUS_WEEKS });
-    return { ...base, tone: 'warn', lead, tasks: [{ tone: 'late', lead, rows: [] }], alert: `${title}: ${lead}` };
+    return { ...base, tone: 'warn', lead, tasks: [{ tone: 'late', lead, rows: [] }] };
   }
   const short = slots.filter((s) => S.isShort(doc, s, today));
   const place = new Map(S.live(doc.places || []).map((p) => [p.id, p.name]));
@@ -337,14 +336,13 @@ function focusStandBlock() {
       now.length && { tone: 'late', lead: _t('დღეს და ხვალ შეუვსებელია {n} ცვლა', { n: now.length }), rows: now.map(rowOf), total: now.length },
       next.length && { tone: 'warn', lead: now.length ? _t('მერე კიდევ {n} ცვლაა შეუვსებელი', { n: next.length }) : _t('შეუვსებელია {n} ცვლა', { n: next.length }), rows: next.map(rowOf), total: next.length },
     ].filter(Boolean),
-    alert: short.length ? _t('სტენდი: მომდევნო {w} კვირაში {k} ცვლა შეუვსებელია', { w: FOCUS_WEEKS, k: short.length }) : '',
   };
 }
 
 /** own — ჯგუფები, რომლებსაც თავისი ბლოკი აქვს: მდივანი თავის ჯგუფს აქ მეორედ არ ხედავს. */
 function focusReportsBlock(own = []) {
   const title = _t('ანგარიშები');
-  const base = { id: 'reports', title, icon: 'clock', view: 'reports', more: _t('ანგარიშების გახსნა'), tone: '', tasks: [], alert: '' };
+  const base = { id: 'reports', title, icon: 'clock', view: 'reports', more: _t('ანგარიშების გახსნა'), tone: '', tasks: [] };
   if (focusWarm.reports < 2) return { ...base, lead: _t('იტვირთება…') };
   const R = Ubnebi.reports;
   const today = focusToday();
@@ -381,7 +379,6 @@ function focusReportsBlock(own = []) {
       ].filter(Boolean),
       tone: closed || changed || ((waits || owed) && late) ? 'warn' : waits || owed ? '' : 'ok',
       lead: `${R.monthLabel(month)}: ${_t('გაგზავნილია {a} ჯგუფი {b}-დან', { a: list.length - waits, b: total })}${owed ? ` · ${_t('{n} მაუწყებელს ჯერ არ ჩაუბარებია', { n: owed })}` : ''}`,
-      alert: changed ? _t('ანგარიშები, {month}: გაგზავნილი გასწორდა ({n} ჯგუფი)', { month: R.monthLabel(month), n: changed }) : waits && late ? _t('ანგარიშები, {month}: {n} ჯგუფს ჯერ არ გაუგზავნია', { month: R.monthLabel(month), n: waits }) : closed ? `${title}: ${closed}` : '',
     };
   }
   const { total, missing } = R.summary(groups.map((g) => g.doc), month); // მაუწყებელი ერთხელ ითვლება, ჯგუფის შეცვლის თვეშიც
@@ -398,14 +395,13 @@ function focusReportsBlock(own = []) {
     lead: `${R.monthLabel(month)}: ${_t('ჩააბარა {a} / {b}', { a: total - missing, b: total })}`,
     pct: focusPct(total - missing, total),
     tasks: missing && late ? [{ tone: 'late', lead: _t('{n} მაუწყებელს ანგარიში არ ჩაუბარებია', { n: missing }), rows: rows.filter((r) => r.miss) }] : [],
-    alert: missing && late ? _t('ანგარიშები, {month}: {n} მაუწყებელს ჯერ არ ჩაუბარებია', { month: R.monthLabel(month), n: missing }) : '',
   };
 }
 
 /** ჯგუფის ზედამხედველის ბლოკი: ჩემი ჯგუფიდან ვის არ ჩაუბარებია. */
 function focusMyGroupBlock(g) {
   const title = _t('ჩემი ჯგუფი: {name}', { name: g.name });
-  const base = { id: `group-${g.id}`, title, icon: 'users', view: 'reports', more: _t('ანგარიშების გახსნა'), tone: '', tasks: [], alert: '' };
+  const base = { id: `group-${g.id}`, title, icon: 'users', view: 'reports', more: _t('ანგარიშების გახსნა'), tone: '', tasks: [] };
   if (focusWarm.reports < 2) return { ...base, lead: _t('იტვირთება…') };
   const R = Ubnebi.reports;
   const today = focusToday();
@@ -423,14 +419,13 @@ function focusMyGroupBlock(g) {
   base.pct = focusPct(done, total);
   if (late && missing.length) base.tasks = [{ tone: 'late', lead: _t('{n} მაუწყებელს ანგარიში არ ჩაუბარებია', { n: missing.length }), rows: missing.map((m) => ({ title: m.name, meta: '' })), total: missing.length }];
   const fixed = R.sentChanges(file.doc, month, repBy(g.id)).map(repChange);
-  if (fixed.length) return { ...base, tone: 'warn', tasks: [...base.tasks, { tone: 'warn', lead: _t('მდივანმა ანგარიში გაასწორა'), rows: fixed.map((c) => ({ title: c.name, meta: `${c.a} → ${c.b}` })), total: fixed.length }], lead: `${lead} · ${_t('მდივანმა ანგარიში გაასწორა')}`, alert: _t('{group}, {month}: მდივანმა ანგარიში გაასწორა', { group: g.name, month: R.monthLabel(month) }) };
-  if (unsent) return { ...base, tone: 'warn', tasks: [...base.tasks, { tone: late ? 'late' : 'warn', lead: _t('ანგარიში მდივანთან ჯერ არ გაგიგზავნიათ'), rows: [] }], lead: `${lead} · ${_t('ჯერ არ გაგიგზავნიათ')}`, alert: _t('{group}, {month}: ანგარიში მდივანთან ჯერ არ გაგიგზავნიათ', { group: g.name, month: R.monthLabel(month) }) };
+  if (fixed.length) return { ...base, tone: 'warn', tasks: [...base.tasks, { tone: 'warn', lead: _t('მდივანმა ანგარიში გაასწორა'), rows: fixed.map((c) => ({ title: c.name, meta: `${c.a} → ${c.b}` })), total: fixed.length }], lead: `${lead} · ${_t('მდივანმა ანგარიში გაასწორა')}` };
+  if (unsent) return { ...base, tone: 'warn', tasks: [...base.tasks, { tone: late ? 'late' : 'warn', lead: _t('ანგარიში მდივანთან ჯერ არ გაგიგზავნიათ'), rows: [] }], lead: `${lead} · ${_t('ჯერ არ გაგიგზავნიათ')}` };
   return {
     ...base,
     // გაგზავნა ჯერ არ ნიშნავს, რომ რიგზეა: ვისაც არ ჩაუბარებია, ისევ ჩანს
     tone: missing.length ? (late ? 'warn' : '') : 'ok',
     lead: st !== 'sent' ? lead : `${lead} · ${missing.length ? _t('გაგზავნილია, {n} მაუწყებელს ჯერ არ ჩაუბარებია', { n: missing.length }) : _t('გაგზავნილია')}`,
-    alert: missing.length && late ? _t('{group}, {month}: {n} მაუწყებელს ჯერ არ ჩაუბარებია', { group: g.name, month: R.monthLabel(month), n: missing.length }) : '',
   };
 }
 
@@ -450,7 +445,6 @@ function focusGroupsBlock() {
     tone: loose ? 'warn' : 'ok',
     lead: loose ? _t('{n} ჯგუფი · {k} მაუწყებელი ჯგუფის გარეშეა', { n: groups.length, k: loose }) : _t('{n} ჯგუფი · ყველა მაუწყებელი ჯგუფშია', { n: groups.length }),
     tasks: loose ? [{ tone: 'warn', lead: _t('{n} მაუწყებელი ჯგუფის გარეშეა', { n: loose }), rows: active.filter((m) => !m.groupId || !ids.has(m.groupId)).map((m) => ({ title: m.name, meta: '' })), total: loose }] : [],
-    alert: '',
   };
 }
 
@@ -495,5 +489,3 @@ function focusBlocks() {
   if (sees('cleaning')) out.push(focusCleaningBlock());
   return out.filter(Boolean);
 }
-/** ზარისთვის: მოსაგვარებელი საქმეები უბნების გარდა. */
-const focusAlerts = () => focusBlocks().filter((b) => b.alert).map((b) => ({ text: b.alert, view: b.view, icon: b.icon }));

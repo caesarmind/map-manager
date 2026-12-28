@@ -412,15 +412,21 @@ test('ჯგუფების დაფა: ზედამხედველ�
   const more = [...PEOPLE, { id: 'x1', name: 'უცნობი აბაშიძე', active: true, groupId: 'g2' }];
   assert.deepEqual(stand.groupBoard([{ ...GROUPS[1], overseerId: 'm5' }], more)[0].members.map((m) => m.id), ['m5', 'm2', 'm6', 'm4', 'x1']);
   assert.deepEqual(board[2].members.map((m) => m.id).sort(), ['m8', 'm9']);
-  assert.equal(stand.groupHead(board[0]), 'ჯგუფი 1 · ხუთშაბათი 10:00');
+  // ფურცლის სათაურში მხოლოდ დროა; დროის გარეშე — სახელი
+  assert.equal(stand.groupHead(board[0]), 'ხუთშაბათი 10:00');
+  assert.equal(stand.groupHeadFull(board[0]), 'ჯგუფი 1 · ხუთშაბათი 10:00');
+  assert.equal(stand.groupHead(board[2]), 'ჯგუფის გარეშე');
   assert.equal(stand.groupBoard(GROUPS, PEOPLE).length, 2);
   const sheet = stand.groupsSheet([{ ...GROUPS[0], overseerId: 'm1' }, GROUPS[1]], people, 'ჯგუფები · ვაკე');
   assert.equal(sheet.rows[0][0].v, 'ჯგუფები · ვაკე');
   assert.deepEqual(sheet.rows[1].map((c) => c.s), ['green', 'green', 'head']);
-  assert.equal(sheet.rows[1][0].v, `${people.find((m) => m.id === 'm1').name}\nხუთშაბათი 10:00`);
+  assert.equal(sheet.rows[1][0].v, 'ხუთშაბათი 10:00');
   assert.equal(sheet.rows.length, 2 + 4);
   assert.deepEqual(sheet.rows.slice(2, 5).map((r) => r[0].v), ['ნინო ბერიძე', 'შოთა გოგია', 'მაია ლომიძე'], 'Excel-შიც ზედამხედველი პირველია');
   assert.equal(sheet.rows[5][0].v, '');
+  // მზა დაფის რიგი (ასლში ძმა/და არ წერია) უცვლელი რჩება
+  const kept = stand.boardSheet([{ id: 'g', name: 'გ', times: [], members: [{ name: 'შოთა გოგია' }, { name: 'ნინო ბერიძე' }] }], 'ჯგუფები');
+  assert.deepEqual(kept.rows.slice(2, 4).map((r) => r[0].v), ['შოთა გოგია', 'ნინო ბერიძე']);
 });
 
 test('ჯგუფების Excel ერთ A4-ზე ეტევა: ბევრი ჯგუფი რიგებად იყოფა, სვეტი ყველაზე გრძელ სახელს იტევს', () => {

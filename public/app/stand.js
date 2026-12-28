@@ -214,7 +214,6 @@ function standModel() {
   if (!notice && appr.id && !written) notice = { tone: 'info', text: _t('ამ პერიოდის დამტკიცებული ცხრილი სხვებს ისევ უჩანთ.'), action: 'appr-del', id: appr.id, actionLabel: _t('დამტკიცების გაუქმება') };
   const m = {
     title: _t('სტენდის ცხრილი'),
-    sub: doc.congregationName || (solo ? LocalStore.meta.stand.name : state.settings.congregationName) || '',
     monthLabel: S.rangeTitle(range),
     period: doc.rules.period,
     periodLabel: doc.rules.period ? _t('{n} კვირა', { n: doc.rules.period }) : _t('კალენდარული თვე'),
@@ -476,8 +475,8 @@ function fitPaper(html) {
     box.style.setProperty('--paper-pt', `${pt}pt`);
     return box.offsetHeight;
   };
-  // ტექსტი ერთ ხაზზე უნდა დაეტიოს: სტრიქონები (შეხვედრების ქაღალდი) და სტენდის ცხრილის უჯრები
-  const rows = [...box.querySelectorAll('div.stand-row, .stand-grid td')];
+  // ტექსტი ერთ ხაზზე უნდა დაეტიოს: სტრიქონები (შეხვედრების ქაღალდი) და სტენდისა და ჯგუფების ცხრილის უჯრები
+  const rows = [...box.querySelectorAll('div.stand-row, .stand-grid td, .group-sheet td')];
   const spills = () => rows.some((r) => r.scrollWidth > r.clientWidth + 1);
   const tryFit = (landscape, wrap, words) => {
     box.classList.toggle('paper-wrap', wrap);

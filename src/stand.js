@@ -608,9 +608,13 @@
     if (loose.length) out.push({ id: '', name: _t('ჯგუფის გარეშე'), times: [], members: loose });
     return out;
   }
-  const headParts = (g) => [g.overseer || g.name, ...g.times.map((t) => `${dayName(t.weekday)} ${t.time}`)];
-  /** სვეტის სათაური: ზედამხედველი (ან ჯგუფის სახელი) და შეხვედრის დრო */
+  const headTimes = (g) => g.times.map((t) => `${dayName(t.weekday)} ${t.time}`);
+  /** ფურცელზე მხოლოდ დრო წერია: ზედამხედველი ისედაც პირველია სიაში. დროის გარეშე — ჯგუფის სახელი, რომ სათაური ცარიელი არ დარჩეს */
+  const headParts = (g) => (g.times.length ? headTimes(g) : [g.overseer || g.name]);
+  /** სვეტის სათაური დასაბეჭდ ფურცელზე */
   const groupHead = (g) => headParts(g).join(' · ');
+  /** სვეტის სათაური რედაქტირებისას: ვისი ჯგუფია და დრო */
+  const groupHeadFull = (g) => [g.overseer || g.name, ...headTimes(g)].join(' · ');
 
   /** 0 → A, 26 → AA */
   const colLetter = (i) => {
@@ -626,11 +630,14 @@
   const fitCol = (texts, min, max) => Math.max(min, Math.min(max, Math.ceil(Math.max(0, ...texts.map((t) => String(t || '').length)) * 1.2 + 2)));
 
   /**
-   * ჯგუფების Excel-ის ფურცელი, ერთი A4: თითო ჯგუფი — სვეტი; ზემოთ ზედამხედველი (ან ჯგუფის სახელი) და შეხვედრის დრო.
+   * ჯგუფების Excel-ის ფურცელი, ერთი A4: თითო ჯგუფი — სვეტი; ზემოთ შეხვედრის დრო, პირველი სახელი ზედამხედველია.
    * ფურცლის მობრუნება და ჯგუფების რიგები (ბევრი ჯგუფი ორ-სამ რიგად) ისე ირჩევა, რომ სახელები რაც შეიძლება მსხვილად დაიბეჭდოს.
    */
   function groupsSheet(groups, members, title) {
-    const board = groupBoard(groups, members);
+    return boardSheet(groupBoard(groups, members), title);
+  }
+  /** იგივე უკვე დალაგებული დაფიდან — სახელების რიგი აღარ იცვლება */
+  function boardSheet(board, title) {
     const heads = board.map(headParts);
     const n = board.length || 1;
     const colW = fitCol(board.flatMap((g) => g.members.map((m) => m.name)), 20, 44);
@@ -1124,7 +1131,9 @@
     monthSheet,
     groupBoard,
     groupHead,
+    groupHeadFull,
     groupsSheet,
+    boardSheet,
     membersSheet,
     whyNot,
     autoAssign,

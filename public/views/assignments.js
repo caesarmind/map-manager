@@ -60,8 +60,8 @@ Views.assignments = {
     </form>`,
 
   /** სწრაფი არჩევის ფანჯრის შიგთავსი: ძებნა + სია. listHtml = Views.assignments.pickList(...) */
-  pickBody: (listHtml) => `<label class="search"><span class="sr-only">${_t('ძებნა')}</span>${ico('search')}<input type="search" id="qpSearch" placeholder="${_t('ძებნა: ნომერი, დასახელება, წევრი…')}" autocomplete="off"></label>
-      <div id="qpList">${listHtml}</div>`,
+  pickBody: (listHtml) => `<div class="toolbar"><label class="search"><span class="sr-only">${_t('ძებნა')}</span>${ico('search')}<input type="search" id="qpSearch" placeholder="${_t('ძებნა: ნომერი, დასახელება, წევრი…')}" autocomplete="off"></label></div>
+      <div id="qpList" class="quick-pick">${listHtml}</div>`,
 
   /**
    * სწრაფი არჩევის სია — ბრენდ-ბუქის ბმულთა ბლოკი.

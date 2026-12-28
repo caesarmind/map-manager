@@ -4,7 +4,7 @@
 Views.stand = {
   /**
    * გვერდი ფართო ეკრანზე: ჩანართები „ცხრილი“, „გაგზავნა“, „პარამეტრები“; ერთი მთავარი ღილაკი (next), დანარჩენი „⋯“ მენიუშია.
-   * m = { title, sub, monthLabel, periodLabel, canEdit, status: { kind, text }, notice, slotCount, menu (standMenuItems), send,
+   * m = { title, monthLabel, periodLabel, canEdit, status: { kind, text }, notice, slotCount, menu (standMenuItems), send,
    *   pattern, rules, people, access, account, list } — list: იხ. phone
    */
   page: (m) => {
@@ -13,7 +13,7 @@ Views.stand = {
     return `<div class="sd">
     ${pageHead(
       esc(m.title),
-      esc(m.sub),
+      '', // კრების სახელი ზედა ზოლშია
       `<span class="stand-status stand-status--${m.status.kind}" id="standStatus">${m.status.kind === 'busy' ? '<span class="spinner"></span>' : ''}${esc(m.status.text)}</span>
        ${m.status.canSync ? `<button class="btn" data-action="stand-sync" title="${_t('ცხრილის სინქრონიზაცია Google Drive-თან')}">${ico('refresh')}<span class="sr-only">${_t('სინქრონიზაცია')}</span></button>` : ''}`
     )}

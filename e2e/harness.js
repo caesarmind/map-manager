@@ -324,13 +324,22 @@ class Page {
   }
   /** ელემენტზე ნამდვილი დაწკაპუნება (ჯერ ხილვად არეში გადმოიტანს). */
   async clickEl(selector, m = {}) {
-    const r = await this.eval(`(() => {
+    const at = `(() => {
       const el = document.querySelector(${JSON.stringify(selector)});
       if (!el) return null;
       el.scrollIntoView({ block: 'center' });
       const b = el.getBoundingClientRect();
       return { x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width };
-    })()`);
+    })()`;
+    // გვერდი შეიძლება ჯერ კიდევ იწყობოდეს (სურათები, შრიფტი): ვაჭერთ, როცა ელემენტი აღარ მოძრაობს
+    let r = await this.eval(at);
+    for (let i = 0; r && i < 40; i++) {
+      await new Promise((ok) => setTimeout(ok, 50));
+      const next = await this.eval(at);
+      const still = next && Math.abs(next.x - r.x) < 1 && Math.abs(next.y - r.y) < 1;
+      r = next;
+      if (still) break;
+    }
     if (!r || !r.w) throw new Error(`ელემენტი არ ჩანს: ${selector}`);
     await this.click(r.x, r.y, m);
   }

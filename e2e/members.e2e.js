@@ -274,6 +274,17 @@ describe('მაუწყებლები', { concurrency: false }, () => {
     assert.equal(await shown('.overlay'), false);
   });
 
+  it('ჯგუფების ფურცელი: სტრიქონები პარალელურია; ხუთი ჯგუფი ერთ რიგშია, ექვსი და შვიდი — ორად', async (t) => {
+    if (skip) return t.skip(skip);
+    const r = await page.eval(`[4, 5, 6, 7].map((n) => {
+      const board = Array.from({ length: n }, (_, i) => ({ id: 'q' + i, head: 'ხუთშაბათი 11:30', people: Array.from({ length: Math.round(115 / n) - (i % 3) }, (_, k) => ({ name: ['ქეთევან ტყეშელაშვილი', 'იზო ბულია', 'გურანდა ფირცხელავა'][(k + i) % 3] })) }));
+      const html = groupsPaperBest('ჯგუფები', board);
+      const fit = fitPaper(html);
+      return [html.split('<table').length - 1, fit.fits, fit.wrap];
+    })`);
+    assert.deepEqual(r, [[1, true, false], [1, true, false], [2, true, false], [2, true, false]]);
+  });
+
   it('ჯგუფების დაფა: სახელი ბარათს ხსნის, Excel ერთ A4-ზეა', async (t) => {
     if (skip) return t.skip(skip);
     await click('#memberTabs [data-tab="groups"]');
@@ -283,7 +294,7 @@ describe('მაუწყებლები', { concurrency: false }, () => {
     await click('[data-action="group-xlsx"]');
     const s = await page.eval(`__files.at(-1)`);
     assert.equal(s.onePage, true);
-    assert.equal(s.rows[1][0].v, 'გელა ლომიძე\nშაბათი 10:00');
+    assert.equal(s.rows[1][0].v, 'შაბათი 10:00');
     await click('#memberTabs [data-tab="list"]');
     assert.equal(await shown('.overlay'), false, 'ჩანართის შეცვლა პანელს ხურავს');
   });
@@ -314,7 +325,7 @@ describe('მაუწყებლები', { concurrency: false }, () => {
       if (w === 375) await click('[data-action="member-menu"]');
       await click(w === 375 ? '.modal [data-action="group-view"]' : '#memberGroups [data-action="group-view"]');
       await has('#paperView .paper-sheet', 'ფურცელი');
-      assert.match(await text('#paperView'), /გელა ლომიძე · შაბათი 10:00/);
+      assert.deepEqual(await page.eval(`[document.querySelector('#paperView .group-sheet th').textContent, document.querySelector('#paperView .group-sheet td').textContent]`), ['შაბათი 10:00', '1 გელა ლომიძე']);
       await page.eval(`(closeModal(true), true)`);
     }
     await size(1280);

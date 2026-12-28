@@ -114,6 +114,9 @@ function renderWelcome() {
         : welcome.list === null
           ? 'loading'
           : 'list';
+  // ახალი ნაბიჯი თავიდან იკითხება და არა იქიდან, სადაც წინა ეკრანი იყო ჩახვეული
+  if (welcome.step && welcome.step !== step) window.scrollTo(0, 0);
+  welcome.step = step;
   el.innerHTML = Views.welcome({
     step,
     busyText: welcome.busy,

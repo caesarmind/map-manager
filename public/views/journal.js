@@ -60,7 +60,7 @@ Views.journal = {
     let body;
     if (!m.events.length) body = `<p class="empty">${_t('ამ პერიოდში გაცემა/დაბრუნება არ არის')}</p>`;
     else if (m.layout === 'time') {
-      body = `<div class="table-wrap"><table class="table journal-table"><thead><tr><th>${_t('თარიღი')}</th><th>${_t('მოქმედება')}</th><th>${_t('უბანი')}</th><th>${_t('წევრი')}</th><th class="no-print">${_t('ჩაწერილია')}</th></tr></thead><tbody>${m.events
+      body = `<div class="table-wrap"><table class="table journal-table moves-table"><thead><tr><th>${_t('თარიღი')}</th><th>${_t('მოქმედება')}</th><th>${_t('უბანი')}</th><th>${_t('წევრი')}</th><th class="no-print">${_t('ჩაწერილია')}</th></tr></thead><tbody>${m.events
         .map(
           (e) => `<tr class="${e.isNew && mark ? 'is-new' : ''}">
           <td class="nowrap">${fmtDate(e.date)}</td>
@@ -157,7 +157,7 @@ Views.journal = {
   logFilters: (m) => {
     const f = m.filter;
     return `
-    <div class="toolbar journal-filters no-print">
+    <div class="toolbar journal-filters log-filters no-print">
       <label class="search"><span class="sr-only">${_t('ძებნა')}</span>${ico('search')}<input type="search" id="logQ" placeholder="${_t('ძებნა: უბანი, წევრი, ველი…')}" value="${esc(f.q)}"></label>
       <select id="logBy" aria-label="${_t('ვინ')}"><option value="">${_t('ყველა ადამიანი')}</option>${m.people
         .map((p) => `<option value="${p ? esc(p) : UNKNOWN_BY}" ${f.by === (p || UNKNOWN_BY) ? 'selected' : ''}>${p ? esc(p) : _t('ეს კომპიუტერი / უცნობი')}</option>`)
@@ -179,7 +179,7 @@ Views.journal = {
   logRows: (m) =>
     m.count
       ? `<p class="muted small no-print">${_t('{n} ჩანაწერი', { n: m.count })}${m.total >= 5000 ? ` ${_t('(ინახება ბოლო 5000)')}` : ''}</p>
-        <div class="table-wrap"><table class="table journal-table"><thead><tr><th>${_t('როდის')}</th><th>${_t('ვინ')}</th><th>${_t('ქმედება')}</th><th>${_t('რა')}</th><th>${_t('დეტალები')}</th></tr></thead><tbody>${m.rows
+        <div class="table-wrap"><table class="table journal-table log-table"><thead><tr><th>${_t('როდის')}</th><th>${_t('ვინ')}</th><th>${_t('ქმედება')}</th><th>${_t('რა')}</th><th>${_t('დეტალები')}</th></tr></thead><tbody>${m.rows
           .map(
             (e) => `<tr>
               <td class="nowrap">${esc(fmtWhen(e.at, true))}</td>

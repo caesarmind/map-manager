@@ -199,9 +199,9 @@ Views.stats = {
 
   /* ---------- სიები ---------- */
   /** დიდი ხნის დაუმუშავებელი თავისუფალი უბნები; viewer — გაცემის ღილაკის გარეშე. */
+  stale: (s) => s.territories.filter((t) => !t.assigned && (t.bucket === 'old' || t.bucket === 'never' || t.bucket === 'b12')),
   staleList(s, viewer) {
-    const list = s.territories
-      .filter((t) => !t.assigned && (t.bucket === 'old' || t.bucket === 'never' || t.bucket === 'b12'))
+    const list = Views.stats.stale(s)
       .sort((a, b) => (b.monthsAgo === null ? 1e9 : b.monthsAgo) - (a.monthsAgo === null ? 1e9 : a.monthsAgo))
       .slice(0, 12);
     if (!list.length) return `<p class="empty">${_t('6 თვეზე დიდხანს დაუმუშავებელი თავისუფალი უბანი არ არის')}</p>`;
@@ -250,10 +250,16 @@ Views.stats = {
     if (s.now.overdue) parts.push(_t('<b>{n}</b> ვადაგადაცილებულია', { n: s.now.overdue }));
     return parts.length ? `<p class="stats-summary">${parts.join('; ')}.</p>` : '';
   },
+  /** ბარათი: ტელეფონზე დაკეცილი, სათაურში რაოდენობით; კომპიუტერზე ყოველთვის გაშლილი. n — რაოდენობა ან null */
+  fold: (phone, title, icon, n, body) =>
+    phone
+      ? `<details class="stats-card stats-fold"><summary>${ico(icon)}<b>${title}</b>${n === null ? '' : `<span class="stats-fold__n">${n}</span>`}${ico('chevron-down')}</summary>${body}</details>`
+      : `<section class="stats-card">${panelHead(title, icon)}${body}</section>`,
+
   /* ---------- გვერდი ---------- */
   /**
    * მთელი გვერდი (#view-stats).
-   * model = { s (UbnebiStats.compute-ის შედეგი), months (არჩეული პერიოდი: 3|6|12), today, congName, viewer }
+   * model = { s (UbnebiStats.compute-ის შედეგი), months (არჩეული პერიოდი: 3|6|12), today, congName, viewer, phone }
    */
   page(model) {
     const V = Views.stats;
@@ -301,12 +307,12 @@ Views.stats = {
       <section class="stats-card">${panelHead(_t('გაცემა და დასრულება თვეების მიხედვით'), 'calendar')}${V.monthlyChart(s)}</section>
       <section class="stats-card">${panelHead(_t('რამდენი ხნის წინ დამუშავდა უბნები'), 'clock')}${V.freshnessBar(s)}<div id="statsMap" class="stats-map"></div></section>
       <div class="stats-two">
-        <section class="stats-card">${panelHead(_t('რამდენ ხანში სრულდება უბანი'), 'target')}<p class="hint">${_t('ბოლო 12 თვის დაბრუნებები')}</p>${V.durationChart(s)}</section>
-        <section class="stats-card">${panelHead(_t('ვინ რამდენი დაასრულა ({n} თვე)', { n: s.months }), 'users')}${V.peopleChart(s)}</section>
+        ${V.fold(model.phone, _t('რამდენ ხანში სრულდება უბანი'), 'target', null, `<p class="hint">${_t('ბოლო 12 თვის დაბრუნებები')}</p>${V.durationChart(s)}`)}
+        ${V.fold(model.phone, _t('ვინ რამდენი დაასრულა ({n} თვე)', { n: s.months }), 'users', null, V.peopleChart(s))}
       </div>
       <div class="stats-two">
-        <section class="stats-card">${panelHead(_t('დიდი ხნის დაუმუშავებელი თავისუფალი უბნები'), 'alert')}${V.staleList(s, model.viewer)}</section>
-        <section class="stats-card">${panelHead(_t('ვადაგადაცილებული'), 'bell')}${V.overdueList(s)}</section>
+        ${V.fold(model.phone, _t('დიდი ხნის დაუმუშავებელი თავისუფალი უბნები'), 'alert', V.stale(s).length, V.staleList(s, model.viewer))}
+        ${V.fold(model.phone, _t('ვადაგადაცილებული'), 'bell', s.now.overdue, V.overdueList(s))}
       </div>
       <section class="stats-card">${panelHead(_t('ჩანაწერების სისრულე'), 'check')}${V.qualityList(s)}</section>
     </div>`;
