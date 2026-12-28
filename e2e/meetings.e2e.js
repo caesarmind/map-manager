@@ -153,9 +153,9 @@ describe('საგუშაგო განრიგი', { concurrency: false 
       const fits = () => page.eval(`(() => { const b = document.querySelector('#paperView'); return b.scrollWidth <= b.clientWidth + 1; })()`);
       assert.equal(await fits(), true, 'მთელი ფურცელი ეტევა');
       if (w === 375) {
-        await page.clickEl('#paperViewZoom');
+        await page.clickEl('.paper-zoom [data-zoom="in"]');
         assert.equal(await fits(), false, 'გადიდებულია');
-        await page.clickEl('#paperViewZoom');
+        await page.clickEl('.paper-zoom [data-zoom="all"]');
         assert.equal(await fits(), true);
       }
       assert.deepEqual(await page.eval(`['#paperViewPrint', '#paperViewXlsx'].map((x) => !!document.querySelector(x))`), [true, true]);

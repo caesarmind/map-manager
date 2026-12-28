@@ -112,15 +112,15 @@ function renderSchedules() {
       renderSchedules();
     });
 }
-/** ფურცელი გვერდის სიგანეზე; ტელეფონზე ძალიან არ პატარავდება — გვერდზე გადაიწევა. */
+/** ფურცელი გვერდის სიგანეზე; ტელეფონზე მთლიანად ჩანს და ორი თითით დიდდება (paperZoom). */
 function schedFit() {
   const box = $('#schedPaper');
   if (!box || !schedView.fit) return;
   paperPreview(box, schedView.html, null, schedView.fit);
-  const sheet = box.firstElementChild;
-  if (Number(sheet.style.zoom) < 0.7) sheet.style.zoom = 0.7;
+  schedView.width = innerWidth;
 }
-window.addEventListener('resize', () => view === 'schedules' && schedFit());
+// ტელეფონზე მისამართის ზოლის დამალვაც resize-ია: სიგანე თუ იგივეა, გადიდებული ადგილი არ იკარგება
+window.addEventListener('resize', () => view === 'schedules' && schedView.width !== innerWidth && schedFit());
 
 /* სტენდის ფაილი თავისით ახლდება: ცხრილები და დაფა მხოლოდ მაშინ იხატება, როცა დამტკიცებული ასლი შეიცვალა */
 let schedStandSig = '';

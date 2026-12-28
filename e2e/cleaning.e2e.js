@@ -119,10 +119,27 @@ describe('დარბაზის დალაგება', { concurrency: fal
       const fits = () => page.eval(`(() => { const b = document.querySelector('#paperView'); return b.scrollWidth <= b.clientWidth + 1; })()`);
       assert.equal(await fits(), true, 'მთელი ფურცელი ეტევა');
       if (w === 375) {
-        await page.clickEl('#paperViewZoom');
+        await page.clickEl('.paper-zoom [data-zoom="in"]');
         assert.equal(await fits(), false, 'გადიდებულია');
-        await page.clickEl('#paperViewZoom');
+        await page.clickEl('.paper-zoom [data-zoom="all"]');
         assert.equal(await fits(), true);
+        // ორი თითი: ფურცელი დიდდება და თითებს შორის მყოფი ადგილი თავისთან რჩება; CSS zoom არ გამოიყენება (Safari-ში სახელებს ჭრის)
+        const pinch = await page.eval(`(() => {
+          const el = document.querySelector('#paperView');
+          const sheet = el.querySelector('.paper-sheet');
+          const box = el.getBoundingClientRect();
+          const x = box.left + box.width / 2, y = box.top + box.height / 2;
+          const at = () => { const r = sheet.getBoundingClientRect(); return { u: (x - r.left) / r.width, v: (y - r.top) / r.height, w: r.width }; };
+          const fire = (type, d) => { const e = new Event(type, { bubbles: true, cancelable: true }); e.touches = [{ clientX: x - d, clientY: y }, { clientX: x + d, clientY: y }]; el.dispatchEvent(e); return e.defaultPrevented; };
+          const a = at();
+          fire('touchstart', 30);
+          const stopped = fire('touchmove', 75);
+          const b = at();
+          return { grow: b.w / a.w, du: Math.abs(b.u - a.u), dv: Math.abs(b.v - a.v), stopped, zoom: sheet.style.zoom };
+        })()`);
+        assert.ok(Math.abs(pinch.grow - 2.5) < 0.05, `გადიდება: ${pinch.grow}`);
+        assert.ok(pinch.du < 0.02 && pinch.dv < 0.05, JSON.stringify(pinch));
+        assert.deepEqual([pinch.stopped, pinch.zoom], [true, '']);
       }
       assert.deepEqual(await page.eval(`['#paperViewPrint', '#paperViewXlsx'].map((x) => !!document.querySelector(x))`), [true, true]);
       await page.eval('(closeModal(true), true)');

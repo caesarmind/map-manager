@@ -289,10 +289,16 @@ Views.stand = {
         : `<p class="stand-paper__sub">${_t('არაფერია არჩეული.')}</p>`
     }</div>`,
 
+  /** ფურცლის ზომის ღილაკები (app/stand.js → paperZoom) */
+  paperZoom: () => `<div class="paper-zoom" role="group" aria-label="${_t('ფურცელი')}">
+        <button type="button" class="btn sm" data-zoom="out" aria-label="${_t('დაშორება')}" title="${_t('დაშორება')}">${ico('zoom-out')}</button>
+        <button type="button" class="btn sm" data-zoom="in" aria-label="${_t('დაახლოება')}" title="${_t('დაახლოება')}">${ico('zoom-in')}</button>
+        <button type="button" class="btn sm" data-zoom="all">${_t('მთელი ფურცელი')}</button>
+      </div>`,
+
   /** ცხრილის ნახვა ფანჯარაში (app/stand.js → paperView). f = { canShare, xlsx } */
   paperView: (f) => `<div class="form paper-view">
       <p id="paperViewFit"></p>
-      <button type="button" class="btn sm" id="paperViewZoom">${ico('zoom-in')}${_t('გადიდება')}</button>
       <div class="stand-preview" id="paperView" tabindex="0" role="region" aria-label="${_t('ფურცელი')}"></div>
       <div class="form-actions">
         <button type="button" class="btn" data-close>${_t('დახურვა')}</button>

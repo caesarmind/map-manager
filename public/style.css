@@ -1257,7 +1257,10 @@ body.stand-mode .side-nav__bottom, body.stand-mode .layout__footer-links .tab-li
 .stand-paper .stand-note { color: #444; }
 .stand-paper .stand-row, .stand-paper .stand-daycard__head, .stand-paper .group-col__head { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .stand-preview { max-height: 56vh; overflow: auto; border: 1px solid var(--border-card); border-radius: var(--radius-sm); margin: .5rem 0 .75rem; padding: 8px; background: #8a8a8a; }
-.paper-view #paperViewFit { margin: 0; } .paper-view .stand-preview { margin: 0; } .paper-tap { cursor: zoom-in; } .paper-view #paperViewZoom { justify-self: start; align-self: flex-start; }
+.paper-view #paperViewFit { margin: 0; } .paper-view .stand-preview { margin: 0; }
+.paper-zoom { display: flex; gap: .5rem; } .paper-zoom[hidden] { display: none; }
+.stand-preview { touch-action: pan-x pan-y; }
+.paper-canvas { margin: 0 auto; overflow: hidden; } .paper-canvas .paper-sheet { margin: 0; transform-origin: 0 0; }
 .paper-sheet { box-sizing: border-box; margin: 0 auto; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .4); }
 .paper-sheet .stand-paper, .paper-measure .stand-paper { padding: 0; }
 .paper-measure { position: absolute; left: -10000px; top: 0; visibility: hidden; }
@@ -1850,6 +1853,8 @@ button.mt-r { cursor: pointer; } button.mt-r:focus-visible, .mt-all button:focus
 .sched-foot .ico { width: 1rem; height: 1rem; vertical-align: -.15em; }
 .sched-foot .ico { color: var(--status-success); }
 .sched-paper { max-height: none; }
+@media (max-width: 640px) { .sched-paper { max-height: 75vh; } }
+#view-schedules .mt-pick { max-width: 100%; } #schedPeriod { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .sched-home { margin-bottom: 1.5rem; }
 .sched-day { flex: none; width: 4.5rem; white-space: nowrap; font-size: .8125rem; line-height: 1.3; color: var(--text-subdued); }
 .sched-day b { display: block; font-size: 1.1875rem; line-height: 1.1; color: var(--text-heading); font-variant-numeric: tabular-nums; }

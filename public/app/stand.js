@@ -514,17 +514,98 @@ const fitText = (fit) =>
     ? _t('ერთ A4 ფურცელზე ეტევა ({dir}), შრიფტი {pt} pt.', { dir: fit.landscape ? _t('ჰორიზონტალურად') : _t('ვერტიკალურად'), pt: String(fit.pt).replace('.', ',') })
     : _t('ერთ A4 ფურცელზე არ ეტევა: დაახლოებით {n} გვერდი გამოვა. შეამცირეთ პერიოდი ან მონიშნეთ ნაკლები დღე და ნაწილებად დაბეჭდეთ.', { n: fit.pages });
 
-/** წინასწარი ნახვა: ნამდვილი ზომის ფურცელი, დაპატარავებული ისე, რომ ფანჯარაში ჩაეტიოს. აბრუნებს fitPaper-ის შედეგს. */
-function paperPreview(el, html, note, fit = fitPaper(html)) {
+/**
+ * წინასწარი ნახვა: ნამდვილი ზომის ფურცელი, მთლიანად დაპატარავებული, გადიდებით და დაშორებით (paperZoom). აბრუნებს fitPaper-ის შედეგს.
+ * trim — ფურცლის ქვედა ცარიელი ნაწილის გარეშე (გასაზიარებელი სურათი ასეთია).
+ */
+function paperPreview(el, html, note, fit = fitPaper(html), trim = false) {
   const w = fit.landscape ? PAPER.h : PAPER.w;
   const h = fit.landscape ? PAPER.w : PAPER.h;
-  el.innerHTML = `<div class="paper-sheet${fit.wrap ? ' paper-wrap' : ''}" style="--paper-pt:${fit.pt}pt;--paper-stretch:${fit.stretch};width:${w}mm;min-height:${h}mm;padding:${PAPER.margin}mm">${html}</div>`;
-  el.firstElementChild.style.zoom = Math.min(1, (el.clientWidth - 16) / (w * PAPER_MM));
+  el.innerHTML = `<div class="paper-canvas"><div class="paper-sheet${fit.wrap ? ' paper-wrap' : ''}" style="--paper-pt:${fit.pt}pt;--paper-stretch:${fit.stretch};width:${w}mm;${trim ? '' : `min-height:${h}mm;`}padding:${PAPER.margin}mm">${html}</div></div>`;
+  paperZoom(el);
   if (note) {
     note.textContent = fitText(fit);
     note.className = fit.fits ? 'hint' : 'notification notification--warning';
   }
   return fit;
+}
+
+/**
+ * ფურცლის ზომა ეკრანზე: ტელეფონზე თავიდან მთლიანად ჩანს, მერე ორი თითით (კომპიუტერზე Ctrl + გორგოლაჭით), ღილაკებით ან დაჭერით დიდდება.
+ * ზომას transform ცვლის და არა CSS zoom: Safari zoom-ით დაპატარავებისას ასოებს 9 px-ზე დაბლა არ უშვებს და სახელები უჯრაში იჭრება.
+ */
+function paperZoom(el) {
+  const canvas = el.firstElementChild;
+  const sheet = canvas.firstElementChild;
+  const w = sheet.offsetWidth;
+  const h = sheet.offsetHeight;
+  const pad = 16;
+  const wide = Math.min(1, (el.clientWidth - pad) / w);
+  const whole = Math.min(wide, ((parseFloat(getComputedStyle(el).maxHeight) || Infinity) - pad) / h);
+  const max = 2;
+  let scale = 0;
+  let bar = el.previousElementSibling;
+  if (!bar || !bar.classList.contains('paper-zoom')) {
+    el.insertAdjacentHTML('beforebegin', Views.stand.paperZoom());
+    bar = el.previousElementSibling;
+  }
+  const [out, into, all] = bar.children;
+  /** ზომის შეცვლა; ფურცლის წერტილი (px, py — ნამდვილ ზომაში) ეკრანის წერტილთან (x, y) რჩება */
+  const place = (to, px, py, x, y) => {
+    scale = Math.min(max, Math.max(whole, to));
+    canvas.style.width = `${w * scale}px`;
+    canvas.style.height = `${h * scale}px`;
+    sheet.style.transform = `scale(${scale})`;
+    const r = canvas.getBoundingClientRect();
+    el.scrollLeft += r.left + px * scale - x;
+    el.scrollTop += r.top + py * scale - y;
+    out.disabled = all.disabled = scale <= whole + 0.001;
+    into.disabled = scale >= max;
+  };
+  const at = (x, y) => {
+    const r = canvas.getBoundingClientRect();
+    return [(x - r.left) / scale, (y - r.top) / scale];
+  };
+  const zoomAt = (to, x, y) => place(to, ...at(x, y), x, y);
+  const zoomMid = (to) => {
+    const r = el.getBoundingClientRect();
+    zoomAt(to, r.left + el.clientWidth / 2, r.top + el.clientHeight / 2);
+  };
+  place(wide < 0.6 ? whole : wide, 0, 0, 0, 0);
+  el.scrollLeft = el.scrollTop = 0;
+  bar.hidden = whole > 0.95;
+  out.onclick = () => zoomMid(scale / 1.5);
+  into.onclick = () => zoomMid(scale * 1.5);
+  all.onclick = () => zoomMid(whole);
+  const tap = (e) => scale <= whole + 0.001 && whole < 0.95 && zoomAt(Math.max(1, whole * 2), e.clientX, e.clientY);
+  let pinch = null;
+  const two = (t) => ({ x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2, d: Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) || 1 });
+  const start = (e) => {
+    if (e.touches.length !== 2) return (pinch = null);
+    const t = two(e.touches);
+    pinch = { scale, d: t.d, p: at(t.x, t.y) };
+  };
+  const move = (e) => {
+    if (!pinch || e.touches.length !== 2) return;
+    e.preventDefault();
+    const t = two(e.touches);
+    place((pinch.scale * t.d) / pinch.d, ...pinch.p, t.x, t.y);
+  };
+  const wheel = (e) => {
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    zoomAt(scale * Math.exp(-e.deltaY * 0.005), e.clientX, e.clientY);
+  };
+  // ფურცელი თავიდან რომ დაიხატება, ელემენტი იგივეა: მოვლენები ერთხელ ებმება და ბოლო დამმუშავებელს იძახებს
+  const bound = !!el._zoom;
+  el._zoom = { tap, start, move, wheel };
+  if (bound) return;
+  el.addEventListener('click', (e) => el._zoom.tap(e));
+  for (const t of ['touchstart', 'touchend', 'touchcancel']) el.addEventListener(t, (e) => el._zoom.start(e), { passive: true });
+  // preventDefault მხოლოდ passive: false-ით მუშაობს; gesturestart — Safari მთელ გვერდს რომ არ ადიდებდეს
+  el.addEventListener('touchmove', (e) => el._zoom.move(e), { passive: false });
+  el.addEventListener('wheel', (e) => el._zoom.wheel(e), { passive: false });
+  el.addEventListener('gesturestart', (e) => e.preventDefault());
 }
 
 /**
@@ -537,27 +618,7 @@ function paperView({ title, html, file, xlsx, print }) {
     wide: true,
     body: Views.stand.paperView({ canShare: canShareImage(), xlsx: !!xlsx }),
     onMount(modal) {
-      const box = $('#paperView', modal);
-      const fit = paperPreview(box, html, $('#paperViewFit', modal));
-      const sheet = box.firstElementChild;
-      const whole = Number(sheet.style.zoom);
-      const zoom = $('#paperViewZoom', modal);
-      zoom.hidden = whole > 0.95;
-      box.classList.toggle('paper-tap', !zoom.hidden);
-      /** მთელი ფურცელი ↔ ნამდვილი ზომა; x, y (0–1) — რა ადგილი დარჩეს თვალწინ */
-      const toggle = (x = 0, y = 0) => {
-        const big = Number(sheet.style.zoom) <= whole;
-        sheet.style.zoom = big ? 1 : whole;
-        zoom.innerHTML = `${ico(big ? 'zoom-out' : 'zoom-in')}${big ? _t('მთელი ფურცელი') : _t('გადიდება')}`;
-        box.scrollLeft = big ? x * box.scrollWidth - box.clientWidth / 2 : 0;
-        box.scrollTop = big ? y * box.scrollHeight - box.clientHeight / 2 : 0;
-      };
-      zoom.addEventListener('click', () => toggle());
-      box.addEventListener('click', (e) => {
-        if (zoom.hidden) return;
-        const r = sheet.getBoundingClientRect();
-        toggle((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
-      });
+      const fit = paperPreview($('#paperView', modal), html, $('#paperViewFit', modal));
       const on = (id, fn) => {
         const b = $(id, modal);
         if (b)
@@ -660,9 +721,8 @@ function standPrintForm({ doc = StandStore.doc, range = standRange(), share = fa
       let image = null;
       const show = () => {
         const html = standPaper(keys(), doc, range);
-        fit = paperPreview($('#standPreview', modal), html, share ? null : $('#standFit', modal));
+        fit = paperPreview($('#standPreview', modal), html, share ? null : $('#standFit', modal), undefined, share);
         if (!share) return;
-        $('#standPreview .paper-sheet', modal).style.minHeight = '';
         // სურათი წინასწარ მზადდება: ტელეფონი გაზიარებას მხოლოდ დაჭერისთანავე უშვებს
         image = keys().length ? paperImage(html, fit, true).then((x) => x.blob) : null;
         if (image) image.catch(() => {});
