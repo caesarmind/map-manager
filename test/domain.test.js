@@ -432,3 +432,19 @@ test('ხარვეზი აქვს: ტექსტი და თარი
   assert.deepEqual(d.log[d.log.length - 1].changes, [{ field: 'issue', from: 'ორი კორპუსი აკლია', to: '' }]);
   assert.equal(domain.normalize({ territories: [{ ...t, issue: 'ტექსტი' }] }).territories[0].issue, null, 'გაფუჭებული ველი');
 });
+
+test('S-13 ფურცლები: ხუთი უბანი სვეტებად, გამოტოვებული ნომერი ადგილს ინარჩუნებს, გრძელი სვეტი გრძელდება', () => {
+  const terr = (n) => ({ id: `t${n}`, number: String(n), name: '' });
+  const asg = (tid, at, extra = {}) => ({ id: `${tid}-${at}`, territoryId: tid, memberName: 'ა', assignedAt: at, returnedAt: null, createdAt: '', ...extra });
+  const territories = [terr(7), terr(1), terr(2), terr('12ა'), terr(5)];
+  const list = [asg('t1', '2026-05-01'), asg('t1', '2025-01-01'), asg('t1', '2025-09-01'), asg('gone', '2024-02-02', { territoryNumber: '3' })];
+  const p = domain.paperSheets(territories, list, 2);
+  assert.deepEqual(p.map((x) => [x.from, x.to, x.part, x.parts]), [['1', '5', 1, 2], ['1', '5', 2, 2], ['6', '7', 1, 1], ['12ა', '12ა', 1, 1]]);
+  assert.ok(p.every((x) => x.cols.length === 5));
+  assert.deepEqual(p[0].cols.map((c) => c.number), ['1', '2', '3', '4', '5']);
+  assert.deepEqual(p[0].cols.map((c) => c.missing), [false, false, false, true, false], 'წაშლილი უბნის ისტორია თავის ნომერზე რჩება');
+  assert.deepEqual(p[0].cols[0].list.map((a) => a.assignedAt), ['2025-01-01', '2025-09-01']);
+  assert.deepEqual(p[1].cols[0].list.map((a) => a.assignedAt), ['2026-05-01']);
+  assert.deepEqual(p[2].cols.map((c) => c.number), ['6', '7', '', '', '']);
+  assert.deepEqual(domain.paperSheets([], []), []);
+});

@@ -104,6 +104,7 @@ const SHELL = [
   'secure.js',
   'secure-files.js',
   'secure-pack.js',
+  'compare.js',
   'registry.js',
   'stats-calc.js',
   'app/stats.js',

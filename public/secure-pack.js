@@ -3,6 +3,7 @@
  * პაკეტი ჩვეულებრივია (src/imagepack.js), ოღონდ ყოველი სურათი დაშიფრულია ერთი შემთხვევითი გასაღებით და მათ გვერდით დევს "~keys":
  *   { stamp: { wid, by, at, ids, h, sig }, by, until, lock? } — lock-ში გასაღებია, მიმღები მოწყობილობებისთვის ჩაკეტილი.
  * ids — რომელი სურათები აქვს უკვე კრებას. ყველამ რომ მიიღო, სურათები და გასაღები იშლება, ids კი რჩება: ამიტომ თავიდან აღარ ადის.
+ * თუ დაშიფრული ასლი Drive-ზე რჩება (Devices.keep), არც სურათები იშლება და გასაღები აღდგენის ფურცლითაც იხსნება.
  * ფაილის თვისებები, როგორც db.json-ზე: a_<მოწყობილობა> = wid („ყველა სურათი მაქვს“) ან '?wid' („მაკლია“). */
 (function () {
   'use strict';
@@ -43,9 +44,8 @@
     const ok = isObj(keys) && (!usable() || (await S.packOk(keys.stamp, folderId(), Devices.who())));
     if (!ok) return (pack = { sig, bad: true, idx });
     pack = { sig, keys, idx, secret: null };
-    const me = usable() && Devices.keys();
-    if (me && keys.lock && keys.lock.keys && keys.lock.keys[me.id]) {
-      const secret = await K.unlock(keys.lock, me, ctx(KEYS, keys.stamp.wid));
+    if (usable()) {
+      const secret = await Devices.unlock(keys.lock, ctx(KEYS, keys.stamp.wid));
       if (secret && (await K.hash(secret)) === keys.stamp.h) pack.secret = secret;
     }
     return pack;
@@ -91,7 +91,8 @@
     const to = Devices.recipients();
     const has = known(p);
     // სანამ წინა ასლი ყველამ არ მიიღო, მისი სურათებიც უნდა დარჩეს
-    const send = full || (p.keys && p.keys.lock) ? entries : entries.filter((e) => !has.has(e.id));
+    const paper = Devices.paper();
+    const send = full || paper || (p.keys && p.keys.lock) ? entries : entries.filter((e) => !has.has(e.id));
     const need = new Set(used());
     const ids = [...new Set([...entries.map((e) => e.id), ...[...has].filter((id) => need.has(id))])].sort();
     const secret = K.newSecret();
@@ -99,8 +100,8 @@
     const stamp = await S.makePack({ dev: Devices.keys(), root: Devices.who().root, folder: folderId(), ids, secret, wid, at: new Date().toISOString() });
     const keys = { stamp, by: me.id, until: new Date(Date.now() + TTL).toISOString() };
     const items = [];
-    if (to.some((d) => d.id !== me.id)) {
-      keys.lock = await K.lock(secret, to, ctx(KEYS, wid));
+    if (paper || to.some((d) => d.id !== me.id)) {
+      keys.lock = await K.lock(secret, paper ? [...to, paper] : to, ctx(KEYS, wid));
       for (const e of send) items.push({ id: e.id, blob: new Blob([await K.lockBytes(secret, new Uint8Array(await e.blob.arrayBuffer()), ctx(e.id, wid))], { type: e.blob.type }) });
     }
     await inner.writeImages([{ id: KEYS, blob: json(keys) }, ...items], expectedSig);
@@ -168,6 +169,17 @@
     if (extra || asks.some((d) => !(lock && lock.keys && lock.keys[d.id] && full))) {
       const list = await mine();
       if (list.length) await writeImages(list, p.sig, asks.length > 0);
+      return;
+    }
+    if (Devices.keep()) {
+      // პაკეტი სრული უნდა დარჩეს; თავიდან მხოლოდ ის დებს, ვისაც ყველა სურათი აქვს
+      const whole = used().every((id) => !has.has(id) || p.idx[id]);
+      if (!lacking.length && (!whole || Secure.keepStale(lock, Devices.recipients()))) {
+        const list = await mine();
+        if (list.length || lock) await writeImages(list, p.sig, true);
+        return;
+      }
+      if (Drive.state.folder.role === 'owner') await Drive.files.dropOld(got.m.id);
       return;
     }
     const until = Date.parse(p.keys.until);

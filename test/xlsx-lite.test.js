@@ -61,20 +61,17 @@ test('უჯრები: ტექსტი ეკრანირდება, 
   const sheet = files['xl/worksheets/sheet1.xml'];
   assert.match(sheet, /<col min="2" max="2" width="22" customWidth="1"\/>/);
   assert.match(sheet, /<c r="A1" s="2" t="inlineStr"><is><t xml:space="preserve">სათაური<\/t><\/is><\/c><c r="B1" s="2"\/>/);
-  // წერტილიანი სახელი sharedStrings-შია (ასე წერს თავად Excel), უჯრაში მისი ნომერია
-  assert.match(sheet, /<row r="2"><c r="B2" s="3" t="s"><v>0<\/v><\/c>/);
-  assert.match(files['xl/sharedStrings.xml'], /<si><r><rPr><sz val="11"\/><color rgb="FFEB5F6C"\/><rFont val="Calibri"\/><\/rPr><t xml:space="preserve">● <\/t><\/r><r><rPr><sz val="11"\/><rFont val="Calibri"\/><\/rPr><t xml:space="preserve">ნინო &lt;ბერიძე&gt; &amp; &quot;co&quot;<\/t>/);
-  assert.match(files['[Content_Types].xml'], /sharedStrings\.xml/);
-  assert.match(files['xl/_rels/workbook.xml.rels'], /Target="sharedStrings\.xml"/);
+  // დის უჯრა: წითელი შევსება და შრიფტი (სტილი 16)
+  assert.match(sheet, /<row r="2"><c r="B2" s="16" t="inlineStr"><is><t xml:space="preserve">ნინო &lt;ბერიძე&gt; &amp; &quot;co&quot;<\/t>/);
   assert.equal(sheet.includes('<row r="3">'), false);
   assert.match(sheet, /<row r="4"><c r="A4" s="0" t="inlineStr">/);
   assert.match(sheet, /<mergeCells count="1"><mergeCell ref="A1:B1"\/><\/mergeCells>/);
   assert.match(sheet, /orientation="landscape"/);
   // სტილების რაოდენობა ემთხვევა გამოცხადებულს
   const styles = files['xl/styles.xml'];
-  assert.equal((styles.match(/<xf /g) || []).length, 1 + 15);
-  assert.match(styles, /<fonts count="4">/);
-  assert.equal((styles.match(/<fill>/g) || []).length, 6);
+  assert.equal((styles.match(/<xf /g) || []).length, 1 + 17);
+  assert.match(styles, /<fonts count="6">/);
+  assert.equal((styles.match(/<fill>/g) || []).length, 8);
 });
 
 test('ფურცლის სახელები: აკრძალული ნიშნები, სიგრძე, გამეორება; ცარიელი სია — ერთი ფურცელი', () => {
@@ -103,21 +100,23 @@ test('titleRows: ზედა სტრიქონები ყოველ დ
   assert.doesNotMatch(unzip(xlsx.build([{ name: 'ა', rows: [] }]))['xl/workbook.xml'], /definedNames/);
 });
 
-test('წერტილიანი სახელები: ერთნაირი ერთხელ იწერება, ნომრები ფურცლებს შორის საერთოა; წერტილის გარეშე ფაილი sharedStrings-ს არ შეიცავს', () => {
-  const f = unzip(xlsx.build([{ name: 'ა', rows: [[{ v: 'ნინო', s: 'f' }, { v: 'გელა', s: 'm' }, { v: 'ნინო', s: 'f' }]] }, { name: 'ბ', rows: [[{ v: 'გელა', s: 'm' }]] }]));
-  assert.deepEqual([...f['xl/worksheets/sheet1.xml'].matchAll(/<v>(\d)/g)].map((m) => m[1]), ['0', '1', '0']);
-  assert.match(f['xl/worksheets/sheet2.xml'], /<v>1</);
-  assert.equal((f['xl/sharedStrings.xml'].match(/<si>/g) || []).length, 2);
-  const plain = unzip(xlsx.build([{ rows: [['x']] }]));
-  assert.equal('xl/sharedStrings.xml' in plain, false);
-  assert.doesNotMatch(plain['[Content_Types].xml'] + plain['xl/_rels/workbook.xml.rels'], /sharedStrings/);
+test('სახელის უჯრა: ძმის ლურჯია, დის წითელი — შევსებაც და შრიფტიც', () => {
+  const f = unzip(xlsx.build([{ rows: [[{ v: 'გელა', s: 'm' }, { v: 'ნინო', s: 'f' }, { v: 'ვინმე', s: 'x' }]] }]));
+  assert.deepEqual([...f['xl/worksheets/sheet1.xml'].matchAll(/<c r="[A-C]1" s="(\d+)"/g)].map((m) => m[1]), ['15', '16', '3']);
+  const styles = f['xl/styles.xml'];
+  const xfs = [...styles.split('<cellXfs')[1].matchAll(/<xf [^>]*fontId="(\d+)" fillId="(\d+)"/g)];
+  const fonts = styles.match(/<font>.*?<\/font>/g);
+  const fills = styles.match(/<fill>.*?<\/fill>/g);
+  const look = (i) => [fonts[xfs[i][1]], fills[xfs[i][2]]].map((x) => (/ rgb="FF(\w+)"/.exec(x) || [])[1]);
+  assert.deepEqual(look(15), ['213957', 'CEDCED']);
+  assert.deepEqual(look(16), ['9D1421', 'FAD6DA']);
 });
 
-test('html: ბუფერის ცხრილი ფერადი წერტილებით, შერწყმული სათაურით და ეკრანირებული ტექსტით', () => {
+test('html: ბუფერის ცხრილი ფერადი უჯრებით, შერწყმული სათაურით და ეკრანირებული ტექსტით', () => {
   const h = xlsx.html({ cols: [14, 24], merges: ['A1:B1'], rows: [[{ v: 'დღე', s: 'head' }, { v: '', s: 'head' }], [{ v: '10:00 - 11:00', s: 'time' }, { v: 'ნინო <ბ>', s: 'f' }], [], [null, { v: 'გელა', s: 'm' }]] });
   assert.match(h, /<td colspan="2" style="[^"]*background:#e7e7e7[^"]*">დღე<\/td><\/tr>/);
-  assert.match(h, /<font color="#EB5F6C">●<\/font> ნინო &lt;ბ&gt;<\/td>/);
-  assert.match(h, /<font color="#5F8BC3">●<\/font> გელა/);
+  assert.match(h, /background:#fad6da;color:#9d1421;[^>]*>ნინო &lt;ბ&gt;<\/td>/);
+  assert.match(h, /background:#cedced;color:#213957;[^>]*>გელა/);
   assert.equal((h.match(/<tr>/g) || []).length, 4);
   assert.match(h, /mso-number-format:'\\@'/);
 });

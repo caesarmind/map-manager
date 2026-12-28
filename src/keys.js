@@ -6,6 +6,9 @@
  *   root — მფლობელის ხელმოწერის საჯარო გასაღები; box / sign — მოწყობილობის საჯარო გასაღებები; id — მათი ანაბეჭდი;
  *   ვინ — 'root' ან დამდასტურებელი მოწყობილობის id;
  *   mode — რომელი მეთოდით ინახება კრება (on: დაშიფრული) და ვისია ის (owner — ელფოსტა; was — ყოფილი მფლობელები); ხელს root აწერს.
+ *     keep — დაშიფრული ასლი Drive-ზე რჩება; paper: { box, seal } — აღდგენის ფურცლის გასაღები: ასლი box-ისთვისაც იკეტება, seal კი
+ *     (მფლობელისა და box-ის საიდუმლო) მხოლოდ ფურცლის კოდით იხსნება.
+ *   code: { n, at, sig } — დადასტურების რიცხვის სიგრძე (6, 8 ან 12), ხელს root აწერს.
  *   solo — ამ მოწყობილობას კრება არ აქვს, მხოლოდ სტენდის ან ანგარიშების ფაილი (ბმულით მოწვეული).
  * ფაილში ჩაწერილს არავინ ენდობა: ყოველ ჩანაწერს ხელმოწერა აქვს და მოწმდება იმ root-ით, რომელიც ამ მოწყობილობამ
  * დადასტურებისას დაიმახსოვრა. */
@@ -94,17 +97,42 @@
   const hash = async (s) => toB64(await subtle().digest('SHA-256', enc.encode(s)));
   /** ყოფილი მფლობელების სიის ანაბეჭდი: wh — როცა თვითონ სია ადგილზე არ არის (ფაილის თვისებებში, public/secure-files.js). */
   const wasHash = async (m) => (m.was && m.was.length ? hash(JSON.stringify(m.was)) : m.wh || '');
-  const modeText = async (rootPub, m) => text('mode', rootPub, m.on, m.owner, m.at, await wasHash(m));
-  async function mode(key, rootPub, { on, owner, at, was }) {
-    const m = { on: !!on, owner: String(owner || '').toLowerCase(), at, ...(was && was.length ? { was: cleanWas(was) } : {}) };
+  const modeText = async (rootPub, m) => text('mode', rootPub, m.on, m.owner, m.at, await wasHash(m), ...(m.keep ? ['keep', m.paper.box, m.paper.seal] : []));
+  async function mode(key, rootPub, { on, owner, at, was, paper }) {
+    const m = { on: !!on, owner: String(owner || '').toLowerCase(), at, ...(was && was.length ? { was: cleanWas(was) } : {}), ...(on && paper ? { keep: true, paper } : {}) };
     return { ...m, sig: await sign(key, await modeText(rootPub, m)) };
   }
   const cleanWas = (l) => (Array.isArray(l) ? l : []).filter((x) => isObj(x) && typeof x.email === 'string' && x.email.length <= 320 && typeof x.until === 'string' && x.until.length <= 40).slice(-20).map((x) => ({ email: x.email.toLowerCase(), until: x.until }));
   function cleanMode(m) {
     if (!isObj(m) || typeof m.on !== 'boolean' || !['owner', 'at', 'sig'].every((k) => typeof m[k] === 'string' && m[k].length <= 320)) return null;
     const was = cleanWas(m.was);
-    return { on: m.on, owner: m.owner, at: m.at, ...(was.length ? { was } : typeof m.wh === 'string' && m.wh.length <= 60 ? { wh: m.wh } : {}), sig: m.sig };
+    const p = m.paper;
+    const paper = m.keep === true && isObj(p) && typeof p.box === 'string' && p.box.length <= 120 && typeof p.seal === 'string' && p.seal.length <= 4000 ? { box: p.box, seal: p.seal } : null;
+    return { on: m.on, owner: m.owner, at: m.at, ...(was.length ? { was } : typeof m.wh === 'string' && m.wh.length <= 60 ? { wh: m.wh } : {}), ...(paper ? { keep: true, paper } : {}), sig: m.sig };
   }
+
+  /* ---------- აღდგენის ფურცლის გასაღები ---------- */
+  const paperId = (box) => `p_${box.slice(-16)}`;
+  /** codeKey — ფურცლის კოდის გასაღები, secret — მფლობელის საიდუმლო. */
+  async function newPaper(codeKey, secret) {
+    const p = await subtle().generateKey(DH, true, ['deriveBits']);
+    const boxSecret = toB64(await subtle().exportKey('pkcs8', p.privateKey));
+    return { box: toB64(await subtle().exportKey('raw', p.publicKey)), seal: toB64(await seal(codeKey, { secret, boxSecret })) };
+  }
+  /** { secret, dev } ან null, თუ კოდი სხვა ფურცლისაა. dev-ით unlock ფურცლისთვის ჩაკეტილ ასლს ხსნის. */
+  async function openPaper(codeKey, paper) {
+    const r = await open(codeKey, fromB64(paper.seal));
+    if (!r || !r.meta.secret || !r.meta.boxSecret) return null;
+    const boxKey = await subtle().importKey('pkcs8', fromB64(r.meta.boxSecret), DH, false, ['deriveBits']);
+    return { secret: r.meta.secret, dev: { id: paperId(paper.box), box: paper.box, boxKey } };
+  }
+
+  /* ---------- რიცხვის სიგრძე ---------- */
+  const DIGITS = [6, 8, 12];
+  const codeText = (rootPub, c) => text('digits', rootPub, c.n, c.at);
+  const digits = async (key, rootPub, { n, at }) => ({ n, at, sig: await sign(key, codeText(rootPub, { n, at })) });
+  const cleanCode = (c) => (isObj(c) && DIGITS.includes(c.n) && typeof c.at === 'string' && c.at.length <= 40 && typeof c.sig === 'string' && c.sig.length <= 200 ? { n: c.n, at: c.at, sig: c.sig } : null);
+  const head = (md, cd) => ({ ...(md ? { mode: md } : {}), ...(cd ? { code: cd } : {}) });
 
   const cleanMark = (m, extra) => (isObj(m) && typeof m.at === 'string' && typeof m.sig === 'string' ? { at: m.at.slice(0, 40), ...extra(m), sig: m.sig.slice(0, 200) } : null);
   function cleanMarks(raw, extra) {
@@ -125,7 +153,7 @@
       list[id] = { id, box: d.box, sign: d.sign, root: d.root, email: d.email, name: d.name, at: d.at, ...(d.solo === true ? { solo: true } : {}), sig: d.sig, ok: cleanMarks(d.ok, (m) => ({ approver: m.approver === true })), off: cleanMarks(d.off, () => ({})) };
     }
     const md = cleanMode(raw.mode);
-    return { root: raw.root, ...(md ? { mode: md } : {}), list };
+    return { root: raw.root, ...head(md, cleanCode(raw.code)), list };
   }
 
   const laterMarks = (a, b) => {
@@ -146,7 +174,8 @@
       else if (Object.keys(list).length < MAX) list[id] = d;
     }
     const md = a.mode && b.mode ? (b.mode.at > a.mode.at || (b.mode.at === a.mode.at && !a.mode.was) ? b.mode : a.mode) : a.mode || b.mode;
-    return { root: a.root, ...(md ? { mode: md } : {}), list };
+    const cd = a.code && b.code ? (b.code.at > a.code.at ? b.code : a.code) : a.code || b.code;
+    return { root: a.root, ...head(md, cd), list };
   }
 
   /** ყალბი ჩანაწერებისა და ნიშნების გარეშე: გაერთიანებამდე, თორემ ყალბი „უფრო გვიანდელი“ ნიშანი ნამდვილს ჩაანაცვლებდა. */
@@ -167,7 +196,8 @@
       list[d.id] = { ...d, ok: await keep(d.ok, okText), off: await keep(d.off, offText) };
     }
     const md = reg.mode && (await verify(rootPub, await modeText(rootPub, reg.mode), reg.mode.sig)) ? reg.mode : null;
-    return { root: rootPub, ...(md ? { mode: md } : {}), list };
+    const cd = reg.code && (await verify(rootPub, codeText(rootPub, reg.code), reg.code.sig)) ? reg.code : null;
+    return { root: rootPub, ...head(md, cd), list };
   }
 
   /**
@@ -220,9 +250,23 @@
   async function number(d, rootPub) {
     const key = await subtle().importKey('raw', text('number', rootPub, d.box, d.sign, d.email), 'PBKDF2', false, ['deriveBits']);
     const bits = new Uint8Array(await subtle().deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('ubnebi-number-1'), iterations: NUMBER_ROUNDS }, key, 128));
+    return shown(bits, 12);
+  }
+  function shown(bits, len) {
     let n = 0n;
-    for (const b of bits) n = (n << 8n) | BigInt(b);
-    return String(n % 1000000000000n).padStart(12, '0').replace(/(\d{3})(?=\d)/g, '$1 ');
+    for (const b of bits.subarray(0, 16)) n = (n << 8n) | BigInt(b);
+    return String(n % 10n ** BigInt(len)).padStart(len, '0').replace(len === 8 ? /(\d{4})(?=\d)/g : /(\d{3})(?=\d)/g, '$1 ');
+  }
+
+  /* ---------- მოკლე რიცხვი (6 ან 8 ციფრი) ----------
+     მოკლეს შესატყვისი გასაღების წინასწარ შერჩევა ადვილია, ამიტომ რიცხვში ორივე მხარის შემთხვევითი ნაწილიც შედის და რიგი მკაცრია:
+     დამდასტურებელი ჯერ თავის ნაწილს „ლუქავს“ (sasCommit), მერე მოწყობილობა აგზავნის თავისას, ბოლოს დამდასტურებელი ხსნის ლუქს.
+     ვერცერთი მხარე და ვერც შუაში მჯდომი თავის ნაწილს სხვისის ნახვის მერე ვეღარ ირჩევს: გამოცნობის ერთი ცდა აქვს მილიონში. */
+  const nonce = () => toB64(env.crypto.getRandomValues(new Uint8Array(16)));
+  const sasCommit = async (d, rootPub, len, mine) => toB64(await subtle().digest('SHA-256', text('sas-commit', rootPub, d.id, len, mine)));
+  async function sas(d, rootPub, len, mine, theirs) {
+    const h = await subtle().digest('SHA-256', text('sas', rootPub, d.box, d.sign, d.email, len, mine, theirs));
+    return shown(new Uint8Array(h), len);
   }
 
   /**
@@ -354,5 +398,5 @@
     return { meta: head.meta, files };
   }
 
-  return { toB64, fromB64, device, ownerKey, openOwnerKey, request, approve, revoke, mode, clean, union, genuine, trust, ownerDevice, hash, signText, verifyText, lock, unlock, newSecret, lockBytes, openBytes, number, newCode, readCode, codeKey, seal, open, isSealed };
+  return { toB64, fromB64, device, ownerKey, openOwnerKey, request, approve, revoke, mode, clean, union, genuine, trust, ownerDevice, hash, signText, verifyText, lock, unlock, newSecret, lockBytes, openBytes, number, DIGITS, digits, nonce, sasCommit, sas, newPaper, openPaper, paperId, newCode, readCode, codeKey, seal, open, isSealed };
 });

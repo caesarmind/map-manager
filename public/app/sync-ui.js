@@ -331,8 +331,9 @@ async function runSync(kind, opts) {
 let backupRunning = false;
 async function backupOnce() {
   if (backupRunning || !hasDrive() || !Drive.connected() || Drive.state.folder.role !== 'owner') return;
-  // დაშიფრული კრების ღია ასლი Drive-ზე არ უნდა გაჩნდეს: მის ნაცვლად სარეზერვო ფაილია
-  if (window.Secure && (Secure.on || Secure.status.state)) return;
+  // დაშიფრული კრების ღია ასლი Drive-ზე არ უნდა გაჩნდეს: ან დაშიფრული იდება, ან (თუ Drive-ზე არაფერი რჩება) მხოლოდ სარეზერვო ფაილია
+  const sealed = !!window.Secure && (Secure.on || !!Secure.status.state);
+  if (sealed && !(Secure.on && Devices.keep() && Devices.keeper() && Devices.view.state === 'ok' && Secure.status.state === 'current')) return;
   const day = Ubnebi.dates.localDate();
   if (!Drive.backupDue(day)) return;
   backupRunning = true;
@@ -351,7 +352,11 @@ async function backupOnce() {
     const stand = await part(window.StandStore, state.settings.standFileId, standSync);
     const reports = await part(window.ReportsStore, state.settings.reportsFileId, reportsSync);
     const missing = stand === undefined || reports === undefined ? _t('სტენდის ცხრილი ან ანგარიშები ჯერ არ განახლებულა') : '';
-    await Drive.dailyBackup(base, day, { stand, reports, missing });
+    if (sealed) {
+      if (missing) return Drive.backupState({ error: missing });
+      const f = await Devices.backup({ stand, reports }, { light: true });
+      await Drive.sealedBackup(f.blob, day);
+    } else await Drive.dailyBackup(base, day, { stand, reports, missing });
   } catch (e) {
     // შემდეგ სინქრონიზაციაზე ისევ ეცდება; შეცდომა პარამეტრებში ჩანს („კრების მონაცემები Drive-ზე“)
     Drive.backupState({ error: e.message });

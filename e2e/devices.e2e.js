@@ -42,7 +42,8 @@ const sync = async (p) => {
   await p.eval(`(async () => { await runSync('pull', true); await Devices.refresh(); if (LocalStore.meta.dirty) await runSync('push', true); return true; })()`);
   await p.waitFor(`!Sync.state.busy && !LocalStore.meta.dirty`, { message: `${p.email}: სინქრონიზაცია` });
 };
-const number = (p, root) => p.waitFor(`/^\\d{3} \\d{3} \\d{3} \\d{3}$/.test(document.querySelector('${root} [data-dev-number]').textContent) && document.querySelector('${root} [data-dev-number]').textContent`, { message: `${p.email}: რიცხვი` });
+const NUM = '\\d{3}\\s\\d{3}';
+const number = (p, root) => p.waitFor(`/^${NUM}$/.test(document.querySelector('${root} [data-dev-number]').textContent) && document.querySelector('${root} [data-dev-number]').textContent`, { message: `${p.email}: რიცხვი` });
 const noScroll = async (p, what) => assert.equal(await p.eval(`document.documentElement.scrollWidth <= window.innerWidth`), true, `${what}: განზე არ იწევა`);
 
 describe('მოწყობილობები', () => {
@@ -115,7 +116,7 @@ describe('მოწყობილობები', () => {
     await phone.waitFor(`document.querySelector('[data-action=devices-open]')`, { message: 'დაფაზე ჩანს' });
     await phone.clickEl('[data-action=devices-open]');
     await panel(phone);
-    const a = await number(phone, '#devicesPanel');
+    assert.match(await phone.eval(`document.querySelector('#devicesPanel [data-dev-number]').textContent`), /აქ გამოჩნდება/);
     await noScroll(phone, 'ტელეფონი');
     await shot(phone, '2-phone-wait');
 
@@ -126,7 +127,10 @@ describe('მოწყობილობები', () => {
     await panel(owner);
     await owner.clickEl('#devicesPanel [data-dev=check]');
     await owner.waitFor(`document.querySelector('#devYes')`);
-    assert.equal(await number(owner, '#modal-root'), a);
+    assert.equal(await owner.eval(`document.querySelector('#devYes').disabled`), true, 'რიცხვამდე ვერ დაადასტურებს');
+    assert.equal(await number(owner, '#modal-root'), await number(phone, '#devicesPanel'));
+    await noScroll(phone, 'რიცხვი');
+    await shot(phone, '4-owner-check-phone');
     await shot(owner, '4-owner-check');
     await owner.waitFor(`!document.querySelector('#devYes').disabled`);
     await owner.clickEl('#devYes');

@@ -21,26 +21,30 @@ Views.journal = {
 
   /**
    * უბნების მოძრაობა.
-   * m = { period ('since'|'sy'|'prevsy'|'all'), layout ('time'|'terr'), mark (ბოლო გადატანის დრო | ''), newCount, viewer,
+   * m = { period ('since'|'sy'|'prevsy'|'all'), layout ('time'|'terr'|'s13'), mark (ბოლო გადატანის დრო | ''), newCount, viewer,
    *       syLabel, prevSyLabel (სამსახურებრივი წლები), congName, rangeLabel,
    *       events: [{ date, kind ('out'|'in'), terrNo, terrName, memberName, rec, isNew }],
-   *       groups: [{ terrNo, terrName, lastDone, rows: [{ memberName, assignedAt, returnedAt }] }] — მხოლოდ layout 'terr'-ზე }
+   *       groups: [{ terrNo, terrName, lastDone, rows: [{ memberName, assignedAt, returnedAt }] }] — მხოლოდ layout 'terr'-ზე,
+   *       sheet, sheetAt, sheetRows, canEdit, pages: [{ from, to, part, parts }] — მხოლოდ layout 's13'-ზე }
    */
   moves: (m) => {
     const mark = m.mark;
-    const controls = `
+    const s13 = m.layout === 's13';
+    const filters = `
     <div class="toolbar journal-filters no-print">
-      <label>${_t('პერიოდი')} <select id="movesPeriod">
+      ${s13 ? '' : `<label>${_t('პერიოდი')} <select id="movesPeriod">
         <option value="since" ${m.period === 'since' ? 'selected' : ''}>${mark ? _t('ბოლო გადატანის შემდეგ') : _t('გადატანა ჯერ არ მონიშნულა')}</option>
         <option value="sy" ${m.period === 'sy' ? 'selected' : ''}>${_t('მიმდინარე სამსახურებრივი წელი ({y})', { y: m.syLabel })}</option>
         <option value="prevsy" ${m.period === 'prevsy' ? 'selected' : ''}>${_t('წინა სამსახურებრივი წელი ({y})', { y: m.prevSyLabel })}</option>
         <option value="all" ${m.period === 'all' ? 'selected' : ''}>${_t('მთელი ისტორია')}</option>
-      </select></label>
+      </select></label>`}
       <span class="tool-group actions" role="group" aria-label="${_t('დალაგება')}">
         <button class="btn sm" id="movesTime" aria-pressed="${m.layout === 'time'}">${ico('list')}${_t('თარიღით')}</button>
         <button class="btn sm" id="movesTerr" aria-pressed="${m.layout === 'terr'}">${ico('shape')}${_t('უბნების მიხედვით')}</button>
+        <button class="btn sm" id="movesS13" aria-pressed="${s13}">${ico('grid')}${_t('S-13 ფურცელი')}</button>
       </span>
-    </div>
+    </div>`;
+    const markBox = `
     <div class="journal-mark no-print">
       <p>${
         mark
@@ -49,6 +53,9 @@ Views.journal = {
       }</p>
       ${m.viewer ? '' : `<button class="btn" id="paperMark" ${m.newCount ? '' : 'disabled'} title="${_t('ახლანდელი მომენტი დაიმახსოვრება — შემდეგ ჯერზე მხოლოდ ამის მერე ჩაწერილი ჩანს')}">${ico('check')}${_t('ქაღალდზე გადატანილია')}</button>`}
     </div>`;
+
+    // ფურცელი ზემოთ, გადატანის ნიშანი ქვემოთ: შესადარებლად მთავარი ფურცელია
+    if (s13) return m.pages.length ? `${filters}${Views.journal.sheetView(m)}${markBox}` : `${filters}<p class="empty">${_t('უბნები ჯერ არ არის დამატებული')}</p>`;
 
     let body;
     if (!m.events.length) body = `<p class="empty">${_t('ამ პერიოდში გაცემა/დაბრუნება არ არის')}</p>`;
@@ -83,10 +90,60 @@ Views.journal = {
         .join('');
     }
 
-    return `${controls}
+    return `${filters}${markBox}
     <h2 class="print-only">${esc(m.congName || '')} — ${_t('უბნების მოძრაობა')} · ${esc(m.rangeLabel)}</h2>
     ${body}`;
   },
+
+  /** S-13: გადასაფურცლი ზოლი და ერთი ფურცელი. m — იხ. moves. */
+  sheetView: (m) => {
+    const label = (p) => `${p.from === p.to ? p.from : `${p.from}–${p.to}`}${p.parts > 1 ? ` (${p.part}/${p.parts})` : ''}`;
+    const fresh = m.sheet.cols.some((c) => c.list.some((a) => a.newOut || a.newIn));
+    return `
+    <div class="s13-bar no-print">
+      <button class="btn" id="sheetPrev" ${m.sheetAt ? '' : 'disabled'} aria-label="${_t('წინა ფურცელი')}" title="${_t('წინა ფურცელი')}">${ico('chevron-left')}</button>
+      <label><span class="sr-only">${_t('ფურცელი')}</span><select id="sheetPick">${m.pages
+        .map((p, i) => `<option value="${i}" ${i === m.sheetAt ? 'selected' : ''}>${_t('უბნები {range}', { range: esc(label(p)) })}</option>`)
+        .join('')}</select></label>
+      <button class="btn" id="sheetNext" ${m.sheetAt < m.pages.length - 1 ? '' : 'disabled'} aria-label="${_t('შემდეგი ფურცელი')}" title="${_t('შემდეგი ფურცელი')}">${ico('chevron-right')}</button>
+      <span class="muted small">${_t('ფურცელი {i} / {n}', { i: m.sheetAt + 1, n: m.pages.length })}</span>
+    </div>
+    ${Views.journal.sheetTable(m.sheet, { canEdit: m.canEdit })}
+    ${fresh ? `<p class="small s13-key"><i></i>${_t('ქაღალდზე ჯერ არ არის გადატანილი')}</p>` : ''}
+    <div class="s13-foot no-print">
+      <label>${_t('ჩანაწერი ერთ სვეტში')} <select id="sheetRows">${Array.from({ length: 36 }, (_, i) => i + 5)
+        .map((n) => `<option ${n === m.sheetRows ? 'selected' : ''}>${n}</option>`)
+        .join('')}</select></label>
+      <button class="btn sm" id="sheetPrintAll">${ico('print')}${_t('ყველა ფურცლის ბეჭდვა')}</button>
+    </div>`;
+  },
+
+  /**
+   * ერთი ფურცელი: უბანი — სვეტი, ჩანაწერი — სახელი და ქვემოთ გაცემის და დაბრუნების თარიღი.
+   * p = { cols: [{ number, name, missing, list: [{ id, name, out, in, newOut, newIn }] }] }
+   * rows — რამდენი სტრიქონი დაიხატოს (ბეჭდვისას ყველა); ეკრანზე ყველაზე გრძელ სვეტს ერთი ცარიელი ემატება.
+   */
+  sheetTable: (p, { canEdit = false, rows = 0 } = {}) => {
+    const n = rows || Math.max(4, ...p.cols.map((c) => c.list.length + 1));
+    const cell = (a) => {
+      if (!a) return '<td><div class="s13-e"><b></b><span></span><span></span></div></td>';
+      const size = [a.name.length > 26 ? 's13-xs' : a.name.length > 19 ? 's13-s' : '', a.name.split(/\s+/).some((w) => w.length > 10) ? 's13-w' : ''].filter(Boolean).join(' ');
+      const inner = `<b${size ? ` class="${size}"` : ''}>${esc(a.name)}</b><span${a.newOut ? ' class="is-new"' : ''}>${a.out}</span><span${a.newIn ? ' class="is-new"' : ''}>${a.in}</span>`;
+      return `<td>${canEdit ? `<button class="s13-e" data-action="asg-edit" data-id="${esc(a.id)}" title="${_t('ჩანაწერის გასწორება')}">${inner}</button>` : `<div class="s13-e">${inner}</div>`}</td>`;
+    };
+    return `<table class="s13"><thead><tr>${p.cols
+      .map((c) => `<th scope="col"${c.missing ? ' class="is-missing"' : ''}>${c.number ? `<small>${_t('უბნის №')}</small> ${esc(c.number)}` : ''}${c.missing && c.number ? `<em>${_t('პროგრამაში არ არის')}</em>` : ''}</th>`)
+      .join('')}</tr><tr class="s13-sub">${p.cols.map(() => `<th><div><span>${_t('გაიცა')}</span><span>${_t('დაბრუნდა')}</span></div></th>`).join('')}</tr></thead><tbody>${Array.from(
+      { length: n },
+      (_, i) => `<tr>${p.cols.map((c) => cell(c.list[i])).join('')}</tr>`
+    ).join('')}</tbody></table>`;
+  },
+
+  /** A4 გვერდი ბეჭდვისთვის. m = { congName, rows } */
+  sheetPaper: (p, m) => `<section class="s13-page" style="--s13-rows:${m.rows}">
+      <p>${esc(m.congName || '')}<span>${_t('უბნები {range}', { range: esc(p.from === p.to ? p.from : `${p.from}–${p.to}`) })}${p.parts > 1 ? ` · ${p.part}/${p.parts}` : ''}</span></p>
+      ${Views.journal.sheetTable(p, { rows: m.rows })}
+    </section>`,
 
   /** „ყველა ქმედება“ — ჩატვირთვისას. */
   loading: () => `<p class="empty">${_t('იტვირთება…')}</p>`,

@@ -115,7 +115,8 @@
     const to = await recipients(id, p, true);
     const top = (seen.get(id) || {}).env;
     const env = { stamp: copy.stamp, devices: await Devices.publicList(top && top.devices), by: me.id, until: new Date(Date.now() + TTL).toISOString() };
-    if (to.some((d) => d.id !== me.id)) env.lock = await K.lock(copy.body, to, `${id}:${copy.stamp.wid}`);
+    const paper = Devices.paper();
+    if (paper || to.some((d) => d.id !== me.id)) env.lock = await K.lock(copy.body, paper ? [...to, paper] : to, `${id}:${copy.stamp.wid}`);
     const alive = new Set(to.map((d) => ackKey(d.id)));
     const stale = Object.fromEntries(Object.keys(p).filter((k) => k.startsWith('a_') && !alive.has(k)).map((k) => [k, null]));
     return writeEnv(id, env, { ...stale, ...noMode(p), [ackKey(me.id)]: copy.stamp.wid });
@@ -242,8 +243,7 @@
     if (!(await fileOk(st, id))) return (await fixed(c, 'damaged copy')) || wait('damaged');
     if (c && c.stamp.wid === st.wid) return good(c, !on);
     if (c && (c.stamp.was.includes(st.wid) || st.rev < c.stamp.rev - STALE)) return (await fixed(c, 'older copy')) || wait('damaged');
-    const mine = env.lock && env.lock.keys && env.lock.keys[Devices.me().id];
-    const body = mine ? await K.unlock(env.lock, Devices.keys(), `${id}:${st.wid}`) : undefined;
+    const body = await Devices.unlock(env.lock, `${id}:${st.wid}`);
     if (body === undefined) {
       await mark(m, `?${st.wid}`);
       return wait('missed');
@@ -351,9 +351,16 @@
     const list = await Devices.publicList(env.devices);
     let need = left.some((d) => !inFile(d) && (ackOf(d) === `?${wid}` || env.lock || (ackOf(d) || '').startsWith('?')));
     if (!need && fresh.size && isOwner()) need = (await recipients(id, m.appProperties || {}, true)).some((d) => fresh.has(d.id) && d.id !== me.id && ackOf(d) !== wid && !inFile(d));
+    const stays = Devices.keep();
+    if (stays && !need) {
+      // ასლი რჩება: უნდა იხსნებოდეს ფურცლითაც და გათიშულმა ვეღარ უნდა წაიკითხოს. ვის ეკუთვნის, აქ არ ვწყვეტთ (recipients)
+      const keys = (env.lock && env.lock.keys) || {};
+      const known = new Set([...Devices.approved(), Devices.paper()].map((d) => d.id));
+      need = !keys[Devices.paper().id] || Object.keys(keys).some((k) => !known.has(k)) || light.some((d) => !keys[d.id]);
+    }
 
     if (need) await deposit(id, c, m.appProperties || {});
-    else if (env.lock && (!left.length || (expired && !left.some((d) => ackOf(d) === `?${wid}`))) && (env.by === me.id || isOwner() || expired)) {
+    else if (!stays && env.lock && (!left.length || (expired && !left.some((d) => ackOf(d) === `?${wid}`))) && (env.by === me.id || isOwner() || expired)) {
       const { lock, ...rest } = env;
       await writeEnv(id, { ...rest, devices: list });
     } else if (JSON.stringify(list) !== JSON.stringify(K.clean(env.devices))) await writeEnv(id, { ...env, devices: list });
@@ -385,6 +392,10 @@
   Drive.reports.share = (id, email, role, ...rest) => raw.reports.share(id, email, Devices.secureOn() ? 'writer' : role, ...rest);
 
   window.SecureFiles = {
+    /** ფაილი, საიდანაც ეს მოწყობილობა სიას იღებს (ვისაც კრება არ აქვს). */
+    get current() {
+      return current;
+    },
     putHeader,
     after,
     plan,

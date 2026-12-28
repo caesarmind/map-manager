@@ -30,6 +30,7 @@ const FILES = [
   'public/secure.js',
   'public/secure-files.js',
   'public/secure-pack.js',
+  'public/compare.js',
 ];
 
 function fakeStorage() {

@@ -40,7 +40,8 @@ const sync = async (p) => {
   await p.eval(`(async () => { await runSync('pull', true); await Devices.refresh(); if (LocalStore.meta.dirty) await runSync('push', true); return true; })()`);
   await p.waitFor(`!Sync.state.busy && !LocalStore.meta.dirty`, { message: `${p.email}: სინქრონიზაცია` });
 };
-const number = (p, root) => p.waitFor(`/^\\d{3} \\d{3} \\d{3} \\d{3}$/.test(document.querySelector('${root} [data-dev-number]').textContent) && document.querySelector('${root} [data-dev-number]').textContent`, { message: `${p.email}: რიცხვი` });
+const NUM = '\\d{3}\\s\\d{3}';
+const number = (p, root) => p.waitFor(`/^${NUM}$/.test(document.querySelector('${root} [data-dev-number]').textContent) && document.querySelector('${root} [data-dev-number]').textContent`, { message: `${p.email}: რიცხვი` });
 const noScroll = async (p, what) => assert.equal(await p.eval(`document.documentElement.scrollWidth <= window.innerWidth`), true, `${what}: განზე არ იწევა`);
 
 const text = (p) => p.eval(`document.querySelector('#devicesPanel').textContent`);
@@ -64,7 +65,7 @@ describe('დაშიფრული კრება', () => {
     await sync(owner);
     assert.ok(JSON.stringify(await db()).includes('ბერიძე'));
     await panel(owner);
-    await owner.clickEl('#devicesPanel [data-dev=on]');
+    await owner.clickEl('#devicesPanel [data-dev=on][data-id=only]');
     await owner.waitFor(btn('გადასვლა') + ' && true');
     await shot(owner, 's1-confirm');
     await owner.eval(`(${btn('გადასვლა')}.click(), true)`);
@@ -101,7 +102,7 @@ describe('დაშიფრული კრება', () => {
     await shot(phone, 's3-phone-dashboard');
     await phone.clickEl('[data-action=devices-open]');
     await panel(phone);
-    const a = await number(phone, '#devicesPanel');
+    assert.match(await phone.eval(`document.querySelector('#devicesPanel [data-dev-number]').textContent`), /აქ გამოჩნდება/);
     await noScroll(phone, 'ტელეფონი');
     await shot(phone, 's4-phone-wait');
 
@@ -112,7 +113,10 @@ describe('დაშიფრული კრება', () => {
     await panel(owner);
     await owner.clickEl('#devicesPanel [data-dev=check]');
     await owner.waitFor(`document.querySelector('#devYes')`);
-    assert.equal(await number(owner, '#modal-root'), a);
+    assert.equal(await owner.eval(`document.querySelector('#devYes').disabled`), true, 'რიცხვამდე ვერ დაადასტურებს');
+    assert.equal(await number(owner, '#modal-root'), await number(phone, '#devicesPanel'));
+    await noScroll(phone, 'რიცხვი');
+    await shot(phone, 's6-owner-check-phone');
     await shot(owner, 's6-owner-check');
     await owner.waitFor(`!document.querySelector('#devYes').disabled`);
     await owner.clickEl('#devYes');
@@ -146,17 +150,18 @@ describe('დაშიფრული კრება', () => {
     const open = `[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'ცხრილის გახსნა')`;
     await w.waitFor(open + ' && true');
     await w.eval(`(${open}.click(), true)`);
-    await w.waitFor(`/\\d{3}\\s\\d{3}\\s\\d{3}\\s\\d{3}/.test((document.querySelector('.stand-notice') || {}).textContent || '')`, { message: 'რიცხვი ჩანს' });
+    await w.waitFor(`/რიცხვი აქ გამოჩნდება/.test((document.querySelector('.stand-notice') || {}).textContent || '')`, { message: 'დადასტურებას ითხოვს' });
     await noScroll(w, 'სტენდის ტელეფონი');
     await shot(w, 's10-stand-wait');
-    const own = await w.eval(`document.querySelector('.stand-notice').textContent.match(/\\d{3}\\s\\d{3}\\s\\d{3}\\s\\d{3}/)[0].replace(/\\s/g, ' ')`);
     assert.equal(await w.eval(`standCanEdit()`), false);
     await owner.eval(`(async () => { await standSync(false); return true; })()`);
     await panel(owner);
     await owner.waitFor(`/მხოლოდ სტენდი ან ანგარიშები/.test(document.querySelector('#devicesPanel').textContent)`, { message: 'მოთხოვნა მფლობელთან' });
     await owner.clickEl('#devicesPanel [data-dev=check]');
     await owner.waitFor(`document.querySelector('#devYes')`);
+    const own = await w.waitFor(`((document.querySelector('.stand-notice') || {}).textContent || '').match(/${NUM}/)?.[0].replace(/\\s/g, ' ')`, { message: 'რიცხვი სტენდის გვერდზე' });
     assert.equal(await number(owner, '#modal-root'), own);
+    await shot(w, 's10b-stand-number');
     assert.equal(await owner.eval(`!!document.querySelector('#devApprover')`), false);
     await owner.waitFor(`!document.querySelector('#devYes').disabled`);
     await owner.clickEl('#devYes');
@@ -183,5 +188,51 @@ describe('დაშიფრული კრება', () => {
     assert.ok(JSON.stringify(await db()).includes('ბერიძე'));
     await sync(phone);
     assert.equal(await phone.eval(`Secure.on`), false);
+  });
+
+  it('დაშიფრული Drive-ზე რჩება: ახალ კომპიუტერს მფლობელი მხოლოდ ფურცლის კოდით ხსნის', async (t) => {
+    if (skip) return t.skip(skip);
+    // ახალი ფურცელი ეკრანიდან
+    await panel(owner);
+    const code = await owner.eval(`(async () => { const c = await Devices.prepare(); await Devices.finish(c.slice(-4)); return c; })()`);
+    await sync(owner);
+    assert.match(await owner.eval(`Views.devices.panel({ ...devModel(), state: 'changed', keeper: true, backup: undefined, items: undefined })`), /data-dev="takeover"/);
+    await panel(owner);
+    await owner.clickEl('#devicesPanel [data-dev=on][data-id=keep]');
+    await owner.waitFor(btn('გადასვლა') + ' && true');
+    await shot(owner, 's12-keep-confirm');
+    await owner.eval(`(${btn('გადასვლა')}.click(), true)`);
+    await owner.waitFor(`Secure.on && Devices.keep() && !Sync.state.busy && !LocalStore.meta.dirty && document.querySelector('#devicesPanel [data-dev=off]')`, { message: 'ჩაირთო' });
+    await sync(owner);
+    const raw = await db();
+    assert.ok(raw.secure.lock);
+    assert.ok(!JSON.stringify(raw).includes('ბერიძე'));
+    await owner.waitFor(`/Drive-ზე დევს დაშიფრული ასლი. მას მხოლოდ/.test(document.querySelector('#devicesPanel').innerText)`);
+    await owner.eval(`(() => { const s = document.querySelector('#devDigits'); s.value = '12'; s.dispatchEvent(new Event('change')); return true; })()`);
+    await owner.waitFor(`Devices.digits() === 12`);
+    await sync(owner);
+    await panel(owner);
+    await owner.eval(`(document.querySelector('#devDigits').scrollIntoView({ block: 'end' }), true)`);
+    await shot(owner, 's13-keep-panel');
+
+    const pc = await env.person('owner@e2e.test');
+    await pc.eval(`(async () => { await Drive.signIn(''); return true; })()`);
+    await pc.eval(`(window.__picks = ${JSON.stringify([env.doc(env.folder())])}, true)`);
+    await pc.eval(`(async () => { await Drive.joinByPicker(); Sync.configure(Drive.remote); await runSync('pull'); return true; })()`);
+    await pc.waitFor(`Secure.on && Devices.view.state === 'wait'`, { message: 'ახალი კომპიუტერი' });
+    assert.equal(await pc.eval(`state.members.length`), 0);
+    await panel(pc);
+    await pc.waitFor(`/^${NUM}\\s${NUM}$/.test(document.querySelector('#devicesPanel [data-dev-number]').textContent)`, { message: '12 ციფრი' });
+    await shot(pc, 's14-new-pc');
+    await pc.clickEl('#devicesPanel [data-dev=recover]');
+    await pc.waitFor(`document.querySelector('#devRecover')`);
+    await pc.fill('#devRecover input', 'ABCD-1');
+    await pc.clickEl('#devRecover button[type=submit]');
+    await pc.waitFor(`!document.querySelector('#devErr').hidden`);
+    await shot(pc, 's15-recover');
+    await pc.fill('#devRecover input', code.toLowerCase());
+    await pc.clickEl('#devRecover button[type=submit]');
+    await pc.waitFor(`!document.querySelector('#devRecover') && Devices.view.state === 'ok' && Devices.view.keeper && state.members.some((m) => m.name === 'ნინო ბერიძე')`, { message: 'გაიხსნა' });
+    await sync(pc);
   });
 });

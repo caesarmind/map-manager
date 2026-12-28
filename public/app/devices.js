@@ -7,14 +7,63 @@ const devModel = () => {
   const mails = [...(v.items || []).flatMap((x) => [x.email, x.by]), ...(v.approvers || [])].filter((e) => e && e.includes('@'));
   const names = Object.fromEntries(mails.map((e) => [e, personName(e)]));
   const secure = window.Secure && Secure.on ? { ...Secure.status, waiting: [...new Set((Secure.status.waiting || []).map((id) => ((v.items || []).find((x) => x.id === id) || {}).email).filter(Boolean).map((e) => personName(e)))] } : null;
-  return { ...v, secure, trial: localStorage.getItem('ubnebi.secure') === '2', dirty: LocalStore.meta.dirty, names, approvers: [...new Set((v.approvers || []).map((e) => names[e]))] };
+  return { ...v, secure, trial: localStorage.getItem('ubnebi.secure') === '2', live: devLiveView(), dirty: LocalStore.meta.dirty, names, approvers: [...new Set((v.approvers || []).map((e) => names[e]))] };
 };
 
 const secureNow = () => !SERVER_MODE && !!window.Secure && Secure.on;
 
 /* სტენდისა და ანგარიშების გვერდებზე: რატომ არ მოდის ახალი ასლი. ვისაც მხოლოდ ეს გვერდები აქვს, თავის რიცხვსაც აქ ხედავს. */
 let devMine = null;
+/* მოკლე რიცხვი (6 ან 8 ციფრი): მხოლოდ მაშინ ჩნდება, როცა დამდასტურებელი ამ მოწყობილობას ამოწმებს (compare.js). სანამ ეს ეკრანი
+   ღიაა და დადასტურებას ელოდება, ფაილს რამდენიმე წამში ერთხელ ვამოწმებთ. */
+const DEV_POLL = 3000;
+let devLive = null; // { id, ex, r: { number, done, full } }
+let devLiveTimer = 0;
+const devShort = () => Devices.view.state === 'wait' && Devices.digits() !== 12;
+const devWatched = () => document.visibilityState === 'visible' && (Devices.solo() ? ['stand', 'reports'].includes(view) || standMode() : !!$('#devicesPanel .dev-num') && !$('#devicesPanel').hidden && $('#devicesPanel').offsetParent !== null);
+function devWatch() {
+  if (devLiveTimer || SERVER_MODE || !window.Compare || !devShort()) return;
+  devLiveTimer = setTimeout(async () => {
+    try {
+      if (devWatched() && Drive.signedIn()) await devAnswer();
+    } catch (e) {
+      if (window.Diag) Diag.log('compare', e.message);
+    }
+    devLiveTimer = 0;
+    devWatch();
+  }, DEV_POLL);
+}
+async function devAnswer() {
+  const id = Devices.view.me;
+  if (!devLive || devLive.id !== id) devLive = { id, ex: Compare.answer(), r: {} };
+  const live = devLive;
+  const r = await live.ex.step();
+  const was = JSON.stringify(live.r);
+  live.r = r;
+  if (JSON.stringify(r) === was) return;
+  devRepaint();
+  if (!r.done) return;
+  // დამდასტურებელმა ფანჯარა დახურა: თუ დაადასტურა, ახალი ასლი უკვე დევს
+  if (!Devices.solo()) await runSync('pull', { auto: true });
+  else {
+    standLastSync = reportsLastSync = 0;
+    if (view === 'reports') await reportsSync(false);
+    else await standSync(false);
+  }
+}
+function devRepaint() {
+  if (Devices.solo()) {
+    standRepaint();
+    reportsRepaint(true);
+  } else renderDevicesPanel();
+}
+const devLiveView = () => (devLive && devLive.id === Devices.view.me ? devLive.r : {});
+
 function devMyNumber() {
+  if (devShort()) {
+    devWatch();
+    return devLiveView().number || '';
+  }
   const id = Devices.view.me;
   if (devMine && devMine.id === id) return devMine.n;
   devMine = { id, n: '' };
@@ -32,6 +81,12 @@ function sideNotice(wait) {
   if (wait !== 'wait') return { tone: 'warning', text: SecureFiles.waitText(wait) };
   if (!Devices.solo()) return { tone: 'warning', text: _t('ამ მოწყობილობას დადასტურება სჭირდება'), action: 'devices-open', actionLabel: _t('გახსნა') };
   const names = devModel().approvers.join(', ');
+  if (devShort()) {
+    const n = devMyNumber();
+    if (n) return { tone: 'warning', text: _t('წაუკითხეთ ეს რიცხვი: {n}', { n: n.replace(/ /g, '\u00a0') }) };
+    if (devLiveView().full) return { tone: 'warning', text: _t('ამ მოწყობილობას ზედიზედ ბევრჯერ ამოწმებენ. თუ ახლა ტელეფონით ელაპარაკებით, მოითხოვეთ ახალი რიცხვი.'), action: 'devices-again', actionLabel: _t('ახალი რიცხვი') };
+    return { tone: 'warning', text: _t('ამ მოწყობილობას დადასტურება სჭირდება. დაურეკეთ: {names}. ეს გვერდი ღია დატოვეთ: რიცხვი აქ გამოჩნდება, როცა შემოწმებას დაიწყებს.', { names: names || _t('კრების მფლობელი') }) };
+  }
   return { tone: 'warning', text: _t('ამ მოწყობილობას დადასტურება სჭირდება. დაურეკეთ: {names}. წაუკითხეთ ეს რიცხვი: {n}', { names: names || _t('კრების მფლობელი'), n: devMyNumber().replace(/ /g, '\u00a0') || _t('რიცხვი ითვლება…') }) };
 }
 /** ახალი ასლი ვერ მოდის და აქ არც ძველია (ან გათიშულია): შესაცვლელი არაფერია. */
@@ -82,6 +137,7 @@ async function devicesAfterSync() {
   }
 }
 async function devFillNumbers(root, done) {
+  if (Devices.digits() !== 12) return;
   for (const el of $$('[data-dev-number]', root)) {
     const n = await Devices.number(el.dataset.devNumber).catch(() => null);
     if (!n) continue;
@@ -102,6 +158,9 @@ function renderDevicesPanel() {
   box.innerHTML = Views.devices.panel(devModel());
   if (open && $('.dev-lost', box)) $('.dev-lost', box).open = true;
   devFillNumbers(box);
+  devWatch();
+  const len = $('#devDigits', box);
+  if (len) len.onchange = () => devRun(() => Devices.setDigits(Number(len.value)), _t('შენახულია'));
   $$('[data-dev]', box).forEach((b) => (b.onclick = () => devActions[b.dataset.dev](b.dataset.id, b)));
 }
 if (!SERVER_MODE && window.Devices) {
@@ -140,9 +199,9 @@ async function devRun(fn, msg) {
 }
 
 /** მეთოდის შეცვლა. ზოგი სურათი თუ არსად იპოვება, ჯერ ვკითხულობთ. */
-async function devSwitch(on, btn) {
+async function devSwitch(on, btn, keep = false) {
   if (btn) btn.disabled = true;
-  const run = (o) => (on ? Secure.turnOn(o) : Secure.turnOff(o));
+  const run = (o) => (on ? Secure.turnOn({ ...o, keep }) : Secure.turnOff(o));
   await devRun(async () => {
     let r = await run();
     if (r.status === 'images') {
@@ -152,8 +211,42 @@ async function devSwitch(on, btn) {
     devPushed(r);
     await refresh();
     if (r.unfinished) toast(_t('კრება გადავიდა, დანარჩენი ფაილები კი შემდეგ სინქრონიზაციაზე გადავა: {error}', { error: r.unfinished }), 'warning');
-    else toast(on ? _t('კრება ახლა მოწყობილობებზე ინახება') : _t('კრება ახლა Drive-ზე ინახება'));
+    else toast(on && keep ? _t('კრება ახლა Drive-ზე დაშიფრული ინახება') : on ? _t('კრება ახლა მოწყობილობებზე ინახება') : _t('კრება ახლა Drive-ზე ინახება'));
   });
+}
+
+/** დამდასტურებლის მხარე: რიცხვი ჩნდება, როცა მეორე მოწყობილობაც უპასუხებს. აბრუნებს გაჩერების ფუნქციას. */
+function devCompare(id, root, done) {
+  let ex = null;
+  let stopped = false;
+  const el = $('[data-dev-number]', root);
+  (async () => {
+    try {
+      ex = await Compare.ask(id);
+    } catch (e) {
+      el.textContent = e.message;
+      return;
+    }
+    while (!stopped) {
+      let n = null;
+      try {
+        n = await ex.step();
+      } catch (e) {
+        if (window.Diag) Diag.log('compare', e.message); // ქსელი წავიდა: შემდეგ ჯერზე თავიდან
+      }
+      if (n && !stopped) {
+        el.textContent = n;
+        el.classList.remove('is-wait');
+        done();
+        return;
+      }
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+  })();
+  return () => {
+    stopped = true;
+    if (ex) ex.close();
+  };
 }
 
 const devActions = {
@@ -177,6 +270,8 @@ const devActions = {
       let right = false;
       const ok = await devRun(async () => {
         right = await Devices.finish(e.target.last.value);
+        // დაშიფრული კრება: ფაილში ჯერ ძველი სიაა, კრება კი ახალი გასაღებით უნდა გაგრძელდეს
+        if (right && Secure.on) devPushed(await Secure.takeOver());
       });
       btn.disabled = false;
       if (!ok) return;
@@ -188,9 +283,11 @@ const devActions = {
   check(id) {
     const x = (Devices.view.items || []).find((d) => d.id === id);
     if (!x) return;
-    const m = openModal({ title: _t('მოწყობილობის დადასტურება'), body: Views.devices.check(x, devModel()) });
+    let stop = () => {};
+    const m = openModal({ title: _t('მოწყობილობის დადასტურება'), body: Views.devices.check(x, devModel()), onClose: () => stop() });
     const yes = $('#devYes', m);
-    devFillNumbers(m, () => (yes.disabled = false));
+    if (Devices.digits() === 12) devFillNumbers(m, () => (yes.disabled = false));
+    else stop = devCompare(id, m, () => (yes.disabled = false));
     yes.onclick = async () => {
       yes.disabled = true;
       const approver = !!($('#devApprover', m) || {}).checked;
@@ -220,6 +317,7 @@ const devActions = {
     }, _t('მოწყობილობა გაითიშა'));
   },
   async on(id, btn) {
+    const keep = id === 'keep';
     let n = 0;
     try {
       n = await Drive.db.openBackups();
@@ -229,18 +327,48 @@ const devActions = {
     const wait = (Devices.view.items || []).filter((x) => x.state === 'wait').length;
     const ok = await confirmDialog(
       [
-        _t('კრება მოწყობილობებზე შენახვაზე გადავა. Drive-ზე ძველი ვერსიები და ღია დღიური ასლები ({n}) სამუდამოდ წაიშლება.', { n }),
-        Devices.view.backup && Devices.view.backup.due ? _t('ჯერ სარეზერვო ფაილი შეინახეთ: თუ ყველა მოწყობილობა დაიკარგება, მხოლოდ ის დარჩება.') : '',
+        keep ? _t('კრება Drive-ზე დაშიფრული დარჩება. ყოველ მოწყობილობას დადასტურება დასჭირდება, ყველა რომ დაიკარგოს, აღდგენის ფურცლის კოდი.') : _t('კრება მხოლოდ მოწყობილობებზე შეინახება. Drive-ზე ასლი გადაცემის მერე წაიშლება.'),
+        n || !Secure.on ? _t('Drive-ზე ძველი ვერსიები და ღია დღიური ასლები ({n}) სამუდამოდ წაიშლება.', { n }) : '',
+        !keep && Devices.view.backup && Devices.view.backup.due ? _t('ჯერ სარეზერვო ფაილი შეინახეთ: თუ ყველა მოწყობილობა დაიკარგება, მხოლოდ ის დარჩება.') : '',
         wait ? _t('დაუდასტურებელი მოწყობილობა: {n}. დადასტურებამდე ისინი ახალ მონაცემებს ვერ მიიღებენ.', { n: wait }) : '',
         _t('გადავიდეთ?'),
       ].filter(Boolean).join(' '),
       { okLabel: _t('გადასვლა'), danger: true }
     );
-    if (ok) await devSwitch(true, btn);
+    if (ok) await devSwitch(true, btn, keep);
   },
   async off(id, btn) {
     const ok = await confirmDialog(_t('კრების მონაცემები ისევ ღიად შეინახება Drive-ზე და ყველა დაინახავს, ვისაც საქაღალდეზე წვდომა აქვს. გადავიდეთ?'), { okLabel: _t('გადასვლა'), danger: true });
     if (ok) await devSwitch(false, btn);
+  },
+  /** კიდევ ერთი ცდა, როცა მოწყობილობა თავისით აღარ პასუხობს. */
+  more() {
+    if (devLive) {
+      devLive.ex.again();
+      devLive.r = {};
+    }
+    devRepaint();
+  },
+  recover() {
+    const m = openModal({ title: _t('კოდით გახსნა'), body: Views.devices.recover() });
+    $('#devRecover', m).addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = $('button[type=submit]', e.target);
+      const err = $('#devErr', m);
+      btn.disabled = true;
+      err.hidden = true;
+      try {
+        await Devices.recover(e.target.code.value);
+      } catch (x) {
+        err.textContent = x.message;
+        err.hidden = false;
+        btn.disabled = false;
+        return;
+      }
+      closeModal(false);
+      await runSync('pull');
+      toast(_t('კრება გაიხსნა და ეს მოწყობილობა ისევ ადასტურებს სხვებს'));
+    });
   },
   async takeover() {
     const ok = await confirmDialog(_t('გააკეთეთ მხოლოდ მაშინ, თუ ბოლო ცვლილებები არცერთ მოწყობილობას აღარ აქვს. კრება ამ მოწყობილობის მონაცემებით გაგრძელდება, უფრო ახალი კი დაიკარგება. გავაგრძელოთ?'), { okLabel: _t('გაგრძელება'), danger: true });
@@ -320,6 +448,6 @@ function devTodo() {
     out.push(item('late', _t('დასადასტურებელია ახალი მოწყობილობა: {names}', { names: [...new Set(wait.map((x) => personName(x.email)))].join(', ') })));
   }
   if (v.state === 'ok' && window.Secure && Secure.on && ['missed', 'damaged', 'plain'].includes(Secure.status.state)) out.push(item('warn', secureText(Secure.status.state)));
-  if (v.backup && v.backup.due) out.push(item('warn', _t('სარეზერვო ფაილის შენახვის დროა')));
+  if (v.backup && v.backup.due && !v.keep) out.push(item('warn', _t('სარეზერვო ფაილის შენახვის დროა')));
   return out;
 }

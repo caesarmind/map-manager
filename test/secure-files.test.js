@@ -458,6 +458,23 @@ for (const keep of [true, false])
     assert.equal(note(g), 'ახლისგან');
   });
 
+test('მფლობელობის გადაცემა, როცა დაშიფრული ასლი Drive-ზე რჩება: ახალი მფლობელის კოდი ხსნის, ძველისა აღარ', async () => {
+  const s = await congregation({ people: [['n@x.ge', 'editor'], ['g@x.ge', 'editor']] });
+  assert.equal((await s.o.Secure.turnOn({ keep: true })).status, 'pushed');
+  const n = await s.member('n@x.ge');
+  const g = await s.member('g@x.ge');
+  await rounds(2, s.o, n, g);
+  const code = await handOver(s, s.o, n, false);
+  await rounds(3, n, g);
+  assert.deepEqual([n.Devices.keep(), g.Devices.keep(), g.Devices.view.state], [true, true, 'ok']);
+  const pc = await s.W.device('n@x.ge');
+  await pc.join(s.folder.id);
+  await assert.rejects(pc.Devices.recover(s.code), /ფურცლისა არ არის/);
+  await pc.Devices.recover(code);
+  await rounds(2, pc);
+  assert.deepEqual([pc.Devices.view.state, note(pc), studies(pc, s.m.id), await images(pc)], ['ok', 'წესი', 3, 1]);
+});
+
 test('ვინც ბოლო ცვლილება შეიტანა, გათიშეს: სტენდი სხვებთან მაინც მიდის', async () => {
   const s = await congregation({ people: [['g@x.ge', 'editor'], ['b@x.ge', 'editor']] });
   const g = await s.member('g@x.ge');

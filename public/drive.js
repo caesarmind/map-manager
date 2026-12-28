@@ -950,14 +950,14 @@
   const BACKUP_KEY = 'ubnebi.backupDay';
 
   /** რომელი ასლები რჩება: names — '<prefix>-YYYY-MM-DD.json'; აბრუნებს წასაშლელების სიას. */
-  function backupsToDrop(names, prefix = 'db') {
-    const re = new RegExp(`^${prefix}-(\\d{4}-\\d{2}-\\d{2})\\.json$`);
+  function backupsToDrop(names, prefix = 'db', ext = 'json') {
+    const re = new RegExp(`^${prefix}-(\\d{4}-\\d{2}-\\d{2})\\.${ext}$`);
     const days = names.map((n) => (re.exec(n) || [])[1]).filter(Boolean).sort().reverse();
     const keep = new Set(days.slice(0, BACKUP_DAYS));
     const months = new Map(); // თვე → ამ თვის პირველი ასლი
     for (const d of [...days].reverse()) if (!months.has(d.slice(0, 7))) months.set(d.slice(0, 7), d);
     [...months.values()].sort().reverse().slice(0, BACKUP_MONTHS).forEach((d) => keep.add(d));
-    return days.filter((d) => !keep.has(d)).map((d) => `${prefix}-${d}.json`);
+    return days.filter((d) => !keep.has(d)).map((d) => `${prefix}-${d}.${ext}`);
   }
 
   const BACKUP_STATE = 'ubnebi.backupState';
@@ -976,13 +976,15 @@
   }
 
   /** ერთი ასლი საქაღალდეში dirId, ძველების გაწმენდით. */
-  async function putBackup(dirId, prefix, day, json) {
+  async function putBackup(dirId, prefix, day, json, sealed) {
     const existing = await children(dirId, "appProperties has { key='" + APP_KEY + "' and value='backup' }");
-    const name = `${prefix}-${day}.json`;
+    const ext = sealed ? 'ubnebi' : 'json';
+    const name = `${prefix}-${day}.${ext}`;
+    const blob = sealed || new Blob([JSON.stringify(json)], { type: 'application/json' });
     if (!existing.some((x) => x.name === name)) {
-      await upload('POST', `${UPLOAD}/files`, { name, parents: [dirId], mimeType: 'application/json', writersCanShare: false, appProperties: { [APP_KEY]: 'backup' } }, new Blob([JSON.stringify(json)], { type: 'application/json' }), { fields: 'id' });
+      await upload('POST', `${UPLOAD}/files`, { name, parents: [dirId], mimeType: blob.type, writersCanShare: false, appProperties: { [APP_KEY]: 'backup' } }, blob, { fields: 'id' });
     }
-    const drop = new Set(backupsToDrop([...existing.map((x) => x.name), name], prefix));
+    const drop = new Set(backupsToDrop([...existing.map((x) => x.name), name], prefix, ext));
     for (const x of existing) if (drop.has(x.name)) await drive('DELETE', `/files/${x.id}`).catch(() => {});
   }
 
@@ -996,6 +998,26 @@
   /** დღევანდელი ასლი ჯერ გასაკეთებელია? */
   const backupDue = (day) => !!state.folder && backupsDone()[state.folder.id] !== day;
 
+  async function backupDir() {
+    const f = state.folder;
+    const dirs = await children(f.id, `mimeType='${FOLDER}' and appProperties has { key='${APP_KEY}' and value='backups' }`);
+    if (dirs[0]) return dirs[0].id;
+    const made = await drive('POST', '/files', {
+      query: { fields: 'id' },
+      body: { name: BACKUP_DIR, mimeType: FOLDER, parents: [f.id], writersCanShare: false, appProperties: { [APP_KEY]: 'backups' } },
+    });
+    return made.id;
+  }
+  /** დაშიფრული კრების დღის ასლი: აღდგენის ფურცლის კოდით დაშიფრული სარეზერვო ფაილი (Devices.backup). */
+  async function sealedBackup(blob, day) {
+    const f = state.folder;
+    if (!f || f.role !== 'owner' || !signedIn() || !encrypted() || !Devices.keep() || !backupDue(day)) return false;
+    await putBackup(await backupDir(), 'kreba', day, null, blob);
+    localStorage.setItem(BACKUP_KEY, JSON.stringify({ ...backupsDone(), [f.id]: day }));
+    backupState({ day, error: null });
+    return true;
+  }
+
   /** დღის ასლი (მხოლოდ მფლობელი; დღეში ერთხელ). json — საერთო ასლი, როგორც Drive-ზეა. more = { stand, reports }:
       სტენდის ცხრილი იმავე საქაღალდეში ინახება, ანგარიშები კი თავის საქაღალდეში, რომელსაც მხოლოდ მფლობელი ხედავს.
       აბრუნებს true-ს, თუ შეინახა. */
@@ -1003,15 +1025,7 @@
     const f = state.folder;
     if (!f || f.role !== 'owner' || !signedIn() || !json || encrypted()) return false;
     if (!backupDue(day)) return false;
-    const dirs = await children(f.id, `mimeType='${FOLDER}' and appProperties has { key='${APP_KEY}' and value='backups' }`);
-    let dirId = dirs[0] && dirs[0].id;
-    if (!dirId) {
-      const made = await drive('POST', '/files', {
-        query: { fields: 'id' },
-        body: { name: BACKUP_DIR, mimeType: FOLDER, parents: [f.id], writersCanShare: false, appProperties: { [APP_KEY]: 'backups' } },
-      });
-      dirId = made.id;
-    }
+    const dirId = await backupDir();
     await putBackup(dirId, 'db', day, json);
     if (more && more.stand) await putBackup(dirId, 'stand', day, { ubnebiBackup: 'stand', doc: more.stand });
     if (more && more.reports) await putBackup(await reports.dir(), 'reports', day, { ubnebiBackup: 'reports', groups: more.reports });
@@ -1276,6 +1290,18 @@
       for (const d of [...dirs, ...(rep.files || [])])
         for (const x of await children(d.id, `appProperties has { key='${APP_KEY}' and value='backup' }`)) {
           if (!/^(db|stand|reports)-\d{4}-\d{2}-\d{2}\.json$/.test(x.name)) continue;
+          if (go) await gone404(drive('DELETE', `/files/${x.id}`));
+          n++;
+        }
+      return n;
+    },
+    /** დაშიფრული დღიური ასლები. go — წაშლა. */
+    async sealedBackups(go) {
+      const dirs = await children(state.folder.id, `mimeType='${FOLDER}' and appProperties has { key='${APP_KEY}' and value='backups' }`);
+      let n = 0;
+      for (const d of dirs)
+        for (const x of await children(d.id, `appProperties has { key='${APP_KEY}' and value='backup' }`)) {
+          if (!/^kreba-\d{4}-\d{2}-\d{2}\.ubnebi$/.test(x.name)) continue;
           if (go) await gone404(drive('DELETE', `/files/${x.id}`));
           n++;
         }
@@ -1600,6 +1626,7 @@
     shareList,
     shareCleanup,
     dailyBackup,
+    sealedBackup,
     backupDue,
     backupState,
     backupsToDrop,

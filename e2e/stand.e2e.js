@@ -126,7 +126,7 @@ describe('სტენდის ცხრილი Google Drive-ზე', { concu
       navigator.clipboard.write = w;
       return [await (await item.getType('text/html')).text(), await (await item.getType('text/plain')).text()];
     })()`);
-    assert.match(copied[0], /<font color="#5F8BC3">●<\/font> /);
+    assert.match(copied[0], /background:#cedced;color:#213957;/);
     assert.match(copied[1], /^სტენდის ცხრილი — /);
     // არაფერი მონიშნული — ქაღალდი ცარიელია
     await owner.eval(`((c) => ((c.checked = false), c.dispatchEvent(new Event('change', { bubbles: true })), true))(document.querySelector('#standPrintForm [name=part]'))`);

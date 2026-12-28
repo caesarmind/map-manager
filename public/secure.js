@@ -7,6 +7,8 @@
  * ფაილის თვისებები: rev, wid (ბოლო ასლის ნიშანი), sec = '1', a_<მოწყობილობა> = wid („მივიღე“) ან '?wid' („ითხოვს“).
  * თვისების ჩაწერა ფაილის შიგთავსს არ ეხება და ახალ ვერსიას არ ქმნის, ამიტომ ახალ ასლს ვერ გადაფარავს.
  *
+ * თუ მფლობელმა აირჩია, რომ ასლი Drive-ზე დარჩეს (Devices.keep), lock არ იშლება და აღდგენის ფურცლის გასაღებისთვისაც იკეტება.
+ *
  * მთავარი ასლი მოწყობილობებშია. ყველა, ვინც ბოლო ასლი მიიღო, მას ინახავს ავტორის ხელმოწერით და საჭიროებისას თავიდან დებს. */
 (function () {
   'use strict';
@@ -17,7 +19,7 @@
   const TTL = 24 * 60 * 60 * 1000;
   const REPAIRS = 3; // დაზიანებულის თავიდან დადება ერთ გახსნაზე: ორი მოწყობილობა ერთმანეთს უსასრულოდ არ უნდა ასწორებდეს
   const STALE = 10; // ერთდროულ გამოქვეყნებაზე ნომერი ოდნავ ჩამორჩება; ამაზე ძველი ნამდვილი ასლი უკან ჩადებულია
-  const ACKS = 25; // ფაილს 30 თვისება ეტევა; დანარჩენი მოწყობილობები აღნიშვნას არ წერენ და ასლი ვადით იშლება
+  const ACKS = 24; // ფაილს 30 თვისება ეტევა: ოთხი ჩვენია, ორი რიცხვის შედარებას სჭირდება (compare.js); დანარჩენი მოწყობილობები აღნიშვნას არ წერენ და ასლი ვადით იშლება
   const listeners = new Set();
   const now = () => new Date().toISOString();
   const log = (m) => window.Diag && Diag.log('secure', m);
@@ -79,7 +81,8 @@
     const to = Devices.recipients();
     const others = to.filter((d) => d.id !== me.id);
     const env = { stamp: copy.stamp, devices: await Devices.publicList(seen && seen.env && seen.env.devices), by: me.id, until: new Date(Date.now() + TTL).toISOString() };
-    if (others.length) env.lock = await K.lock(copy.body, to, copy.stamp.wid);
+    const paper = Devices.paper();
+    if (others.length || paper) env.lock = await K.lock(copy.body, paper ? [...to, paper] : to, copy.stamp.wid);
     // გათიშული მოწყობილობის აღნიშვნა ადგილს აღარ იკავებს
     const alive = new Set(to.map((d) => ackKey(d.id)));
     const stale = Object.fromEntries(Object.keys(props || {}).filter((k) => k.startsWith('a_') && !alive.has(k)).map((k) => [k, null]));
@@ -172,7 +175,8 @@
       await publishMine();
       return same();
     }
-    const body = env.lock && env.lock.keys && env.lock.keys[Devices.me().id] ? await K.unlock(env.lock, Devices.keys(), st.wid) : ((await copyFor(st.wid)) || {}).body;
+    const opened = await Devices.unlock(env.lock, st.wid);
+    const body = opened === undefined ? ((await copyFor(st.wid)) || {}).body : opened;
     if (body === undefined) {
       await mark(h.db, `?${st.wid}`);
       setStatus({ state: 'missed' });
@@ -264,6 +268,13 @@
     meta.appProperties = { ...p, [key]: value };
   }
 
+  /** Drive-ზე დარჩენილი ასლი თავიდან დასადებია: არ დევს, ფურცლის ახლანდელი გასაღებით არ იხსნება, ვიღაცას აკლია ან გათიშული კითხულობს. */
+  function keepStale(lock, to) {
+    const keys = (lock && lock.keys) || {};
+    const want = [...to, Devices.paper()].map((d) => d.id);
+    return !want.every((id) => keys[id]) || Object.keys(keys).some((id) => !want.includes(id));
+  }
+
   async function after() {
     await Devices.pinned();
     if (!isOn()) {
@@ -302,10 +313,11 @@
     let left = others.filter((d) => !has(d));
     const expired = !(Date.parse(env.until) > Date.now()) || Date.parse(env.until) > Date.now() + 2 * TTL;
 
-    if (copy && left.some((d) => !inFile(d) && (ackOf(d) === `?${wid}` || env.lock))) {
+    const stays = Devices.keep();
+    if (copy && (left.some((d) => !inFile(d) && (ackOf(d) === `?${wid}` || env.lock)) || (stays && keepStale(env.lock, Devices.recipients())))) {
       // ვიღაცამ ვერ მოასწრო ან მას მერე დადასტურდა
       await deposit(copy, meta.appProperties);
-    } else if (env.lock && copy && (!left.length || (expired && !left.some((d) => ackOf(d) === `?${wid}`))) && (env.by === me.id || Drive.state.folder.role === 'owner' || expired)) {
+    } else if (!stays && env.lock && copy && (!left.length || (expired && !left.some((d) => ackOf(d) === `?${wid}`))) && (env.by === me.id || Drive.state.folder.role === 'owner' || expired)) {
       const { lock, ...rest } = env;
       await writeFile({ ...rest, devices: list });
     } else if (lacking) await writeFile({ ...env, devices: list });
@@ -315,7 +327,7 @@
     if (Drive.state.folder.role === 'owner') old = await Drive.db.dropOld();
     const nowEnv = seen.env;
     left = others.filter((d) => !has(d));
-    setStatus({ state: 'current', copy: !!nowEnv.lock, until: nowEnv.lock ? nowEnv.until : null, waiting: left.map((d) => d.id), old });
+    setStatus({ state: 'current', copy: !!nowEnv.lock, keep: stays, until: nowEnv.lock && !stays ? nowEnv.until : null, waiting: left.map((d) => d.id), old });
   }
 
   /* ---------- ჩართვა, გამორთვა, მფლობელის ასლით გაგრძელება ---------- */
@@ -368,6 +380,7 @@
         for (const p of people) if (p.role === 'reader' && D().viewOnly(s, p.emailAddress)) await Drive.changeRole(p.id, 'writer');
         if (s.reportsFileId) await SecureFiles.indexRoles(s.reportsFileId, true);
         await Drive.db.openBackups(true);
+        if (!Devices.keep()) await Drive.db.sealedBackups(true);
       } else {
         for (const p of people) if (p.role === 'writer' && D().viewOnly(s, p.emailAddress)) await Drive.changeRole(p.id, 'reader');
         if (s.reportsFileId) await SecureFiles.indexRoles(s.reportsFileId, false, (e) => D().capsOf(s, e).includes('reports'));
@@ -381,8 +394,8 @@
     }
   }
 
-  /** anyway — ზოგი სურათი არსად მოიძებნა, მაინც გავაგრძელოთ. აბრუნებს push-ის პასუხს; missing — რამდენი სურათი აკლია. */
-  async function change(on, { anyway } = {}) {
+  /** keep — დაშიფრული ასლი Drive-ზე რჩება. anyway — ზოგი სურათი არსად მოიძებნა, მაინც გავაგრძელოთ. აბრუნებს push-ის პასუხს; missing — რამდენი სურათი აკლია. */
+  async function change(on, { anyway, keep: stay = false } = {}) {
     if (!Devices.view.keeper) throw new Error(_t('ეს მხოლოდ იმ მოწყობილობას შეუძლია, რომელზეც აღდგენის ფურცელი მომზადდა'));
     if (settings().handover) throw new Error(_t('ჯერ დაასრულეთ ან გააუქმეთ მფლობელობის გადაცემა'));
     const r = await Sync.pull();
@@ -392,7 +405,8 @@
     // სურათების პაკეტი ამ მოწყობილობის სურათებიდან თავიდან იწერება
     const missing = await Sync.imagesReady();
     if (missing && !anyway) return { status: 'images', missing };
-    if (on) {
+    // უკვე დაშიფრულია და მხოლოდ ის იცვლება, რჩება თუ არა ასლი: ფაილებს შემდეგი სინქრონიზაცია თვითონ ასწორებს
+    if (on && !isOn()) {
       const readers = (await Drive.members()).filter((p) => p.role === 'reader' && p.emailAddress);
       await setRoles((roleOf) => {
         for (const p of readers) {
@@ -403,7 +417,7 @@
       await SecureFiles.plan(sideIds(), 'convert');
     }
     await LocalStore.kv.put(switchKey(), { on }, 'ubnebi-secure');
-    await Devices.setMode(on);
+    await Devices.setMode(on, stay);
     const res = await Sync.push();
     if (res.status !== 'pushed') return res;
     try {
@@ -467,6 +481,7 @@
   }
 
   window.Secure = {
+    keepStale,
     wrap, putHeader, takeOver, finishSwitch,
     turnOn: (o) => change(true, o),
     turnOff: (o) => change(false, o),

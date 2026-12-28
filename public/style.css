@@ -820,6 +820,62 @@ body.viewer #settingsForm input, body.viewer #settingsForm textarea { pointer-ev
 .log-action.delete { color: var(--button-danger); }
 .journal-terr { margin-bottom: 1.25rem; break-inside: avoid; }
 .journal-terr h3 { display: flex; gap: .75rem; align-items: baseline; flex-wrap: wrap; margin: 0 0 .5rem; }
+/* S-13 ფურცელი: 5 უბანი სვეტებად, ყოველი ჩანაწერი — სახელი და ქვემოთ ორი თარიღი */
+.s13-bar, .s13-foot { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; margin-bottom: .75rem; }
+.s13-bar .btn { min-width: 44px; padding-left: .5rem; padding-right: .5rem; justify-content: center; }
+.s13-bar label, .s13-foot label { margin: 0; }
+.s13-bar select, .s13-foot select { width: auto; min-width: 0; }
+.s13-foot { justify-content: space-between; margin: .75rem 0 1.25rem; }
+.s13 { width: 100%; max-width: 64rem; table-layout: fixed; border-collapse: collapse; background: var(--bg-card); font-size: .875rem; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.s13 th, .s13 td { padding: 0; border: 1px solid var(--text-subdued); text-align: center; vertical-align: top; color: var(--text-default); }
+.s13 tbody td { height: 1px; } /* უჯრის შიგთავსი სტრიქონის სრულ სიმაღლეს იკავებს: თარიღები ერთ ხაზზე რჩება */
+.s13 thead tr:first-child th { padding: .375rem .25rem; font-size: 1.125rem; font-weight: 700; }
+.s13 th small { font-size: .75rem; font-weight: 400; color: var(--text-subdued); }
+.s13 th em { display: block; font-size: .6875rem; font-style: normal; font-weight: 400; }
+.s13 th.is-missing { color: var(--text-subdued); }
+.s13-sub th { font-size: .75rem; font-weight: 400; color: var(--text-subdued); }
+.s13-sub div { display: grid; grid-template-columns: 1fr 1fr; }
+.s13-e { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr auto; box-sizing: border-box; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: center; }
+.s13-e b { grid-column: 1 / -1; min-height: 1.3em; padding: .1875rem .25rem; font-weight: 400; overflow-wrap: anywhere; border-bottom: 1px solid var(--border-default); }
+.s13-e span { min-height: 1.3em; padding: .1875rem .125rem; }
+.s13-e span + span { border-left: 1px solid var(--border-default); }
+.s13-e .is-new, .s13-key i { background: var(--bg-selected); box-shadow: inset 0 -2px 0 var(--link); }
+button.s13-e { cursor: pointer; }
+button.s13-e:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
+@media (hover: hover) { button.s13-e:hover { background: color-mix(in srgb, var(--link) 9%, transparent); } }
+.s13-key { display: flex; align-items: center; gap: .5rem; margin: .5rem 0 0; color: var(--text-subdued); }
+.s13-key i { width: 1.5rem; height: 1rem; }
+@media (max-width: 640px) {
+  .s13 { width: calc(100% + 1.25rem); max-width: none; margin: 0 -.625rem; font-size: .6875rem; }
+  .s13 thead tr:first-child th { padding: .25rem .0625rem; font-size: .9375rem; }
+  .s13 th small, .s13 th em { display: block; font-size: .5625rem; overflow-wrap: anywhere; }
+  .s13-sub { display: none; }
+  .s13-e { grid-template-columns: 1fr; }
+  .s13-e b { padding: .125rem .0625rem; font-size: .625rem; }
+  .s13-e b.s13-w { font-size: .5625rem; letter-spacing: -.02em; }
+  .s13-e span { padding: .0625rem 0; }
+  .s13-e span + span { border-left: 0; border-top: 1px dotted var(--border-default); }
+  .s13-bar { gap: .5rem; }
+  .s13-bar select { max-width: 9rem; }
+  .journal-filters .tool-group .btn { flex: 1 1 auto; width: auto; padding-left: .375rem; padding-right: .375rem; font-size: .8125rem; white-space: nowrap; }
+  .journal-filters .tool-group .btn .ico { display: none; }
+}
+/* A4: ყველა სტრიქონი ერთ გვერდზე; 285 მმ-ს სათაური და ცხრილის თავი აკლდება */
+.s13-page { break-after: page; color: #000; }
+.s13-page:last-child { break-after: auto; }
+.s13-page > p { display: flex; justify-content: space-between; margin: 0 0 2mm; font-size: 10pt; line-height: 5mm; }
+.s13-page .s13 { --s13-h: calc(256mm / var(--s13-rows) / 2); width: 100%; max-width: none; margin: 0; background: #fff; font-size: min(9pt, calc(var(--s13-h) * .74)); line-height: 1.1; }
+.s13-page .s13 :is(th, td) { border-color: #000; color: #000; }
+.s13-page .s13 thead tr:first-child th { padding: .5mm; font-size: 11pt; }
+.s13-page .s13 :is(th small, th em) { display: inline; font-size: 7pt; color: #333; }
+.s13-page .s13-sub { display: table-row; }
+.s13-page .s13-sub th { font-size: 7pt; color: #333; }
+.s13-page .s13 tbody td { height: auto; }
+.s13-page .s13-e { grid-template-columns: 1fr 1fr; grid-template-rows: var(--s13-h) calc(var(--s13-h) - .3mm); height: auto; }
+.s13-page .s13-e :is(b, span) { min-height: 0; padding: 0 .5mm; font-size: inherit; line-height: calc(var(--s13-h) - .3mm); white-space: nowrap; overflow: hidden; border-color: #999; }
+.s13-page .s13-e .s13-s { font-size: .85em; } .s13-page .s13-e .s13-xs { font-size: .68em; }
+.s13-page .s13-e span + span { border-top: 0; border-left: 1px solid #999; }
+.s13-page .s13-e .is-new { background: none; box-shadow: none; }
 /* ---------- სტენდის ცხრილი ---------- */
 .stand-status { display: inline-flex; align-items: center; gap: .375rem; font-size: .875rem; color: var(--text-subdued); }
 .stand-status .spinner { width: 14px; height: 14px; }
@@ -1179,6 +1235,14 @@ body.stand-mode .side-nav__bottom, body.stand-mode .layout__footer-links .tab-li
 .stand-paper .stand-grid tbody tr:last-child > * { border-bottom: 1px solid #555; }
 .stand-paper .stand-grid__time { width: 7.1em; }
 .stand-paper .stand-cell--na { background: #ededed; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+/* ნაბეჭდზე ძმის უჯრა მთლიანად ლურჯია, დის — წითელი (ორგანიზაციის ფერები); წერტილი ცხრილში საჭირო აღარაა */
+.stand-paper .stand-cell--m, .stand-paper .stand-cell--f { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.stand-paper .stand-cell--m { background: #cedced; }
+.stand-paper .stand-cell--f { background: #fad6da; }
+.stand-paper .stand-cell .stand-name { padding-left: 0; }
+.stand-paper .stand-cell--m .stand-name { color: #213957; }
+.stand-paper .stand-cell--f .stand-name { color: #9d1421; }
+.stand-paper .stand-cell .stand-dot { display: none; }
 .stand-paper .stand-pio { background: none; color: #111; border: 1px solid #777; font-size: .8em; }
 .stand-paper .stand-noterow td { height: auto; font-size: .85em; color: #444; }
 .stand-paper .stand-time { width: 6.4em; font-weight: 400; }
@@ -1921,6 +1985,8 @@ button.mt-r { cursor: pointer; } button.mt-r:focus-visible, .mt-all button:focus
 
 /* ---------- მოწყობილობების დადასტურება, აღდგენის ფურცელი ---------- */
 .dev-num { display: block; margin: .5rem 0; font-size: 1.5rem; line-height: 1.3; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+.dev-num.is-wait { font-size: 1.125rem; font-weight: 400; letter-spacing: 0; }
+.dev-digits { display: flex; gap: .75rem; align-items: center; } .dev-digits select { width: auto; }
 .dev-list { list-style: none; margin: 0 0 1rem; padding: 0; }
 .dev-row { display: flex; gap: .75rem; align-items: center; justify-content: space-between; padding: .625rem 0; border-top: 1px solid var(--border-default); }
 .dev-row > div { min-width: 0; overflow-wrap: anywhere; }

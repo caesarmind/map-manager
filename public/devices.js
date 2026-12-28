@@ -10,7 +10,7 @@
  * IndexedDB, kv "device:<კრების საქაღალდე ან solo>":
  *   dev — ამ მოწყობილობის გასაღებები; root — მფლობელის გასაღები, რომელსაც ეს მოწყობილობა ენდობა (სიის ცვლილება მას ვერ ცვლის);
  *   known — ბოლოს ნანახი ნამდვილი სია; owner — მხოლოდ მფლობელთან: { pub, key, codeKey, box (საიდუმლო, კოდით დაშიფრული) };
- *   backupAt — ბოლო სარეზერვო ფაილი. */
+ *   paper — მფლობელთან: აღდგენის ფურცლის გასაღები, ასლი რომ Drive-ზე რჩება, მას ხსნის; backupAt — ბოლო სარეზერვო ფაილი. */
 (function () {
   'use strict';
 
@@ -56,6 +56,12 @@
   const ready = () => !!room() && of === room() && !!rec;
   /** კრება დაშიფრულია? მფლობელის ხელმოწერით; სანამ ეს მოწყობილობა მას არ იცნობს — როგორც ფაილში წერია. */
   const secureOn = () => ready() && (rec.known && rec.known.mode ? rec.known.mode.on : !!rec.secure);
+  /** დაშიფრული ასლი Drive-ზე რჩება (და არა მხოლოდ გადაცემამდე). */
+  const keeps = () => secureOn() && !!(rec.known && rec.known.mode && rec.known.mode.keep);
+  /** ფურცლის გასაღები, რომლისთვისაც ყოველი ასლი უნდა ჩაიკეტოს: { id, box } ან null. */
+  const paper = () => (keeps() ? { id: K.paperId(rec.known.mode.paper.box), box: rec.known.mode.paper.box } : null);
+  /** დადასტურების რიცხვის სიგრძე. */
+  const digits = () => (ready() && rec.known && rec.known.code ? rec.known.code.n : K.DIGITS[0]);
   const isOwner = () => !solo() && !!folder() && folder().role === 'owner';
   const isViewer = () => !solo() && (LocalStore.meta.role === 'viewer' || (!!folder() && folder().role === 'viewer'));
   const email = () => String((window.Drive && Drive.state.email) || LocalStore.meta.user || '').toLowerCase();
@@ -140,6 +146,7 @@
     // კრება სხვას გადაეცა: ამ მოწყობილობას მფლობელის გასაღები აღარ უნდა ჰქონდეს
     if (rec.owner && reg.mode && canon(reg.mode.owner) !== canon(email()) && !isOwner()) {
       delete rec.owner;
+      delete rec.paper;
       await save();
     }
     const t = await K.trust(reg, rec.root);
@@ -170,6 +177,8 @@
     return set({
       state: mine.ok ? 'ok' : mine.off ? 'revoked' : 'wait',
       secure: secureOn(),
+      keep: keeps(),
+      digits: digits(),
       me: rec.dev.id,
       owner: isOwner(),
       keeper: !!rec.owner,
@@ -188,7 +197,7 @@
   }
 
   /** ფაილის სია + რაც ამ მოწყობილობამ უკვე იცის. ძველმა ვერსიამ ან გადაფარვამ რამე დაკარგა — უკან იწერება. */
-  const listKey = (r) => (r ? JSON.stringify([r.mode && r.mode.sig, Object.entries(r.list).sort().map(([id, d]) => [id, Object.entries(d.ok).sort(), Object.entries(d.off).sort()])]) : '');
+  const listKey = (r) => (r ? JSON.stringify([r.mode && r.mode.sig, r.code && r.code.sig, Object.entries(r.list).sort().map(([id, d]) => [id, Object.entries(d.ok).sort(), Object.entries(d.off).sort()])]) : '');
   async function restoreList(reg) {
     const real = await K.genuine(reg, rec.root);
     const all = K.union(rec.known, real) || real;
@@ -205,6 +214,13 @@
 
   /* ---------- მფლობელი: მომზადება ---------- */
   let draft = null;
+  /** მეთოდის ხელმოწერა. თუ ასლი Drive-ზე რჩება, აღდგენის ფურცლის ახალი გასაღებიც იქმნება. */
+  async function signMode(key, root, secret, codeKey, m) {
+    const p = m.on && m.keep ? await K.newPaper(codeKey, secret) : null;
+    if (p) rec.paper = (await K.openPaper(codeKey, p)).dev;
+    else delete rec.paper;
+    return K.mode(key, root, { ...m, paper: p });
+  }
   /** ახალი აღდგენის კოდი. არაფერი იწერება, სანამ finish არ დაადასტურებს, რომ კოდი ფურცელზეა. */
   async function prepare() {
     if (!enabled() || !isOwner()) throw new Error(_t('ეს მხოლოდ კრების მფლობელს შეუძლია'));
@@ -218,16 +234,20 @@
       if (String(typed || '').trim().toUpperCase() !== draft.code.slice(-4)) return false;
       await load();
       const on = secureOn();
+      const stay = keeps();
+      const n = digits();
       if (on && !hasData()) throw new Error(_t('ამ მოწყობილობაზე კრების მონაცემები არ არის. ჯერ სარეზერვო ფაილი გახსენით'));
       const { key, code } = draft;
       const codeKey = await K.codeKey(code);
       const box = await K.seal(codeKey, { secret: K.toB64(key.secret) });
       rec = { dev: rec.dev || (await K.device()), root: key.pub, known: null, owner: { pub: key.pub, key: key.key, codeKey, box }, backupAt: null };
+      const md = on ? await signMode(key.key, key.pub, K.toB64(key.secret), codeKey, { on, keep: stay, owner: email(), at: now() }) : null;
       const me = await K.request(rec.dev, { root: key.pub, email: email(), name: deviceName(), at: now() });
       me.ok.root = await K.approve(key.key, key.pub, rec.dev.id, { approver: true, at: now() });
       // ჯერ გასაღები, მერე სია: შეწყვეტილი მომზადება სიას უპატრონოდ არ ტოვებს
       await save();
-      await write({ root: key.pub, ...(on ? { mode: await K.mode(key.key, key.pub, { on, owner: email(), at: now() }) } : {}), list: { [rec.dev.id]: me } });
+      if (!on) header = null; // დაშიფვრა ადრე გამოირთო: ფაილის ძველი თავი აღარაფერს ნიშნავს
+      await write({ root: key.pub, ...(md ? { mode: md } : {}), code: await K.digits(key.key, key.pub, { n, at: now() }), list: { [rec.dev.id]: me } });
       if (on) await Secure.putHeader({ root: key.pub, list: {} }).catch(() => {});
       draft = null;
       await refreshNow();
@@ -292,15 +312,15 @@
     });
 
   /* ---------- სარეზერვო ფაილი ---------- */
-  /** extra — { stand, reports } (ასლები). აბრუნებს { name, blob, missing }. */
-  const backup = (extra) =>
+  /** extra — { stand, reports } (ასლები); light — სურათების გარეშე (დღიური ასლი Drive-ზე). აბრუნებს { name, blob, missing }. */
+  const backup = (extra, { light } = {}) =>
     locked(async () => {
       await load();
       if (!rec.owner) throw new Error(_t('სარეზერვო ფაილს ის მოწყობილობა ქმნის, რომელზეც აღდგენის ფურცელი მომზადდა'));
       const src = await LocalStore.backupSource();
       const { meta } = await K.open(rec.owner.codeKey, rec.owner.box);
       const at = now();
-      const bytes = await K.seal(rec.owner.codeKey, { v: 1, at, of, root: rec.owner.pub, secret: meta.secret, data: src.data, ...(extra || {}) }, src.files);
+      const bytes = await K.seal(rec.owner.codeKey, { v: 1, at, of, root: rec.owner.pub, secret: meta.secret, data: src.data, ...(extra || {}) }, light ? [] : src.files);
       return { name: `kreba-${window.Ubnebi.dates.localDate()}.ubnebi`, blob: new Blob([bytes], { type: 'application/octet-stream' }), missing: src.missing, at };
     });
   /** ფაილი ბრაუზერს გადაეცა. */
@@ -344,6 +364,8 @@
       const box = await K.seal(r.codeKey, { secret: r.meta.secret });
       const known = rec.root === reg.root ? rec.known : null;
       rec = { dev: (rec.root === reg.root && rec.dev) || (await K.device()), root: reg.root, known, owner: { pub: reg.root, key, codeKey: r.codeKey, box }, backupAt: r.meta.at, secure: rec.secure };
+      const stays = reg.mode && reg.mode.keep && (await K.openPaper(r.codeKey, reg.mode.paper));
+      if (stays) rec.paper = stays.dev;
       const next = clone(K.union(reg, known) || reg);
       const id = rec.dev.id;
       if (!next.list[id]) next.list[id] = await K.request(rec.dev, { root: reg.root, email: email(), name: deviceName(), at: now() });
@@ -360,7 +382,39 @@
       return { keeper: true, takeOver: secureOn() && fresh };
     });
 
+  /** ასლი Drive-ზეა და ყველა მოწყობილობა დაიკარგა: მფლობელს მხოლოდ ფურცლის კოდი სჭირდება. თვითონ მონაცემს მერე ჩვეულებრივი სინქრონიზაცია იღებს. */
+  const recover = (typed) =>
+    locked(async () => {
+      await load();
+      const code = await K.readCode(typed);
+      if (!code) throw new Error(_t('კოდი არასწორად არის აკრეფილი. შეამოწმეთ ფურცელზე: 28 ნიშანი, შვიდი ოთხეული'));
+      const reg = await registry();
+      if (!isOwner() || !secureOn() || !reg || !reg.mode || !reg.mode.keep) throw new Error(_t('Drive-ზე დაშიფრული ასლი არ ინახება. გახსენით სარეზერვო ფაილი'));
+      const codeKey = await K.codeKey(code);
+      const got = await K.openPaper(codeKey, reg.mode.paper);
+      if (!got) throw new Error(_t('ეს კოდი ამ კრების ფურცლისა არ არის. შეიძლება ფურცელი მერე თავიდან მომზადდა'));
+      const key = await K.openOwnerKey(reg.root, K.fromB64(got.secret));
+      const real = await K.genuine(reg, reg.root);
+      const same = rec.root === reg.root;
+      rec = { dev: (same && rec.dev) || (await K.device()), root: reg.root, known: same ? rec.known : null, owner: { pub: reg.root, key, codeKey, box: await K.seal(codeKey, { secret: got.secret }) }, paper: got.dev, backupAt: null, secure: true };
+      const next = clone(K.union(real, rec.known) || real);
+      const id = rec.dev.id;
+      if (!next.list[id]) next.list[id] = await K.request(rec.dev, { root: reg.root, email: email(), name: deviceName(), at: now() });
+      next.list[id].ok.root = await K.approve(key, reg.root, id, { approver: true, at: after(next.list[id]) });
+      await save();
+      await Secure.putHeader(next);
+      if (header) header = { of, reg: K.union(header.reg, next) };
+      rec.known = clone(next);
+      await save();
+      return refreshNow();
+    });
+
   /* ---------- დაშიფრული კრებისთვის (public/secure.js) ---------- */
+  /** ასლის გახსნა ამ მოწყობილობის ან ფურცლის გასაღებით. undefined — ჩვენთვის არ არის, null — დაზიანებულია. */
+  async function unlock(l, ctx) {
+    const d = [rec.dev, rec.paper].find((x) => x && l && l.keys && l.keys[x.id]);
+    return d ? K.unlock(l, d, ctx) : undefined;
+  }
   const pinned = async () => {
     if (possible()) await locked(load);
   };
@@ -482,7 +536,7 @@
       const mine = reg.list[rec.dev.id];
       mine.ok.root = await K.approve(key.key, rec.root, rec.dev.id, { approver: true, at: after(mine) });
       const at = later(reg.mode && reg.mode.at);
-      reg.mode = await K.mode(key.key, rec.root, { on: secureOn(), owner: email(), at, was: [...((reg.mode && reg.mode.was) || []), { email: String(from).toLowerCase(), until: at }] });
+      reg.mode = await signMode(key.key, rec.root, K.toB64(key.secret), codeKey, { on: secureOn(), keep: keeps(), owner: email(), at, was: [...((reg.mode && reg.mode.was) || []), { email: String(from).toLowerCase(), until: at }] });
       if (!keep) {
         const before = await K.trust(reg, rec.root);
         const gone = Object.values(reg.list).filter((d) => canon(d.email) === canon(from));
@@ -497,12 +551,24 @@
       return refreshNow();
     });
 
-  const setMode = (on) =>
+  /** რიცხვის სიგრძე: 6, 8 ან 12. */
+  const setDigits = (n) =>
     locked(async () => {
       await load();
       if (!rec.owner) throw KEEPER();
       const reg = clone(rec.known);
-      reg.mode = await K.mode(rec.owner.key, rec.root, { on, owner: email(), at: later(reg.mode && reg.mode.at), was: reg.mode && reg.mode.was });
+      reg.code = await K.digits(rec.owner.key, rec.root, { n, at: later(reg.code && reg.code.at) });
+      await write(reg);
+      return refreshNow();
+    });
+
+  const setMode = (on, stay) =>
+    locked(async () => {
+      await load();
+      if (!rec.owner) throw KEEPER();
+      const reg = clone(rec.known);
+      const { meta } = await K.open(rec.owner.codeKey, rec.owner.box);
+      reg.mode = await signMode(rec.owner.key, rec.root, meta.secret, rec.owner.codeKey, { on, keep: stay, owner: email(), at: later(reg.mode && reg.mode.at), was: reg.mode && reg.mode.was });
       rec.secure = on;
       rec.known = clone(reg);
       await save();
@@ -517,12 +583,15 @@
   const recipients = () => approved().filter((d) => !d.solo);
 
   window.Devices = {
-    pinned, keepList, noteList, noteSide, noteMode, trustNow, setMode, secureOn, solo, approved, recipients, offerKey, takeKey, codeMatches, becomeOwner,
+    pinned, keepList, noteList, noteSide, noteMode, trustNow, setMode, setDigits, digits, keep: keeps, paper, unlock, recover, secureOn, solo, approved, recipients, offerKey, takeKey, codeMatches, becomeOwner,
     keeper: () => ready() && !!rec.owner,
     mode: () => (rec && rec.known && rec.known.mode) || null,
     who: okNow,
     me: () => ({ id: rec.dev.id, box: rec.dev.box }),
     keys: () => rec.dev,
+    /** რიცხვის შედარებისთვის (public/compare.js): ჩანაწერი სიიდან და მფლობელის გასაღები, რომელსაც ვენდობით. */
+    entry: (id) => (rec && rec.known && rec.known.list[id || (rec.dev && rec.dev.id)]) || null,
+    root: () => rec && rec.root,
     publicList: async (top) => K.union(top && (await K.genuine(top, rec.root)), rec.known) || rec.known,
     enabled, refresh, prepare, finish, number, approve, revoke, askAgain, backup, backupSaved, openBackup, restore,
     get view() {

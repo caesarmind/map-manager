@@ -1346,6 +1346,49 @@
     return out;
   }
 
+  /**
+   * ისტორია ქაღალდის (S-13) ფურცლებად: ფურცელზე 5 უბანი სვეტებად (1–5, 6–10…), სვეტში ჩანაწერები ძველიდან ახლისკენ.
+   * სვეტში rows ჩანაწერი ეტევა; მეტი იმავე უბნების შემდეგ ფურცელზე გადადის (part). ნომერი, რომელიც პროგრამაში არ არის, ცარიელ
+   * სვეტად რჩება (missing), რომ დანარჩენი ფურცლები არ აცდეს. ციფრის გარდა სხვა ნომრები („12ა“) ბოლო ფურცლებზეა.
+   * → [{ cols: [{ number, name, missing, list: [გაცემა] }], from, to, part, parts }]
+   */
+  function paperSheets(territories, assignments, rows = 25) {
+    const PER = 5;
+    const byNo = new Map();
+    const col = (number, name) => {
+      const k = String(number || '').trim();
+      if (!byNo.has(k)) byNo.set(k, { number: k, name: name || '', missing: false, list: [] });
+      return byNo.get(k);
+    };
+    const terr = new Map(territories.map((t) => [t.id, t]));
+    for (const t of territories) col(t.number, t.name);
+    for (const a of assignments) col((terr.get(a.territoryId) || { number: a.territoryNumber }).number).list.push(a);
+    const all = [...byNo.values()];
+    for (const c of all) c.list.sort((x, y) => (x.assignedAt + (x.createdAt || '')).localeCompare(y.assignedAt + (y.createdAt || '')));
+    const plain = (c) => /^[1-9]\d{0,5}$/.test(c.number);
+    const blank = (number) => ({ number, name: '', missing: true, list: [] });
+
+    const groups = [];
+    const nums = new Map(all.filter(plain).map((c) => [Number(c.number), c]));
+    const max = Math.max(0, ...nums.keys());
+    for (const g of [...new Set([...nums.keys()].map((n) => Math.floor((n - 1) / PER)))].sort((x, y) => x - y))
+      groups.push(Array.from({ length: PER }, (_, i) => g * PER + i + 1).map((n) => nums.get(n) || blank(n < max ? String(n) : '')));
+    const other = all.filter((c) => !plain(c)).sort((x, y) => x.number.localeCompare(y.number, 'ka', { numeric: true }));
+    for (let i = 0; i < other.length; i += PER) groups.push(Array.from({ length: PER }, (_, k) => other[i + k] || blank('')));
+
+    return groups.flatMap((cols) => {
+      const named = cols.filter((c) => c.number);
+      const parts = Math.max(1, ...cols.map((c) => Math.ceil(c.list.length / rows)));
+      return Array.from({ length: parts }, (_, p) => ({
+        cols: cols.map((c) => ({ ...c, list: c.list.slice(p * rows, (p + 1) * rows) })),
+        from: named.length ? named[0].number : '',
+        to: named.length ? named[named.length - 1].number : '',
+        part: p + 1,
+        parts,
+      }));
+    });
+  }
+
   const paperSeen = (assignments, mark) => ({ at: mark, ids: paperMoves(assignments).filter((e) => e.rec > paperCut(mark)).map(paperId) });
 
   /** (მოძრაობა) → ბოლო მონიშვნის შემდეგ ჩაიწერა ან მოვიდა? სია მხოლოდ თავის მონიშვნას ეხება (ძველი ვერსია მარტო დროს ცვლის). */
@@ -2230,6 +2273,7 @@
     mapLinkPoint,
     paperOnly,
     paperMoves,
+    paperSheets,
     paperPending,
   };
 });

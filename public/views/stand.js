@@ -260,14 +260,14 @@ Views.stand = {
 
   /**
    * ერთი დღის ბარათი ქაღალდზე, Excel-ის ცხრილივით: დრო | მაუწყებელი | მაუწყებელი …
-   * ფერადი წერტილი თითო სახელს აქვს (ძმა ლურჯი, და წითელი), ამიტომ შერეული წყვილიც სწორად ჩანს.
+   * თითო სახელის უჯრა თავისი ფერითაა (ძმა ლურჯი, და წითელი), ამიტომ შერეული წყვილიც სწორად ჩანს.
    * d = { title, seats (ადგილების რაოდენობა — სვეტში ერთნაირი, რომ ცხრილები ერთმანეთს გაუსწორდეს), pioneers, slots }
    */
   dayCard: (d) => {
     const seats = d.seats;
     const cell = (s, i) => {
       const n = s.names[i];
-      if (n) return `<td class="stand-cell">${Views.stand.name(n)}</td>`;
+      if (n) return `<td class="stand-cell${n.gender ? ` stand-cell--${n.gender}` : ''}">${Views.stand.name(n)}</td>`;
       return i < s.count ? '<td class="stand-cell stand-cell--free"></td>' : '<td class="stand-cell stand-cell--na"></td>';
     };
     const row = (s) =>
