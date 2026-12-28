@@ -242,7 +242,7 @@
     return data;
   }
 
-  /** დემოს სტენდის ცხრილი: კვირის განრიგი და მიმდინარე თვე, ავტომატურად განაწილებული (ბოლო ცვლები თავისუფალია). */
+  /** დემოს სტენდის ცხრილი: კვირის განრიგი; მიმდინარე თვე განაწილებული და დამტკიცებულია („ცხრილებში“ ჩანს), შემდეგს ბოლო ცვლები თავისუფალი აქვს. */
   function stand(S, source) {
     const doc = S.empty();
     S.mirrorMembers(doc, source.members, source.name, source.groups);
@@ -252,9 +252,14 @@
     const now = new Date();
     const y = now.getFullYear();
     const m = now.getMonth() + 1;
-    S.fillMonth(doc, y, m);
-    S.autoAssign(doc, y, m);
-    S.monthSlots(doc, y, m)
+    const [ny, nm] = m === 12 ? [y + 1, 1] : [y, m + 1];
+    for (const [yy, mm] of [[y, m], [ny, nm]]) {
+      S.fillMonth(doc, yy, mm);
+      S.autoAssign(doc, yy, mm);
+    }
+    const iso = `${y}-${String(m).padStart(2, '0')}`;
+    S.approve(doc, { from: `${iso}-01`, to: `${iso}-${new Date(y, m, 0).getDate()}` }, 'demo');
+    S.monthSlots(doc, ny, nm)
       .slice(-4)
       .forEach((s) => S.slots.update(doc, s.id, { memberIds: [] }));
     return doc;
@@ -285,5 +290,5 @@
   }
 
   // VERSION: შეცვლისას ადრე გახსნილი დემოც თავიდან იქმნება (store.js)
-  root.UbnebiDemo = { seed, PEOPLE, VERSION: 8, stand, reports };
+  root.UbnebiDemo = { seed, PEOPLE, VERSION: 9, stand, reports };
 })(typeof self !== 'undefined' ? self : this);

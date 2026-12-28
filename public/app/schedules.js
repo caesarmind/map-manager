@@ -122,17 +122,6 @@ function schedChips(x) {
   if (from < box.scrollLeft || from + on.offsetWidth > box.scrollLeft + box.clientWidth) box.scrollLeft = from - 16;
 }
 weekNarrow.addEventListener('change', () => view === 'schedules' && renderSchedules());
-/** „⋯“ ტელეფონზე */
-function schedMenu() {
-  const cur = schedCurrent();
-  if (!cur) return [];
-  return [
-    { action: 'sched-image', icon: 'image', label: _t('სურათი') },
-    { action: 'sched-xlsx', icon: 'download', label: 'Excel' },
-    { action: 'sched-print', icon: 'print', label: _t('ბეჭდვა / PDF') },
-    SCHED[cur.kind].canEdit() && { action: 'appr-del', id: `${cur.kind}|${cur.item.key}`, icon: 'undo', label: _t('დამტკიცების გაუქმება'), danger: true },
-  ].filter(Boolean);
-}
 /** ფურცელი გვერდის სიგანეზე; ტელეფონზე მთლიანად ჩანს და ორი თითით დიდდება (paperZoom). */
 function schedFit() {
   const box = $('#schedPaper');
@@ -291,7 +280,6 @@ const scheduleActions = {
     Object.assign(schedView, { kind, key: '' });
     renderSchedules();
   },
-  'sched-menu': () => terrMenuModal(_t('მოქმედებები'), schedMenu()),
   'sched-print': () => schedCurrent() && printHtml(schedView.html, schedView.fit),
   'sched-xlsx': () => {
     const cur = schedCurrent();

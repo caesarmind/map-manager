@@ -115,22 +115,21 @@ describe('დამტკიცებული ცხრილები', { conc
     }
   });
 
-  run('ტელეფონი: ღილაკები „⋯“ მენიუშია, ცხრილის არჩევა ერთ ხაზად; კომპიუტერზე ყველაფერი გვერდზეა', async () => {
+  run('ტელეფონი: ღილაკები ფურცლის ქვეშაა, ცხრილის არჩევა ერთ ხაზად; კომპიუტერზე ყველაფერი გვერდზეა', async () => {
     const size = (width) => owner.send('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 1, mobile: width < 700 });
     await size(390);
     await go(owner, 'schedules');
     await owner.eval(`(scheduleActions['sched-tab']('stand'), true)`);
     await owner.waitFor(`document.querySelector('#view-schedules .sp-chips')`, { message: 'ტელეფონის ხედი' });
-    assert.equal(await owner.eval(`document.querySelectorAll('#view-schedules .page-sub, #view-schedules [data-action="sched-xlsx"], #view-schedules [data-action="appr-del"]').length`), 0);
+    assert.equal(await owner.eval(`document.querySelectorAll('#view-schedules .page-sub, #view-schedules .page-head .btn').length`), 0);
     assert.ok(await owner.eval(`document.documentElement.scrollWidth <= innerWidth`));
     // ყველა ჩანართი ერთ ხაზზეა და არჩეული ჩანს
     assert.equal(await owner.eval(`new Set([...document.querySelectorAll('#view-schedules .sp-chip')].map((b) => b.offsetTop)).size`), 1);
     await owner.eval(`(scheduleActions['sched-tab']('groups'), true)`);
     assert.ok(await owner.eval(`(() => { const r = document.querySelector('#view-schedules .sp-chip[aria-pressed=true]').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })()`), 'არჩეული ჩანართი ეკრანზეა');
     await owner.eval(`(scheduleActions['sched-tab']('meetings'), true)`);
-    await owner.clickEl('#view-schedules [data-action="sched-menu"]');
-    assert.deepEqual(await owner.eval(`[...document.querySelectorAll('.tp-sheet .sp-row')].map((b) => b.dataset.action)`), ['sched-image', 'sched-xlsx', 'sched-print', 'appr-del']);
-    await owner.eval(`(closeModal(false), true)`);
+    assert.deepEqual(await owner.eval(`[...document.querySelectorAll('#schedPaper ~ .sched-acts .btn')].map((b) => b.dataset.action).filter((a) => a !== 'sched-share')`), ['sched-image', 'sched-xlsx', 'sched-print']);
+    assert.equal(await owner.eval(`document.querySelectorAll('#view-schedules .sched-foot [data-action="appr-del"]').length`), 1);
     await size(1280);
     await owner.waitFor(`document.querySelector('#view-schedules .subtabs')`, { message: 'კომპიუტერის ხედი' });
     assert.equal(await owner.eval(`document.querySelectorAll('#view-schedules .page-head [data-action="sched-xlsx"]').length`), 1);

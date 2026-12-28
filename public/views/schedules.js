@@ -13,7 +13,7 @@ Views.offers = (rows) =>
 
 Views.schedules = {
   /**
-   * გვერდი. m = { phone (ღილაკები „⋯“ მენიუშია, ჩანართები ერთ ხაზად), sub, tabs: [{ kind, title, icon, on }], periods: [{ key, label, selected }], approved: ტექსტი,
+   * გვერდი. m = { phone (ღილაკები ფურცლის ქვეშაა, ჩანართები ერთ ხაზად), sub, tabs: [{ kind, title, icon, on }], periods: [{ key, label, selected }], approved: ტექსტი,
    *               id: 'სახე|გასაღები' | null, share, canWithdraw, pick (სტენდის ფაილი მოსანიშნია) }
    */
   page: (m) => (m.phone ? `<div class="sp">${Views.schedules.body(m)}</div>` : Views.schedules.body(m)),
@@ -21,9 +21,7 @@ Views.schedules = {
     ${pageHead(
       _t('ცხრილები'),
       m.phone ? '' : esc(m.sub), // ტელეფონზე კრების სახელი ზედა ზოლშია
-      m.id && m.phone
-        ? `${m.share ? `<button class="btn primary" data-action="sched-share" title="${_t('გაზიარება')}">${ico('send', '', _t('გაზიარება'))}</button>` : ''}<button class="btn" data-action="sched-menu" title="${_t('მოქმედებები')}">${ico('more', '', _t('მოქმედებები'))}</button>`
-        : m.id
+      m.id && !m.phone
         ? `${m.share ? `<button class="btn primary" data-action="sched-share">${ico('send')}${_t('გაზიარება')}</button>` : ''}
         <button class="btn" data-action="sched-image" title="${_t('ცხრილის სურათად ჩამოტვირთვა')}">${ico('image')}${_t('სურათი')}</button>
         <button class="btn" data-action="sched-xlsx">${ico('download')}Excel</button>
@@ -49,7 +47,11 @@ Views.schedules = {
               : ''
           }
           <div class="stand-preview sched-paper" id="schedPaper"></div>
-          <p class="hint sched-foot" ${m.approved ? '' : 'hidden'}><span>${ico('check-circle')} ${esc(m.approved)}</span>${m.canWithdraw && !m.phone ? ` <button class="btn link" data-action="appr-del" data-id="${esc(m.id)}">${_t('დამტკიცების გაუქმება')}</button>` : ''}</p>`
+          ${m.phone ? `<div class="sched-acts no-print">${m.share ? `<button class="btn primary" data-action="sched-share">${ico('send')}${_t('გაზიარება')}</button>` : ''}
+            <button class="btn" data-action="sched-image">${ico('image')}${_t('სურათი')}</button>
+            <button class="btn" data-action="sched-xlsx">${ico('download')}Excel</button>
+            <button class="btn" data-action="sched-print">${ico('print')}${_t('ბეჭდვა')}</button></div>` : ''}
+          <p class="hint sched-foot" ${m.approved ? '' : 'hidden'}><span>${ico('check-circle')} ${esc(m.approved)}</span>${m.canWithdraw ? ` <button class="btn link" data-action="appr-del" data-id="${esc(m.id)}">${_t('დამტკიცების გაუქმება')}</button>` : ''}</p>`
         : `<div class="notification notification--info">${ico('info')}<div class="notification__body">${_t('დამტკიცებული ცხრილი ჯერ არ არის. როცა პასუხისმგებელი განრიგს დაამტკიცებს, აქ გამოჩნდება.')}</div></div>`
     }`,
 
