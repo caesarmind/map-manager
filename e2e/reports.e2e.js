@@ -9,6 +9,7 @@ const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { startDrive } = require('./drive-env');
 const { sleep } = require('./harness');
+const { openPerson } = require('./access-page');
 
 const OWNER = 'owner@e2e.test';
 const REP = 'reports@e2e.test';
@@ -642,8 +643,7 @@ describe('მსახურების ანგარიშები Google D
     assert.equal(await status(groupFile('g1').id), 404, 'არც ჯგუფის ფაილი');
 
     await owner.eval(`runSync('pull').then(() => true)`);
-    await owner.eval(`(openSettingsAt('access'), true)`);
-    await owner.waitFor(`document.querySelector('button[data-handover="${NEW}"]')`, { message: 'გადაცემის ღილაკი' });
+    await openPerson(owner, NEW);
     await owner.clickEl(`button[data-handover="${NEW}"]`);
     await owner.waitFor(`document.querySelector('#handoverForm')`);
     await owner.clickEl('#handoverForm button[type=submit]');

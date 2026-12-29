@@ -400,8 +400,6 @@ select { max-width: 100%; overflow: hidden; text-overflow: ellipsis; -webkit-app
 .table tbody tr:hover { background: var(--gray-100); }
 .table tr.inactive td { color: var(--text-subdued); }
 .table td.actions, .table td.nowrap { white-space: nowrap; }
-/* „ვის აქვს წვდომა“: როლის სია ღილაკებს ცხრილის გარეთ არ უნდა უბიძგებდეს */
-#drvMembers td.nowrap select { width: auto; max-width: 16rem; min-width: 9rem; margin-right: 4px; }
 .table .icon-btn { width: 36px; height: 36px; }
 :root[data-theme="dark"] .table th, :root[data-theme="dark"] .table td, :root[data-theme="dark"] .table thead th { border-color: var(--gray-300); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .table th, :root:not([data-theme="light"]) .table td, :root:not([data-theme="light"]) .table thead th { border-color: var(--gray-300); } }
@@ -1934,3 +1932,54 @@ button.mt-r { cursor: pointer; } button.mt-r:focus-visible, .mt-all button:focus
 #asgLock .check { gap: .5rem; }
 #asgLock .check input { flex: none; margin: 0; }
 #asgRest:has(#asgLock) .btn.primary:disabled { opacity: 1; background: var(--gray-200); border-color: var(--gray-300); color: var(--text-label); }
+
+/* ---------- წევრები და წვდომა: პასუხისმგებლობების ბოქსები, სიები, ფორმები (views/access.js) ---------- */
+#accessPanel { margin-bottom: 1.5rem; }
+.acc-sub > .ctx-link, .acc-sub > .page-head, .acc-sub > #devicesPanel, .acc-sub > #sharePanel { display: none; }
+.acc-tabs { display: flex; gap: 1.5rem; margin-bottom: 1rem; border-bottom: 1px solid var(--border-default); }
+.acc-tabs button { min-height: 44px; padding: 0; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--text-subdued); font: inherit; cursor: pointer; }
+.acc-tabs button[aria-selected="true"] { border-color: var(--link); color: var(--text-heading); font-weight: 700; }
+.acc-boxes { display: grid; grid-template-columns: 1fr; gap: .5rem; }
+.acc-box {
+  display: flex; align-items: center; gap: .75rem; min-width: 0; padding: .75rem; border: 1px solid var(--border-default); border-radius: var(--radius-sm);
+  background: var(--bg-card); color: var(--text-default); font: inherit; line-height: 1.4; text-align: left; cursor: pointer;
+}
+.acc-box:hover { border-color: var(--link); }
+.acc-box > .ico { flex: none; width: 24px; height: 24px; color: var(--link); }
+.acc-box__text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.acc-box b { display: block; font-weight: 500; color: var(--text-heading); }
+.acc-who { font-size: .9375rem; color: var(--text-label); }
+.acc-none { color: var(--status-warning); }
+.acc-box > .ico.acc-go, .acc-row > .ico.acc-go { width: 18px; height: 18px; flex: none; color: var(--text-subdued); }
+.acc-h { margin: 1.5rem 0 .625rem; font-size: 1.0625rem; color: var(--text-heading); }
+@media (min-width: 768px) {
+  .acc-boxes { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
+  .acc-boxes--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .acc-box { align-items: flex-start; padding: 1rem; }
+  .acc-boxes:not(.acc-boxes--two) .acc-box { min-height: 104px; }
+  .acc-box > .ico.acc-go { display: none; }
+  .acc-box b { margin-bottom: .25rem; }
+}
+.acc-title { margin-bottom: .75rem; }
+.acc-list { max-width: 40rem; border: 1px solid var(--border-default); border-radius: var(--radius-sm); background: var(--bg-card); }
+.acc-bad { margin-bottom: 1rem; border-color: var(--status-warning); }
+.acc-row {
+  display: flex; align-items: center; gap: .5rem; box-sizing: border-box; width: 100%; min-height: 56px; padding: .5rem .75rem .5rem 1rem;
+  border: 0; border-bottom: 1px solid var(--border-subtle); background: none; color: inherit; font: inherit; line-height: 1.4; text-align: left;
+}
+.acc-row:last-child, .acc-check:last-child { border-bottom: 0; }
+.acc-main { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.acc-row small { display: block; font-size: .875rem; color: var(--text-subdued); }
+.acc-open { display: block; width: 100%; padding: .25rem 0; border: 0; background: none; color: inherit; font: inherit; line-height: 1.4; text-align: left; }
+button.acc-open, button.acc-row { cursor: pointer; }
+button.acc-open:hover .acc-name { text-decoration: underline; }
+button.acc-row:hover { background: var(--bg-hover); }
+.acc-form { max-width: 40rem; }
+.acc-hits { margin-top: -.75rem; }
+.acc-note { margin: 0; padding: .75rem 1rem; border-left: 3px solid var(--link); background: var(--bg-card); line-height: 1.5; }
+.acc-form summary { min-height: 44px; display: flex; align-items: center; color: var(--link); cursor: pointer; }
+.acc-form .acc-check { display: flex; flex-direction: row; align-items: center; gap: .25rem; min-height: 44px; margin: 0; padding: .25rem .75rem; border-bottom: 1px solid var(--border-subtle); color: var(--text-default); font-size: 1rem; font-weight: 400; cursor: pointer; }
+.acc-check input { flex: none; }
+.acc-form h3 { margin: .5rem 0; }
+.acc-files, .acc-more { margin-top: 1.25rem; }
+@media (max-width: 599px) { #accessPanel .btn-row > .btn { width: 100%; white-space: normal; line-height: 1.3; } }

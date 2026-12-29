@@ -7,6 +7,7 @@
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { startDrive } = require('./drive-env');
+const { openInvite, changeRole } = require('./access-page');
 
 let env = null;
 let skip = false;
@@ -27,8 +28,7 @@ const B = 'b@e2e.test';
 const settled = `!Sync.state.busy && !LocalStore.meta.dirty`;
 
 async function invite(name, email) {
-  await owner.eval(`(closeModal(false), openSettingsAt('access'), true)`);
-  await owner.waitFor(`document.querySelector('#drvInvite') && !Sync.state.busy`, { message: 'მოწვევის ფორმა' });
+  await openInvite(owner, 'editor');
   await owner.eval(`(() => {
     const f = document.querySelector('#drvInvite');
     f.name.value = ${JSON.stringify(name)};
@@ -109,13 +109,8 @@ describe('როლის წაშლა, რომელიც ვიღაც
     assert.deepEqual(await caps(B), []);
     await owner.eval(`(closeModal(false), openSettingsAt('access'), true)`);
     await owner.waitFor(`document.querySelectorAll('#drvMembers .role-warn').length >= 2`, { message: 'გაფრთხილება ორივესთან' });
-    // სიიდანვე ენიჭება ახალი როლი
-    await owner.eval(`(() => {
-      const s = document.querySelector('#drvMembers select[data-email=${JSON.stringify(A)}]');
-      s.value = 'writer:dispatcher';
-      s.dispatchEvent(new Event('change', { bubbles: true }));
-      return true;
-    })()`);
+    // ადამიანის გვერდიდან ენიჭება ახალი როლი
+    await changeRole(owner, A, 'dispatcher');
     await owner.waitFor(`Ubnebi.domain.roleIdOf(state.settings, ${JSON.stringify(A)}) === 'dispatcher' && ${settled}`, { message: 'როლი მიენიჭა' });
     assert.deepEqual(await caps(A), ['assign']);
   });

@@ -7,6 +7,7 @@
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { startDrive } = require('./drive-env');
+const { openInvite, openPerson } = require('./access-page');
 
 let env = null;
 let skip = false;
@@ -40,14 +41,14 @@ const ROLES = {
 };
 
 async function invite(role, email) {
-  await owner.eval(`(closeModal(false), openSettingsAt('access'), true)`);
-  await owner.waitFor(`document.querySelector('#drvInvite') && !Sync.state.busy`, { message: 'მოწვევის ფორმა' });
+  const key = /^c-/.test(role) ? '' : role; // რამდენიმე საქმე ერთად — საერთო ფორმიდან
+  await openInvite(owner, key);
   await owner.eval(`(() => {
     const f = document.querySelector('#drvInvite');
-    const duties = Ubnebi.domain.comboParts(${JSON.stringify(role)}); // პასუხისმგებლობა — ჩექბოქსებით, დანარჩენი — სიიდან
+    const duties = Ubnebi.domain.comboParts(${JSON.stringify(role)}); // პასუხისმგებლობა მონიშნულია, დანარჩენი — როლის ველში
     f.name.value = ${JSON.stringify(`ძმა ${role}`)};
     f.email.value = ${JSON.stringify(email)};
-    if (duties) duties.forEach((id) => f.querySelector('input[name=duty][value=' + id + ']').click());
+    if (duties) duties.forEach((id) => { const x = f.querySelector('input[name=duty][value=' + id + ']'); if (!x.checked) x.click(); });
     else f.role.value = ${JSON.stringify(role === 'reader' ? role : `writer:${role}`)};
     f.querySelector('button[type=submit]').click();
     return true;
@@ -122,8 +123,7 @@ describe('მოწვევა პასუხისმგებლობის
   const has = (name, email) => [...env.byName(name)[0].permissions].filter((p) => p.emailAddress === email).map((p) => p.role)[0] || null;
   /** ფორმა: duties — მოსანიშნები, gid — ჯგუფი ზედამხედველისთვის; აბრუნებს ბმულებს */
   async function inviteSeparate(name, email, duties, gid) {
-    await owner.eval(`(closeModal(false), openSettingsAt('access'), true)`);
-    await owner.waitFor(`document.querySelector('#drvInvite') && !Sync.state.busy`);
+    await openInvite(owner);
     await owner.eval(`(() => {
       const f = document.querySelector('#drvInvite');
       f.name.value = ${JSON.stringify(name)};
@@ -136,8 +136,8 @@ describe('მოწვევა პასუხისმგებლობის
     await owner.waitFor(`document.querySelector('#inviteDoneLink')`, { message: `${email}: მოწვევა გაიგზავნა` });
     return owner.eval(`[...document.querySelectorAll('.stand-link input')].filter((i) => i.closest('.modal, #modal, dialog') || i.id === 'inviteDoneLink').map((i) => i.value)`);
   }
-  const separate = (email) => owner.eval(`(() => { const tr = [...document.querySelectorAll('#drvSeparate tr')].find((x) => x.textContent.includes(${JSON.stringify(email)})); return tr ? { text: tr.textContent.replace(/\\s+/g, ' '), links: [...tr.querySelectorAll('[data-copy-link]')].map((b) => b.dataset.copyLink) } : null; })()`);
-  const seen = (email) => owner.waitFor(`[...document.querySelectorAll('#drvSeparate tr')].some((x) => x.textContent.includes(${JSON.stringify(email)}))`, { message: `${email}: სიაში ჩანს` });
+  const separate = (email) => openPerson(owner, email).then(() => owner.eval(`(() => { const p = accessPerson(accessNav.id); const tr = p.kind === 'separate' && document.querySelector('#drvMembers'); return tr ? { text: tr.textContent.replace(/\\s+/g, ' '), links: [...tr.querySelectorAll('[data-copy-link]')].map((b) => b.dataset.copyLink) } : null; })()`));
+  const seen = (email) => owner.waitFor(`accessData && accessData.sep && accessPeople().some((p) => p.kind === 'separate' && p.email === ${JSON.stringify(email)})`, { message: `${email}: სიაში ჩანს` });
   async function openLink(p, link, ready) {
     await p.goto(link);
     await p.waitFor(`window.LocalStore && (document.querySelector('#wcLogin') || document.querySelector('#wcAccept'))`);
@@ -154,8 +154,13 @@ describe('მოწვევა პასუხისმგებლობის
     const row = await separate(STAND);
     assert.match(row.text, /ძმა სტენდი.*სტენდის ცხრილი/);
     assert.deepEqual(row.links, [link], 'სიიდან იგივე ბმული კოპირდება');
-    assert.equal(await owner.eval(`document.querySelector('#drvMembers').textContent.includes(${JSON.stringify(STAND)})`), false);
-    assert.equal(await owner.eval(`document.querySelector('#drvSeparate').textContent.includes('p-secretary@')`), false, 'მდივანი წევრების სიაშია, აქ არ მეორდება');
+    assert.equal(await owner.eval(`!!document.querySelector('#accPerson')`), false, 'კრების როლი არ აქვს');
+    assert.deepEqual(await owner.eval(`accessPeople().filter((p) => p.email.startsWith('p-secretary@')).map((p) => p.kind)`), ['writer'], 'მდივანი სიაში ერთხელაა');
+    // ბოქსში ორივე ჩანს: მხოლოდ სტენდზე მოწვეულიც და კრების წევრიც
+    await owner.eval(`(accessGo({ p: 'role', r: 'p-stand' }), true)`);
+    const text = await owner.eval(`document.querySelector('#drvMembers').textContent`);
+    assert.ok(text.includes(STAND) && text.includes('c-cle-sta@e2e.test'));
+    assert.deepEqual(await owner.eval(`[...document.querySelectorAll('#drvMembers [data-copy-link]')].map((b) => b.dataset.copyLink)`), [link]);
   });
 
   it('ჯგუფის ზედამხედველი: უფლება მხოლოდ თავის ჯგუფზე, სიაში ჯგუფი წერია, ბმული მხოლოდ მას ხსნის', async (t) => {
@@ -223,13 +228,12 @@ describe('მოწვევა პასუხისმგებლობის
   it('წევრების სიიდან ჯგუფი იცვლება და იხსნება', async (t) => {
     if (skip) return t.skip(skip);
     await owner.eval(`(closeModal(false), openSettingsAt('access'), true)`);
-    const sel = `document.querySelector('#drvMembers select[data-email="${MIX}"]')`;
     const change = async (gid) => {
-      await owner.waitFor(`${sel} && !Sync.state.busy`, { message: 'სია' });
-      await owner.eval(`(() => { const s = ${sel}; s.value = 'combo'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
-      await owner.waitFor(`document.querySelector('#comboForm')`);
-      await owner.eval(`(document.querySelectorAll('#comboForm input[name=group]').forEach((x) => (x.checked = x.value === '${gid}')), document.querySelector('#comboForm button[type=submit]').click(), true)`);
+      await openPerson(owner, MIX);
+      await owner.eval(`(document.querySelectorAll('#accPerson input[name=group]').forEach((x) => { if (x.checked !== (x.value === '${gid}')) x.click(); }), document.querySelector('#accPerson button[type=submit]').click(), true)`);
     };
+    await owner.waitFor(`accessData && accessData.sep`);
+    await owner.eval(`(accessGo({ p: 'home', tab: 'people' }), true)`);
     await owner.waitFor(`/ჯგუფის ზედამხედველი: ჯგუფი 2/.test(document.querySelector('#drvMembers').textContent)`, { message: 'სიაში ჯგუფი წერია' });
     await change('g1');
     await owner.waitFor(`/ჯგუფის ზედამხედველი: ჯგუფი 1/.test(document.querySelector('#drvMembers').textContent)`, { message: 'ჯგუფი შეიცვალა' });
@@ -239,7 +243,7 @@ describe('მოწვევა პასუხისმგებლობის
     await p.eval(`runSync('pull').then(() => true)`);
     assert.deepEqual(await groupsOf(p), ['g1']);
     await change('');
-    await owner.waitFor(`!/ჯგუფის ზედამხედველი: /.test(document.querySelector('#drvMembers').textContent) && !Sync.state.busy`, { message: 'ზედამხედველობა მოიხსნა' });
+    await owner.waitFor(`!accessPeople().find((p) => p.email === '${MIX}').groupNames && !Sync.state.busy && !settingsBusy`, { message: 'ზედამხედველობა მოიხსნა' });
     await owner.waitFor('!LocalStore.meta.dirty && !Sync.state.busy', { message: 'გამოქვეყნდა' });
     assert.deepEqual([has('reports.json', MIX), has('reports-g1.json', MIX)], [null, null]);
     await p.eval(`runSync('pull').then(() => (render(), true))`);
@@ -380,12 +384,11 @@ describe('მოწვევა პასუხისმგებლობის
 
   it('სიიდან მოხსნა: ყველა ცალკე ფაილზე წვდომა ქრება, სხვებს რჩება', async (t) => {
     if (skip) return t.skip(skip);
-    await owner.eval(`(closeModal(false), openSettingsAt('access'), true)`);
-    await seen(BOTH);
-    await owner.eval(`([...document.querySelectorAll('#drvSeparate tr')].find((x) => x.textContent.includes(${JSON.stringify(BOTH)})).querySelector('[data-separate-revoke]').click(), true)`);
+    await openPerson(owner, BOTH);
+    await owner.clickEl('#drvMembers [data-revoke]');
     await owner.waitFor(`[...document.querySelectorAll('button.danger')].some((b) => b.textContent.trim() === 'მოხსნა')`);
     await owner.eval(`([...document.querySelectorAll('button.danger')].find((b) => b.textContent.trim() === 'მოხსნა').click(), true)`);
-    await owner.waitFor(`document.querySelector('#drvSeparate table') && !document.querySelector('#drvSeparate').textContent.includes(${JSON.stringify(BOTH)})`, { message: 'სიიდან გაქრა' });
+    await owner.waitFor(`!settingsBusy && accessPeople().every((p) => p.email !== ${JSON.stringify(BOTH)})`, { message: 'სიიდან გაქრა' });
     assert.deepEqual([has('stand.json', BOTH), has('reports.json', BOTH), has('reports-g1.json', BOTH)], [null, null, null]);
     assert.equal(has('stand.json', STAND), 'writer');
     assert.equal(has('reports-g2.json', OV), 'writer');
@@ -395,8 +398,7 @@ describe('მოწვევა პასუხისმგებლობის
   it('ჩექბოქსები: არაფერი მონიშნული — არ იგზავნება; ქვემოთ წერია, რა გაეზიარება', async (t) => {
     if (skip) return t.skip(skip);
     const before = env.folder().permissions.length;
-    await owner.eval(`(closeModal(false), openSettingsAt('access'), true)`);
-    await owner.waitFor(`document.querySelector('#drvInvite')`);
+    await openInvite(owner);
     const scope = `document.querySelector('#inviteScope').textContent`;
     const tick = (id) => owner.eval(`(document.querySelector('#drvInvite input[value=${id}]').click(), ${scope})`);
     const letter = () => owner.eval(`document.querySelector('#drvInvite').message.value`);
@@ -413,12 +415,54 @@ describe('მოწვევა პასუხისმგებლობის
     assert.equal(await owner.eval(`document.querySelector('#drvInvite').email.value`), 'none@e2e.test', 'შევსებული ფორმა რჩება');
   });
 
-  it('კრების წევრს მხოლოდ სტენდზე აღარ იწვევს: როლი სიაში იცვლება', async (t) => {
+  it('კრების წევრი მეორედ არ იწვევა: პროგრამა ცნობს და საქმე ემატება; ბოქსიდან მოხსნისას დანარჩენი რჩება', async (t) => {
     if (skip) return t.skip(skip);
-    await owner.eval(`(closeModal(false), openSettingsAt('access'), true)`);
-    await owner.waitFor(`document.querySelector('#drvInvite')`);
+    await openInvite(owner);
     await owner.eval(`(() => { const f = document.querySelector('#drvInvite'); f.name.value = 'ძმა'; f.email.value = 'p-cleaning@e2e.test'; f.querySelector('input[name=duty][value=p-stand]').click(); f.querySelector('button[type=submit]').click(); return true; })()`);
     await owner.waitFor(`/უკვე კრების წევრია/.test(document.querySelector('#toast').textContent)`, { message: 'ახსნა ჩანს' });
     assert.equal(has('stand.json', 'p-cleaning@e2e.test'), null);
+    const MEMBER = 'p-cleaning@e2e.test';
+    const role = () => owner.eval(`Ubnebi.domain.roleIdOf(state.settings, '${MEMBER}')`);
+    assert.equal(await role(), 'p-cleaning', 'როლი არ ჩანაცვლებულა');
+    // ბოქსიდან: სახელით აირჩევა, Gmail აღარ იკითხება, წერილი არ იგზავნება
+    const mails = env.FD.log.filter((l) => l.includes('email → ' + MEMBER)).length;
+    await openInvite(owner, 'p-midweek');
+    await owner.fill('#drvInvite input[name=name]', 'ძმა p-clean');
+    await owner.clickEl('#accHits [data-acc-who]');
+    assert.equal(await owner.eval(`document.querySelector('#drvInvite input[name=email]').type`), 'hidden');
+    await owner.clickEl('#drvInvite button[type=submit]');
+    await owner.waitFor(`!settingsBusy && !Sync.state.busy && !LocalStore.meta.dirty && accessNav.p === 'role' && document.querySelector('#drvMembers').textContent.includes('${MEMBER}')`, { message: 'ბოქსში ჩანს' });
+    assert.deepEqual([...require('../src/domain').comboParts(await role())].sort(), ['p-cleaning', 'p-midweek']);
+    assert.equal(env.FD.log.filter((l) => l.includes('email → ' + MEMBER)).length, mails);
+    // მოხსნა: მეორე საქმე რჩება
+    const id = await owner.eval(`accessPeople().find((p) => p.email === '${MEMBER}').id`);
+    await owner.clickEl(`#drvMembers [data-acc-drop="${id}"]`);
+    await owner.waitFor(`!settingsBusy && !Sync.state.busy && !document.querySelector('#drvMembers').textContent.includes('${MEMBER}')`, { message: 'ბოქსიდან გაქრა' });
+    assert.equal(await role(), 'p-cleaning');
+    // ბოლო საქმე: ჯერ ეკითხება, უარზე არაფერი იცვლება, თანხმობაზე წვდომაც იხსნება
+    await owner.eval(`(accessGo({ p: 'role', r: 'p-cleaning' }), true)`);
+    await owner.clickEl(`#drvMembers [data-acc-drop="${id}"]`);
+    await owner.waitFor(`document.querySelector('#cfNo')`);
+    assert.match(await owner.eval(`document.querySelector('#modal-root').textContent`), /ბოლო პასუხისმგებლობა/);
+    await owner.clickEl('#cfNo');
+    await owner.waitFor(`!settingsBusy`);
+    assert.equal(await role(), 'p-cleaning');
+    await owner.clickEl(`#drvMembers [data-acc-drop="${id}"]`);
+    await owner.waitFor(`document.querySelector('#cfYes')`);
+    await owner.clickEl('#cfYes');
+    await owner.waitFor(`!settingsBusy && !Sync.state.busy`);
+    assert.equal(env.folder().permissions.some((p) => p.emailAddress === MEMBER), false);
+    // „უკან“ ღილაკი: ფორმა → ბოქსი → ბოქსების სია, პარამეტრებიდან არ გადის
+    const back = async (want) => {
+      await owner.waitFor(`!backMoving`); // წინა დაჭერის დამუშავება დასრულდა
+      await owner.eval(`(setTimeout(() => history.back(), 0), true)`);
+      await owner.waitFor(`view === 'settings' && accessNav.p === '${want}' && !!document.querySelector('#drvMembers')`, { message: `უკან → ${want}` });
+    };
+    await owner.eval(`(accessGo({ p: 'role', r: 'p-cleaning' }), true)`);
+    await owner.clickEl('#drvMembers [data-acc="add:p-cleaning"]');
+    await owner.waitFor(`document.querySelector('#drvInvite')`);
+    await back('role');
+    await back('home');
+    assert.equal(await role(), null);
   });
 });

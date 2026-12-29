@@ -9,6 +9,7 @@ const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { startDrive } = require('./drive-env');
 const { sleep } = require('./harness');
+const { openInvite, openPerson } = require('./access-page');
 
 const OWNER = 'owner@e2e.test';
 const STAND = 'stand@e2e.test';
@@ -232,13 +233,11 @@ describe('სტენდის ცხრილი Google Drive-ზე', { concu
   it('S2 მოწვევა მხოლოდ ფაილზე: საქაღალდეზე უფლება არ ემატება, ბმული ფაილის id-ით', async (t) => {
     if (skip) return t.skip(skip);
     // პარამეტრებიდან როლით „სტენდის პასუხისმგებელი“: საქაღალდე არ ეზიარება, უფლება პირდაპირ stand.json-ზე ეძლევა და ბმული იქვე ჩანს
-    await owner.eval(`(openSettingsAt('access'), true)`);
-    await owner.waitFor(`document.querySelector('#drvInvite')`, { message: 'კრების მოწვევის ფორმა' });
+    await openInvite(owner, 'p-stand');
     await owner.eval(`(() => {
       const f = document.querySelector('#drvInvite');
       f.name.value = 'სტენდის ძმა';
       f.email.value = ${JSON.stringify(STAND)};
-      f.querySelector('input[name=duty][value=p-stand]').click();
       f.querySelector('button[type=submit]').click();
       return true;
     })()`);
@@ -496,8 +495,7 @@ describe('სტენდის ცხრილი Google Drive-ზე', { concu
     assert.equal(await next.eval(`!!document.querySelector('#standInviteForm')`), false, 'მოწვევა მხოლოდ მფლობელს შეუძლია');
 
     await owner.eval(`runSync('pull').then(() => true)`);
-    await owner.eval(`(openSettingsAt('access'), true)`);
-    await owner.waitFor(`document.querySelector('button[data-handover="${NEW}"]')`, { message: 'გადაცემის ღილაკი' });
+    await openPerson(owner, NEW);
     await owner.clickEl(`button[data-handover="${NEW}"]`);
     await owner.waitFor(`document.querySelector('#handoverForm')`);
     await owner.clickEl('#handoverForm button[type=submit]');

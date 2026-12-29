@@ -21,7 +21,7 @@ function searchPages() {
   const out = [];
   const S = Views.settings;
   const owner = !SERVER_MODE && window.Drive && !isDemo() && Drive.state.folder && Drive.state.folder.role === 'owner';
-  if (owner) out.push({ key: 'invite', label: _t('მოწვევა'), meta: S.subTitle('access'), icon: 'users', keys: 'invite', go: () => openSettingsAt('access', 'drvInvite') });
+  if (owner) out.push({ key: 'invite', label: _t('მოწვევა'), meta: S.subTitle('access'), icon: 'users', keys: 'invite', go: () => (openSettingsAt('access'), accessGo({ p: 'add', r: '', tab: 'people' })) });
   for (const el of $$('#sideNav .side-nav__link')) {
     if (el.tagName === 'SUMMARY' || !searchNavVisible(el)) continue;
     const c = el.cloneNode(true);

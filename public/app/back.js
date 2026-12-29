@@ -17,12 +17,15 @@ const backHome = () => 'dashboard';
 const backNavOpen = () => document.body.classList.contains('nav-open') && window.matchMedia('(max-width: 899px)').matches;
 /** ტელეფონზე მაუწყებლების მონიშვნა: „უკან“ ჩვეულებრივ სიას აბრუნებს */
 const backPicking = () => view === 'members' && memberPicking && memberNarrow.matches;
-const backLayer = () => !!(lightbox || $('#modal-root').firstElementChild || backNavOpen() || backPicking());
+/** „წევრები და წვდომა“: ბოქსის, ფორმის ან ადამიანის გვერდიდან „უკან“ ერთი საფეხურით აბრუნებს */
+const backAccess = () => (view === 'settings' ? $('#drvMembers > .ctx-link[data-acc]') : null);
+const backLayer = () => !!(lightbox || $('#modal-root').firstElementChild || backNavOpen() || backPicking() || backAccess());
 function backCloseTop() {
   if (lightbox) closeLightbox();
   else if ($('#modal-root').firstElementChild) softCloseModal(); // შეუნახავ ტექსტზე ჯერ აფრთხილებს
   else if (backNavOpen()) $('#navScrim').click();
-  else memberGroupActions['member-picking']('');
+  else if (backPicking()) memberGroupActions['member-picking']('');
+  else backAccess().click();
 }
 
 function backWrite(how, i, v, layer = false) {

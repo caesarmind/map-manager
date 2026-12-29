@@ -2,11 +2,6 @@
 /* უბნების მენეჯერი — იერსახე: პარამეტრები, Drive-ის პანელი, როლების რედაქტორი. წესები: views/common.js; model-ს app/settings.js ადგენს. */
 
 Views.settings = {
-  /** როლის არჩევის <option>-ები (writer:<როლი>). roles = [{ id, name }], selected = 'writer:<id>' ან '' */
-  roleOptions: (roles, selected) =>
-    roles.map((r) => `<option value="writer:${esc(r.id)}" ${selected === `writer:${r.id}` ? 'selected' : ''}>${esc(r.name)}</option>`).join('') +
-    `<option value="combo">${_t('პასუხისმგებლობები და ჯგუფი…')}</option>`,
-
   /** მოწვევის შემდეგ: ვის გაეგზავნა და ბმული ხელით გასაგზავნად. m = { name, email, links: [{ label, link }], mailed, separate } */
   inviteDone: (m) => `<div class="form">
       <p>${(m.mailed ? _t('{name}: წვდომა მიეცა მისამართს {email}. Google მას წერილს გაუგზავნის.', { name: `<b>${esc(m.name)}</b>`, email: `<b>${esc(m.email)}</b>` }) : _t('{name}: წვდომა მიეცა მისამართს {email}. ანგარიშებზე ის უკვე მოწვეული იყო, ამიტომ წერილი მეორედ არ მიდის.', { name: `<b>${esc(m.name)}</b>`, email: `<b>${esc(m.email)}</b>` }))}</p>
@@ -30,14 +25,6 @@ Views.settings = {
         </select></label>
       <p class="hint">${_t('„როლის გარეშე“ არჩევისას ის კრებას ხედავს, მაგრამ ვერაფერს ცვლის, სანამ წევრების სიაში როლს არ მიანიჭებთ.')}</p>
       <div class="form-actions"><button class="btn" type="button" id="rrNo">${_t('გაუქმება')}</button><button class="btn danger" type="submit">${_t('როლის წაშლა')}</button></div>
-    </form>`,
-
-  /** რამდენიმე პასუხისმგებლობის არჩევა. m = { presets: [{ id, name, on }], groups: [{ id, name, on }] } */
-  comboBody: (m) => `<form id="comboForm" class="form">
-      <p class="hint">${_t('მონიშნეთ ყველა საქმე, რომელიც ამ ადამიანს აბარია — უფლებები გაერთიანდება.')}</p>
-      ${m.presets.map((p) => `<label class="check"><input type="checkbox" name="preset" value="${esc(p.id)}" ${p.on ? 'checked' : ''}> ${esc(p.name)}</label>`).join('')}
-      ${(m.groups || []).length ? `<p><b>${_t('ჯგუფის ზედამხედველი')}</b></p>${m.groups.map((g) => `<label class="check"><input type="checkbox" name="group" value="${esc(g.id)}" ${g.on ? 'checked' : ''}> ${esc(g.name)}</label>`).join('')}` : ''}
-      <div class="form-actions"><button class="btn" type="button" id="comboNo">${_t('გაუქმება')}</button><button class="btn primary" type="submit">${_t('არჩევა')}</button></div>
     </form>`,
 
   /** Google Cloud-ის კონფიგურაციის ფორმა. c = { clientId, apiKey, appId, fromBuild (აწყობისას ჩაწერილი) } */
@@ -131,42 +118,14 @@ Views.settings = {
     return `${head}${body}`;
   },
 
-  /** „წევრები და წვდომა“ ქვეგვერდი: ვის აქვს წვდომა და მოწვევა (როლების მორგება ცალკე ქვეგვერდია). კრება Drive-ზე უნდა იყოს დაკავშირებული. */
+  /** „წევრები და წვდომა“ ქვეგვერდი: შიგთავსს app/access.js ხატავს (#drvMembers). კრება Drive-ზე უნდა იყოს დაკავშირებული. */
   accessPanel: (m) => {
     const S = Views.settings;
     const head = panelHead(_t('ვის აქვს წვდომა'), 'users');
     if (m.step !== 'folder')
       return `${head}<p>${m.step === 'demo' ? _t('სადემონსტრაციო ვერსიაში Google Drive გამორთულია. საკუთარი კრებისთვის გამოდით დემოდან და შედით Google-ით.') : _t('წევრები და როლები ჩანს, როცა კრება Google Drive-ზეა დაკავშირებული.')}</p>
       ${m.step === 'demo' ? '' : `<div class="btn-row"><button class="btn primary" type="button" data-sub="drive" data-anchor="drivePanel">${ico('cloud')}${_t('კრება Google Drive-ზე')}</button></div>`}`;
-    return `${head}
-      <div id="drvMembers"><p class="hint">${_t('წევრების სია იტვირთება…')}</p></div>
-      ${m.owner ? '<div id="drvSeparate"></div>' : ''}
-      ${
-        m.owner
-          ? `<h3>${_t('მოწვევა')}</h3>
-        <form id="drvInvite" class="form">
-          <label>${_t('სახელი და გვარი')}<input name="name" required autocomplete="off" list="inviteNames" maxlength="80" placeholder="${_t('მაგ. ლევან ბერიძე')}"></label>
-          <datalist id="inviteNames">${(m.memberNames || []).map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
-          <p class="hint">${_t('ასე გამოჩნდება პროგრამაში ყველასთან — წევრების სიაში, ცვლილებების ავტორად და მისალმებაში. შეგიძლიათ აირჩიოთ წევრების სიიდან.')}</p>
-          <div class="row2">
-            <label>Gmail<input name="email" type="email" required placeholder="name@gmail.com"></label>
-            <label>${_t('როლი')}<select name="role"><option value="duties" selected>${_t('პასუხისმგებლობების მიხედვით')}</option>${(m.inviteRoles || []).map((r) => `<option value="writer:${esc(r.id)}">${esc(r.name)}</option>`).join('')}<option value="reader">${_t('მნახველი — მხოლოდ ნახვა')}</option></select></label>
-          </div>
-          <div id="inviteDuties" role="group" aria-label="${_t('რა აბარია')}">
-            <b>${_t('რა აბარია')}</b>
-            <p class="hint">${_t('მონიშნეთ ყველა საქმე, რომელიც ამ ადამიანს აბარია — უფლებები გაერთიანდება.')}</p>
-            <div class="check-list">${(m.duties || []).map((p) => `<label class="check"><input type="checkbox" name="duty" value="${esc(p.id)}"> ${esc(p.name)}</label>`).join('')}
-              <label class="check"><input type="checkbox" name="overseer" ${(m.groups || []).length ? '' : 'disabled'}> ${_t('ჯგუფის ზედამხედველი — თავისი ჯგუფის ანგარიშები')}</label></div>
-            <label id="inviteGroupBox" hidden>${_t('რომელი ჯგუფი')}<select name="group">${(m.groups || []).map((g) => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('')}</select></label>
-            ${(m.groups || []).length ? '' : `<p class="hint">${_t('ზედამხედველის მოსაწვევად ჯერ სამქადაგებლო ჯგუფი დაამატეთ.')}</p>`}
-            <p class="hint" id="inviteScope" aria-live="polite"></p>
-          </div>
-          <label>${_t('შეტყობინება წერილში')}<textarea name="message" rows="3">${esc(_t('გიწვევთ კრების უბნების პროგრამაში. გახსენით ეს ბმული და შედით Google-ით: {link}', { link: m.inviteLink }))}</textarea></label>
-          <button class="btn primary" type="submit">${_t('მოწვევის გაგზავნა')}</button>
-        </form>
-        <p class="more-link"><button type="button" class="ctx-link" data-sub="roles">${_t('როლები და მკაცრი რეჟიმი')}${ico('chevron-right')}</button></p>`
-          : ''
-      }`;
+    return `<div id="drvMembers"><p class="hint">${_t('წევრების სია იტვირთება…')}</p></div>`;
   },
 
   /** „როლები“ ქვეგვერდი (მხოლოდ მფლობელი): მკაცრი რეჟიმი და საკუთარი როლები. შიგთავსს app/settings.js ავსებს (#drvRoles). */
@@ -223,60 +182,6 @@ Views.settings = {
         <td class="nowrap"><button class="btn sm primary" data-folder="${esc(f.id)}">${_t('არჩევა')}</button></td></tr>`
       )
       .join('')}</tbody></table></div>`,
-
-  /**
-   * „ვის აქვს წვდომა“. m = { roles: [{ id, name }], rows: [p] };
-   * p = { id, email, name (სახელი ან ელფოსტა), isMe, editable (მფლობელს შეუძლია შეცვლა), driveRole ('owner'|'writer'|'reader'),
-   *       appRole (აპის როლის id), roleName (აპის როლის სახელი), roleLabel (Drive-ის როლის წარწერა),
-   *       unassigned (რედაქტორია, როლი არ აქვს), lost (მინიჭებული როლი აღარ არსებობს — ვერაფერს ცვლის) }
-   */
-  driveMembers: (m) =>
-    `${m.handover ? Views.settings.handoverNotice(m.handover, m.owner) : ''}<div class="table-wrap"><table class="table"><tbody>${m.rows
-      .map((p) => {
-        const warn = p.lost
-          ? `<div class="small role-warn">${ico('alert')} ${_t('მისი როლი წაიშალა — ვერაფერს შეცვლის. აირჩიეთ როლი.')}</div>`
-          : p.unassigned
-          ? `<div class="small role-warn">${ico('alert')} ${
-              m.strict
-                ? _t('როლი არ აქვს მინიჭებული — ვერაფერს შეცვლის. აირჩიეთ როლი.')
-                : _t('როლი არ აქვს მინიჭებული — სრული რედაქტორია. თუ ასე არ უნდა იყოს, აირჩიეთ როლი.')
-            }${m.owner && !m.strict ? ` <a href="#" data-sub="roles" data-anchor="strictBox">${_t('მკაცრი რეჟიმი')}</a>` : ''}</div>`
-          : '';
-        const none = p.unassigned || p.lost ? `<option value="" selected disabled>${_t('— როლი არ არის —')}</option>` : '';
-        const control = p.editable
-          ? `<select data-perm="${esc(p.id)}" data-email="${esc(p.email)}" aria-label="${_t('როლი')}">${none}${Views.settings.roleOptions(m.roles, p.driveRole === 'writer' && !p.unassigned && !p.lost ? `writer:${p.appRole}` : '')}<option value="reader" ${p.driveRole === 'reader' ? 'selected' : ''}>${_t('მნახველი — მხოლოდ ნახვა')}</option></select>
-             ${m.canHand && p.driveRole === 'writer' && !p.isMe ? `<button class="btn sm" data-handover="${esc(p.email)}" title="${_t('მფლობელობის გადაცემა')}">${ico('hand-out', '', _t('მფლობელობის გადაცემა'))}</button>` : ''}
-             <button class="btn sm danger" data-revoke="${esc(p.id)}" title="${_t('წვდომის მოხსნა')}">${ico('trash', '', _t('წვდომის მოხსნა'))}</button>`
-          : p.driveRole === 'writer'
-            ? esc(p.lost ? _t('როლის გარეშე') : p.roleName)
-            : p.roleLabel;
-        const rename = m.owner
-          ? ` <button class="btn sm rename-btn" data-rename="${esc(p.email)}" data-name="${esc(p.given || '')}" title="${_t('სახელის შეცვლა')}">${ico('edit', '', _t('სახელის შეცვლა'))}</button>`
-          : '';
-        const noName = m.owner && !p.given ? `<div class="small muted">${_t('სახელი პროგრამაში არ არის ჩაწერილი — სხვებთან ელფოსტა ჩანს')}</div>` : '';
-        return `<tr><td>${esc(p.name)}${p.isMe ? ` <span class="muted">(${_t('თქვენ')})</span>` : ''}${rename}<div class="small muted">${esc(p.email)}</div>${p.overseer ? `<div class="small muted">${esc(_t('ჯგუფის ზედამხედველი: {groups}', { groups: p.overseer }))}</div>` : ''}${noName}${warn}</td><td class="nowrap">${control}</td></tr>`;
-      })
-      .join('')}</tbody></table></div>`,
-
-  /**
-   * ვისაც მხოლოდ ცალკე ფაილი აქვს გაზიარებული. m = { rows: [p], error };
-   * p = { id, email, name, given, member (კრების საქაღალდეშიც არის), stand (ბმული ან ''), reports: { names, link } | null }
-   */
-  separate: (m) => {
-    if (!m.rows.length && !m.error) return '';
-    const copy = (link, label) => `<button class="btn sm" data-copy-link="${esc(link)}" title="${esc(label)}">${ico('copy')}${_t('ბმული')}</button>`;
-    return `<h3>${_t('მხოლოდ სტენდი ან ანგარიშები')}</h3>
-      <p class="hint">${_t('ამ ადამიანებს კრების დანარჩენი მონაცემები არ უჩანს.')}</p>
-      ${m.error ? `<p class="hint">${esc(_t('სია ვერ ჩამოვიდა: {error}', { error: m.error }))}</p>` : ''}
-      <div class="table-wrap"><table class="table"><tbody>${m.rows
-        .map(
-          (p) => `<tr><td>${esc(p.name)} <button class="btn sm rename-btn" data-rename="${esc(p.email)}" data-name="${esc(p.given)}" title="${_t('სახელის შეცვლა')}">${ico('edit', '', _t('სახელის შეცვლა'))}</button>
-            <div class="small muted">${esc(p.email)}${p.member ? ` · ${_t('კრების წევრიცაა')}` : ''}</div></td>
-          <td><div class="separate-access">${p.stand ? `<div><span>${_t('სტენდის ცხრილი')}</span>${copy(p.stand, _t('სტენდის ცხრილი'))}</div>` : ''}${p.reports ? `<div><span>${esc(_t('ანგარიშები: {groups}', { groups: p.reports.names }))}</span>${copy(p.reports.link, _t('ანგარიშები'))}</div>` : ''}</div></td>
-          <td class="nowrap"><button class="btn sm danger" data-separate-revoke="${esc(p.id)}" title="${_t('წვდომის მოხსნა')}">${ico('trash', '', _t('წვდომის მოხსნა'))}</button></td></tr>`
-        )
-        .join('')}</tbody></table></div>`;
-  },
 
   /** მიმდინარე შეთავაზება წევრების სიის თავზე. h = settings.handover */
   handoverNotice: (h, owner) => `<div class="notification notification--info" id="handoverNotice">${ico('info')}<div class="notification__body">
@@ -390,7 +295,7 @@ Views.settings = {
     const S = Views.settings;
     const body = {
       cong: () => S.secCong(m),
-      access: () => '<section class="panel" id="accessPanel"></section><section class="panel" id="devicesPanel" hidden></section><section class="panel" id="sharePanel"></section>',
+      access: () => '<section id="accessPanel"></section><section class="panel" id="devicesPanel" hidden></section><section class="panel" id="sharePanel"></section>',
       roles: () => '<section class="panel" id="rolesPanel"></section>',
       drive: () => `${m.serverMode ? '' : '<section class="panel" id="drivePanel"></section>'}${S.secBackup(m)}`,
       me: () => `${S.secLook(m)}${S.secNotif(m)}`,

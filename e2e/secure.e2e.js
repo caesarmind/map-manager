@@ -10,6 +10,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { startDrive } = require('./drive-env');
+const { openInvite } = require('./access-page');
 
 let env = null;
 let skip = false;
@@ -79,8 +80,7 @@ describe('დაშიფრული კრება', () => {
 
   it('ახალი ტელეფონი დადასტურებამდე მონაცემს ვერ ხედავს, მერე იღებს', async (t) => {
     if (skip) return t.skip(skip);
-    await owner.eval(`(closeModal(false), openSettingsAt('access'), true)`);
-    await owner.waitFor(`document.querySelector('#drvInvite') && !Sync.state.busy`);
+    await openInvite(owner, 'editor');
     await owner.eval(`(() => { const f = document.querySelector('#drvInvite'); f.name.value = 'გიორგი ლომიძე'; f.email.value = 'giorgi@e2e.test'; f.role.value = 'writer:editor'; f.querySelector('button[type=submit]').click(); return true; })()`);
     await owner.waitFor(`document.querySelector('#inviteDoneLink')`);
     const link = await owner.eval(`document.querySelector('#inviteDoneLink').value`);

@@ -9,6 +9,7 @@ const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { startDrive } = require('./drive-env');
 const { sleep } = require('./harness');
+const { openInvite, openPerson, changeRole } = require('./access-page');
 
 const OWNER = 'owner@e2e.test';
 const EDITOR = 'editor@e2e.test';
@@ -178,16 +179,13 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
 
   it('UC2 მოწვევა: რედაქტორი და მნახველი — Drive-ის გაზიარება წერილით', async (t) => {
     if (skip) return t.skip(skip);
-    await openSettings(owner);
-    await owner.waitFor(`document.querySelector('#drvInvite')`, { message: 'მოწვევის ფორმა (მხოლოდ მფლობელს)' });
     for (const [email, role] of [
       [EDITOR, 'writer'],
       [VIEWER, 'reader'],
     ]) {
+      await openInvite(owner, role === 'writer' ? 'editor' : 'reader');
       await owner.fill('#drvInvite input[name=name]', email === EDITOR ? 'ლევან რედაქტორი' : 'გიორგი მნახველი');
       await owner.fill('#drvInvite input[name=email]', email);
-      // რედაქტორს როლი ფორმის ნაგულისხმევი არჩევანით ეწერება (ახალ კრებაზე მკაცრი რეჟიმია: როლის გარეშე ვერაფერს შეცვლიდა)
-      await owner.eval(`(document.querySelector('#drvInvite select[name=role]').value = ${JSON.stringify(role === 'writer' ? 'writer:editor' : role)}, true)`);
       const before = env.folder().permissions.length;
       await owner.clickEl('#drvInvite button[type=submit]');
       await owner.waitFor(`document.querySelector('#inviteDoneLink')`, { message: 'მოწვევა გაიგზავნა, ბმული ჩანს' });
@@ -200,7 +198,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     const names = await owner.eval(`state.settings.names`);
     assert.equal(names[EDITOR], 'ლევან რედაქტორი');
     assert.equal(names[VIEWER], 'გიორგი მნახველი');
-    await owner.waitFor(`[...document.querySelectorAll('#drvMembers tr')].some((r) => r.textContent.includes('ლევან რედაქტორი'))`, { message: 'სახელი წევრების სიაში' });
+    await owner.waitFor(`document.querySelector('#drvMembers').textContent.includes('გიორგი მნახველი')`, { message: 'სახელი წევრების სიაში' });
     await shot(owner, 'access-names');
     await owner.eval(`(openSettingsAt(''), true)`);
     await shot(owner, 'settings-overview');
@@ -210,7 +208,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     assert.equal(env.byName('db.json')[0].permissions.length, 0);
     // წევრების სია მფლობელს უჩანს, როლის შეცვლის/მოხსნის ღილაკებით
     await openSettings(owner);
-    await owner.waitFor(`document.querySelectorAll('#drvMembers select[data-perm]').length === 2`, { message: 'წევრების სია' });
+    await owner.waitFor(`['ლევან რედაქტორი', 'გიორგი მნახველი'].every((n) => document.querySelector('#drvMembers').textContent.includes(n))`, { message: 'წევრების სია' });
   });
 
   it('UC3 რედაქტორი უერთდება Picker-ით (საქაღალდე → ორი ფაილი) და იღებს ყველაფერს, სურათის ჩათვლით', async (t) => {
@@ -229,9 +227,9 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     assert.equal(await editor.eval('window.__pickerOpened'), 2);
     // მოწვევის ფორმა რედაქტორს არ უჩანს
     await openSettings(editor);
-    await editor.waitFor(`document.querySelector('#drvMembers table') || document.querySelector('#drvMembers').textContent === ''`);
+    await editor.waitFor(`document.querySelector('#drvMembers .acc-row')`);
     assert.equal(await editor.eval(`!!document.querySelector('#drvInvite')`), false);
-    assert.equal(await editor.eval(`document.querySelectorAll('#drvMembers select[data-perm]').length`), 0);
+    assert.equal(await editor.eval(`document.querySelectorAll('#drvMembers button').length`), 0);
     // მფლობელის მითითებული სახელით ესალმება დაფაზე
     await editor.eval(`(switchView('dashboard'), renderDashboard(), true)`);
     assert.equal(await editor.eval(`document.querySelector('#view-dashboard .page-title').textContent`), 'სალამი, ლევან!');
@@ -305,10 +303,8 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
 
   it('UC8 მფლობელი მნახველს რედაქტორად აქცევს — შემდეგ განახლებაზე როლი იცვლება', async (t) => {
     if (skip) return t.skip(skip);
-    await openSettings(owner);
-    await owner.waitFor(`document.querySelectorAll('#drvMembers select[data-perm]').length === 2`);
     const permId = env.folder().permissions.find((p) => p.emailAddress === VIEWER).id;
-    await owner.eval(`(() => { const s = document.querySelector('#drvMembers select[data-perm="${permId}"]'); s.value = 'writer:editor'; s.dispatchEvent(new Event('change')); return true; })()`);
+    await changeRole(owner, VIEWER, 'editor');
     for (let i = 0; i < 50 && env.folder().permissions.find((p) => p.id === permId).role !== 'writer'; i++) await sleep(100);
     assert.equal(env.folder().permissions.find((p) => p.id === permId).role, 'writer');
     // Drive-ის უფლების შემდეგ აპის როლი კრების ფაილში ცალკე იწერება — მანამდე მკაცრი რეჟიმი ცვლილებას არ უშვებს
@@ -323,8 +319,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     if (skip) return t.skip(skip);
     await apiCall(editor, 'POST', '/api/members', { name: 'გამოუქვეყნებელი' });
     const permId = env.folder().permissions.find((p) => p.emailAddress === EDITOR).id;
-    await openSettings(owner);
-    await owner.waitFor(`document.querySelector('#drvMembers button[data-revoke="${permId}"]')`);
+    await openPerson(owner, EDITOR);
     await owner.clickEl(`#drvMembers button[data-revoke="${permId}"]`);
     await owner.waitFor(`document.querySelector('dialog[open] .btn.danger, .modal .btn.danger, [role=dialog] .btn.danger')`, { message: 'დადასტურების ფანჯარა' });
     await owner.clickEl(`dialog[open] .btn.danger, .modal .btn.danger, [role=dialog] .btn.danger`);
@@ -483,10 +478,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
   it('UC15 როლი „უბნების გამცემი“: მფლობელი ანიჭებს, მას მხოლოდ გაცემა/დაბრუნება შეუძლია', async (t) => {
     if (skip) return t.skip(skip);
     await syncRun(viewer, 'pull');
-    await openSettings(owner);
-    const sel = `#drvMembers select[data-email="${VIEWER}"]`;
-    await owner.waitFor(`document.querySelector('${sel}')`, { message: 'წევრის როლის არჩევა' });
-    await owner.eval(`(() => { const s = document.querySelector('${sel}'); s.value = 'writer:dispatcher'; s.dispatchEvent(new Event('change')); return true; })()`);
+    await changeRole(owner, VIEWER, 'dispatcher');
     for (let i = 0; i < 60; i++) {
       const d = await env.readJson(env.byName('db.json')[0]);
       if (d.settings.roleOf && d.settings.roleOf[VIEWER] === 'dispatcher') break;
@@ -544,10 +536,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     await owner.eval(`(document.querySelector('#drvRoles').scrollIntoView(), true)`);
     await shot(owner, 'roles');
     assert.deepEqual([...role.caps].sort(), ['assign', 'members']);
-    await openSettings(owner);
-    const sel = `#drvMembers select[data-email="${VIEWER}"]`;
-    await owner.waitFor(`document.querySelector('${sel} option[value="writer:${role.id}"]')`);
-    await owner.eval(`(() => { const s = document.querySelector('${sel}'); s.value = 'writer:${role.id}'; s.dispatchEvent(new Event('change')); return true; })()`);
+    await changeRole(owner, VIEWER, role.id);
     for (let i = 0; i < 60; i++) {
       const d = await env.readJson(env.byName('db.json')[0]);
       if (d.settings.roleOf[VIEWER] === role.id) break;
@@ -779,8 +768,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
   it('UC21 მოწვევის პირადი ბმული: წერილის ბმულით შესული ერთ ფანჯარაში ნიშნავს საქაღალდეს და ორ ფაილს', async (t) => {
     if (skip) return t.skip(skip);
     const GUEST = 'guest@e2e.test';
-    await openSettings(owner);
-    await owner.waitFor(`document.querySelector('#drvInvite')`);
+    await openInvite(owner, 'editor');
     const msg = await owner.eval(`document.querySelector('#drvInvite textarea[name=message]').value`);
     const link = /(https?:\/\/\S+\?join=\S+)/.exec(msg);
     assert.ok(link, 'წერილის ტექსტში ბმულია');
@@ -790,7 +778,6 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     await owner.fill('#drvInvite input[name=name]', 'სტუმარი ტესტი');
     await owner.fill('#drvInvite input[name=email]', GUEST);
     const before = env.folder().permissions.length;
-    await owner.eval(`(document.querySelector('#drvInvite select[name=role]').value = 'writer:editor', true)`);
     await owner.clickEl('#drvInvite button[type=submit]');
     await owner.waitFor(`document.querySelector('#inviteDoneLink')`, { message: 'მოწვევა გაიგზავნა, ბმული ჩანს' });
     await owner.eval(`(closeModal(false), true)`);
@@ -931,10 +918,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
 
   it('UC27 შეზღუდული როლი: კრების მოხსნა უფლებებს არ ზრდის, ასლის აღდგენა მხოლოდ მფლობელს შეუძლია და როლებს არ ცვლის', async (t) => {
     if (skip) return t.skip(skip);
-    await openSettings(owner);
-    const sel = `#drvMembers select[data-email="${VIEWER}"]`;
-    await owner.waitFor(`document.querySelector('${sel}')`, { message: 'წევრის როლის არჩევა' });
-    await owner.eval(`(() => { const s = document.querySelector('${sel}'); s.value = 'writer:dispatcher'; s.dispatchEvent(new Event('change')); return true; })()`);
+    await changeRole(owner, VIEWER, 'dispatcher');
     for (let i = 0; i < 60; i++) {
       const d = await env.readJson(env.byName('db.json')[0]);
       if (d.settings.roleOf && d.settings.roleOf[VIEWER] === 'dispatcher') break;
@@ -984,8 +968,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
 
     // 3. შეზღუდული როლით მოწვევა: თუ გამოქვეყნება ჩავარდა, Drive-ის მოწვევა არ იგზავნება
     await syncRun(owner, 'push');
-    await openSettings(owner);
-    await owner.waitFor(`document.querySelector('#drvInvite')`);
+    await openInvite(owner, 'editor');
     const TYPED = 'alias.disp@org.test';
     const REAL = 'realdisp@e2e.test';
     env.FD.aliases[TYPED] = REAL;
@@ -995,19 +978,20 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
       const f = document.querySelector('#drvInvite');
       f.name.value = 'დისპეტჩერი ალიასი';
       f.email.value = ${JSON.stringify(TYPED)};
-      f.role.value = 'writer:dispatcher';
+      f.role.value = 'writer:dispatcher'; // ძველი როლი: ბოქსი მხოლოდ მაშინ ჩანს, როცა ვინმეს აქვს
+      accessNav.r = 'dispatcher';
       f.querySelector('button[type=submit]').click();
       return true;
     })()`);
     await owner.waitFor(`!Sync.state.busy && document.querySelector('#drvInvite') && !document.querySelector('#drvInvite button[type=submit]').disabled && LocalStore.meta.dirty`);
     assert.equal(env.folder().permissions.length, permsBefore, 'გამოქვეყნების ჩავარდნისას მოწვევა არ გაიგზავნა');
-    assert.equal(await owner.eval(`document.querySelector('#drvInvite select[name=role]').value`), 'writer:dispatcher', 'ჩავარდნისას არჩეული შეზღუდული როლი ფორმაში შენარჩუნდა');
+    assert.equal(await owner.eval(`document.querySelector('#drvInvite [name=role]').value`), 'writer:dispatcher', 'ჩავარდნისას არჩეული შეზღუდული როლი ფორმაში შენარჩუნდა');
 
     // კავშირი აღდგა: ჯერ როლი ქვეყნდება, მერე მოწვევა იგზავნება, და როლი იწერება Drive-ის დაბრუნებულ მისამართზე (REAL)
     env.hooks.fail = null;
     await owner.eval(`(document.querySelector('#drvInvite button[type=submit]').click(), true)`);
     for (let i = 0; i < 60 && env.folder().permissions.length === permsBefore; i++) await sleep(100);
-    await owner.waitFor(`!Sync.state.busy && !document.querySelector('#drvInvite button[type=submit]').disabled`);
+    await owner.waitFor(`!Sync.state.busy && !settingsBusy`);
     await owner.waitFor(`document.querySelector('#inviteDoneLink')`, { message: 'მოწვევა გაიგზავნა, ბმული ჩანს' });
     await owner.eval(`(closeModal(false), true)`);
     assert.ok(env.folder().permissions.some((p) => p.emailAddress === REAL && p.role === 'writer'), 'Drive-ზე მოწვეულია ნამდვილი მისამართით');
@@ -1123,10 +1107,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     // ახალი სრული რედაქტორი (UC27-ში viewer შეზღუდული იყო — მფლობელი ისევ სრულ რედაქტორად აქცევს)
     await syncRun(owner, 'pull');
     await viewer.eval(`(async () => { await Drive.connect(${JSON.stringify(env.folder().id)}); if (Drive.filesMissing()) { window.__picks = [${JSON.stringify([env.doc(env.byName('db.json')[0]), env.doc(env.byName('images.pack')[0])])}]; await Drive.pickFiles(); } Sync.configure(Drive.remote); return true; })()`);
-    await openSettings(owner);
-    const sel = `#drvMembers select[data-email="${VIEWER}"]`;
-    await owner.waitFor(`document.querySelector('${sel}')`);
-    await owner.eval(`(() => { const s = document.querySelector('${sel}'); s.value = 'writer:editor'; s.dispatchEvent(new Event('change')); return true; })()`);
+    await changeRole(owner, VIEWER, 'editor');
     // „რედაქტორი“ ცალსახად იწერება (მკაცრი რეჟიმისთვის)
     await owner.waitFor(`!Sync.state.busy && (LocalStore.data.settings.roleOf || {})[${JSON.stringify(VIEWER)}] === 'editor'`);
     // და Drive-ზეც გამოქვეყნდა (ლოკალური ჩაწერა და გამოქვეყნება ცალ-ცალკე ხდება)
@@ -1211,8 +1192,8 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     env.folder().permissions.push({ id: 'p-manual', type: 'user', role: 'writer', emailAddress: MANUAL, displayName: 'manual' });
     await syncRun(owner, 'pull');
     await openSettings(owner);
-    await owner.waitFor(`[...document.querySelectorAll('#drvMembers tr')].some((r) => r.textContent.includes(${JSON.stringify(MANUAL)}) && r.querySelector('.role-warn'))`, { message: 'გაფრთხილება როლის გარეშე რედაქტორზე' });
-    assert.match(await owner.eval(`[...document.querySelectorAll('#drvMembers tr')].find((r) => r.textContent.includes(${JSON.stringify(MANUAL)})).textContent`), /სრული რედაქტორია/);
+    await owner.waitFor(`[...document.querySelectorAll('#drvMembers .acc-row')].some((r) => r.textContent.includes(${JSON.stringify(MANUAL)}) && r.querySelector('.role-warn'))`, { message: 'გაფრთხილება როლის გარეშე რედაქტორზე' });
+    assert.match(await owner.eval(`[...document.querySelectorAll('#drvMembers .acc-row')].find((r) => r.textContent.includes(${JSON.stringify(MANUAL)})).textContent`), /სრული რედაქტორია/);
 
     // ჩვეულებრივ რეჟიმში ის სრული რედაქტორია
     const manual = await env.person(MANUAL);
@@ -1244,14 +1225,9 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
 
     // მფლობელი სიაში როლს ანიჭებს → გაცემა შეუძლია
     await openSettings(owner);
-    await owner.waitFor(`[...document.querySelectorAll('#drvMembers select[data-email]')].some((s) => s.dataset.email === ${JSON.stringify(LATE)})`);
-    assert.match(await owner.eval(`[...document.querySelectorAll('#drvMembers tr')].find((r) => r.textContent.includes(${JSON.stringify(LATE)})).textContent`), /ვერაფერს შეცვლის/);
-    await owner.eval(`(() => {
-      const s = [...document.querySelectorAll('#drvMembers select[data-email]')].find((x) => x.dataset.email === ${JSON.stringify(LATE)});
-      s.value = 'writer:dispatcher';
-      s.dispatchEvent(new Event('change'));
-      return true;
-    })()`);
+    await owner.waitFor(`[...document.querySelectorAll('#drvMembers .acc-row')].some((s) => s.dataset.email === ${JSON.stringify(LATE)})`);
+    assert.match(await owner.eval(`[...document.querySelectorAll('#drvMembers .acc-row')].find((r) => r.textContent.includes(${JSON.stringify(LATE)})).textContent`), /ვერაფერს შეცვლის/);
+    await changeRole(owner, LATE, 'dispatcher');
     for (let i = 0; i < 60; i++) {
       remote = await env.readJson(env.byName('db.json')[0]);
       if (remote.settings.roleOf[LATE]) break;
@@ -1272,14 +1248,12 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     if (skip) return t.skip(skip);
     const REAL = 'twogmail@e2e.test';
     const WRONG = 'twogmail.other@e2e.test';
-    await openSettings(owner);
-    await owner.waitFor(`document.querySelector('#drvInvite')`);
+    await openInvite(owner, 'editor');
     const msg = await owner.eval(`document.querySelector('#drvInvite textarea[name=message]').value`);
     const url = new URL(/(https?:\/\/\S+\?join=\S+)/.exec(msg)[1]);
     const before = env.folder().permissions.length;
     await owner.fill('#drvInvite input[name=name]', 'სტუმარი ტესტი');
     await owner.fill('#drvInvite input[name=email]', REAL);
-    await owner.eval(`(document.querySelector('#drvInvite select[name=role]').value = 'writer:editor', true)`);
     await owner.clickEl('#drvInvite button[type=submit]');
     await owner.waitFor(`document.querySelector('#inviteDoneLink')`, { message: 'მოწვევა გაიგზავნა, ბმული ჩანს' });
     await owner.eval(`(closeModal(false), true)`);
@@ -1845,8 +1819,10 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
       await owner.eval(`(openSettingsAt(''), true)`);
       await owner.waitFor(`[...document.querySelectorAll('.set-row')].some((r) => /მფლობელობის გადაცემა/.test(r.textContent))`, { message: 'გადაცემის სტრიქონი მიმოხილვაში' });
       await owner.eval(`([...document.querySelectorAll('.set-row')].find((r) => /მფლობელობის გადაცემა/.test(r.textContent)).click(), true)`);
-      await owner.waitFor(`document.querySelector('button[data-handover="${NEW}"]')`, { message: 'გადაცემის ღილაკი რედაქტორის სტრიქონში' });
-      assert.equal(await owner.eval(`!!document.querySelector('button[data-handover="${OWNER}"]')`), false, 'საკუთარ თავს — არა');
+      await owner.waitFor(`document.querySelector('#drvMembers .acc-boxes')`, { message: 'წევრების გვერდი' });
+      await openPerson(owner, OWNER);
+      assert.equal(await owner.eval(`!!document.querySelector('button[data-handover]')`), false, 'საკუთარ თავს — არა');
+      await openPerson(owner, NEW);
       await owner.clickEl(`button[data-handover="${NEW}"]`);
       await owner.waitFor(`document.querySelector('#handoverForm')`, { message: 'გადაცემის ფანჯარა' });
       await owner.clickEl('#handoverForm button[type=submit]');
@@ -1928,8 +1904,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
 
     // უკან გადაცემა, ამჯერად „წვდომას დავკარგავ“: მიღების შემდეგ გადამცემს სამივე ფაილზე წვდომა ეხსნება
     await syncRun(fresh, 'pull');
-    await openSettings(fresh);
-    await fresh.waitFor(`document.querySelector('button[data-handover="${OWNER}"]')`, { message: 'უკან გადაცემის ღილაკი' });
+    await openPerson(fresh, OWNER);
     await fresh.clickEl(`button[data-handover="${OWNER}"]`);
     await fresh.waitFor(`document.querySelector('#handoverForm')`, { message: 'გადაცემის ფანჯარა (უკან)' });
     await fresh.eval(`(document.querySelector('#handoverForm input[name=keep][value="0"]').checked = true, true)`);
