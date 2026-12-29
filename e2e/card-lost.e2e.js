@@ -139,4 +139,23 @@ describe('ბარათი დაკარგულია', { concurrency: fal
     await page.clickEl('#assignForm [type=submit]');
     await page.waitFor(`${T}.current && !${T}.cardPrintAt`, { message: 'გაიცა და ნიშანი მოიხსნა' });
   });
+
+  it('დაკარგულის გაცემაც დაბლოკილია; „მოიძებნა“ გასცემს და ნიშანს ხსნის', async (t) => {
+    if (skip) return t.skip(skip);
+    const T = 'state.territories.find((x) => x.id === ' + JSON.stringify(id) + ')';
+    await page.eval(`(async () => {
+      await api('DELETE', '/api/assignments/' + ${T}.current.id);
+      await api('PUT', '/api/territories/${id}/card-lost', { lost: true });
+      await refresh();
+      closeModal(false);
+      assignForm(${JSON.stringify(id)});
+      return true;
+    })()`);
+    await page.clickEl('#asgPeople [data-member]');
+    await page.waitFor(`!document.querySelector('#asgRest').hidden && document.querySelector('#asgLock [value="found"]')`, { message: 'ბლოკი ჩანს' });
+    assert.equal(await page.eval(`document.querySelector('#assignForm [type=submit]').disabled`), true, 'თავიდან დაბლოკილია');
+    await page.clickEl('#asgLock [value="found"]');
+    await page.clickEl('#assignForm [type=submit]');
+    await page.waitFor(`${T}.current && !${T}.cardLostAt && !${T}.cardPrintAt`, { message: 'გაიცა და ნიშანი მოიხსნა' });
+  });
 });

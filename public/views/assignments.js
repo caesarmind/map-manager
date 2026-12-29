@@ -39,18 +39,19 @@ Views.assignments = {
           <label>${_t('დაბრუნების ვადა')}<input type="date" name="dueAt" value="${m.dueAt}" required></label>
         </div>
         <label>${_t('შენიშვნა')}<input name="notes" placeholder="${_t('არასავალდებულო')}"></label>
-        ${m.cardPrint ? Views.assignments.cardLock() : ''}
-        <div class="form-actions"><button type="button" class="btn" data-close>${_t('გაუქმება')}</button><button type="submit" class="btn primary"${m.cardPrint ? ' disabled' : ''}>${Views.assignments.submitLabel(m.cardPrint)}</button></div>
+        ${m.cardPrint || m.cardLost ? Views.assignments.cardLock(m.cardLost) : ''}
+        <div class="form-actions"><button type="button" class="btn" data-close>${_t('გაუქმება')}</button><button type="submit" class="btn primary"${m.cardPrint || m.cardLost ? ' disabled' : ''}>${Views.assignments.submitLabel(m.cardPrint || m.cardLost)}</button></div>
       </div>
     </form>`,
 
-  /** გაცემის ღილაკის წარწერა; locked — დასაბეჭდი ბარათის გამო ჩაკეტილია */
+  /** გაცემის ღილაკის წარწერა; locked — დასაბეჭდი ან დაკარგული ბარათის გამო ჩაკეტილია */
   submitLabel: (locked) => (locked ? `${ico('lock')}${_t('დაბლოკილია')}` : `${ico('hand-out')}${_t('გაცემა')}`),
 
-  /** დასაბეჭდი ბარათი: თავიდან „დაბლოკილია“ მონიშნული, გასაცემად გამცემმა სხვა პასუხი უნდა აირჩიოს */
-  cardLock: () => `<div class="notification notification--warning" id="asgLock" role="radiogroup" aria-labelledby="asgLockTitle">${ico('lock')}<div class="notification__body">
-          <b id="asgLockTitle">${_t('ბარათი დასაბეჭდია')}</b>
+  /** დასაბეჭდი ან დაკარგული (lost) ბარათი: თავიდან „დაბლოკილია“ მონიშნული, გასაცემად გამცემმა სხვა პასუხი უნდა აირჩიოს */
+  cardLock: (lost = false) => `<div class="notification notification--warning" id="asgLock" role="radiogroup" aria-labelledby="asgLockTitle">${ico('lock')}<div class="notification__body">
+          <b id="asgLockTitle">${lost ? _t('ბარათი დაკარგულია') : _t('ბარათი დასაბეჭდია')}</b>
           <label class="check"><input type="radio" name="card" value="locked" checked><span>${_t('დაბლოკილია, ჯერ არ გასცეთ')}</span></label>
+          ${lost ? `<label class="check"><input type="radio" name="card" value="found"><span>${_t('ბარათი მოიძებნა და იმას ვაძლევ')}</span></label>` : ''}
           <label class="check"><input type="radio" name="card" value="printed"><span>${_t('ახალი ბარათი დაბეჭდილია და იმას ვაძლევ')}</span></label>
           <label class="check"><input type="radio" name="card" value="none"><span>${_t('ბარათის გარეშე ვაძლევ, რუკას ტელეფონზე გავუგზავნი')}</span></label>
         </div></div>`,

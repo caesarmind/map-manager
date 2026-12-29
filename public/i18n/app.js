@@ -1291,6 +1291,7 @@ I18N.add({
     en: 'Cards to print: {n}. Print them together, then clear the mark.',
   },
   'დაბლოკილია': { ru: 'Заблокировано', en: 'Locked' },
+  'ბარათი მოიძებნა და იმას ვაძლევ': { ru: 'Карточка нашлась, выдаю её', en: 'The card was found and I am giving it' },
   'დაბლოკილია, ჯერ არ გასცეთ': { ru: 'Заблокировано, пока не выдавайте', en: 'Locked, do not assign yet' },
   'ახალი ბარათი დაბეჭდილია და იმას ვაძლევ': { ru: 'Новая карточка напечатана, выдаю её', en: 'The new card is printed and I am giving it' },
   'ბარათის გარეშე ვაძლევ, რუკას ტელეფონზე გავუგზავნი': { ru: 'Выдаю без карточки, карту отправлю на телефон', en: 'Assigning without a card, I will send the map to the phone' },

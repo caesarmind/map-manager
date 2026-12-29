@@ -101,6 +101,12 @@ test('views იტვირთება Node-ში და აწყობს HT
   assert.match(lostCard, /ბოლოს ჰქონდა: ნინო &lt;i&gt;/);
   assert.match(lostCard, /data-action="terr-card-lost"[\s\S]*data-action="terr-card-print"/);
   assert.doesNotMatch(ctx.Views.territories.cardBox({ ...taken, cardLostAt: '2026-05-21' }, false), /data-action|ბოლოს ჰქონდა/);
+  // გაცემის ბლოკი: დასაბეჭდზეც და დაკარგულზეც ღილაკი ჩაკეტილია; „მოიძებნა“ მხოლოდ დაკარგულზეა
+  const asg = (m) => ctx.Views.assignments.assignForm({ today: '2026-05-21', dueAt: '2026-09-21', months: 4, people: '', ...m });
+  assert.match(asg({ cardLost: true }), /id="asgLock"[\s\S]*value="found"[\s\S]*value="printed"[\s\S]*type="submit" class="btn primary" disabled/);
+  assert.match(asg({ cardPrint: true }), /id="asgLock"[\s\S]*type="submit" class="btn primary" disabled/);
+  assert.doesNotMatch(asg({ cardPrint: true }), /value="found"/);
+  assert.doesNotMatch(asg({}), /asgLock|disabled/);
   const toPrint = ctx.Views.territories.cardBox({ ...bad, cardPrintAt: '2026-05-21' }, true);
   assert.match(toPrint, /ბარათი დასაბეჭდია \(21\.05\.2026-დან\)/);
   assert.doesNotMatch(toPrint, /terr-card-lost/);

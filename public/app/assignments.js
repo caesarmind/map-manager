@@ -44,7 +44,7 @@ function bindAssignForm(el, form) {
     if (b) pick(b.dataset.member);
   });
   $('#asgChange', el).addEventListener('click', () => pick(''));
-  // დასაბეჭდი ბარათი: სხვა პასუხის არჩევა ღილაკს ხსნის, „დაბლოკილია“ ისევ კეტავს
+  // დასაბეჭდი ან დაკარგული ბარათი: სხვა პასუხის არჩევა ღილაკს ხსნის, „დაბლოკილია“ ისევ კეტავს
   const lock = $('#asgLock', el);
   if (lock)
     lock.addEventListener('change', () => {
@@ -90,7 +90,7 @@ function assignForm(territoryId) {
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (form.card && form.card.value === 'locked') return;
-        const printed = !!form.card && form.card.value === 'printed';
+        const have = !!form.card && ['printed', 'found'].includes(form.card.value); // ბარათი ხელთაა — ნიშანი იხსნება
         const body = {
           territoryId,
           memberId: form.memberId.value,
@@ -100,7 +100,7 @@ function assignForm(territoryId) {
         };
         const ok = await act(async () => {
           await api('POST', '/api/assignments', body);
-          if (printed) await api('PUT', `/api/territories/${territoryId}/card-print`, { print: false });
+          if (have) await api('PUT', `/api/territories/${territoryId}/${t.cardLostAt ? 'card-lost' : 'card-print'}`, t.cardLostAt ? { lost: false } : { print: false });
           closeModal(false);
         }, _t('უბანი {title} გაიცა', { title: terrTitle(t) }));
         if (ok) shareAfterAssign(territoryId, ctx);
