@@ -5,7 +5,8 @@
    ========================================================= */
 'use strict';
 
-let statsMonths = 6;
+let statsMonths = 6; // 3 | 6 | 12 | 'visit'
+const STATS_VISIT_KEY = 'ubnebi.statsVisit'; // ბოლო მონახულების დღე — მხოლოდ ამ მოწყობილობაზე
 let statsMap = null;
 
 /* ---------------- რუკა ---------------- */
@@ -68,15 +69,27 @@ function bindTips(root) {
 function renderStats() {
   const root = $('#view-stats');
   const today = state.today || Ubnebi.dates.localDate();
-  const s = UbnebiStats.compute(state, { today, months: statsMonths, seriesMonths: Math.max(12, 2 * statsMonths) });
-  root.innerHTML = Views.stats.page({ s, months: statsMonths, today, congName: state.settings.congregationName, viewer: isViewer(), phone: matchMedia('(max-width: 640px)').matches });
+  const saved = localStorage.getItem(STATS_VISIT_KEY) || '';
+  const visit = Ubnebi.dates.validDate(saved) && saved < today ? saved : '';
+  if (statsMonths === 'visit' && !visit) statsMonths = 6;
+  const from = statsMonths === 'visit' ? visit : null;
+  const span = from ? Math.ceil(Ubnebi.dates.daysBetween(from, today) / 30.44) : statsMonths;
+  const s = UbnebiStats.compute(state, { today, from, months: from ? undefined : statsMonths, normMonths: state.settings.defaultMonths, seriesMonths: Math.min(24, Math.max(12, 2 * span)) });
+  root.innerHTML = Views.stats.page({ s, months: statsMonths, visit, today, congName: state.settings.congregationName, viewer: isViewer(), phone: matchMedia('(max-width: 640px)').matches });
 
   $$('[data-months]', root).forEach((b) =>
     b.addEventListener('click', () => {
-      statsMonths = Number(b.dataset.months);
+      statsMonths = b.dataset.months === 'visit' ? 'visit' : Number(b.dataset.months);
       renderStats();
     })
   );
+  $('#statsVisit', root).addEventListener('change', (e) => {
+    const v = e.target.value;
+    if (v && (!Ubnebi.dates.validDate(v) || v < '2000' || v >= today)) return; // წლის აკრეფა ჯერ არ დასრულებულა
+    localStorage.setItem(STATS_VISIT_KEY, v);
+    statsMonths = v ? 'visit' : 6;
+    renderStats();
+  });
   $('#statsPrint', root).addEventListener('click', () => {
     $$('.stats-fold', root).forEach((d) => (d.open = true)); // დაკეცილი ქაღალდზე არ გამოჩნდება
     window.print();

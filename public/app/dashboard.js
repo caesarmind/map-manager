@@ -247,7 +247,7 @@ function recentActivity(n) {
 function coverageModel() {
   const s = UbnebiStats.compute(state, { today: state.today || Ubnebi.dates.localDate(), months: 12 });
   // 6 თვეზე მეტხანს დაუმუშავებელი და ახლა გაუცემელი — სწორედ ესენი უნდა გაიცეს
-  const stale = s.territories.filter((t) => !t.assigned && (t.bucket === 'b12' || t.bucket === 'old' || t.bucket === 'never')).length;
+  const stale = s.territories.filter((t) => t.waiting).length;
   return {
     done: s.cur.completedTerritories,
     total: s.cur.territories,

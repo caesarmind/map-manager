@@ -1,7 +1,14 @@
 /* =========================================================
    სტატისტიკა — წმინდა გამოთვლები (DOM-ის გარეშე; Node-შიც მუშაობს ტესტებისთვის).
    შესავალი: snapshot-ის მსგავსი { territories, assignments, members, notes }.
-   ყველა მაჩვენებელი ითვლება ორ ფანჯარაზე: ბოლო M თვე (cur) და მის წინა M თვე (prev).
+   ყველა მაჩვენებელი ითვლება ორ ფანჯარაზე: ბოლო M თვე (cur) და მის წინა M თვე (prev); opts.from-ით — მითითებული
+   დღიდან (მონახულებიდან) დღემდე და მის წინ ამდენივე დღე.
+
+   წესები:
+   - უბანი დამუშავებულია იმ პერიოდში, რომელშიც დაბრუნდა, როდისაც არ უნდა გაცემულიყო. ორჯერ არ ითვლება.
+   - პერიოდის განმავლობაში დამატებული უბანი დაფარვის პროცენტში არ შედის (ცალკე ჩანს: added, addedDone),
+     თორემ უბნების დამატება პროცენტს დაწევდა, თუმცა ნაკლები არავის უმუშავია.
+   - ახალი უბანი „დიდი ხნის დაუმუშავებელი“ მხოლოდ მაშინ ხდება, როცა დამატებიდანაც ამდენი დრო გავა.
    ========================================================= */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -45,54 +52,104 @@
     return best;
   }
 
+  /**
+   * როდის გაჩნდა უბანი: Map id → დღე, ან null — „თავიდანვე იყო“.
+   * createdAt პროგრამაში ჩაწერის დღეა. საწყისი შეყვანა (ბოლო დღე, როცა ერთბაშად იმდენი ჩაიწერა, რამდენიც მანამდე იყო,
+   * ან მეტი) და უფრო ადრინდელი ახალ უბნებად არ ითვლება. ჩაწერამდე გაცემული უბანი პირველი გაცემიდან მაინც არსებობდა.
+   */
+  function sinceMap(territories, byTerr) {
+    const perDay = new Map();
+    for (const t of territories) {
+      const d = String(t.createdAt || '').slice(0, 10);
+      if (d) perDay.set(d, (perDay.get(d) || 0) + 1);
+    }
+    let sum = territories.filter((t) => !t.createdAt).length;
+    let baseline = '';
+    for (const d of [...perDay.keys()].sort()) {
+      if (perDay.get(d) >= sum) baseline = d;
+      sum += perDay.get(d);
+    }
+    return new Map(
+      territories.map((t) => {
+        const created = String(t.createdAt || '').slice(0, 10);
+        if (!created || created <= baseline) return [t.id, null];
+        const first = (byTerr.get(t.id) || []).reduce((m, a) => (a.assignedAt && a.assignedAt < m ? a.assignedAt : m), created);
+        return [t.id, first];
+      })
+    );
+  }
+
+  /** საიდან არის ისტორია საკმარისად სავსე: პირველი 5% (ცალკეული ძველი ჩანაწერები) არ ითვლება. */
+  function historyStart(assignments) {
+    const ds = assignments.map((a) => a.assignedAt).filter(Boolean).sort();
+    return ds.length ? ds[Math.floor(ds.length * 0.05)] : null;
+  }
+
   /** ერთი ფანჯრის მაჩვენებლები. */
   function windowMetrics(input, w, ctx) {
     const { territories, assignments, members } = input;
-    const { months, normDays, staleMonths, byTerr } = ctx;
-    // უბანი არსებობდა, თუ მანამდე შეიქმნა ან გაიცა (იმპორტირებულს createdAt იმპორტის დღეა)
-    const existing = territories.filter(
-      (t) => !t.createdAt || t.createdAt.slice(0, 10) <= w.to || (byTerr.get(t.id) || []).some((a) => a.assignedAt && a.assignedAt <= w.to)
-    );
+    const { months, normMonths, staleMonths, byTerr, since } = ctx;
+    const existing = territories.filter((t) => !since.get(t.id) || since.get(t.id) <= w.to);
+    // პროცენტის მნიშვნელი: რაც პერიოდის დასაწყისში უკვე იყო
+    const base = existing.filter((t) => !since.get(t.id) || since.get(t.id) <= w.from);
+    const added = existing.filter((t) => !base.includes(t));
     const returns = assignments.filter((a) => inWin(a.returnedAt, w));
     const assigns = assignments.filter((a) => inWin(a.assignedAt, w));
     const durations = returns.map((a) => days(a.assignedAt, a.returnedAt)).filter((d) => d >= 0);
     const doneTerr = new Set(returns.map((a) => a.territoryId));
     // დაუმუშავებელი staleMonths+ ფანჯრის ბოლოს: ბოლო დასრულება უფრო ძველია ან არასდროს
     const staleCut = addMonths(w.to, -staleMonths);
-    const stale = existing.filter((t) => {
-      const last = lastDoneBefore(byTerr, t.id, w.to);
+    const staleTerr = existing.filter((t) => {
+      const last = lastDoneBefore(byTerr, t.id, w.to) || since.get(t.id);
       return !last || last <= staleCut;
-    }).length;
+    });
+    const outAt = (a, day) => !!a.assignedAt && a.assignedAt <= day && (!a.returnedAt || a.returnedAt > day);
+    const staleOut = staleTerr.filter((t) => (byTerr.get(t.id) || []).some((a) => outAt(a, w.to))).length;
+    // პერიოდის დასაწყისში უკვე გაცემული (წინა პერიოდიდან გადმოსული) და ამ პერიოდში გაცემული: რა დაბრუნდა და რა დარჩა
+    const carried = assignments.filter((a) => outAt(a, w.from));
+    const flow = {
+      carried: carried.length,
+      carriedReturned: carried.filter((a) => !outAt(a, w.to)).length,
+      carriedOut: carried.filter((a) => outAt(a, w.to)).length,
+      fresh: assigns.length,
+      freshReturned: assigns.filter((a) => !outAt(a, w.to)).length,
+      freshOut: assigns.filter((a) => outAt(a, w.to)).length,
+    };
     // ლოდინი: დაბრუნებიდან იმავე უბნის შემდეგ გაცემამდე
     const idle = [];
     for (const a of assigns) {
       const prev = lastDoneBefore(byTerr, a.territoryId, a.assignedAt, a);
       if (prev) idle.push(days(prev, a.assignedAt));
     }
-    const onTime = returns.filter((a) => a.dueAt && a.returnedAt <= a.dueAt).length;
-    const withinNorm = durations.filter((d) => d <= normDays).length;
-    const activeMembers = members.length;
-    const participants = new Set(assigns.map((a) => a.memberId)).size;
-    const doneCount = doneTerr.size;
+    const withDue = returns.filter((a) => a.dueAt);
+    const onTime = withDue.filter((a) => a.returnedAt <= a.dueAt).length;
+    const withinNorm = returns.filter((a) => a.returnedAt <= addMonths(a.assignedAt, normMonths)).length;
+    // მონაწილე — ვისაც პერიოდის განმავლობაში უბანი ჰქონდა, მათ შორის ადრე აღებული
+    const holders = new Set([...assigns, ...carried].map((a) => a.memberId));
+    const doneCount = base.filter((t) => doneTerr.has(t.id)).length;
     return {
-      territories: existing.length,
+      territories: base.length,
       completed: returns.length,
       completedTerritories: doneCount,
-      coverage: pct(doneCount, existing.length),
+      coverage: pct(doneCount, base.length),
+      added: added.length,
+      addedDone: added.filter((t) => doneTerr.has(t.id)).length,
+      flow,
       assigned: assigns.length,
       perMonthAssigned: assigns.length / months,
       perMonthCompleted: returns.length / months,
       avgDays: avg(durations),
       medianDays: median(durations),
-      onTimePct: pct(onTime, returns.length),
-      withinNormPct: pct(withinNorm, durations.length),
-      stale,
+      onTimePct: pct(onTime, withDue.length),
+      withinNormPct: pct(withinNorm, returns.length),
+      stale: staleTerr.length,
+      staleOut,
       avgIdleDays: avg(idle),
-      participants,
+      participants: holders.size,
       // წაშლილი წევრი სიაში აღარ ითვლება, ამიტომ პროცენტშიც არ შედის (თორემ 100%-ს გადააჭარბებდა)
-      participationPct: pct(members.filter((m) => assigns.some((a) => a.memberId === m.id)).length, activeMembers),
+      participationPct: pct(members.filter((m) => holders.has(m.id)).length, members.length),
       // მთელი ტერიტორიის დაფარვა ამ ტემპით (თვე)
-      fullCoverMonths: doneCount ? (existing.length / doneCount) * months : null,
+      fullCoverMonths: doneCount ? (base.length / doneCount) * months : null,
     };
   }
 
@@ -108,26 +165,30 @@
     { label: '1–2 თვე', short: '1–2', max: 61 },
     { label: '2–3 თვე', short: '2–3', max: 91 },
     { label: '3–4 თვე', short: '3–4', max: 122 },
-    { label: '4–6 თვე', short: '4–6', max: 183 },
+    { label: '4–5 თვე', short: '4–5', max: 152 },
+    { label: '5–6 თვე', short: '5–6', max: 183 },
     { label: '6+ თვე', short: '6+', max: Infinity },
   ];
   const MONTH_NAMES = ['იან', 'თებ', 'მარ', 'აპრ', 'მაი', 'ივნ', 'ივლ', 'აგვ', 'სექ', 'ოქტ', 'ნოე', 'დეკ'];
 
   /**
-   * opts: { today: 'YYYY-MM-DD', months = 6, normDays = 122 (4 თვე), staleMonths = 12, seriesMonths = 12 }
+   * opts: { today: 'YYYY-MM-DD', months = 6, from (months-ის ნაცვლად: პერიოდის დასაწყისი), normMonths = 4, staleMonths = 12, seriesMonths = 12 }
    */
   function compute(input, opts) {
     const o = opts || {};
     const today = o.today || toDay(Date.now());
-    const months = o.months || 6;
-    const normDays = o.normDays || 122;
+    const from = o.from && o.from < today ? o.from : null;
+    const months = from ? days(from, today) / 30.44 : o.months || 6;
+    const normMonths = o.normMonths || 4;
+    const normDays = Math.round(normMonths * 30.44);
     const staleMonths = o.staleMonths || 12;
     const seriesMonths = o.seriesMonths || 12;
     const data = {
       territories: input.territories || [],
       // სინქრონიზაციამ დახურული ორმაგი გაცემა უბნის დამუშავება არ არის
       assignments: (input.assignments || []).filter((a) => !domain.isAutoReturned(a)),
-      members: input.members || [],
+      // ქაღალდის ისტორიიდან შემოსული ყოფილი მაუწყებელი კრების სიაში არ ითვლება
+      members: (input.members || []).filter((m) => !domain.paperOnly(m)),
       notes: input.notes || [],
     };
     const byTerr = new Map();
@@ -135,9 +196,11 @@
       if (!byTerr.has(a.territoryId)) byTerr.set(a.territoryId, []);
       byTerr.get(a.territoryId).push(a);
     }
-    const ctx = { months, normDays, staleMonths, byTerr };
-    const cur = { from: addMonths(today, -months), to: today };
-    const prev = { from: addMonths(today, -2 * months), to: cur.from };
+    const since = sinceMap(data.territories, byTerr);
+    const ctx = { months, normMonths, staleMonths, byTerr, since };
+    const cur = { from: from || addMonths(today, -months), to: today };
+    const prev = { from: from ? toDay(toMs(from) - days(from, today) * DAY) : addMonths(today, -2 * months), to: cur.from };
+    const historyFrom = historyStart(data.assignments);
 
     // უბნების „სიახლე“ — ბოლო დასრულებიდან გასული დრო
     const territories = data.territories.map((t) => {
@@ -145,9 +208,9 @@
       const active = (byTerr.get(t.id) || []).find((a) => !a.returnedAt) || null;
       let bucket = 'never';
       if (last) {
-        const ago = days(last, today) / 30.44;
-        bucket = BUCKETS.find((b) => b.max !== null && ago < b.max).key;
+        bucket = BUCKETS.find((b) => b.max === Infinity || (b.max !== null && last > addMonths(today, -b.max))).key;
       }
+      const born = since.get(t.id);
       return {
         id: t.id,
         number: t.number,
@@ -156,6 +219,10 @@
         lastDone: last,
         monthsAgo: last ? days(last, today) / 30.44 : null,
         bucket,
+        // ახალი: ჯერ არ დამუშავებულა, მაგრამ დამატებიდან staleMonths თვეც არ გასულა
+        isNew: !last && !!born && born > addMonths(today, -staleMonths),
+        // გასაცემია: თავისუფალია და 6 თვეზე მეტია, რაც დამუშავდა (ან დაემატა)
+        waiting: !active && (!(last || born) || (last || born) <= addMonths(today, -6)),
         assigned: !!active,
         memberName: active ? active.memberName : null,
         overdue: !!(active && active.dueAt && active.dueAt < today),
@@ -175,7 +242,7 @@
         label: `${_t(MONTH_NAMES[d.getUTCMonth()])}${d.getUTCMonth() === 0 || i === seriesMonths - 1 ? ' ' + String(d.getUTCFullYear()).slice(2) : ''}`,
         assigned: data.assignments.filter((a) => (a.assignedAt || '').startsWith(key)).length,
         completed: data.assignments.filter((a) => (a.returnedAt || '').startsWith(key)).length,
-        inCur: `${key}-31` > cur.from,
+        inCur: `${key}-15` > cur.from, // ნაწილობრივი თვე იმ პერიოდისაა, რომელშიც მეტი დღე ხვდება
       });
     }
 
@@ -212,7 +279,7 @@
     const totalDone = people.reduce((s, p) => s + p.completed, 0);
     const top3 = people.slice(0, 3).reduce((s, p) => s + p.completed, 0);
     const idleMembers = data.members
-      .filter((m) => !data.assignments.some((a) => a.memberId === m.id && (a.assignedAt || '') > yearWin.from))
+      .filter((m) => !data.assignments.some((a) => a.memberId === m.id && (!a.returnedAt || a.returnedAt > yearWin.from)))
       .map((m) => m.name)
       .sort((a, b) => a.localeCompare(b, LOC));
 
@@ -220,8 +287,8 @@
     const issues = data.notes.filter((n) => n.type === 'issue');
     const quality = {
       noGeometry: data.territories.filter((t) => !t.geometry).length,
-      noCard: data.territories.filter((t) => !t.hasCard).length,
-      noImage: data.territories.filter((t) => !t.image && !t.imageUrl).length,
+      // ბარათი ორნაირია: ატვირთული სურათი ან აქვე, რედაქტორში აწყობილი — რომელიმე საკმარისია
+      noCard: data.territories.filter((t) => !t.hasCard && !t.image && !t.imageUrl).length,
       openIssues: issues.filter((n) => !n.resolvedAt).length,
       resolvedIssues: issues.filter((n) => n.resolvedAt).length,
       avgIssueDays: avg(issues.filter((n) => n.resolvedAt && n.createdAt).map((n) => days(n.createdAt, n.resolvedAt))),
@@ -230,9 +297,17 @@
     return {
       today,
       months,
+      from,
+      normMonths,
       normDays,
       staleMonths,
       windows: { cur, prev },
+      // წინა პერიოდთან შედარება სანდოა, თუ ჩანაწერები მას მთლიანად ფარავს („დაუმუშავებელს“ staleMonths თვით ადრეც სჭირდება)
+      history: {
+        from: historyFrom,
+        prevOk: !!historyFrom && historyFrom <= prev.from,
+        stalePrevOk: !!historyFrom && historyFrom <= addMonths(prev.to, -staleMonths),
+      },
       cur: windowMetrics(data, cur, ctx),
       prev: windowMetrics(data, prev, ctx),
       now: {

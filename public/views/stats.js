@@ -8,12 +8,13 @@ Views.stats = {
   svgEsc: (s) => esc(String(s)),
 
   /* ---------- მაჩვენებლის ფილა ---------- */
-  /** better: 'up' — მეტი უკეთესია, 'down' — ნაკლები; unit — ერთეული; d — ათწილადები. */
-  kpi({ label, cur, prev, unit = '', d = 0, better = 'up', hint = '' }) {
+  /** better: 'up' — მეტი უკეთესია, 'down' — ნაკლები; unit — ერთეული; d — ათწილადები; prevOk=false — წინა პერიოდის ჩანაწერები არასრულია, არ ვადარებთ. */
+  kpi({ label, cur, prev, unit = '', d = 0, better = 'up', hint = '', prevOk = true }) {
+    if (!prevOk) prev = null;
     const V = Views.stats;
     let delta = '';
     if (cur !== null && prev !== null && cur !== undefined && prev !== undefined) {
-      const diff = cur - prev;
+      const diff = Number(cur.toFixed(d)) - Number(prev.toFixed(d)); // ნაჩვენები რიცხვების სხვაობა, რომ ჯამი თვალით ემთხვეოდეს
       const same = Math.abs(diff) < (d ? 0.05 : 0.5);
       const good = same ? null : better === 'up' ? diff > 0 : diff < 0;
       const cls = same ? 'flat' : good ? 'good' : 'bad';
@@ -70,10 +71,11 @@ Views.stats = {
     for (const v of ticks) out += `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="axis" x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
     // ფანჯრების ფონი: წინა და მიმდინარე პერიოდი
     const firstCur = s.series.findIndex((m) => m.inCur);
+    const firstPrev = Math.max(0, firstCur - Math.max(1, Math.round(s.months)));
     if (firstCur > 0) {
       out += `<rect class="win-cur" x="${L + firstCur * slot}" y="${T}" width="${(n - firstCur) * slot}" height="${H - T - B}"/>`;
-      out += `<text class="axis win-label" x="${L + firstCur * slot + 4}" y="${T + 10}">${_t('ბოლო {n} თვე', { n: s.months })}</text>`;
-      out += `<text class="axis win-label" x="${L + 4}" y="${T + 10}">${_t('წინა {n} თვე', { n: s.months })}</text>`;
+      out += `<text class="axis win-label" x="${L + firstCur * slot + 4}" y="${T + 10}">${s.from ? _t('მონახულებიდან') : _t('ბოლო {n} თვე', { n: s.months })}</text>`;
+      if (firstCur > 1) out += `<text class="axis win-label" x="${L + firstPrev * slot + 4}" y="${T + 10}">${s.from ? _t('წინა პერიოდი') : _t('წინა {n} თვე', { n: s.months })}</text>`;
     }
     s.series.forEach((m, i) => {
       const x0 = L + i * slot + (slot - (2 * bw + 2)) / 2;
@@ -89,7 +91,7 @@ Views.stats = {
         v === null
           ? ''
           : `<line class="avg-line" x1="${L + from * slot}" x2="${L + to * slot}" y1="${y(v)}" y2="${y(v)}"/><text class="avg-label" x="${L + to * slot - 4}" y="${y(v) - 5}" text-anchor="end">${label} ${V.num(v, 1)}</text>`;
-      out += seg(Math.max(0, firstCur - s.months), firstCur, s.prev.perMonthCompleted, _t('საშ.'));
+      out += seg(firstPrev, firstCur, s.prev.perMonthCompleted, _t('საშ.'));
       out += seg(firstCur, n, s.cur.perMonthCompleted, _t('საშ.'));
     }
     out += `<line class="baseline" x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}"/></svg>`;
@@ -124,7 +126,7 @@ Views.stats = {
     return `${out}<div class="viz-legend">${s.freshness
     .map((b) => `<span><i class="sw f-${b.key}"></i>${b.label} <b>${b.count}</b></span>`)
     .join('')}</div>
-    <p class="hint">${_t('ბოლო დასრულებიდან (დაბრუნებიდან) გასული დრო. „არასდროს“ — ჯერ არცერთხელ დაბრუნებულა.')}</p>`;
+    <p class="hint">${_t('ბოლო დასრულებიდან (დაბრუნებიდან) გასული დრო. „არასდროს“ — ჩანაწერებში დაბრუნება არ არის.')}${s.territories.some((t) => t.isNew) ? ` ${_t('მათგან ახალი, ბოლო 12 თვეში დამატებული: {n}.', { n: s.territories.filter((t) => t.isNew).length })}` : ''}</p>`;
   },
   /* ---------- 3. დამუშავების ხანგრძლივობა ---------- */
   durationChart(s) {
@@ -152,7 +154,7 @@ Views.stats = {
     });
     if (normIdx > 0) {
       const nx = L + normIdx * slot;
-      out += `<line class="norm-line" x1="${nx}" x2="${nx}" y1="${T - 8}" y2="${y(0)}"/><text class="avg-label" x="${nx + 5}" y="${T}">${_t('ნორმა: {n} თვე', { n: Math.round(s.normDays / 30.44) })}</text>`;
+      out += `<line class="norm-line" x1="${nx}" x2="${nx}" y1="${T - 8}" y2="${y(0)}"/><text class="avg-label" x="${nx + 5}" y="${T}">${_t('ნორმა: {n} თვე', { n: s.normMonths })}</text>`;
     }
     out += `<line class="baseline" x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}"/><text class="axis" x="${W - R}" y="${H}" text-anchor="end">${_t('თვე')}</text></svg>`;
     return `${out}
@@ -163,7 +165,7 @@ Views.stats = {
   peopleChart(s) {
     const V = Views.stats;
     const rows = s.people.filter((p) => p.completed).slice(0, 10);
-    if (!rows.length) return `<p class="empty">${_t('ბოლო {n} თვეში დასრულებული უბანი არ არის', { n: s.months })}</p>`;
+    if (!rows.length) return `<p class="empty">${s.from ? _t('ამ პერიოდში დასრულებული უბანი არ არის') : _t('ბოლო {n} თვეში დასრულებული უბანი არ არის', { n: s.months })}</p>`;
     const W = 440;
     const rowH = 26;
     const L = 150;
@@ -193,13 +195,13 @@ Views.stats = {
     const V = Views.stats;
     const when = t.lastDone
       ? _t('ბოლოს დასრულდა {date} ({m} თვის წინ)', { date: fmtDate(t.lastDone), m: V.num(t.monthsAgo, 1) })
-      : _t('ჯერ არასდროს დასრულებულა');
+      : t.isNew ? _t('ახალი უბანი, ჯერ არ დასრულებულა') : _t('ჯერ არასდროს დასრულებულა');
     return `<b>№${esc(t.number)}${t.name ? ' · ' + esc(t.name) : ''}</b><br>${when}${t.assigned ? `<br>${_t('ახლა: {name}', { name: esc(t.memberName) })}${t.overdue ? ` — ${_t('ვადაგადაცილებული')}` : ''}` : ''}`;
   },
 
   /* ---------- სიები ---------- */
-  /** დიდი ხნის დაუმუშავებელი თავისუფალი უბნები; viewer — გაცემის ღილაკის გარეშე. */
-  stale: (s) => s.territories.filter((t) => !t.assigned && (t.bucket === 'old' || t.bucket === 'never' || t.bucket === 'b12')),
+  /** დიდი ხნის დაუმუშავებელი თავისუფალი უბნები (ახლახან დამატებული არ შედის); viewer — გაცემის ღილაკის გარეშე. */
+  stale: (s) => s.territories.filter((t) => t.waiting),
   staleList(s, viewer) {
     const list = Views.stats.stale(s)
       .sort((a, b) => (b.monthsAgo === null ? 1e9 : b.monthsAgo) - (a.monthsAgo === null ? 1e9 : a.monthsAgo))
@@ -230,10 +232,9 @@ Views.stats = {
     return `<ul class="quality-list">
     ${row(!q.noGeometry, _t('უბანი საზღვრის გარეშე'), q.noGeometry)}
     ${row(!q.noCard, _t('უბანი ბარათის გარეშე'), q.noCard)}
-    ${row(!q.noImage, _t('უბანი სურათის გარეშე'), q.noImage)}
     ${row(!q.openIssues, _t('მოუგვარებელი ხარვეზი რუკაზე'), q.openIssues)}
     ${q.avgIssueDays !== null ? `<li class="ok">${ico('clock')}<span>${_t('ხარვეზი საშუალოდ გვარდება <b>{v}</b> დღეში', { v: V.num(q.avgIssueDays), n: Math.round(q.avgIssueDays) })}</span></li>` : ''}
-    ${s.idleMembers.length ? `<li class="warn">${ico('users')}<span>${_t('წევრი, რომელსაც 12 თვეში უბანი არ აუღია:')} <b>${s.idleMembers.length}</b> <span class="muted">(${esc(s.idleMembers.slice(0, 8).join(', '))}${s.idleMembers.length > 8 ? '…' : ''})</span></span></li>` : ''}
+    ${s.idleMembers.length ? `<li class="warn">${ico('users')}<span>${_t('წევრი, რომელსაც 12 თვეში უბანი არ ჰქონია:')} <b>${s.idleMembers.length}</b> <span class="muted">(${esc(s.idleMembers.slice(0, 8).join(', '))}${s.idleMembers.length > 8 ? '…' : ''})</span></span></li>` : ''}
     ${s.concentrationPct !== null ? `<li class="${s.concentrationPct > 60 ? 'warn' : 'ok'}">${ico('target')}<span>${_t('დასრულებების <b>{p}%</b> მოდის 3 ყველაზე აქტიურ წევრზე', { p: V.num(s.concentrationPct) })}</span></li>` : ''}
   </ul>`;
   },
@@ -243,12 +244,31 @@ Views.stats = {
     const c = s.cur;
     const parts = [];
     if (c.coverage !== null)
-      parts.push(_t('ბოლო {n} თვეში დამუშავდა უბნების <b>{p}%</b> ({done} / {total})', { n: s.months, p: V.num(c.coverage), done: c.completedTerritories, total: c.territories }));
+      parts.push(
+        s.from
+          ? _t('მონახულებიდან ({date}) დამუშავდა უბნების <b>{p}%</b> ({done} / {total})', { date: fmtDate(s.from), p: V.num(c.coverage), done: c.completedTerritories, total: c.territories })
+          : _t('ბოლო {n} თვეში დამუშავდა უბნების <b>{p}%</b> ({done} / {total})', { n: s.months, p: V.num(c.coverage), done: c.completedTerritories, total: c.territories })
+      );
     if (c.fullCoverMonths !== null)
       parts.push(_t('ამ ტემპით მთელი ტერიტორია დამუშავდება დაახლოებით <b>{n} თვეში</b>', { n: Math.round(c.fullCoverMonths) }));
-    if (c.stale) parts.push(_t('<b>{n}</b> უბანი {m} თვეზე მეტია არ დამუშავებულა', { n: c.stale, m: s.staleMonths }));
+    if (c.stale) parts.push(_t('<b>{n}</b> უბანი {m} თვეზე მეტია არ დამუშავებულა', { n: c.stale, m: s.staleMonths }) + (c.staleOut ? ` ${_t('(მათგან ახლა გაცემულია {n})', { n: c.staleOut })}` : ''));
     if (s.now.overdue) parts.push(_t('<b>{n}</b> ვადაგადაცილებულია', { n: s.now.overdue }));
     return parts.length ? `<p class="stats-summary">${parts.join('; ')}.</p>` : '';
+  },
+  /** წინა პერიოდიდან გადმოსული უბნები, ახალი უბნები და ჩანაწერების დასაწყისი: რა როგორ ჩაითვალა. */
+  flow(s) {
+    const c = s.cur;
+    const f = c.flow;
+    const row = (label, n, back, out) => `<tr><td>${label}</td><td>${n}</td><td>${back}</td><td>${out}</td></tr>`;
+    const h = s.history;
+    const notes = [_t('უბანი დამუშავებულად იმ პერიოდში ითვლება, რომელშიც დაბრუნდა, თუნდაც უფრო ადრე იყოს გაცემული.')];
+    if (c.added) notes.push(_t('ამ პერიოდში დაემატა ახალი უბანი: <b>{n}</b>, უკვე დამუშავდა {done}. დაფარვის პროცენტში ახალი უბნები არ შედის, ამიტომ წინა პერიოდთან შედარებას არ ცვლის.', { n: c.added, done: c.addedDone }));
+    if (h.from && !h.prevOk) notes.push(_t('უბნების ჩანაწერები სრულად {date}-დან იწყება და წინა პერიოდს ბოლომდე ვერ ფარავს, ამიტომ მას არ ვადარებთ.', { date: fmtDate(h.from) }));
+    return `<div class="table-wrap"><table class="table stats-flow"><thead><tr><th></th><th>${_t('გაიცა')}</th><th>${_t('დაბრუნდა')}</th><th>${_t('დარჩა')}</th></tr></thead><tbody>
+      ${row(_t('{date}-მდე გაცემული', { date: fmtDate(s.windows.cur.from) }), f.carried, f.carriedReturned, f.carriedOut)}
+      ${row(_t('ამ პერიოდში გაცემული'), f.fresh, f.freshReturned, f.freshOut)}
+      ${row(`<b>${_t('სულ')}</b>`, f.carried + f.fresh, f.carriedReturned + f.freshReturned, f.carriedOut + f.freshOut)}
+    </tbody></table></div>${notes.map((n) => `<p class="hint">${n}</p>`).join('')}`;
   },
   /** ბარათი: ტელეფონზე დაკეცილი, სათაურში რაოდენობით; კომპიუტერზე ყოველთვის გაშლილი. n — რაოდენობა ან null */
   fold: (phone, title, icon, n, body) =>
@@ -259,7 +279,7 @@ Views.stats = {
   /* ---------- გვერდი ---------- */
   /**
    * მთელი გვერდი (#view-stats).
-   * model = { s (UbnebiStats.compute-ის შედეგი), months (არჩეული პერიოდი: 3|6|12), today, congName, viewer, phone }
+   * model = { s (UbnebiStats.compute-ის შედეგი), months (არჩეული პერიოდი: 3|6|12, ან 'visit'), visit (ბოლო მონახულების დღე ან ''), today, congName, viewer, phone }
    */
   page(model) {
     const V = Views.stats;
@@ -267,34 +287,36 @@ Views.stats = {
     const c = s.cur;
     const p = s.prev;
     const w = s.windows;
+    const range = { from: fmtDate(w.cur.from), to: fmtDate(w.cur.to) };
+    const prevOk = s.history.prevOk;
     return `
     ${pageHead(
       _t('სტატისტიკა'),
-      _t('ბოლო {n} თვე ({from} – {to}) წინა {n} თვესთან შედარებით', { n: s.months, from: fmtDate(w.cur.from), to: fmtDate(w.cur.to) }),
+      s.from ? _t('მონახულებიდან დღემდე ({from} – {to}), მანამდე ამდენივე დღესთან შედარებით', range) : _t('ბოლო {n} თვე ({from} – {to}) წინა {n} თვესთან შედარებით', { n: s.months, ...range }),
       `<button class="btn" id="statsPrint" title="${_t('ერთი ამონაბეჭდი სარაიონო ზედამხედველის მონახულებისთვის')}">${ico('print')}${_t('ზედამხედველისთვის')}</button>`
     )}
     <div class="stats-root">
       <div id="vizTip" class="viz-tip" hidden></div>
       <div class="toolbar no-print">
         <span class="tool-group actions" role="group" aria-label="${_t('შედარების პერიოდი')}">
-          ${[3, 6, 12].map((m) => `<button class="btn sm" data-months="${m}" aria-pressed="${model.months === m}">${_t('{n} თვე', { n: m })}</button>`).join('')}
+          ${[3, 6, 12].map((m) => `<button class="btn sm" data-months="${m}" aria-pressed="${model.months === m}">${_t('{n} თვე', { n: m })}</button>`).join('')}${model.visit ? `<button class="btn sm" data-months="visit" aria-pressed="${model.months === 'visit'}">${_t('მონახულებიდან')}</button>` : ''}
         </span>
-        <span class="muted small">${_t('შედარება: ბოლო {n} თვე ↔ წინა {n} თვე', { n: s.months })}</span>
+        <label class="stats-visit">${_t('ბოლო მონახულება')} <input type="date" id="statsVisit" value="${esc(model.visit || '')}" max="${esc(model.today)}"></label>
       </div>
-      <h2 class="print-only">${esc(model.congName || '')} — ${_t('უბნების სტატისტიკა')} · ${fmtDate(model.today)}</h2>
+      <h2 class="print-only">${esc(model.congName || '')} — ${_t('უბნების სტატისტიკა')} · ${range.from} – ${range.to}</h2>
       ${V.summarySentence(s)}
 
       <div class="kpi-grid">
-        ${V.kpi({ label: _t('დამუშავებული უბნები'), cur: c.coverage, prev: p.coverage, unit: '%', hint: _t('რამდენი უბანი დაბრუნდა (დასრულდა) ბოლო {n} თვეში, მთლიანის %', { n: s.months }) })}
-        ${V.kpi({ label: _t('დაუმუშავებელი {n}+ თვე', { n: s.staleMonths }), cur: c.stale, prev: p.stale, better: 'down', hint: _t('უბნები, რომლებიც {n} თვეზე მეტია არ დასრულებულა (ან არასდროს) — პერიოდის ბოლოს', { n: s.staleMonths }) })}
-        ${V.kpi({ label: _t('დამუშავების დრო (მედიანა)'), cur: c.medianDays, prev: p.medianDays, unit: _t(' დღე'), better: 'down', hint: _t('გაცემიდან დაბრუნებამდე; საშუალო: {v} დღე', { v: V.num(c.avgDays) }) })}
-        ${V.kpi({ label: _t('ნორმაში დასრულდა'), cur: c.withinNormPct, prev: p.withinNormPct, unit: '%', hint: _t('დაბრუნებული {n} თვეში ან უფრო ადრე', { n: Math.round(s.normDays / 30.44) }) })}
-        ${V.kpi({ label: _t('ვადაში დაბრუნდა'), cur: c.onTimePct, prev: p.onTimePct, unit: '%', hint: _t('დაბრუნების თარიღი ≤ დათქმული ვადა') })}
-        ${V.kpi({ label: _t('დასრულება თვეში (საშ.)'), cur: c.perMonthCompleted, prev: p.perMonthCompleted, d: 1 })}
-        ${V.kpi({ label: _t('გაცემა თვეში (საშ.)'), cur: c.perMonthAssigned, prev: p.perMonthAssigned, d: 1 })}
-        ${V.kpi({ label: _t('წევრების მონაწილეობა'), cur: c.participationPct, prev: p.participationPct, unit: '%', hint: _t('წევრებიდან რამდენმა აიღო უბანი ({n})', { n: c.participants }) })}
-        ${V.kpi({ label: _t('ლოდინი ხელახლა გაცემამდე'), cur: c.avgIdleDays, prev: p.avgIdleDays, unit: _t(' დღე'), better: 'down', hint: _t('დაბრუნებიდან იმავე უბნის შემდეგ გაცემამდე, საშუალოდ') })}
-        ${V.kpi({ label: _t('მთელი ტერიტორიის დაფარვა'), cur: c.fullCoverMonths, prev: p.fullCoverMonths, unit: _t(' თვე'), better: 'down', hint: _t('რამდენ თვეში დამუშავდება ყველა უბანი ამ პერიოდის ტემპით') })}
+        ${V.kpi({ label: _t('დამუშავებული უბნები'), cur: c.coverage, prev: p.coverage, unit: '%', prevOk, hint: _t('ამ პერიოდში დაბრუნებული უბნები, პერიოდის დასაწყისში არსებულთა %') })}
+        ${V.kpi({ label: _t('დაუმუშავებელი {n}+ თვე', { n: s.staleMonths }), cur: c.stale, prev: p.stale, better: 'down', prevOk: s.history.stalePrevOk, hint: _t('უბნები, რომლებიც {n} თვეზე მეტია არ დასრულებულა (ან არასდროს) — პერიოდის ბოლოს. ახლახან დამატებული არ შედის', { n: s.staleMonths }) })}
+        ${V.kpi({ label: _t('დამუშავების დრო (მედიანა)'), cur: c.medianDays, prev: p.medianDays, prevOk, unit: _t(' დღე'), better: 'down', hint: _t('გაცემიდან დაბრუნებამდე; საშუალო: {v} დღე', { v: V.num(c.avgDays) }) })}
+        ${V.kpi({ label: _t('ნორმაში დასრულდა'), cur: c.withinNormPct, prev: p.withinNormPct, prevOk, unit: '%', hint: _t('დაბრუნებული {n} თვეში ან უფრო ადრე', { n: s.normMonths }) })}
+        ${V.kpi({ label: _t('ვადაში დაბრუნდა'), cur: c.onTimePct, prev: p.onTimePct, prevOk, unit: '%', hint: _t('დაბრუნების თარიღი ≤ დათქმული ვადა') })}
+        ${V.kpi({ label: _t('დასრულება თვეში (საშ.)'), cur: c.perMonthCompleted, prev: p.perMonthCompleted, prevOk, d: 1 })}
+        ${V.kpi({ label: _t('გაცემა თვეში (საშ.)'), cur: c.perMonthAssigned, prev: p.perMonthAssigned, prevOk, d: 1 })}
+        ${V.kpi({ label: _t('წევრების მონაწილეობა'), cur: c.participationPct, prev: p.participationPct, prevOk, unit: '%', hint: _t('ვისაც ამ პერიოდში უბანი ჰქონდა, ადრე აღებულიც ითვლება ({n})', { n: c.participants }) })}
+        ${V.kpi({ label: _t('ლოდინი ხელახლა გაცემამდე'), cur: c.avgIdleDays, prev: p.avgIdleDays, prevOk, unit: _t(' დღე'), better: 'down', hint: _t('დაბრუნებიდან იმავე უბნის შემდეგ გაცემამდე, საშუალოდ') })}
+        ${V.kpi({ label: _t('მთელი ტერიტორიის დაფარვა'), cur: c.fullCoverMonths, prev: p.fullCoverMonths, prevOk, unit: _t(' თვე'), better: 'down', hint: _t('რამდენ თვეში დამუშავდება ყველა უბანი ამ პერიოდის ტემპით') })}
       </div>
 
       <div class="now-strip">
@@ -304,11 +326,12 @@ Views.stats = {
         <span>${_t('{pill} ვადაგადაცილებული', { pill: `<span class="status-pill overdue">${s.now.overdue}</span>` })}</span>
       </div>
 
+      <section class="stats-card">${panelHead(_t('ადრე გაცემული და ახალი უბნები'), 'return')}${V.flow(s)}</section>
       <section class="stats-card">${panelHead(_t('გაცემა და დასრულება თვეების მიხედვით'), 'calendar')}${V.monthlyChart(s)}</section>
       <section class="stats-card">${panelHead(_t('რამდენი ხნის წინ დამუშავდა უბნები'), 'clock')}${V.freshnessBar(s)}<div id="statsMap" class="stats-map"></div></section>
       <div class="stats-two">
         ${V.fold(model.phone, _t('რამდენ ხანში სრულდება უბანი'), 'target', null, `<p class="hint">${_t('ბოლო 12 თვის დაბრუნებები')}</p>${V.durationChart(s)}`)}
-        ${V.fold(model.phone, _t('ვინ რამდენი დაასრულა ({n} თვე)', { n: s.months }), 'users', null, V.peopleChart(s))}
+        ${V.fold(model.phone, s.from ? _t('ვინ რამდენი დაასრულა მონახულებიდან') : _t('ვინ რამდენი დაასრულა ({n} თვე)', { n: s.months }), 'users', null, V.peopleChart(s))}
       </div>
       <div class="stats-two">
         ${V.fold(model.phone, _t('დიდი ხნის დაუმუშავებელი თავისუფალი უბნები'), 'alert', V.stale(s).length, V.staleList(s, model.viewer))}
