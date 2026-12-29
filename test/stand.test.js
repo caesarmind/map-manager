@@ -564,3 +564,49 @@ test('თვის შევსება მიმდინარე დღი�
   assert.equal(stand.monthSlots(doc, 2026, 12)[0].date, '2026-12-17');
   assert.equal(stand.fillMonth(doc, 2026, 11, { ...ctx(), today: '2026-12-17' }), 0);
 });
+
+test('autoAssign: შერეული წყვილების წილი (rules.mixed)', () => {
+  const people = [];
+  for (let i = 1; i <= 10; i++) people.push({ id: `b${i}`, name: `ძმა ${i}`, active: true, gender: 'm' }, { id: `s${i}`, name: `და ${i}`, active: true, gender: 'f' });
+  const run = (mixed) => {
+    const doc = seed(people);
+    stand.pattern.create(doc, { weekday: 6, from: '10:00', to: '20:00', len: 60 }, ctx());
+    stand.setRules(doc, { gap: 0, mixed }, ctx());
+    stand.fillMonth(doc, 2026, 12, ctx());
+    const r = stand.autoAssign(doc, 2026, 12, { rng: rngOf(), ctx: ctx() });
+    const g = new Map(people.map((p) => [p.id, p.gender]));
+    const list = stand.monthSlots(doc, 2026, 12);
+    return { short: r.short, total: list.length, mixed: list.filter((s) => new Set(s.memberIds.map((id) => g.get(id))).size > 1).length };
+  };
+  const none = run(0);
+  assert.deepEqual([none.short, none.mixed], [0, 0], '0 — შერეული არცერთი');
+  const third = run(30);
+  assert.equal(third.short, 0);
+  assert.equal(third.mixed, Math.round(third.total * 0.3), '30% — ზუსტად ამდენი ცვლა');
+  const most = run(70);
+  assert.equal(most.mixed, Math.round(most.total * 0.7));
+  assert.equal(run(100).mixed, run(100).total, '100 — ყველა შერეული');
+});
+
+test('rules.mixed: ძველი sameGender, ხელით ჩაწერილი ცვლები და რბილი წესი', () => {
+  assert.deepEqual([stand.normalize({ rules: { sameGender: false } }).rules.mixed, stand.normalize({ rules: {} }).rules.mixed, stand.normalize({ rules: { mixed: 33 } }).rules.mixed], [-1, 0, 0]);
+  const doc = seed([{ id: 'b1', name: 'ძმა 1', active: true, gender: 'm' }, { id: 'b2', name: 'ძმა 2', active: true, gender: 'm' }, { id: 's1', name: 'და 1', active: true, gender: 'f' }]);
+  stand.setRules(doc, { gap: 0, mixed: 30 }, ctx());
+  assert.deepEqual([doc.rules.mixed, doc.rules.sameGender], [30, false]);
+  stand.setRules(doc, { sameGender: true }, ctx());
+  assert.equal(doc.rules.mixed, 0, 'ძველი გადამრთველი ისევ მუშაობს');
+  stand.setRules(doc, { sameGender: false }, ctx());
+  assert.equal(doc.rules.mixed, -1);
+  // 100% შერეული, მაგრამ და არ არის: ცვლა მაინც ივსება ორი ძმით
+  stand.setRules(doc, { mixed: 100 }, ctx());
+  doc.members = doc.members.filter((m) => m.gender === 'm');
+  stand.slots.create(doc, { date: '2026-12-05', from: '10:00', to: '12:00' }, ctx());
+  assert.equal(stand.autoAssign(doc, 2026, 12, { rng: rngOf(), ctx: ctx() }).short, 0);
+  // იმავე დროის წესებიდან რჩება ის, სადაც წილი წერია (ძველი ვერსია mixed-ს ვერ ინახავს)
+  const old = JSON.parse(JSON.stringify(doc));
+  delete old.rules.mixed;
+  assert.equal(stand.merge(doc, old).rules.mixed, 100);
+  assert.equal(stand.merge(stand.normalize(doc), stand.normalize(old)).rules.mixed, 100, 'სინქრონიზაცია ორივე მხარეს normalize-ით ატარებს');
+  old.rules.updatedAt = '2026-12-02T10:00:00.000Z';
+  assert.equal(stand.merge(stand.normalize(doc), stand.normalize(old)).rules.mixed, -1, 'ძველ ვერსიაში წესი მართლა შეიცვალა — ახალი რჩება');
+});

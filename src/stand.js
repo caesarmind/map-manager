@@ -7,7 +7,8 @@
  *   { v, rev, congregationName,
  *     members: [{ id, name, phone, active, gender ('m' | 'f' | ''), pioneer, groupId }]   ← სარკე db.json-იდან
  *     groups:  [{ id, name, meetings: [{ weekday, time }] }]                               ← სარკე (სამქადაგებლო ჯგუფები)
- *     rules:   { gap (წუთი ჯგუფის შეხვედრამდე/შემდეგ), sameGender, updatedAt }
+ *     rules:   { gap (წუთი ჯგუფის შეხვედრამდე/შემდეგ), mixed (შერეული წყვილების წილი: 0 — არ შედგეს, 10…100 — ცვლების %, -1 — როგორც მოხვდება),
+ *                sameGender (= mixed === 0; ძველი ვერსიებისთვის), updatedAt }
  *     pattern: [{ id, weekday (1 = ორშ … 7 = კვ), from, to, len (ერთი ცვლა, წუთი), who ('all' | 'pioneers'), count, updatedAt, deletedAt? }]
  *     slots:   [{ id, date, from, to, who, count, memberIds, notes, updatedAt, deletedAt? }]
  *     approved: [{ id, from, to, at, by, members: [{ id, name, gender }], slots, updatedAt, deletedAt? }] }   ← დამტკიცებული ცხრილები
@@ -39,7 +40,9 @@
   /** კვირებიანი პერიოდების ათვლის წერტილი, თუ დაწყების თარიღი არ არის არჩეული (ორშაბათი) */
   const EPOCH = '2024-01-01';
   const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-  const DEFAULT_RULES = { gap: 60, sameGender: true, period: 0, anchor: '', updatedAt: '' };
+  /** შერეული წყვილების (ძმა დასთან) წილი ცვლებში: 0 — არ შედგეს, 10…100 — პროცენტი, -1 — როგორც მოხვდება */
+  const MIXED = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, -1];
+  const DEFAULT_RULES = { gap: 60, mixed: 0, sameGender: true, period: 0, anchor: '', updatedAt: '' };
 
   class StandError extends Error {
     constructor(message) {
@@ -149,9 +152,12 @@
 
   function cleanRules(r) {
     const x = isObj(r) ? r : {};
+    // ძველი ვერსიის ფაილში მხოლოდ sameGender წერია: ჩართული — 0, გამორთული — როგორც მოხვდება
+    const mixed = typeof x.mixed === 'number' && MIXED.includes(x.mixed) ? x.mixed : x.sameGender !== false ? 0 : -1;
     return {
       gap: GAPS.includes(Number(x.gap)) ? Number(x.gap) : DEFAULT_RULES.gap,
-      sameGender: x.sameGender !== false,
+      mixed,
+      sameGender: mixed === 0,
       period: PERIODS.includes(Number(x.period)) ? Number(x.period) : 0,
       anchor: typeof x.anchor === 'string' && ISO_DATE.test(x.anchor) ? x.anchor : '',
       updatedAt: typeof x.updatedAt === 'string' ? x.updatedAt : '',
@@ -191,7 +197,7 @@
     const cur = cleanRules(doc.rules);
     doc.rules = cleanRules({
       gap: b.gap !== undefined ? b.gap : cur.gap,
-      sameGender: b.sameGender !== undefined ? !!b.sameGender : cur.sameGender,
+      mixed: b.mixed !== undefined ? Number(b.mixed) : b.sameGender === undefined ? cur.mixed : b.sameGender ? 0 : cur.mixed || -1,
       period: b.period !== undefined ? b.period : cur.period,
       anchor: b.anchor !== undefined ? b.anchor : cur.anchor,
       updatedAt: ctx.now(),
@@ -747,7 +753,9 @@
   /**
    * თვის ავტომატური განაწილება. ავსებს მხოლოდ იმ ცვლებს, სადაც ადგილია — ხელით ჩაწერილი არ იცვლება.
    * წესები: ცვლის „ვინ“ (ყველა / მხოლოდ პიონერები), ჯგუფის შეხვედრის დრო, ერთ დროს ორ ცვლაში არა,
-   * თანაბარი რაოდენობა, იმავე დღეს მეორედ მხოლოდ უკიდურეს შემთხვევაში, ძმები და დები ცალ-ცალკე (rules.sameGender),
+   * თანაბარი რაოდენობა, იმავე დღეს მეორედ მხოლოდ უკიდურეს შემთხვევაში, შერეული წყვილების წილი (rules.mixed: 0 — მკაცრად
+   * ცალ-ცალკე; პროცენტი — პერიოდის ცვლების დაახლოებით ამდენი ნაწილი შერეულია, ხელით ჩაწერილის ჩათვლით, და თუ შესაფერისი
+   * ადამიანი არ არის, ცვლა მაინც ივსება),
    * ადრე ერთად ნამსახურები წყვილი — ბოლოს. o.today: ამ დღიდან წაშლილის ან აღარ მდგომის ადგილი თავისუფალია და
    * სხვით ივსება, გასული დღეები კი არ იცვლება. აბრუნებს { filled, short }.
    */
@@ -770,7 +778,24 @@
     const load = memberCounts(doc, year, month);
     const onDay = new Map();
     for (const s of list) for (const id of s.memberIds) onDay.set(`${s.date}|${id}`, true);
-    const mixes = (a, b) => rules.sameGender && a.gender && b.gender && a.gender !== b.gender;
+    const differ = (a, b) => !!a.gender && !!b.gender && a.gender !== b.gender;
+    const mixes = (a, b) => rules.mixed === 0 && differ(a, b);
+    const share = rules.mixed > 0 ? rules.mixed / 100 : 0;
+    const isMixed = (ids) => {
+      const g = new Set(ids.map((id) => (byMember.get(id) || {}).gender));
+      return g.has('m') && g.has('f');
+    };
+    const peopleOf = (s) => (o.today ? serving(doc, s, o.today) : s.memberIds);
+    const untouched = (s) => (o.today && s.date < o.today) || peopleOf(s).length >= (s.count || 2);
+    // წილი მთელ პერიოდზე ითვლება: უკვე შევსებული ცვლებიც შედის
+    let paired = 0;
+    let mixedN = 0;
+    const tally = (ids) => {
+      if (ids.length < 2) return;
+      paired++;
+      if (isMixed(ids)) mixedN++;
+    };
+    if (share) for (const s of list) if (untouched(s)) tally(s.memberIds);
     let filled = 0;
     let short = 0;
     // ჯერ პიონერების ცვლები: იქ არჩევანი ვიწროა, დანარჩენი ცვლები კი მერე დატვირთვას ათანაბრებს
@@ -782,6 +807,7 @@
       if (here.length >= want) continue;
       const ids = [...here];
       const fits = doc.members.filter((m) => !ids.includes(m.id) && !whyNot(doc, s, m));
+      const wantMixed = share > 0 && Math.round(share * (paired + 1)) > mixedN;
       while (ids.length < want) {
         const cur = ids.map((id) => byMember.get(id)).filter(Boolean);
         let best = null;
@@ -790,6 +816,11 @@
           if (ids.includes(m.id) || cur.some((c) => mixes(c, m))) continue;
           let score = (load.get(m.id) || 0) * 10 + (onDay.has(`${s.date}|${m.id}`) ? 25 : 0) + (hist.get(m.id) || 0) * 0.05 + rng();
           for (const c of cur) score += (pairs.get(pairKey(c.id, m.id)) || 0) * 8;
+          // წილი რბილი წესია: შეუფერებელი სქესი ბოლოს აირჩევა, მაგრამ ცვლა ცარიელი არ რჩება
+          if (share && cur.length && m.gender) {
+            const makes = cur.some((c) => differ(c, m));
+            if (wantMixed ? !makes && ids.length === want - 1 && !isMixed(ids) : makes) score += 500;
+          }
           // პირველი ადამიანი: მისი სქესის საკმარისი მეწყვილე უნდა არსებობდეს, თორემ ცვლა ნახევრად ცარიელი დარჩება
           if (!cur.length && fits.filter((x) => x.id !== m.id && !mixes(m, x)).length < want - 1) score += 1000;
           if (score < bestScore) {
@@ -810,6 +841,7 @@
         filled++;
       }
       if (ids.length < want) short++;
+      if (share) tally(ids);
     }
     return { filled, short };
   }
@@ -973,7 +1005,10 @@
     out.members = fromLocal ? L.members : R.members;
     out.groups = fromLocal ? L.groups : R.groups;
     out.congregationName = fromLocal ? L.congregationName : R.congregationName || L.congregationName;
-    out.rules = L.rules.updatedAt > R.rules.updatedAt ? L.rules : R.rules;
+    // ძველი ვერსიის მოწყობილობა ფაილს mixed-ის გარეშე ინახავს და წილი „როგორც მოხვდება“-დ (-1) იკითხება. წესები თუ არ შეცვლილა
+    // (დრო იგივეა), პროცენტი რჩება. remote აქ უკვე normalize-ით გავლილი მოდის, ამიტომ მოწმდება მნიშვნელობა და არა ველის არსებობა
+    const lost = L.rules.updatedAt === R.rules.updatedAt && L.rules.mixed > 0 && R.rules.mixed === -1;
+    out.rules = L.rules.updatedAt > R.rules.updatedAt || lost ? L.rules : R.rules;
     const news = offers.later(L.offers, R.offers);
     if (news) out.offers = news;
     const shared = board.later(R.board, L.board);
@@ -1099,6 +1134,7 @@
     byId,
     validTime,
     GAPS,
+    MIXED,
     LENS,
     toMin,
     setRules,

@@ -569,7 +569,17 @@ describe('სტენდის ცხრილი Google Drive-ზე', { concu
       await p.eval(`(closeModal(false), switchView('stand'), true)`);
       await p.waitFor(`document.querySelector('.sp')`, { message: 'ტელეფონის გვერდი' });
       await click('[data-action="stand-tab"][data-id="set"]');
-      assert.ok(await p.eval(`!!document.querySelector('#standPeriod') && !!document.querySelector('[data-action="stand-pattern-add"]') && !!document.querySelector('#standSameGender') && !!document.querySelector('#standAccess')`), 'ყველა პარამეტრი ადგილზეა');
+      assert.ok(await p.eval(`!!document.querySelector('#standPeriod') && !!document.querySelector('[data-action="stand-pattern-add"]') && !!document.querySelector('#standMixed') && !!document.querySelector('#standAccess')`), 'ყველა პარამეტრი ადგილზეა');
+      const pick = (v) => p.eval(`(() => { const s = document.querySelector('#standMixed'); s.value = '${v}'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+      await pick(30);
+      await p.waitFor(`StandStore.doc.rules.mixed === 30 && document.querySelector('#standMixed').value === '30'`, { message: 'შერეული წყვილების წილი ინახება' });
+      if (process.env.SHOT_MIXED) {
+        await p.eval(`(document.querySelector('#standMixed').scrollIntoView({ block: 'center' }), true)`);
+        const shot = await p.send('Page.captureScreenshot', { format: 'png' });
+        require('node:fs').writeFileSync(process.env.SHOT_MIXED, Buffer.from((shot.result || shot).data, 'base64'));
+      }
+      await pick(0);
+      await p.waitFor(`StandStore.doc.rules.mixed === 0`, { message: 'წილი უკან ბრუნდება' });
       await click('[data-action="stand-tab"][data-id="list"]');
       // შემდეგი პერიოდი: სულ მომავალი დღეებია, შედეგი დღევანდელ თარიღზე არ არის დამოკიდებული
       await click('[data-action="stand-month"][data-id="1"]');

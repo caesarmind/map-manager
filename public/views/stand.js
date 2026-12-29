@@ -371,7 +371,7 @@ Views.stand = {
       ${m.canEdit ? `<div class="btn-row"><button class="btn" data-action="stand-pattern-add">${ico('plus')}${_t('დღის დამატება')}</button></div>` : ''}
     </div>`,
 
-  /** განაწილების წესები და რა აკლია მაუწყებლების სიას. r = { gap, gaps: [{ value, label }], sameGender, groups, noGroup: [name], noGender: [name], solo } */
+  /** განაწილების წესები და რა აკლია მაუწყებლების სიას. r = { gap, gaps: [{ value, label }], mixed, mixes: [{ value, label }], groups, noGroup: [name], noGender: [name], solo } */
   rules: (m) => {
     const r = m.rules;
     const some = (list) => esc(list.slice(0, 8).join(', ')) + (list.length > 8 ? ` ${_t('და კიდევ {n}', { n: list.length - 8 })}` : '');
@@ -379,8 +379,9 @@ Views.stand = {
       ${panelHead(_t('განაწილების წესები'), 'settings')}
       <div class="form stand-rules">
         <label>${_t('სამქადაგებლო ჯგუფის შეხვედრა')}<select id="standGap"${m.canEdit ? '' : ' disabled'}>${r.gaps.map((g) => `<option value="${g.value}"${g.value === r.gap ? ' selected' : ''}>${esc(g.label)}</option>`).join('')}</select></label>
-        <label class="check"><input type="checkbox" id="standSameGender"${r.sameGender ? ' checked' : ''}${m.canEdit ? '' : ' disabled'}> ${_t('ძმები ძმებთან, დები დებთან (შერეული წყვილი არ შედგეს)')}</label>
+        <label>${_t('შერეული წყვილები (ძმა დასთან)')}<select id="standMixed"${m.canEdit ? '' : ' disabled'}>${r.mixes.map((g) => `<option value="${g.value}"${g.value === r.mixed ? ' selected' : ''}>${esc(g.label)}</option>`).join('')}</select></label>
       </div>
+      ${r.mixed > 0 ? `<p class="hint">${_t('წილი მთელ პერიოდზე ითვლება, ხელით ჩაწერილი ცვლების ჩათვლით. თუ შესაფერისი ადამიანი არ მოიძებნა, ცვლა მაინც შეივსება.')}</p>` : ''}
       <p class="hint">${_t('ავტომატური განაწილება ასევე თანაბრად ანაწილებს ცვლებს და ცდილობს, ადრინდელი წყვილები არ გაიმეოროს.')}</p>
       ${
         r.groups
@@ -390,7 +391,7 @@ Views.stand = {
           : `<p class="hint">${_t('სამქადაგებლო ჯგუფები ჯერ არ არის შეყვანილი, ამიტომ მათი შეხვედრის დრო არ გაითვალისწინება.')}</p>`
       }
       ${(r.twice || []).length ? `<div class="notification notification--warning stand-gap"><span>${_t('სიაში ორჯერ წერია, ამიტომ ცხრილში შეიძლება ორჯერ მოხვდეს:')} ${(r.twice || []).map((x) => `<b>${esc(x.name)}</b>${x.groups.length > 1 ? ` (${esc(x.groups.join(', '))})` : ''}`).join('; ')}</span></div>` : ''}
-      ${r.sameGender && r.noGender.length ? `<div class="notification notification--warning stand-gap"><span>${_t('{n} მაუწყებელს ძმა / და მითითებული არ აქვს, ამიტომ ნებისმიერთან შეიძლება მოხვდეს:', { n: r.noGender.length })} ${some(r.noGender)}</span></div>` : ''}
+      ${r.mixed !== -1 && r.noGender.length ? `<div class="notification notification--warning stand-gap"><span>${_t('{n} მაუწყებელს ძმა / და მითითებული არ აქვს, ამიტომ ნებისმიერთან შეიძლება მოხვდეს:', { n: r.noGender.length })} ${some(r.noGender)}</span></div>` : ''}
       <p class="hint">${r.solo ? _t('ჯგუფები, პიონერები და ძმა / და კრების მთავარ პროგრამაში ივსება („მაუწყებლები“); აქ თავისით ახლდება.') : _t('ჯგუფები, პიონერები და ძმა / და გვერდზე „მაუწყებლები“ ივსება.')}</p>
     </div>`;
   },

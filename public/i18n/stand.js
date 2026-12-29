@@ -230,7 +230,14 @@ I18N.add({
   'დღის დამატება': { ru: 'Добавить день', en: 'Add a day' },
   'განაწილების წესები': { ru: 'Правила распределения', en: 'Assignment rules' },
   'სამქადაგებლო ჯგუფის შეხვედრა': { ru: 'Встреча группы для служения', en: 'Field service group meeting' },
-  'ძმები ძმებთან, დები დებთან (შერეული წყვილი არ შედგეს)': { ru: 'Братья с братьями, сёстры с сёстрами (без смешанных пар)', en: 'Brothers with brothers, sisters with sisters (no mixed pairs)' },
+  'შერეული წყვილები (ძმა დასთან)': { ru: 'Смешанные пары (брат с сестрой)', en: 'Mixed pairs (a brother with a sister)' },
+  'არ შედგეს: ძმები ძმებთან, დები დებთან': { ru: 'Не составлять: братья с братьями, сёстры с сёстрами', en: 'None: brothers with brothers, sisters with sisters' },
+  'ცვლების დაახლოებით {n}% შერეული, {m}% ცალ-ცალკე': { ru: 'Примерно {n}% смен смешанные, {m}% раздельные', en: 'About {n}% of shifts mixed, {m}% separate' },
+  'როგორც მოხვდება': { ru: 'Как получится', en: 'As it comes' },
+  'წილი მთელ პერიოდზე ითვლება, ხელით ჩაწერილი ცვლების ჩათვლით. თუ შესაფერისი ადამიანი არ მოიძებნა, ცვლა მაინც შეივსება.': {
+    ru: 'Доля считается за весь период, включая смены, заполненные вручную. Если подходящего человека нет, смена всё равно заполнится.',
+    en: 'The share is counted over the whole period, including shifts filled by hand. If no suitable person is found, the shift is filled anyway.',
+  },
   'ავტომატური განაწილება ასევე თანაბრად ანაწილებს ცვლებს და ცდილობს, ადრინდელი წყვილები არ გაიმეოროს.': {
     ru: 'Автоматическое распределение также делит смены поровну и старается не повторять прежние пары.',
     en: 'Automatic assignment also shares shifts evenly and tries not to repeat earlier pairs.',

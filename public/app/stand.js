@@ -241,7 +241,8 @@ function standModel() {
     rules: {
       gap: doc.rules.gap,
       gaps: S.GAPS.map((g) => ({ value: g, label: g ? _t('{len} ადრე ან გვიან რომ იწყება, არ ჩაისვას', { len: standLen(g) }) : _t('არ გაითვალისწინოს') })),
-      sameGender: doc.rules.sameGender,
+      mixed: doc.rules.mixed,
+      mixes: S.MIXED.map((n) => ({ value: n, label: n > 0 ? _t('ცვლების დაახლოებით {n}% შერეული, {m}% ცალ-ცალკე', { n, m: 100 - n }) : n ? _t('როგორც მოხვდება') : _t('არ შედგეს: ძმები ძმებთან, დები დებთან') })),
       groups: doc.groups.length,
       noGroup: missing.noGroup.map((x) => x.name),
       noGender: missing.noGender.map((x) => x.name),
@@ -299,8 +300,8 @@ function renderStand() {
     });
   standFitCheck(m);
   standPeopleFind(el);
-  const sg = $('#standSameGender', el);
-  if (sg) sg.addEventListener('change', () => standDo((doc) => Ubnebi.stand.setRules(doc, { sameGender: sg.checked })));
+  const mix = $('#standMixed', el);
+  if (mix) mix.addEventListener('change', () => standDo((doc) => Ubnebi.stand.setRules(doc, { mixed: Number(mix.value) })));
   if (m.access && m.access.ready && standView.people === null) standLoadPeople();
 }
 
