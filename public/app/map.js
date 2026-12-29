@@ -21,7 +21,8 @@ function initMap() {
     rotateControl: false,
   });
   // კრების საზღვარი უბნების ქვეშ იხატება და მაუსს არ იჭერს
-  map.createPane('congregation');
+  // rotatePane-ში: mapPane-ში შექმნილს ფონის ფილები ფარავდა და რუკასთან ერთად არ ტრიალებდა
+  map.createPane('congregation', map.getPane('rotatePane') || undefined);
   map.getPane('congregation').style.zIndex = 350;
   map.getPane('congregation').style.pointerEvents = 'none';
   const LegendControl = L.Control.extend({

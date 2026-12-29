@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="vendor/geoman/leaflet-geoman.css">
   <link rel="stylesheet" href="fonts.css">
   <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="shell.css">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="card.css">
   <script>
@@ -22,6 +23,8 @@
   <script src="i18n/common.js"></script>
   <script src="i18n/views.js"></script>
   <script src="i18n/card.js"></script>
+  <script src="i18n/shell.js"></script>
+  <script src="app-shell.js"></script>
 </head>
 <body class="card-page">
   <header class="top-nav card-topbar">
@@ -45,6 +48,7 @@
       <button type="button" class="top-nav__icon-btn" data-theme-toggle title="მუქი/ნათელი თემა"></button>
     </div>
   </header>
+  <script>AppShell.tool();</script>
 
   <main class="card-main">
     <div class="card-stage" id="stage">

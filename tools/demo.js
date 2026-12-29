@@ -170,7 +170,7 @@ function handler(port) {
     const v = /^\/vendor\/([^/]+)\/(.+)$/.exec(url);
     if (v && VENDOR[v[1]]) file = path.join(ROOT, 'node_modules', VENDOR[v[1]], v[2]);
     else if (url.startsWith('/src/')) file = path.join(ROOT, url);
-    else file = path.join(ROOT, 'public', url === '/' ? 'index.html' : url);
+    else file = path.join(ROOT, 'public', url.endsWith('/') ? url + 'index.html' : url);
     if (!file.startsWith(ROOT)) {
       res.writeHead(403);
       return res.end();

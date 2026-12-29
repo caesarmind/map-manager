@@ -71,7 +71,7 @@ function inviteLinkHref() {
   return `${location.origin}${location.pathname}?${q}`;
 }
 /** უხუცესების პრეზენტაცია ამ ენაზე (public/elders/). */
-const eldersHref = () => 'elders/' + ({ ru: 'ru.html', en: 'en.html' }[window.I18N ? I18N.lang : 'ka'] || '');
+const eldersHref = () => 'elders/';
 function needsWelcome() {
   if (SERVER_MODE || !hasDrive()) return false;
   if (welcome.busy) return true;

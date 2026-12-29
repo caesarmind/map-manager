@@ -4,7 +4,7 @@
  * პროგრამის ეკრანების სურათები სადემონსტრაციო (გამოგონილი) მონაცემებით, სამ ენაზე:
  *   public/elders/img/ — უხუცესების პრეზენტაცია (ტელეფონი),
  *   public/site/       — მთავარი გვერდი და features.html (pc-* 1200×750, ph-* 480×960).
- *   npm run build && node tools/elder-shots.js [dist-ის საქაღალდე]
+ *   npm run build && node tools/elder-shots.js [dist-ის საქაღალდე] [--only=map]   (--only: მხოლოდ ეს ხედები)
  * სჭირდება Chrome/Edge (როგორც e2e ტესტებს). რუკის ფილები ნამდვილი იტვირთება.
  */
 const fs = require('fs');
@@ -15,6 +15,10 @@ const { launchBrowser, freePort, waitHttp, rmTmp, sleep, ROOT } = require('../e2
 
 const OUT = path.join(ROOT, 'public', 'elders', 'img');
 const SITE = path.join(ROOT, 'public', 'site');
+const ARGS = process.argv.slice(2);
+const ONLY = (ARGS.find((a) => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
+const wanted = (view) => !ONLY.length || ONLY.includes(view);
+const DIST = ARGS.find((a) => !a.startsWith('--'));
 const LANGS = ['ka', 'ru', 'en'];
 const W = 390;
 const H = 780;
@@ -30,7 +34,11 @@ async function realTile(url) {
   return { status: 200, headers: { 'Content-Type': r.headers.get('content-type') || 'image/png' }, body: Buffer.from(await r.arrayBuffer()).toString('base64') };
 }
 
+/** ტელეფონზე მთელი ტერიტორია წვრილად ჩანს: ვაახლოებთ ჩრდილო-დასავლეთ კიდეს, სადაც საზღვარიც ჩანს. */
+const zoomPhoneMap = (page) => page.eval(`(map.setView([42.5165, 41.8655], 15, { animate: false }), true)`);
+
 async function save(page, name, dir = OUT) {
+  if (dir === OUT && !wanted(name.split('-')[1])) return;
   const { data } = await page.send('Page.captureScreenshot', { format: 'jpeg', quality: 82 });
   fs.writeFileSync(path.join(dir, `${name}.jpg`), Buffer.from(data, 'base64'));
   console.log('  ', name);
@@ -59,8 +67,9 @@ async function closePage(page) {
 async function siteShots(browser, base, lang) {
   for (const [kind, w, h, scale] of [['pc', 1280, 800, 1200 / 1280], ['ph', W, H, 480 / W]]) {
     const page = await openDemo(browser, base, lang, w, h, scale, kind === 'ph');
-    for (const v of SITE_VIEWS[kind]) {
+    for (const v of SITE_VIEWS[kind].filter(wanted)) {
       await page.eval(`(switchView('${v}'), window.scrollTo(0, 0), true)`);
+      if (v === 'map' && kind === 'ph') await sleep(400).then(() => zoomPhoneMap(page));
       await sleep(v === 'map' ? 3500 : 900);
       await save(page, `${lang}-${kind}-${v}`, SITE);
     }
@@ -69,7 +78,7 @@ async function siteShots(browser, base, lang) {
 }
 
 (async () => {
-  const dist = process.argv[2] ? path.resolve(process.argv[2]) : path.join(ROOT, 'dist');
+  const dist = DIST ? path.resolve(DIST) : path.join(ROOT, 'dist');
   if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error('ჯერ: npm run build');
   fs.mkdirSync(OUT, { recursive: true });
   fs.mkdirSync(SITE, { recursive: true });
@@ -104,6 +113,8 @@ async function siteShots(browser, base, lang) {
       await page.eval(`(closeModal(), true)`);
 
       await page.eval(`(switchView('map'), true)`);
+      await sleep(400);
+      await zoomPhoneMap(page);
       await sleep(3500); // ფილები
       await save(page, `${lang}-map`);
 

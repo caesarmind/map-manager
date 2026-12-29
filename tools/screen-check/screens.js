@@ -47,5 +47,5 @@ module.exports = [
   { id: 'card', label: 'ბარათის დამხაზველი', page: () => 'card.html?new=1', wait: 1200 },
   { id: 'print', label: 'ბარათების ბეჭდვა', page: () => 'print.html', wait: 800 },
   { id: 'view', label: 'გაზიარებული რუკა (view.html)', page: () => 'view.html', share: true, wait: 1500, ready: `document.querySelector('.leaflet-container') || document.querySelector('.view-error, .error')` },
-  { id: 'elders', label: 'პრეზენტაცია უხუცესებისთვის', page: (lang) => (lang === 'ka' ? 'elders/' : `elders/${lang}.html`) },
+  { id: 'elders', label: 'პრეზენტაცია უხუცესებისთვის', page: () => 'elders/' },
 ];

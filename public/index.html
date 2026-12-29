@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="vendor/geoman/leaflet-geoman.css">
   <link rel="stylesheet" href="fonts.css">
   <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="shell.css">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="site.css">
   <script>
@@ -56,24 +57,11 @@
   <script src="i18n/common.js"></script>
   <script src="i18n/app.js"></script>
   <script src="i18n/views.js"></script>
+  <script src="app-shell.js"></script>
 </head>
 <body>
-  <header class="top-nav">
-    <div class="top-nav__start">
-      <button type="button" class="top-nav__hamburger" id="navToggle" aria-label="მენიუ" aria-expanded="true" aria-controls="sideNav"><svg class="ico"><use href="#i-menu"/></svg></button>
-      <a class="top-nav__brand" href="./" aria-label="კრების მენეჯერი — საწყისი"><svg class="ico"><use href="#i-logo"/></svg></a>
-      <span class="top-nav__title" id="congName">კრების მენეჯერი</span>
-    </div>
-    <div class="top-nav__end">
-      <nav class="top-nav__site" aria-label="საიტის გვერდები"><a href="features.html">შესაძლებლობები</a><a href="how.html">როგორ მუშაობს</a><a href="about.html">შესახებ</a></nav>
-      <div id="syncBar" class="sync-bar" hidden></div>
-      <button type="button" class="top-nav__icon-btn" id="searchBtn" data-action="search" title="ძებნა" aria-label="ძებნა"><svg class="ico"><use href="#i-search"/></svg></button>
-      <button type="button" class="top-nav__icon-btn top-nav__bell" id="bellBtn" data-action="reminders" title="შეხსენებები" aria-label="შეხსენებები"><svg class="ico"><use href="#i-bell"/></svg><span class="top-nav__count" id="bellCount" hidden></span></button>
-      <a class="top-nav__icon-btn top-nav__about" href="about.html" title="პროგრამის შესახებ — რა ინფორმაცია ინახება და სად" aria-label="პროგრამის შესახებ"><svg class="ico"><use href="#i-info"/></svg></a>
-      <button type="button" class="top-nav__icon-btn top-nav__lang" id="langBtn" aria-haspopup="dialog" title="აირჩიე ენა" aria-label="აირჩიე ენა"><svg class="ico"><use href="#i-language"/></svg></button>
-      <button type="button" class="top-nav__icon-btn" data-theme-toggle title="მუქი/ნათელი თემა"></button>
-    </div>
-  </header>
+  <header class="top-nav" id="topNav"></header>
+  <script>AppShell.header();</script>
 
   <noscript>
     <p style="padding:1.5rem;max-width:40rem">„კრების მენეჯერს“ JavaScript სჭირდება. პროგრამის შესახებ, რა ინფორმაცია ინახება და სად: <a href="about.html">პროგრამის შესახებ</a> · <a href="about.html#privacy">კონფიდენციალურობის პოლიტიკა</a></p>
@@ -82,56 +70,8 @@
 
   <div class="layout__content">
     <div class="nav-scrim" id="navScrim"></div>
-    <nav class="side-nav" id="sideNav" aria-label="ძირითადი ნავიგაცია">
-      <div class="side-nav__focus" id="focusNav" hidden></div>
-      <ul class="side-nav__items side-nav__main">
-        <li class="nav-dashboard"><button type="button" class="side-nav__link tab active" data-view="dashboard"><svg class="ico"><use href="#i-grid"/></svg>დაფა <span class="badge" id="badgeOverdue" hidden></span></button></li>
-        <li><button type="button" class="side-nav__link tab" data-view="territories"><svg class="ico"><use href="#i-shape"/></svg>უბნები</button></li>
-        <li><button type="button" class="side-nav__link tab" data-view="members"><svg class="ico"><use href="#i-users"/></svg>მაუწყებლები</button></li>
-        <li><button type="button" class="side-nav__link tab" data-view="journal"><svg class="ico"><use href="#i-calendar"/></svg>ჟურნალი</button></li>
-        <li class="nav-schedules"><button type="button" class="side-nav__link tab" data-view="schedules"><svg class="ico"><use href="#i-doc"/></svg>ცხრილები</button></li>
-        <li class="nav-stand" hidden><button type="button" class="side-nav__link tab" data-view="stand"><svg class="ico"><use href="#i-stand"/></svg>სტენდი</button></li>
-        <li class="nav-reports" hidden><button type="button" class="side-nav__link tab" data-view="reports"><svg class="ico"><use href="#i-clock"/></svg>ანგარიშები</button></li>
-      </ul>
-      <div class="side-nav__end">
-      <div class="side-nav__more side-nav__meet">
-        <ul class="side-nav__items">
-          <li><button type="button" class="side-nav__link tab" data-view="cleaning"><svg class="ico"><use href="#i-sparkles"/></svg>დარბაზის დალაგება</button></li>
-          <li><button type="button" class="side-nav__link tab" data-view="midweek"><svg class="ico"><use href="#i-calendar"/></svg>შუა კვირის შეხვედრა</button></li>
-          <li><button type="button" class="side-nav__link tab" data-view="meetings"><svg class="ico"><use href="#i-calendar"/></svg><span data-i18n-key="საგუშაგო განრიგი">საგუშაგო განრიგი</span></button></li>
-        </ul>
-      </div>
-      <div class="side-nav__more">
-        <ul class="side-nav__items">
-          <li><button type="button" class="side-nav__link tab" data-view="stats"><svg class="ico"><use href="#i-target"/></svg>სტატისტიკა</button></li>
-          <li><button type="button" class="side-nav__link tab" data-view="map"><svg class="ico"><use href="#i-map"/></svg>უბნების რუკა</button></li>
-          <li><button type="button" class="side-nav__link" data-action="cong-manage"><svg class="ico"><use href="#i-hexagon"/></svg>კრების ტერიტორია</button></li>
-        </ul>
-      </div>
-      <details class="side-nav__group" data-group="tools">
-        <summary class="side-nav__link side-nav__sum"><svg class="ico"><use href="#i-layers"/></svg>ინსტრუმენტები<svg class="ico side-nav__chev"><use href="#i-chevron-down"/></svg></summary>
-        <ul class="side-nav__items side-nav__sub">
-          <li><a class="side-nav__link" href="print.html"><svg class="ico"><use href="#i-print"/></svg>ბარათების ბეჭდვა</a></li>
-          <li><a class="side-nav__link" href="card.html?new=1"><svg class="ico"><use href="#i-card"/></svg>ახალი ბარათი</a></li>
-          <li><button type="button" class="side-nav__link" data-action="paper-import"><svg class="ico"><use href="#i-upload"/></svg>ისტორია ქაღალდიდან</button></li>
-          <li><button type="button" class="side-nav__link" data-action="qr-scan"><svg class="ico"><use href="#i-pin"/></svg>QR-ების წაკითხვა</button></li>
-        </ul>
-      </details>
-      <details class="side-nav__group" data-group="project">
-        <summary class="side-nav__link side-nav__sum"><svg class="ico"><use href="#i-info"/></svg>პროექტი<svg class="ico side-nav__chev"><use href="#i-chevron-down"/></svg></summary>
-        <ul class="side-nav__items side-nav__sub">
-          <li><a class="side-nav__link" href="about.html"><svg class="ico"><use href="#i-info"/></svg>პროგრამის შესახებ</a></li>
-          <li><a class="side-nav__link" href="about.html#data"><svg class="ico"><use href="#i-doc"/></svg>რა ინფორმაცია ინახება</a></li>
-          <li><a class="side-nav__link" href="about.html#privacy"><svg class="ico"><use href="#i-lock"/></svg>კონფიდენციალურობა</a></li>
-          <li><a class="side-nav__link" href="about.html#faq"><svg class="ico"><use href="#i-list"/></svg>ხშირი კითხვები</a></li>
-          <li><a class="side-nav__link" href="elders/" data-elders><svg class="ico"><use href="#i-users"/></svg>პრეზენტაცია</a></li>
-        </ul>
-      </details>
-      <ul class="side-nav__items side-nav__bottom">
-        <li><button type="button" class="side-nav__link tab" data-view="settings"><svg class="ico"><use href="#i-settings"/></svg>პარამეტრები</button></li>
-      </ul>
-      </div>
-    </nav>
+    <nav class="side-nav" id="sideNav" aria-label="ძირითადი ნავიგაცია"></nav>
+    <script>AppShell.nav();</script>
 
     <div class="layout__main">
       <div id="syncBanner" class="sync-banner notification notification--warning" hidden></div>
@@ -217,6 +157,7 @@
   <script src="src/schedules.js"></script>
   <script src="src/search.js"></script>
   <script src="src/xlsx-lite.js"></script>
+  <script src="demo-map.js"></script>
   <script src="demo-seed.js"></script>
   <script src="store.js"></script>
   <script src="share-core.js"></script>

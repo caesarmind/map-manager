@@ -22,15 +22,23 @@ function refreshCongLayers() {
       continue;
     }
     if (!layer.getBounds().isValid()) continue; // ცარიელი საზღვარი fitBounds-ს ამტვრევს
+    // თეთრი არშია: მუქი წყვეტილი ხაზი სატელიტურ სურათზეც იკითხება
+    congGroup.addLayer(
+      L.GeoJSON.geometryToLayer(
+        { type: 'Feature', geometry: c.geometry },
+        { pane: 'congregation', interactive: false }
+      ).setStyle({ color: '#fff', weight: 6, opacity: 0.8, fill: false })
+    );
     layer.setStyle({
-      color: congColor(),
+      color: congLine(),
       weight: 3,
       opacity: 0.95,
       dashArray: '10 6',
-      fillColor: congColor(),
+      fillColor: congLine(),
       fillOpacity: 0.05,
     });
-    if (c.name) layer.bindTooltip(esc(c.name), { permanent: true, direction: 'center', className: 'cong-label' });
+    // ერთადერთი ნაწილის სახელი ახალს არაფერს ამბობს და შუაში უბნების ნომრებს ფარავს
+    if (c.name && congParts().length > 1) layer.bindTooltip(esc(c.name), { permanent: true, direction: 'center', className: 'cong-label' });
     congGroup.addLayer(layer);
     congLayerById[c.id] = layer;
   }
@@ -227,7 +235,7 @@ function startCongEditGeom(id) {
   } catch (e) {
     return toast(_t('ამ ნაწილის საზღვარი ვერ წაიკითხა'), 'error');
   }
-  layer.setStyle({ color: congColor(), weight: 3, fillColor: congColor(), fillOpacity: 0.12 });
+  layer.setStyle({ color: congLine(), weight: 3, fillColor: congLine(), fillOpacity: 0.12 });
   layer.addTo(map);
   const ed = { kind: 'cong', mode: 'edit', id, layer };
   editing = ed;

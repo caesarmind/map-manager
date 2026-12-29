@@ -9,6 +9,7 @@
   <meta name="theme-color" content="#373433">
   <link rel="stylesheet" href="fonts.css">
   <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="shell.css">
   <link rel="stylesheet" href="site.css">
   <script>
     (function () {
@@ -22,16 +23,18 @@
   <script src="i18n.js"></script>
   <script src="i18n/common.js"></script>
   <script src="i18n/features.js"></script>
+  <script src="i18n/shell.js"></script>
+  <script src="icons.js"></script>
+  <script src="theme.js"></script>
+  <script src="app-shell.js"></script>
 </head>
-<body class="site-page site">
-  <header class="site-top">
-    <div class="site-in">
-      <a class="site-brand" href="./"><span class="site-logo" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 21 24 9l17 12"/><path d="M16.5 38.5V37a7.5 7.5 0 0 1 15 0v1.5M7.5 38.5v-1a6 6 0 0 1 5.5-6M40.5 38.5v-1a6 6 0 0 0-5.5-6"/><g fill="currentColor" stroke="none"><circle cx="24" cy="23" r="4"/><circle cx="12.5" cy="26.5" r="3"/><circle cx="35.5" cy="26.5" r="3"/></g></svg></span>კრების მენეჯერი</a>
-      <nav aria-label="საიტის გვერდები"><a href="features.html" aria-current="page">შესაძლებლობები</a><a href="how.html">როგორ მუშაობს</a><a href="about.html">შესახებ</a></nav>
-      <span id="langPick"></span>
-    </div>
-  </header>
-
+<body class="site-page">
+  <header class="top-nav" id="topNav"></header>
+  <div class="layout__content">
+  <div class="nav-scrim" id="navScrim"></div>
+  <nav class="side-nav" id="sideNav" aria-label="ძირითადი ნავიგაცია"></nav>
+  <script>AppShell.site();</script>
+  <div class="site layout__main">
   <main class="site-in">
     <div class="site-head">
       <h1>რას აკეთებს პროგრამა</h1>
@@ -128,22 +131,10 @@
   <footer class="site-foot">
     <div class="site-in">
       <p>კრების მენეჯერი: უფასო, არაოფიციალური პროგრამა</p>
-      <a href="./">პროგრამის გახსნა</a><a href="features.html">შესაძლებლობები</a><a href="how.html">როგორ მუშაობს</a><a href="about.html">შესახებ</a><a href="about.html#privacy">კონფიდენციალურობა</a><a href="elders/" data-elders>უხუცესებისთვის</a>
+      <a href="./">პროგრამის გახსნა</a><a href="features.html">შესაძლებლობები</a><a href="how.html">როგორ მუშაობს</a><a href="about.html">შესახებ</a><a href="about.html#privacy">კონფიდენციალურობა</a><a href="elders/">უხუცესებისთვის</a>
     </div>
   </footer>
-
-  <script>
-    // ეკრანის სურათები არჩეულ ენაზე: site/{ka,ru,en}-*.jpg (tools/elder-shots.js)
-    document.querySelectorAll('img[data-shot]').forEach(function (i) { i.src = 'site/' + (I18N.lang || 'ka') + '-' + i.dataset.shot + '.jpg'; });
-    document.querySelectorAll('a[data-elders]').forEach(function (a) { a.href = 'elders/' + ({ ru: 'ru.html', en: 'en.html' }[I18N.lang] || ''); });
-    document.getElementById('langPick').innerHTML = I18N.langSelect('langSel');
-    I18N.bindLangSelect(document.getElementById('langSel'));
-    (function () {
-      var a = window.UBNEBI_APP, f = document.querySelector('.site-foot .site-in');
-      if (a && f) f.insertAdjacentHTML('beforeend', '<a href="' + a.changelog + '" target="_blank" rel="noopener">v' + a.version + '</a><span>© ' + a.year + '</span>');
-      var m = document.querySelector('meta[name="description"]');
-      if (m) m.content = _t(m.content);
-    })();
-  </script>
+  </div>
+  </div>
 </body>
 </html>

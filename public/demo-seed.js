@@ -24,18 +24,6 @@
   const TERRITORIES = 100;
   const OVERDUE = 10; // ვადაგადაცილებული (№3-ის ჩათვლით)
   const DUE_SOON = 20; // ვადა ახლოვდება (№2-ის ჩათვლით)
-  const COLS = 10;
-
-  function square(center, col, row) {
-    const w = 0.006;
-    const h = 0.004;
-    const x = center.lng + (col - (COLS - 1) / 2) * w * 1.1;
-    const y = center.lat - (row - (COLS - 1) / 2) * h * 1.1;
-    return {
-      type: 'Polygon',
-      coordinates: [[[x - w / 2, y - h / 2], [x + w / 2, y - h / 2], [x + w / 2, y + h / 2], [x - w / 2, y + h / 2], [x - w / 2, y - h / 2]]],
-    };
-  }
 
   /** განმეორებადი შემთხვევითი რიცხვები (mulberry32). */
   function rng(seed) {
@@ -81,7 +69,6 @@
       },
       ctx0
     );
-    const center = data.settings.cardCenter;
 
     // მაუწყებლები: 3 ხელით + დანარჩენი სახელი × გვარი (გამეორების გარეშე)
     const people = PEOPLE.slice();
@@ -114,10 +101,12 @@
       ctx0
     );
 
+    // ტერიტორია და უბნები ქუჩებს მიჰყვება — demo-map.js (tools/demo-territories.js)
+    domain.congregation.create(data, { name: t('კრების ტერიტორია'), geometry: { type: 'Polygon', coordinates: root.UbnebiDemoMap.congregation } }, ctx0);
     const terr = [];
     for (let i = 0; i < TERRITORIES; i++) {
       const name = NAMED[i + 1] ? t(NAMED[i + 1]) : '';
-      terr.push(domain.territories.create(data, { number: String(i + 1), name, geometry: square(center, i % COLS, Math.floor(i / COLS)) }, ctx0));
+      terr.push(domain.territories.create(data, { number: String(i + 1), name, geometry: { type: 'Polygon', coordinates: root.UbnebiDemoMap.territories[i] } }, ctx0));
     }
 
     const give = (ti, member, assignedAt, dueAt) => domain.assignments.create(data, { territoryId: terr[ti].id, memberId: member.id, assignedAt, dueAt }, at(assignedAt));
@@ -290,5 +279,5 @@
   }
 
   // VERSION: შეცვლისას ადრე გახსნილი დემოც თავიდან იქმნება (store.js)
-  root.UbnebiDemo = { seed, PEOPLE, VERSION: 9, stand, reports };
+  root.UbnebiDemo = { seed, PEOPLE, VERSION: 10, stand, reports };
 })(typeof self !== 'undefined' ? self : this);

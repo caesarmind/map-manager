@@ -203,8 +203,9 @@ async function init() {
     history.replaceState(null, '', location.pathname + location.search);
     if (!LocalStore.demo) return LocalStore.enterDemo();
   }
-  $$('a[data-elders]').forEach((a) => (a.href = eldersHref()));
-  // ენის სწრაფი გადამრთველი ზედა ზოლში
+  // სხვა გვერდის მენიუდან მოვიდა (app-shell.js): რომელი გვერდი ან მოქმედება გაიხსნას
+  const go = AppShell.takeGo();
+  if (go && go.view && $(`#view-${go.view}`)) view = go.view;
   // ენის არჩევა — Hub-ის მსგავსად: იკონა ზედა ზოლში → ფანჯარა ენების ბარათებით
   $('#langBtn')?.addEventListener('click', () => {
     const body = Views.langPicker({ langs: I18N.LANGS, current: I18N.lang });
@@ -252,7 +253,7 @@ async function init() {
     if (!map) return;
     refreshMapLayers();
     refreshCongLayers();
-    if (editing && editing.layer && editing.kind === 'cong') editing.layer.setStyle({ color: congColor(), fillColor: congColor() });
+    if (editing && editing.layer && editing.kind === 'cong') editing.layer.setStyle({ color: congLine(), fillColor: congLine() });
   });
   bindMapToolbar();
   const slow = setTimeout(showSlowStart, 6000);
@@ -280,6 +281,7 @@ async function init() {
     await refresh();
     clearTimeout(slow);
     startBack();
+    if (go && go.action && !needsWelcome()) actions[go.action](go.id);
     checkNotifications();
   } catch (e) {
     clearTimeout(slow);

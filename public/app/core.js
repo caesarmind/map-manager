@@ -12,6 +12,7 @@ const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyV
 const statusColor = (status) => cssVar(`--st-${status}`);
 const DEFAULT_CENTER = [42.5088, 41.8709]; // ზუგდიდი
 const DEFAULT_ZOOM = 14;
+const congLine = () => cssVar('--cong-line'); // იგივე საზღვარი რუკაზე: ფონი მუქ თემაშიც ღიაა, ამიტომ თემას არ მიჰყვება
 const congColor = () => cssVar('--cong'); // კრების ტერიტორიის საზღვარი — ნეიტრალური ტონი
 const NOTE_KINDS = {
   info: { label: _t('შენიშვნა'), icon: 'info' },

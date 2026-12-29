@@ -89,6 +89,13 @@ function render() {
   renderOffers();
   if (view !== 'map' && map) refreshMapLayers();
   renderWelcome();
+  // იგივე მენიუ სხვა გვერდებზეც („როგორ მუშაობს“, ბეჭდვა…) — app-shell.js
+  const wide = focusWide() && !(solo || repSolo);
+  AppShell.save(
+    document.body.classList.contains('welcome-mode')
+      ? null
+      : { name, demo: isDemo(), solo: solo || repSolo, due, overdue, focus: wide ? focusSwitchModel() : null }
+  );
 }
 
 /** რუკიდან წასვლისას: დაწყებული საზღვრის ხატვა და შენიშვნის დასმა/გადატანა უქმდება. */
