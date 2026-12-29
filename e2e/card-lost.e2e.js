@@ -105,4 +105,38 @@ describe('ბარათი დაკარგულია', { concurrency: fal
     await page.clickEl('#cfYes');
     await page.waitFor(`${T}.cardPrintAt`, { message: 'საზღვრის შეცვლის შემდეგ დასაბეჭდია' });
   });
+
+  it('დასაბეჭდის გაცემა დაბლოკილია, სანამ სხვა პასუხს არ აირჩევენ', async (t) => {
+    if (skip) return t.skip(skip);
+    const T = 'state.territories.find((x) => x.id === ' + JSON.stringify(id) + ')';
+    const SUBMIT = `document.querySelector('#assignForm [type=submit]')`;
+    const open = async () => {
+      await page.eval(`(closeModal(false), assignForm(${JSON.stringify(id)}), true)`);
+      await page.clickEl('#asgPeople [data-member]');
+      await page.waitFor(`!document.querySelector('#asgRest').hidden && document.querySelector('#asgLock')`, { message: 'ბლოკი ჩანს' });
+    };
+    assert.ok(await page.eval(`!!${T}.cardPrintAt`), 'უბანი დასაბეჭდია');
+    await open();
+    assert.equal(await page.eval(`${SUBMIT}.disabled && document.querySelector('#asgLock :checked').value`), 'locked', 'თავიდან დაბლოკილია');
+    await page.eval(`(document.querySelector('#assignForm').dispatchEvent(new Event('submit', { cancelable: true })), true)`);
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal(await page.eval(`!!${T}.current`), false, 'დაბლოკილი არ გაიცემა');
+
+    // ბარათის გარეშე: გაიცემა და ნიშანი რჩება
+    await page.clickEl('#asgLock [value="none"]');
+    assert.equal(await page.eval(`${SUBMIT}.disabled`), false);
+    await page.clickEl('#asgLock [value="locked"]');
+    assert.equal(await page.eval(`${SUBMIT}.disabled`), true, 'ისევ იკეტება');
+    await page.clickEl('#asgLock [value="none"]');
+    await page.clickEl('#assignForm [type=submit]');
+    await page.waitFor(`${T}.current`, { message: 'გაიცა' });
+    assert.ok(await page.eval(`!!${T}.cardPrintAt`), 'ნიშანი დარჩა');
+
+    // დაბეჭდილია: გაიცემა და ნიშანი იხსნება
+    await page.eval(`(async () => { await api('DELETE', '/api/assignments/' + ${T}.current.id); await refresh(); return true; })()`);
+    await open();
+    await page.clickEl('#asgLock [value="printed"]');
+    await page.clickEl('#assignForm [type=submit]');
+    await page.waitFor(`${T}.current && !${T}.cardPrintAt`, { message: 'გაიცა და ნიშანი მოიხსნა' });
+  });
 });

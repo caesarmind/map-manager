@@ -25,7 +25,7 @@ function bindAssignForm(el, form) {
     $('#asgFind', el).hidden = !!m;
     $('#asgRest', el).hidden = !m;
     // კლავიატურით: სახელის შემდეგ Enter გასცემს, „სხვა სახელი“ ისევ ძებნაზე აბრუნებს
-    if (!terrNarrow.matches) (m ? $('[type=submit]', form) : search).focus();
+    if (!terrNarrow.matches) (m ? $('[type=submit]:not([disabled])', form) || $('[name=card]:checked', form) : search).focus();
   };
   search.addEventListener('input', () => {
     const q = search.value.trim().toLowerCase();
@@ -44,6 +44,16 @@ function bindAssignForm(el, form) {
     if (b) pick(b.dataset.member);
   });
   $('#asgChange', el).addEventListener('click', () => pick(''));
+  // დასაბეჭდი ბარათი: სხვა პასუხის არჩევა ღილაკს ხსნის, „დაბლოკილია“ ისევ კეტავს
+  const lock = $('#asgLock', el);
+  if (lock)
+    lock.addEventListener('change', () => {
+      const locked = form.card.value === 'locked';
+      const btn = $('[type=submit]', form);
+      btn.disabled = locked;
+      btn.innerHTML = Views.assignments.submitLabel(locked);
+      $('svg', lock).outerHTML = ico(locked ? 'lock' : 'unlock');
+    });
   $('#asgDates', el).addEventListener('click', () => {
     $('#asgSum', el).hidden = true;
     $('#asgDateBox', el).hidden = false;
@@ -79,6 +89,8 @@ function assignForm(territoryId) {
       });
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (form.card && form.card.value === 'locked') return;
+        const printed = !!form.card && form.card.value === 'printed';
         const body = {
           territoryId,
           memberId: form.memberId.value,
@@ -88,6 +100,7 @@ function assignForm(territoryId) {
         };
         const ok = await act(async () => {
           await api('POST', '/api/assignments', body);
+          if (printed) await api('PUT', `/api/territories/${territoryId}/card-print`, { print: false });
           closeModal(false);
         }, _t('უბანი {title} გაიცა', { title: terrTitle(t) }));
         if (ok) shareAfterAssign(territoryId, ctx);

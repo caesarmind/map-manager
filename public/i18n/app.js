@@ -1290,6 +1290,10 @@ I18N.add({
     ru: 'Карточек к печати: {n}. Напечатайте их вместе, затем снимите отметку.',
     en: 'Cards to print: {n}. Print them together, then clear the mark.',
   },
+  'დაბლოკილია': { ru: 'Заблокировано', en: 'Locked' },
+  'დაბლოკილია, ჯერ არ გასცეთ': { ru: 'Заблокировано, пока не выдавайте', en: 'Locked, do not assign yet' },
+  'ახალი ბარათი დაბეჭდილია და იმას ვაძლევ': { ru: 'Новая карточка напечатана, выдаю её', en: 'The new card is printed and I am giving it' },
+  'ბარათის გარეშე ვაძლევ, რუკას ტელეფონზე გავუგზავნი': { ru: 'Выдаю без карточки, карту отправлю на телефон', en: 'Assigning without a card, I will send the map to the phone' },
   'ამ უბნის ქაღალდის ბარათი დასაბეჭდია. გაცემის შემდეგ რუკა ტელეფონზე გაუგზავნეთ, ან ჯერ ბარათი დაბეჭდეთ.': {
     ru: 'Бумажную карточку этого участка нужно напечатать. После выдачи отправьте карту на телефон или сначала напечатайте карточку.',
     en: 'The paper card for this territory needs printing. After assigning, send the map to the phone, or print the card first.',
