@@ -62,6 +62,7 @@ function assignForm(territoryId) {
     title: _t('უბნის გაცემა — {title}', { title: terrTitle(t) }),
     body: Views.assignments.assignForm({
       cardLost: !!t.cardLostAt,
+      cardPrint: !!t.cardPrintAt,
       issue: t.issue && t.issue.text,
       dates: !terrNarrow.matches,
       today,

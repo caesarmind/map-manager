@@ -112,6 +112,7 @@ const VERTEX_OPTS = { allowSelfIntersection: false, removeLayerBelowMinVertexCou
 async function saveGeometryThen(ed, method, url, body, done, msg) {
   if (ed.saving) return false;
   ed.saving = true;
+  const before = ed.kind === 'terr' && (byId(state.territories, ed.id) || {}).geometry;
   try {
     await api(method, url, body);
   } catch (e) {
@@ -124,8 +125,16 @@ async function saveGeometryThen(ed, method, url, body, done, msg) {
   done();
   updateMapToolbar();
   await act(async () => {}, msg);
+  // პირველად დახაზულ საზღვარზე ძველი ბარათი არ ძველდება
+  if (before && !sameGeometry(before, body.geometry)) await askReprint(ed.id);
   return true;
 }
+
+/** რუკა კოორდინატს 6 ციფრამდე ამრგვალებს — უცვლელად შენახული საზღვარი ცვლილებად არ ჩაითვალოს. */
+const sameGeometry = (a, b) => {
+  const key = (g) => JSON.stringify(g, (k, v) => (typeof v === 'number' ? v.toFixed(5) : v));
+  return key(a) === key(b);
+};
 
 /** დახაზვის დასრულება პირველ წერტილზე დაწკაპუნების გარეშე. */
 function finishDrawing() {

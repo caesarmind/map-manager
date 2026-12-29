@@ -20,9 +20,10 @@ Views.assignments = {
       }<button type="button" class="btn primary" data-action="terr-share" data-id="${m.t.id}"${m.ready ? '' : ' disabled'}>${ico('send')}${_t('რუკის გაზიარება')}</button></div>
     </div>`,
 
-  /** გაცემა: ჯერ სახელი ძებნით, მერე დადასტურება. m = { cardLost, issue (ხარვეზის ტექსტი), dates (თარიღები თავიდანვე ჩანს), today, dueAt, months, people (Views.assignments.people) } */
+  /** გაცემა: ჯერ სახელი ძებნით, მერე დადასტურება. m = { cardLost, cardPrint, issue (ხარვეზის ტექსტი), dates (თარიღები თავიდანვე ჩანს), today, dueAt, months, people (Views.assignments.people) } */
   assignForm: (m) => `<form id="assignForm" class="form sp-sheet tp-sheet" novalidate>
       ${m.cardLost ? `<div class="notification notification--warning">${ico('alert')}<div class="notification__body">${_t('ამ უბნის ქაღალდის ბარათი დაკარგულია. გაცემის შემდეგ რუკა ტელეფონზე გაუგზავნეთ, ან ჯერ ბარათი დაბეჭდეთ.')}</div></div>` : ''}
+      ${m.cardPrint ? `<div class="notification notification--warning">${ico('print')}<div class="notification__body">${_t('ამ უბნის ქაღალდის ბარათი დასაბეჭდია. გაცემის შემდეგ რუკა ტელეფონზე გაუგზავნეთ, ან ჯერ ბარათი დაბეჭდეთ.')}</div></div>` : ''}
       ${m.issue ? `<div class="notification notification--warning">${ico('alert')}<div class="notification__body">${_t('ხარვეზი: {text}', { text: esc(m.issue) })}</div></div>` : ''}
       <input type="hidden" name="memberId">
       <div id="asgFind">

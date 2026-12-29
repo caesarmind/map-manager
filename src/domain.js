@@ -143,6 +143,7 @@
     if (col === 'territories') {
       if (x.image != null && !safeId(x.image)) fix('image', null);
       if (x.issue != null && !(isObj(x.issue) && typeof x.issue.text === 'string' && x.issue.text && dateOrNull(x.issue.at))) fix('issue', null);
+      if (x.cardPrintAt != null) fix('cardPrintAt', dateOrNull(x.cardPrintAt));
     } else if (col === 'assignments') {
       if (!safeId(x.territoryId) || !safeId(x.memberId)) return null;
       if (!dateOrNull(x.assignedAt) || !dateOrNull(x.dueAt)) return null;
@@ -797,7 +798,28 @@
   function applyCardLost(territory, lost, ctx) {
     if (lost) {
       if (!territory.cardLostAt) territory.cardLostAt = ctx.today();
+      if (territory.cardPrintAt) territory.cardPrintAt = null;
     } else if (territory.cardLostAt) territory.cardLostAt = null;
+  }
+
+  /** ნიშანი „დასაბეჭდია“ თარიღით: ბარათი არასდროს გვქონია ან ძველი აღარ ვარგა. „დაკარგულია“ და „დასაბეჭდია“ ერთად არ დგას. */
+  function applyCardPrint(territory, print, ctx) {
+    if (print) {
+      if (!territory.cardPrintAt) territory.cardPrintAt = ctx.today();
+      if (territory.cardLostAt) territory.cardLostAt = null;
+    } else if (territory.cardPrintAt) territory.cardPrintAt = null;
+  }
+
+  /** ნიშნის შეცვლა ჟურნალში ჩაწერით: თარიღი ან „მოიხსნა“. უცვლელზე არაფერი იწერება. */
+  function markCard(data, territory, apply, ctx) {
+    const was = { cardLostAt: territory.cardLostAt || '', cardPrintAt: territory.cardPrintAt || '' };
+    apply();
+    const changes = Object.keys(was)
+      .filter((field) => was[field] !== (territory[field] || ''))
+      .map((field) => (territory[field] ? { field, from: '', to: territory[field] } : { field, from: null, to: '' }));
+    if (!changes.length) return territory;
+    log(data, ctx, { action: 'update', collection: 'territories', ref: territory.id, label: describe('territories', territory), changes });
+    return touch(data, territory, ctx);
   }
 
   /* ---------------- territories ---------------- */
@@ -818,6 +840,7 @@
         createdAt: ctx.now(),
       };
       if (bool(body.cardLost, false)) applyCardLost(territory, true, ctx);
+      else if (bool(body.cardPrint, false)) applyCardPrint(territory, true, ctx);
       data.territories.push(territory);
       log(data, ctx, { action: 'create', collection: 'territories', ref: territory.id, label: describe('territories', territory) });
       return touch(data, territory, ctx);
@@ -835,6 +858,7 @@
       if (body.image) territory.image = body.image;
       else if (bool(body.removeImage, false)) territory.image = null;
       if (body.cardLost !== undefined) applyCardLost(territory, bool(body.cardLost, false), ctx);
+      if (body.cardPrint !== undefined) applyCardPrint(territory, bool(body.cardPrint, false), ctx);
       log(data, ctx, { action: 'update', collection: 'territories', ref: territory.id, label: describe('territories', territory), changes: diffFields(before, territory), coalesce: true });
       return touch(data, territory, ctx);
     },
@@ -855,33 +879,31 @@
       return touch(data, territory, ctx);
     },
 
-    /** „ბარათი დაკარგულია“: ქაღალდის ბარათი აღარ გვაქვს (დასაბეჭდია). lost=false — ნიშნის მოხსნა. */
+    /** „ბარათი დაკარგულია“: ბარათი იყო და აღარ ჩანს. lost=false — ნიშნის მოხსნა. */
     setCardLost(data, id, lost, ctx) {
       ctx = makeCtx(ctx);
       const territory = territories.get(data, id);
-      const before = territory.cardLostAt || '';
-      applyCardLost(territory, !!lost, ctx);
-      const after = territory.cardLostAt || '';
-      if (before === after) return territory;
-      log(data, ctx, {
-        action: 'update',
-        collection: 'territories',
-        ref: territory.id,
-        label: describe('territories', territory),
-        changes: [after ? { field: 'cardLostAt', from: '', to: after } : { field: 'cardLostAt', from: null, to: '' }], // ჟურნალში: თარიღი ან „მოიხსნა“
-      });
-      return touch(data, territory, ctx);
+      return markCard(data, territory, () => applyCardLost(territory, !!lost, ctx), ctx);
+    },
+
+    /** „დასაბეჭდია“: ახალი ბარათია საჭირო. print=false — დაიბეჭდა, ნიშანი იხსნება. */
+    setCardPrint(data, id, print, ctx) {
+      ctx = makeCtx(ctx);
+      const territory = territories.get(data, id);
+      return markCard(data, territory, () => applyCardPrint(territory, !!print, ctx), ctx);
     },
 
     /**
      * „ხარვეზი აქვს“: რა სჭირს უბანს ან მის ბარათს (issue = { text, at }). ცარიელი ტექსტი — მოგვარდა, ნიშანი იხსნება.
      * გაცემასა და დაბრუნებაზე გავლენა არ აქვს. შესწორებისას ჩაწერის თარიღი რჩება.
+     * print — მოგვარების შემდეგ ბარათი ხელახლა დასაბეჭდია.
      */
-    setIssue(data, id, text, ctx) {
+    setIssue(data, id, text, ctx, print = false) {
       ctx = makeCtx(ctx);
       const territory = territories.get(data, id);
       const before = territory.issue ? territory.issue.text : '';
       const after = str(text).slice(0, 500);
+      if (print && !after) markCard(data, territory, () => applyCardPrint(territory, true, ctx), ctx);
       if (before === after) return territory;
       territory.issue = after ? { text: after, at: territory.issue ? territory.issue.at : ctx.today() } : null;
       log(data, ctx, {
@@ -2084,8 +2106,8 @@
   // „გაცემის“ უფლებით არსებულ გაცემაში იცვლება მხოლოდ ეს ველები (დაბრუნება, შეხსენება, შენიშვნა)
   const ASSIGN_FIELDS = new Set(['returnedAt', 'returnRecordedAt', 'autoReturned', 'remindedAt', 'notes', 'updatedAt', 'updatedBy']);
 
-  // „გაცემის“ უფლებით უბანზე იცვლება მხოლოდ ნიშნები „ბარათი დაკარგულია“ და „ხარვეზი აქვს“
-  const TERR_MARK_FIELDS = new Set(['cardLostAt', 'issue', 'updatedAt', 'updatedBy']);
+  // „გაცემის“ უფლებით უბანზე იცვლება მხოლოდ ნიშნები „ბარათი დაკარგულია“, „დასაბეჭდია“ და „ხარვეზი აქვს“
+  const TERR_MARK_FIELDS = new Set(['cardLostAt', 'cardPrintAt', 'issue', 'updatedAt', 'updatedBy']);
   function terrMarkChangeOk(p, c) {
     if (!p || !c) return false;
     const keys = new Set([...Object.keys(p), ...Object.keys(c)]);

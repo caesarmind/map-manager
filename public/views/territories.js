@@ -4,6 +4,10 @@
 /** გაუცემელი უბნის ხაზი: „ბოლოს დაბრუნდა: 18.05.2026 · სახელი“ ან „ჯერ არ გაცემულა“. */
 /** ნიშანი „ბარათი დაკარგულია“ — ქაღალდის ბარათი აღარ გვაქვს. */
 const cardLostText = (t) => _t('ბარათი დაკარგულია ({date}-დან)', { date: fmtDate(t.cardLostAt) });
+/** ნიშანი „დასაბეჭდია“ — ბარათი არასდროს გვქონია ან ძველი აღარ ვარგა. */
+const cardPrintText = (t) => _t('ბარათი დასაბეჭდია ({date}-დან)', { date: fmtDate(t.cardPrintAt) });
+/** ორივე ნიშანი მოკლედ, სიისთვის; ერთდროულად ერთი დგას */
+const cardMark = (t) => (t.cardLostAt ? _t('ბარათი დაკარგულია') : t.cardPrintAt ? _t('დასაბეჭდია') : '');
 
 const lastReturnText = (t) =>
   t.lastReturnedAt
@@ -28,9 +32,13 @@ Views.territories = {
     <div id="terrList"></div></div>`;
   },
 
-  /** „ბარათი დაკარგულია“ ჩანართის თავი: რამდენია და ერთად დაბეჭდვა. n = რაოდენობა */
-  lostBar: (n) => `<div class="notification notification--warning">${ico('alert')}<div class="notification__body">${_t('ამ უბნების ქაღალდის ბარათი არ გვაქვს: {n}. დაბეჭდეთ ერთად, მერე ნიშანი მოხსენით.', { n })}
-      <a class="btn sm" href="print.html?lost=1">${ico('print')}${_t('დაკარგულების დაბეჭდვა')}</a></div></div>`,
+  /** „ბარათი დაკარგულია“ და „დასაბეჭდია“ ფილტრების თავი: რამდენია და ერთად დაბეჭდვა. kind = 'lost' | 'print', n = რაოდენობა */
+  markBar: (kind, n) => `<div class="notification notification--warning">${ico('alert')}<div class="notification__body">${
+    kind === 'lost'
+      ? _t('ამ უბნების ბარათი დაკარგულია: {n}. ჯერ ჰკითხეთ, ვისაც ბოლოს ჰქონდა. თუ ვერ მოიძებნა, დაბეჭდეთ.', { n })
+      : _t('ამ უბნების ბარათი დასაბეჭდია: {n}. დაბეჭდეთ ერთად, მერე ნიშანი მოხსენით.', { n })
+  }
+      <a class="btn sm" href="print.html?${kind}=1">${ico('print')}${_t('დაბეჭდვა')}</a></div></div>`,
 
   /**
    * დეტალების ფანჯრის შიგთავსი (რუკიდან, დაფიდან და სხვა გვერდებიდან გახსნილი).
@@ -50,7 +58,7 @@ Views.territories = {
         <span class="status-pill ${t.status}">${m.statusLabel}</span>
         ${t.description ? `<p>${esc(t.description)}</p>` : ''}
         ${t.notes ? `<p class="muted small line">${ico('note')}${esc(t.notes)}</p>` : ''}
-        ${t.cardLostAt ? `<p class="small line card-lost">${ico('alert')}${cardLostText(t)}</p>` : ''}
+        ${Views.territories.cardBox(t, m.canMark)}
         ${Views.territories.issueBox(t, m.canMark)}
         ${t.mapLink ? `<p class="small line">${ico('map')}<a href="${esc(t.mapLink)}" target="_blank" rel="noopener noreferrer">${_t('რუკის ბმული')}</a></p>` : ''}
         ${
@@ -85,7 +93,12 @@ Views.territories = {
               : `<button class="btn" data-action="terr-geom" data-id="${t.id}">${ico('pen-tool')}${_t('საზღვრის დახაზვა')}</button>`
           }
           <a class="btn" href="card.html?t=${t.id}" title="${_t('უბნის ბარათის რედაქტორი — ჩარჩო, ნახაზები, QR, ამობეჭდვა')}">${ico('card')}${_t('ბარათი')}${t.hasCard ? ico('check') : ''}</a>
-          ${m.canMark ? `<button class="btn" data-action="terr-card-lost" data-id="${t.id}" title="${_t('ქაღალდის ბარათი არ გვაქვს — დასაბეჭდია')}">${ico(t.cardLostAt ? 'check' : 'alert')}${t.cardLostAt ? _t('ბარათი გვაქვს') : _t('ბარათი დაკარგულია')}</button>` : ''}
+          ${
+            m.canMark && !cardMark(t)
+              ? `<button class="btn" data-action="terr-card-lost" data-id="${t.id}">${ico('alert')}${_t('ბარათი დაკარგულია')}</button>
+                 <button class="btn" data-action="terr-card-print" data-id="${t.id}">${ico('print')}${_t('ბარათი დასაბეჭდია')}</button>`
+              : ''
+          }
           <button class="btn" data-action="terr-edit" data-id="${t.id}">${ico('edit')}${_t('რედაქტირება')}</button>
           <button class="btn danger" data-action="terr-delete" data-id="${t.id}">${ico('trash')}${_t('წაშლა')}</button>
         </div>
@@ -147,7 +160,7 @@ Views.territories = {
   /** ფილტრები, ან ძებნისას — რამდენი მოიძებნა. m = { found (რიცხვი ან null), active, chips: [{ id, n }] }; ცარიელი ფილტრი არ ჩანს */
   chips: (m) => {
     if (m.found !== null) return `<p class="hint">${_t('ნაპოვნია {n}, ორივე სიიდან', { n: m.found })}</p>`;
-    const label = { all: _t('ყველა'), overdue: _t('ვადაგადაცილებული'), dueSoon: _t('ვადა ახლოვდება'), issue: _t('ხარვეზი აქვს'), lost: _t('ბარათი დაკარგულია') };
+    const label = { all: _t('ყველა'), overdue: _t('ვადაგადაცილებული'), dueSoon: _t('ვადა ახლოვდება'), issue: _t('ხარვეზი აქვს'), lost: _t('ბარათი დაკარგულია'), print: _t('დასაბეჭდია') };
     return m.chips.length > 1
       ? `<div class="sp-chips">${m.chips.map((c) => `<button class="sp-chip" data-action="terr-filter" data-id="${c.id}" aria-pressed="${m.active === c.id}">${label[c.id]} <span>${c.n}</span></button>`).join('')}</div>`
       : '';
@@ -195,7 +208,7 @@ Views.territories = {
     };
     return `<table class="tw-table"><thead><tr>${th('num', _t('უბანი'))}${heads[m.kind]}<th></th></tr></thead><tbody>${m.items
       .map(
-        (t) => `<tr data-action="terr-show" data-id="${t.id}"><td><button class="tw-terr tp-${t.status}" data-action="terr-show" data-id="${t.id}"><b>${esc(t.number)}</b><span>${t.name ? `${esc(t.name)} ` : ''}${Views.territories.issueTag(t)}${t.cardLostAt ? `<small class="card-lost">${_t('ბარათი დაკარგულია')}</small>` : ''}</span></button></td>${cells[m.kind](t)}<td>${Views.territories.mainBtn(t)}</td></tr>`
+        (t) => `<tr data-action="terr-show" data-id="${t.id}"><td><button class="tw-terr tp-${t.status}" data-action="terr-show" data-id="${t.id}"><b>${esc(t.number)}</b><span>${t.name ? `${esc(t.name)} ` : ''}${Views.territories.issueTag(t)}${cardMark(t) ? `<small class="${t.cardLostAt ? 'card-lost' : 'card-print'}">${cardMark(t)}</small>` : ''}</span></button></td>${cells[m.kind](t)}<td>${Views.territories.mainBtn(t)}</td></tr>`
       )
       .join('')}</tbody></table>`;
   },
@@ -209,7 +222,7 @@ Views.territories = {
       ? `${esc(c.memberName)}${small(c.daysLeft < 0 ? _t('{n} დღე გადაცდა', { n: -c.daysLeft }) : daysLeftText(c.daysLeft), `c-${t.status}`)}${small(esc(t.name || ''))}`
       : `${esc(t.name || '')}${small(back)}`;
     return `<li class="tp-row tp-${t.status}"><button class="tp-open" data-action="terr-show" data-id="${t.id}"><b class="tp-num">${esc(t.number)}</b><span class="tp-text">${text}${
-      t.cardLostAt ? small(_t('ბარათი დაკარგულია'), 'c-dueSoon') : ''
+      small(cardMark(t), 'c-dueSoon')
     }${Views.territories.issueTag(t)}</span></button>${Views.territories.mainBtn(t)}</li>`;
   },
 
@@ -223,8 +236,26 @@ Views.territories = {
           <small><span class="c-${t.status}">${daysLeftText(c.daysLeft)}</span> · <span class="nowrap">${_t('ვადა: {date}', { date: fmtDate(c.dueAt) })}</span></small>
           <small>${_t('გაცემის თარიღი: {date}', { date: fmtDate(c.assignedAt) })}</small>${c.remindedAt ? `<small>${_t('ბოლო შეხსენება: {date}', { date: fmtDate(c.remindedAt) })}</small>` : ''}`
         : `<b>${_t('გასაცემია')}</b><small>${lastReturnText(t)}</small>`
-    }${t.cardLostAt ? `<small class="c-dueSoon">${cardLostText(t)}</small>` : ''}${t.issue && !link ? `<small class="c-dueSoon">${_t('ხარვეზი: {text}', { text: esc(t.issue.text) })}</small>` : ''}</div>${
+    }${cardMark(t) && !link ? `<small class="c-dueSoon">${t.cardLostAt ? cardLostText(t) : cardPrintText(t)}</small>` : ''}${t.issue && !link ? `<small class="c-dueSoon">${_t('ხარვეზი: {text}', { text: esc(t.issue.text) })}</small>` : ''}</div>${
       c && c.memberPhone ? `<a class="icon-btn" href="tel:${esc(phoneMain(c.memberPhone))}" title="${esc(c.memberPhone)}">${ico('phone', '', _t('დარეკვა'))}</a>` : ''
+    }</div>`;
+  },
+
+  /** ქაღალდის ბარათის ნიშანი და რა უნდა გაკეთდეს: დაკარგული იძებნება ან იბეჭდება, დასაბეჭდი იბეჭდება. can — ნიშნის შეცვლა შეუძლია */
+  cardBox: (t, can) => {
+    if (!cardMark(t)) return '';
+    const btn = (action, icon, label) => `<button class="btn sm" data-action="${action}" data-id="${t.id}">${ico(icon)}${label}</button>`;
+    const lost = !!t.cardLostAt;
+    return `<div class="tp-issue tp-card"><b class="line">${ico(lost ? 'alert' : 'print')}${lost ? cardLostText(t) : cardPrintText(t)}</b>${
+      lost && !t.current && t.lastMemberName ? `<p>${_t('ბოლოს ჰქონდა: {name}', { name: esc(t.lastMemberName) })}</p>` : ''
+    }${
+      can
+        ? `<div class="btn-row">${
+            lost
+              ? btn('terr-card-lost', 'check', _t('მოიძებნა')) + btn('terr-card-print', 'print', _t('ვერ მოიძებნა, დასაბეჭდია'))
+              : btn('terr-card-print', 'check', _t('დაიბეჭდა'))
+          }</div>`
+        : ''
     }</div>`;
   },
 
@@ -247,6 +278,14 @@ Views.territories = {
       <div class="form-actions"><button type="button" class="btn" data-close>${_t('გაუქმება')}</button><button type="submit" class="btn primary">${_t('შენახვა')}</button></div>
     </form>`,
 
+  /** ხარვეზი მოგვარდა: ბარათიც ხომ არ არის ხელახლა დასაბეჭდი. t = უბანი */
+  issueDoneForm: (t) => `<form id="terrIssueDone" class="form sp-sheet tp-sheet">
+      <p>${_t('ხარვეზი: {text}', { text: esc(t.issue ? t.issue.text : '') })}</p>
+      <label class="check"><input type="checkbox" name="print" checked> ${_t('ბარათი ხელახლა დასაბეჭდია')}</label>
+      <p class="hint">${_t('მონიშვნა მოხსენით, თუ ბარათი სწორია და მხოლოდ აპის რუკა გასწორდა.')}</p>
+      <div class="form-actions"><button type="button" class="btn" data-close>${_t('გაუქმება')}</button><button type="submit" class="btn primary">${_t('მოგვარდა')}</button></div>
+    </form>`,
+
   /** უბნის ფანჯარა: ტელეფონზე ქვემოდან, კომპიუტერზე გვერდით პანელში. m = { t, notes, history (ახლიდან ძველისკენ), canAssign, canHistory, canMark, canMap } */
   panel: (m) => {
     const t = m.t;
@@ -258,6 +297,7 @@ Views.territories = {
     return `<div class="sp-sheet tp-sheet tp-view">
       ${t.imageUrl ? `<button type="button" class="tp-thumb" data-action="img-zoom" data-id="${t.id}" title="${_t('დაახლოება')}"><img src="${t.imageUrl}" alt="${_t('უბნის სურათი')}"></button>` : ''}
       ${Views.territories.who(t, true)}
+      ${Views.territories.cardBox(t, m.canMark)}
       ${Views.territories.issueBox(t, m.canMark)}
       ${t.geometry ? '' : `<p class="muted small line">${ico('alert')}${_t('რუკაზე საზღვარი არ არის')}</p>`}
       ${t.description ? `<p>${esc(t.description)}</p>` : ''}
@@ -319,7 +359,9 @@ Views.territories = {
       <label>${_t('შენიშვნა')}<textarea name="notes" rows="2">${esc(t ? t.notes : '')}</textarea></label>
       <label>${_t('რუკის ბმული')}<input type="url" name="mapLink" inputmode="url" value="${esc(t && t.mapLink ? t.mapLink : '')}" placeholder="https://maps.google.com/?q=…"><span class="small muted">${_t('ძველი ბარათის QR-ის ბმული. ცარიელი თუა, „QR-ების წაკითხვა“ შეავსებს')}</span></label>
       <label>${_t('უბნის სურათი (რუკის ფოტო / სკანი)')}<input type="file" name="image" accept="image/*"></label>
-      <label class="check"><input type="checkbox" name="cardLost" value="1"${t && t.cardLostAt ? ' checked' : ''}> ${_t('ბარათი დაკარგულია')}<span class="small muted"> — ${_t('ქაღალდის ბარათი არ გვაქვს — დასაბეჭდია')}</span></label>
+      <label>${_t('ქაღალდის ბარათი')}<select name="cardMark">${[['', _t('გვაქვს')], ['print', _t('დასაბეჭდია')], ['lost', _t('დაკარგულია')]]
+        .map(([v, l]) => `<option value="${v}"${v === (!t || t.cardPrintAt ? 'print' : t.cardLostAt ? 'lost' : '') ? ' selected' : ''}>${l}</option>`)
+        .join('')}</select></label>
       <div class="img-preview" id="imgPreview">${
         t && t.imageUrl
           ? `<img src="${t.imageUrl}" alt=""><label class="check"><input type="checkbox" name="removeImage" value="1"> ${_t('სურათის წაშლა')}</label>`

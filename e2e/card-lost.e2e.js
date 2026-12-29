@@ -3,6 +3,7 @@
 /* =========================================================
    ნიშანი „ბარათი დაკარგულია“: უბნის დეტალებიდან ინიშნება, სიაში ცალკე ჩანართია,
    გაცემისას გაფრთხილება ჩანს, ბეჭდვის გვერდი დაკარგულებს ერთად ხატავს და ნიშანს ხსნის.
+   „დასაბეჭდია“: ვერ მოძებნილიდან, მოგვარებული ხარვეზიდან და საზღვრის შეცვლიდან.
    ========================================================= */
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
@@ -44,7 +45,7 @@ describe('ბარათი დაკარგულია', { concurrency: fal
     await page.eval(`(showTerritory(${JSON.stringify(id)}), true)`);
     await page.clickEl('.overlay--side .tp-more');
     await page.clickEl('.overlay--side [data-action="terr-card-lost"]');
-    await page.waitFor(`document.querySelector('#modal-root .overlay--side .tp-who .c-dueSoon')`, { message: 'ნიშანი დეტალებში' });
+    await page.waitFor(`document.querySelector('#modal-root .overlay--side .tp-card [data-action="terr-card-print"]')`, { message: 'ნიშანი დეტალებში' });
     assert.match(await page.eval(`state.territories[0].cardLostAt`), /^\d{4}-\d{2}-\d{2}$/);
     await page.eval(`(closeModal(false), true)`);
     await page.clickEl('#terrChips [data-id="lost"]');
@@ -57,10 +58,51 @@ describe('ბარათი დაკარგულია', { concurrency: fal
   it('ბეჭდვის გვერდი დაკარგულებს ხატავს და ნიშანს ხსნის', async (t) => {
     if (skip) return t.skip(skip);
     await page.goto(env.base + '/print.html?lost=1');
-    await page.waitFor(`!document.querySelector('#lostDone').hidden`, { message: 'დაკარგული ბარათი დაიხატა', timeout: 30000 });
+    await page.waitFor(`!document.querySelector('#markedDone').hidden`, { message: 'დაკარგული ბარათი დაიხატა', timeout: 30000 });
     assert.equal(await page.eval(`document.querySelectorAll('#terrList input:checked').length`), 1);
-    await page.clickEl('#btnLostDone');
-    await page.waitFor(`document.querySelector('#lostDone').hidden && document.querySelector('#selLost').hidden`, { message: 'ნიშანი მოიხსნა' });
+    await page.clickEl('#btnMarkedDone');
+    await page.waitFor(`document.querySelector('#markedDone').hidden && document.querySelector('#selMarked').hidden`, { message: 'ნიშანი მოიხსნა' });
     assert.equal(await page.eval(`(async () => (await LocalStore.request('GET', '/api/data')).territories[0].cardLostAt)()`), null);
+  });
+
+  it('„დასაბეჭდია“: ვერ მოიძებნა, ხარვეზი მოგვარდა, საზღვარი შეიცვალა', async (t) => {
+    if (skip) return t.skip(skip);
+    const T = 'state.territories[0]';
+    const open = () => page.eval(`(closeModal(false), showTerritory(${JSON.stringify(id)}), true)`);
+    await page.goto(env.base + '/');
+    await page.waitFor(`typeof state !== 'undefined' && state.territories && state.territories.length === 1`, { message: 'აპი ჩაიტვირთა' });
+    await page.eval(`(async () => {
+      await api('PUT', '/api/territories/${id}/card-lost', { lost: true });
+      await refresh();
+      switchView('territories');
+      return true;
+    })()`);
+    await open();
+    await page.clickEl('.overlay--side .tp-card [data-action="terr-card-print"]');
+    await page.waitFor(`${T}.cardPrintAt && !${T}.cardLostAt && document.querySelector('#terrChips [data-id="print"]')`, { message: 'დაკარგული დასაბეჭდი გახდა' });
+    await page.waitFor(`document.querySelector('.overlay--side .tp-card')`, { message: 'ფანჯარა ისევ ღიაა' });
+    await page.clickEl('.overlay--side .tp-card [data-action="terr-card-print"]');
+    await page.waitFor(`!${T}.cardPrintAt`, { message: 'დაიბეჭდა' });
+
+    await page.eval(`(async () => { await api('PUT', '/api/territories/${id}/issue', { text: 'აკლია სახლი' }); await refresh(); return true; })()`);
+    await open();
+    await page.clickEl('.overlay--side [data-action="terr-issue-done"]');
+    await page.waitFor(`document.querySelector('#terrIssueDone [name=print]')?.checked`, { message: 'კითხვა, პასუხი „კი“ მონიშნულია' });
+    await page.clickEl('#terrIssueDone button[type=submit]');
+    await page.waitFor(`!${T}.issue && ${T}.cardPrintAt`, { message: 'მოგვარდა და დასაბეჭდია' });
+
+    await page.eval(`(async () => { await api('PUT', '/api/territories/${id}/card-print', { print: false }); await refresh(); closeModal(false); focusTerritory(${JSON.stringify(id)}); return true; })()`);
+    const save = (d) => page.eval(`(() => {
+      const g = JSON.parse(JSON.stringify(${T}.geometry));
+      g.coordinates[0][1][0] += ${d};
+      saveGeometryThen({ kind: 'terr', id: ${JSON.stringify(id)} }, 'PUT', '/api/territories/${id}/geometry', { geometry: g }, () => {}, 'ok').then(() => (window.__saved = (window.__saved || 0) + 1));
+      return true;
+    })()`);
+    await save(0);
+    await page.waitFor(`window.__saved === 1`, { message: 'უცვლელ საზღვარზე კითხვა არ ჩნდება' });
+    await save(0.001);
+    await page.waitFor(`document.querySelector('#cfYes')`, { message: 'შეცვლილზე კითხვა ჩნდება' });
+    await page.clickEl('#cfYes');
+    await page.waitFor(`${T}.cardPrintAt`, { message: 'საზღვრის შეცვლის შემდეგ დასაბეჭდია' });
   });
 });

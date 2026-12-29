@@ -8,7 +8,7 @@ terrNarrow.addEventListener('change', () => view === 'territories' && renderTerr
 /* ---------- territories ---------- */
 /** უბანი და მისი ფორმები გვერდით პანელში იხსნება: ფართო ეკრანი და უბნების გვერდი. სხვაგან ჩვეულებრივი ფანჯარაა. */
 const terrPanelOn = () => view === 'territories' && !terrNarrow.matches;
-/** რომელი სიაა ღია, როცა terrTab ორივეს ეხება („ყველა“, „ხარვეზი აქვს“, „ბარათი დაკარგულია“): 'free' | 'given' */
+/** რომელი სიაა ღია, როცა terrTab ორივეს ეხება („ყველა“, „ხარვეზი აქვს“, „ბარათი დაკარგულია“, „დასაბეჭდია“): 'free' | 'given' */
 let terrSide = 'free';
 /** ცხრილის რიგი { k, d }; null — სიის თავისი რიგი */
 let terrSort = null;
@@ -44,7 +44,7 @@ function renderTerrList() {
   if (terrTab === 'available') terrSide = 'free';
   else if (['assigned', 'overdue', 'dueSoon'].includes(terrTab)) terrSide = 'given';
   const mine = T.filter((t) => isAssigned(t) === (terrSide === 'given'));
-  const test = { all: () => true, overdue: (t) => t.status === 'overdue', dueSoon: (t) => t.status === 'dueSoon', issue: (t) => !!t.issue, lost: (t) => !!t.cardLostAt };
+  const test = { all: () => true, overdue: (t) => t.status === 'overdue', dueSoon: (t) => t.status === 'dueSoon', issue: (t) => !!t.issue, lost: (t) => !!t.cardLostAt, print: (t) => !!t.cardPrintAt };
   const chips = Object.keys(test).map((id) => ({ id, n: mine.filter(test[id]).length })).filter((c) => c.n);
   // ფილტრი დაცარიელდა (მაგ. ბოლო ვადაგადაცილებული დაბრუნდა) — მთელი სია ჩანს
   const active = chips.some((c) => c.id === terrTab) ? terrTab : 'all';
@@ -56,7 +56,7 @@ function renderTerrList() {
   const items = (q ? T.filter((t) => terrMatches(t, q)) : mine.filter(test[active])).sort((a, b) => sort.d * key(a).localeCompare(key(b), undefined, { numeric: true }));
   $('#terrTabs').innerHTML = Views.territories.tabs({ side: q ? '' : terrSide, free: T.filter((t) => !isAssigned(t)).length, given: T.filter(isAssigned).length });
   $('#terrChips').innerHTML = Views.territories.chips({ found: q ? items.length : null, active, chips });
-  $('#terrLost').innerHTML = !q && active === 'lost' ? Views.territories.lostBar(T.filter((t) => t.cardLostAt).length) : '';
+  $('#terrLost').innerHTML = !q && (active === 'lost' || active === 'print') ? Views.territories.markBar(active, T.filter(test[active]).length) : '';
   $('#terrList').innerHTML = Views.territories.list({ items, total: T.length, table: terrNarrow.matches ? null : { kind, sort } });
   terrShownSort = sort;
   markTerrRow();
@@ -110,7 +110,8 @@ function terrMenu(t) {
     !terrNarrow.matches && can('territories') && { action: 'terr-geom', id, icon: 'pen-tool', label: t.geometry ? _t('საზღვრის რედაქტირება') : _t('საზღვრის დახაზვა') },
     can('cards') && { href: `card.html?t=${id}`, icon: 'card', label: _t('ბარათის რედაქტორი') },
     t.current && can('history') && { action: 'asg-edit', id: t.current.id, icon: 'calendar', label: _t('გაცემის ჩანაწერის შესწორება') },
-    canMark() && { action: 'terr-card-lost', id, icon: t.cardLostAt ? 'check' : 'alert', label: t.cardLostAt ? _t('ბარათი გვაქვს') : _t('ბარათი დაკარგულია') },
+    canMark() && { action: 'terr-card-lost', id, icon: t.cardLostAt ? 'check' : 'alert', label: t.cardLostAt ? _t('ბარათი მოიძებნა') : _t('ბარათი დაკარგულია') },
+    canMark() && { action: 'terr-card-print', id, icon: t.cardPrintAt ? 'check' : 'print', label: t.cardPrintAt ? _t('ბარათი დაიბეჭდა') : _t('ბარათი დასაბეჭდია') },
     can('territories') && { action: 'terr-edit', id, icon: 'edit', label: _t('რედაქტირება') },
     can('territories') && { action: 'terr-delete', id, icon: 'trash', label: _t('უბნის წაშლა'), danger: true },
   ].filter(Boolean);
@@ -199,16 +200,21 @@ function territoryForm(t) {
     onClose: () => previewUrl && URL.revokeObjectURL(previewUrl),
     onMount(el) {
       const form = $('#terrForm', el);
+      let markTouched = false;
+      form.cardMark.addEventListener('change', () => (markTouched = true));
       form.image.addEventListener('change', () => {
         const f = form.image.files[0];
         if (previewUrl) URL.revokeObjectURL(previewUrl);
         previewUrl = f ? URL.createObjectURL(f) : null;
         if (previewUrl) $('#imgPreview', el).innerHTML = Views.territories.imgPreview(previewUrl);
+        // ახალ უბანს ბარათის სურათი თუ აქვს, ბარათიც გვაქვს
+        if (!isEdit && !markTouched) form.cardMark.value = f ? '' : 'print';
       });
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const fd = new FormData(form);
-        fd.set('cardLost', form.cardLost.checked ? '1' : '0'); // მოუნიშნავი ველი ფორმას არ მიჰყვება
+        fd.delete('cardMark');
+        for (const [k, v] of [['cardLost', 'lost'], ['cardPrint', 'print']]) fd.set(k, form.cardMark.value === v ? '1' : '0');
         const ok = await act(async () => {
           if (isEdit) await api('PUT', `/api/territories/${t.id}`, fd, true);
           else await api('POST', '/api/territories', fd, true);
@@ -232,6 +238,28 @@ async function toggleCardLost(id) {
     closeModal(false);
   }, lost ? _t('მოინიშნა: ბარათი დაკარგულია') : _t('ნიშანი მოიხსნა: ბარათი გვაქვს'));
   if (ok) reopenDetail(ctx);
+}
+
+/** ნიშნის „დასაბეჭდია“ დასმა/მოხსნა. დაკარგულზე დასმისას „დაკარგულია“ იხსნება. */
+async function toggleCardPrint(id) {
+  const t = byId(state.territories, id);
+  if (!t) return;
+  if (!canMark()) return toast(_t('თქვენს როლს ეს არ შეუძლია'), 'error');
+  const print = !t.cardPrintAt;
+  const ctx = detailCtx;
+  const ok = await act(async () => {
+    await api('PUT', `/api/territories/${id}/card-print`, { print });
+    closeModal(false);
+  }, print ? _t('მოინიშნა: ბარათი დასაბეჭდია') : _t('ნიშანი მოიხსნა: ბარათი დაიბეჭდა'));
+  if (ok) reopenDetail(ctx);
+}
+
+/** საზღვარი შეიცვალა — ძველი ბარათი შეიძლება აღარ გამოდგეს. */
+async function askReprint(id) {
+  const t = byId(state.territories, id);
+  if (!t || t.cardPrintAt || !canMark()) return;
+  const yes = await confirmDialog(_t('უბნის {title} საზღვარი შეიცვალა. ქაღალდის ბარათი ხელახლა დასაბეჭდია?', { title: terrTitle(t) }), { okLabel: _t('კი, დასაბეჭდია'), noLabel: _t('არა') });
+  if (yes) await act(() => api('PUT', `/api/territories/${id}/card-print`, { print: true }), _t('მოინიშნა: ბარათი დასაბეჭდია'));
 }
 
 /** „ხარვეზი აქვს“: რა ხარვეზია — ჩაწერა ან შესწორება. გაცემულ უბანზეც იწერება. */
@@ -260,15 +288,29 @@ function terrIssueForm(id) {
   });
 }
 
-/** ხარვეზი მოგვარდა — ნიშანი იხსნება, რა ეწერა, ჟურნალში რჩება. */
-async function resolveTerrIssue(id) {
+/** ხარვეზი მოგვარდა — ნიშანი იხსნება, რა ეწერა, ჟურნალში რჩება. თუ ბარათიც შეიცვალა, უბანი დასაბეჭდი ხდება. */
+function resolveTerrIssue(id) {
+  const t = byId(state.territories, id);
+  if (!t || !t.issue) return;
   if (!canMark()) return toast(_t('თქვენს როლს ეს არ შეუძლია'), 'error');
   const ctx = terrCtx(id);
-  const ok = await act(async () => {
-    await api('PUT', `/api/territories/${id}/issue`, { text: '' });
-    closeModal(false);
-  }, _t('ხარვეზი მოგვარდა, ნიშანი მოიხსნა'));
-  if (ok) reopenDetail(ctx);
+  terrModal(id, {
+    title: _t('ხარვეზი — {title}', { title: terrTitle(t) }),
+    body: Views.territories.issueDoneForm(t),
+    back: true,
+    onMount(el) {
+      const form = $('#terrIssueDone', el);
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const print = form.print.checked;
+        const ok = await act(async () => {
+          await api('PUT', `/api/territories/${id}/issue`, { text: '', print });
+          closeModal(false);
+        }, print ? _t('ხარვეზი მოგვარდა, ბარათი დასაბეჭდია') : _t('ხარვეზი მოგვარდა, ნიშანი მოიხსნა'));
+        if (ok) reopenDetail(ctx);
+      });
+    },
+  });
 }
 
 async function deleteTerritory(id) {

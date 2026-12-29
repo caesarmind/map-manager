@@ -286,9 +286,18 @@ app.put(
 );
 
 app.put(
+  '/api/territories/:id/card-print',
+  h((req, res) => {
+    const territory = domain.territories.setCardPrint(data, req.params.id, !!(req.body && req.body.print), ctx());
+    persist();
+    res.json(territory);
+  })
+);
+
+app.put(
   '/api/territories/:id/issue',
   h((req, res) => {
-    const territory = domain.territories.setIssue(data, req.params.id, req.body ? req.body.text : '', ctx());
+    const territory = domain.territories.setIssue(data, req.params.id, req.body ? req.body.text : '', ctx(), !!(req.body && req.body.print));
     persist();
     res.json(territory);
   })

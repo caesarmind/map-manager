@@ -735,7 +735,7 @@ body.viewer [data-action="assign"], body.viewer [data-action="return"], body.vie
 body.viewer [data-action="asg-edit"], body.viewer [data-action="asg-delete"], body.viewer [data-action="cong-add"],
 body.viewer [data-action="cong-rename"], body.viewer [data-action="cong-geom"], body.viewer [data-action="cong-delete"],
 body.viewer [data-action="cong-import"], body.viewer [data-action="member-add"], body.viewer [data-action="member-edit"],
-body.viewer [data-action="member-delete"], body.viewer [data-action="terr-card-lost"], body.viewer [data-action^="terr-issue"],
+body.viewer [data-action="member-delete"], body.viewer [data-action^="terr-card-"], body.viewer [data-action^="terr-issue"],
 body.viewer #mapDraw, body.viewer #mapEdit, body.viewer #mapDel, body.viewer #mapNoteInfo, body.viewer #mapNoteIssue,
 body.viewer #mapCongEdit, body.viewer #settingsForm button[type=submit], body.viewer label:has(> #congKml),
 body.viewer label:has(> #importFile), body.viewer label:has(> #importDir), body.viewer #syncPush { display: none !important; }
@@ -1552,7 +1552,8 @@ body.welcome-mode .layout__content, body.welcome-mode #syncBar, body.welcome-mod
 .qr-result { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 6px; }
 .qr-result li { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
 
-/* ნიშანი „ბარათი დაკარგულია“ */
+/* ნიშნები „ბარათი დაკარგულია“ და „დასაბეჭდია“ */
+.card-print { color: var(--st-dueSoon-text); }
 .card-lost { color: var(--st-overdue-text); }
 .card-lost .ico { width: 16px; height: 16px; }
 #terrLost .notification { margin-bottom: 1rem; }

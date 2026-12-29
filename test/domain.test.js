@@ -370,6 +370,37 @@ test('ბარათი დაკარგულია: ნიშანი თ�
   assert.ok(domain.territories.create(d, { number: '2', cardLost: '1' }, c).cardLostAt);
 });
 
+test('დასაბეჭდია: ნიშანი თარიღით, დაკარგულთან ერთად არ დგას, ხარვეზის მოგვარებიდან, ჟურნალი', () => {
+  const d = domain.empty();
+  const c = ctx();
+  const t = domain.territories.create(d, { number: '1', cardPrint: '1' }, c);
+  assert.match(t.cardPrintAt, /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(domain.territories.create(d, { number: '2' }, c).cardPrintAt, undefined, 'იმპორტით შექმნილს ველი არ აქვს');
+  const logs = d.log.length;
+  domain.territories.setCardPrint(d, t.id, true, c);
+  assert.equal(d.log.length, logs, 'უცვლელზე ჟურნალში არაფერი იწერება');
+  // დასაბეჭდია → დაკარგულია → ვერ მოიძებნა → დაიბეჭდა
+  domain.territories.setCardLost(d, t.id, true, c);
+  assert.ok(t.cardLostAt && !t.cardPrintAt);
+  domain.territories.setCardPrint(d, t.id, true, c);
+  assert.ok(t.cardPrintAt && !t.cardLostAt);
+  assert.deepEqual(d.log.at(-1).changes.map((x) => x.field), ['cardLostAt', 'cardPrintAt']);
+  domain.territories.setCardPrint(d, t.id, false, c);
+  assert.equal(t.cardPrintAt, null);
+  // ხარვეზი მოგვარდა: ბარათი დასაბეჭდია მხოლოდ მაშინ, როცა ასე მიუთითეს
+  domain.territories.setIssue(d, t.id, 'აკლია სახლი', c, true);
+  assert.equal(t.cardPrintAt, null, 'ხარვეზის ჩაწერა ბარათს არ ცვლის');
+  domain.territories.setIssue(d, t.id, '', c);
+  assert.equal(t.cardPrintAt, null);
+  domain.territories.setIssue(d, t.id, 'აკლია სახლი', c);
+  domain.territories.setIssue(d, t.id, '', c, true);
+  assert.ok(t.cardPrintAt && !t.issue);
+  // ფორმიდან, და არასწორი თარიღი ჩატვირთვისას
+  domain.territories.update(d, t.id, { number: '1', cardLost: '0', cardPrint: '0' }, c);
+  assert.equal(t.cardPrintAt, null);
+  assert.equal(domain.normalize({ ...d, territories: [{ ...t, cardPrintAt: '<img>' }] }).territories[0].cardPrintAt, null);
+});
+
 test('მზა როლები პასუხისმგებლობით: ნამდვილი უფლებები, id-ები არ ემთხვევა ჩაშენებულს და ჩვეულებრივ როლად ინახება', () => {
   const data = domain.emptyData ? domain.emptyData() : { settings: {}, members: [], territories: [], assignments: [], journal: [] };
   const ids = new Set(domain.BUILTIN_ROLES.map((r) => r.id));

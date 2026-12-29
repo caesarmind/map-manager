@@ -815,7 +815,8 @@
 
     ['POST', /^\/api\/territories$/, (m, b) => createTerritory(b)],
     ['PUT', /^\/api\/territories\/([^/]+)\/card-lost$/, (m, b) => mutate(() => domain.territories.setCardLost(data, m[1], !!(b && b.lost), ctx()))],
-    ['PUT', /^\/api\/territories\/([^/]+)\/issue$/, (m, b) => mutate(() => domain.territories.setIssue(data, m[1], b && b.text, ctx()))],
+    ['PUT', /^\/api\/territories\/([^/]+)\/card-print$/, (m, b) => mutate(() => domain.territories.setCardPrint(data, m[1], !!(b && b.print), ctx()))],
+    ['PUT', /^\/api\/territories\/([^/]+)\/issue$/, (m, b) => mutate(() => domain.territories.setIssue(data, m[1], b && b.text, ctx(), !!(b && b.print)))],
     ['PUT', /^\/api\/territories\/([^/]+)\/geometry$/, (m, b) => mutate(() => domain.territories.setGeometry(data, m[1], b ? b.geometry : null, ctx()))],
     ['PUT', /^\/api\/territories\/([^/]+)$/, (m, b) => updateTerritory(m[1], b)],
     ['DELETE', /^\/api\/territories\/([^/]+)$/, (m) => deleteTerritory(m[1])],
@@ -843,8 +844,8 @@
     // მაუწყებლის ჯგუფში გადაყვანა — ვინც ჯგუფებს მართავს
     if (method === 'PUT' && /^\/api\/members\/[^/]+$/.test(path) && body && Object.keys(body).length && Object.keys(body).every((k) => k === 'groupId')) return can('members') ? 'members' : 'groups';
     if (/^\/api\/members/.test(path)) return 'members';
-    // „ბარათი დაკარგულია“ და „ხარვეზი აქვს“ — უბნების რედაქტორს და მასაც, ვინც უბნებს გასცემს
-    if (/^\/api\/territories\/[^/]+\/(card-lost|issue)$/.test(path)) return can('assign') ? 'assign' : 'territories';
+    // „ბარათი დაკარგულია“, „დასაბეჭდია“ და „ხარვეზი აქვს“ — უბნების რედაქტორს და მასაც, ვინც უბნებს გასცემს
+    if (/^\/api\/territories\/[^/]+\/(card-lost|card-print|issue)$/.test(path)) return can('assign') ? 'assign' : 'territories';
     if (/^\/api\/territories/.test(path)) return 'territories';
     if (/^\/api\/cards/.test(path)) return 'cards';
     if (/^\/api\/(notes|congregation)/.test(path)) return 'map';

@@ -96,6 +96,20 @@ test('views იტვირთება Node-ში და აწყობს HT
   assert.match(ctx.Views.territories.issueBox(bad, true), /data-action="terr-issue-done"/);
   assert.equal(ctx.Views.territories.issueBox(taken, false), '');
   assert.match(ctx.Views.territories.issueBox(taken, true), /data-action="terr-issue"/);
+  // ბარათის ნიშნები: დაკარგულზე ბოლო მფლობელი და ორი გზა, დასაბეჭდზე „დაიბეჭდა“; უფლების გარეშე ღილაკები არ ჩანს
+  const lostCard = ctx.Views.territories.cardBox({ ...bad, cardLostAt: '2026-05-21' }, true);
+  assert.match(lostCard, /ბოლოს ჰქონდა: ნინო &lt;i&gt;/);
+  assert.match(lostCard, /data-action="terr-card-lost"[\s\S]*data-action="terr-card-print"/);
+  assert.doesNotMatch(ctx.Views.territories.cardBox({ ...taken, cardLostAt: '2026-05-21' }, false), /data-action|ბოლოს ჰქონდა/);
+  const toPrint = ctx.Views.territories.cardBox({ ...bad, cardPrintAt: '2026-05-21' }, true);
+  assert.match(toPrint, /ბარათი დასაბეჭდია \(21\.05\.2026-დან\)/);
+  assert.doesNotMatch(toPrint, /terr-card-lost/);
+  assert.equal(ctx.Views.territories.cardBox(bad, true), '');
+  assert.match(ctx.Views.territories.issueDoneForm(bad), /აკლია &quot;3&quot; &lt;b&gt;[\s\S]*name="print" checked/);
+  assert.match(ctx.Views.territories.form(null), /value="print" selected/);
+  assert.match(ctx.Views.territories.form(bad), /value="" selected/);
+  assert.match(ctx.Views.territories.form({ ...bad, cardLostAt: '2026-05-21' }), /value="lost" selected/);
+  assert.match(ctx.Views.territories.chips({ found: null, active: 'print', chips: [{ id: 'all', n: 2 }, { id: 'print', n: 1 }] }), /data-id="print" aria-pressed="true">დასაბეჭდია/);
   assert.doesNotMatch(html, /data-action="reminded"/, 'შეხსენებები დაფაზე აღარ არის — ზედა ზოლის ზარშია');
   // შეხსენებების ფანჯარა (ზარი)
   const rem = ctx.Views.remindersPanel({

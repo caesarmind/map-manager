@@ -76,6 +76,7 @@ const actions = {
   'terr-edit': (id) => territoryForm(byId(state.territories, id)),
   'terr-delete': (id) => deleteTerritory(id),
   'terr-card-lost': (id) => toggleCardLost(id),
+  'terr-card-print': (id) => toggleCardPrint(id),
   'terr-issue': (id) => terrIssueForm(id),
   'terr-issue-done': (id) => resolveTerrIssue(id),
   'terr-map': (id) => focusTerritory(id),

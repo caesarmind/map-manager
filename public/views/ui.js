@@ -9,9 +9,9 @@ Views.modal = (m) => `<div class="overlay${m.side ? ' overlay--side' : ''}"><div
       <div class="modal-head"><h2>${esc(m.title)}</h2>${m.extra || ''}<button class="icon-btn" data-close aria-label="${_t('დახურვა')}">${ico('close')}</button></div>
       <div class="modal-body">${m.body}</div></div></div>`;
 
-/** დადასტურების მოდალის შიგთავსი. m = { text, okLabel, danger } */
+/** დადასტურების მოდალის შიგთავსი. m = { text, okLabel, noLabel, danger } */
 Views.confirmBody = (m) =>
-  `<p>${esc(m.text)}</p><div class="form-actions"><button class="btn" id="cfNo">${_t('გაუქმება')}</button><button class="btn ${m.danger ? 'danger' : 'primary'}" id="cfYes">${esc(m.okLabel)}</button></div>`;
+  `<p>${esc(m.text)}</p><div class="form-actions"><button class="btn" id="cfNo">${esc(m.noLabel || _t('გაუქმება'))}</button><button class="btn ${m.danger ? 'danger' : 'primary'}" id="cfYes">${esc(m.okLabel)}</button></div>`;
 
 /** ლაითბოქსის შიგთავსი. m = { src, caption, touch (სენსორული ეკრანი) } */
 Views.lightbox = (m) => `<div class="lb-bar">

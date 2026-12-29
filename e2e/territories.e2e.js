@@ -184,7 +184,9 @@ describe('უბნები კომპიუტერზე', { concurrency: 
     assert.equal(await page.eval(`document.querySelector('#terrIssueForm textarea').value`), 'დაუმთავრებელი');
     await click('#terrIssueForm [data-close]');
     await click('.overlay--side [data-action="terr-issue-done"]');
-    await page.waitFor(`!state.territories.find((x) => x.number === '2').issue && document.querySelector('.tp-view .tp-issue-add')`, { message: 'ნიშანი მოიხსნა' });
+    await click('#terrIssueDone [name=print]'); // ბარათი სწორია, დასაბეჭდი არ არის
+    await click('#terrIssueDone button[type=submit]');
+    await page.waitFor(`!state.territories.find((x) => x.number === '2').issue && !state.territories.find((x) => x.number === '2').cardPrintAt && document.querySelector('.tp-view .tp-issue-add')`, { message: 'ნიშანი მოიხსნა' });
     await page.eval(`(switchView('dashboard'), true)`);
     assert.equal(await page.eval(`document.querySelector('#modal-root').children.length`), 0);
     await page.eval(`(showTerritory(state.territories[0].id), true)`);

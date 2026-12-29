@@ -412,6 +412,8 @@ ${qrSvg}
       return;
     }
     const terr = territory; // პასუხამდე სხვა უბანზე შეიძლება გადავიდნენ
+    const round = (g) => JSON.stringify(g, (k, v) => (typeof v === 'number' ? v.toFixed(5) : v));
+    const old = terr.geometry ? round(terr.geometry) : '';
     try {
       const t = await api('PUT', `/api/territories/${terr.id}/geometry`, { geometry });
       terr.geometry = t.geometry;
@@ -425,6 +427,15 @@ ${qrSvg}
       if (territory === terr) drawBoundary();
       toast(e.message, 'error');
       return false;
+    }
+    // საზღვარი უკვე შენახულია: ნიშნის შეცდომა შენახვის შეცდომად არ ითვლება
+    if (!old || !geometry || old === round(geometry) || terr.cardPrintAt) return;
+    if (!confirm(_t('საზღვარი შეიცვალა. ქაღალდის ბარათი ხელახლა დასაბეჭდია?'))) return;
+    try {
+      terr.cardPrintAt = (await api('PUT', `/api/territories/${terr.id}/card-print`, { print: true })).cardPrintAt;
+      savedToast(_t('მოინიშნა: ბარათი დასაბეჭდია'));
+    } catch (e) {
+      toast(e.message, 'error');
     }
   }
 
@@ -831,6 +842,7 @@ ${qrSvg}
       fd.append('number', number);
       fd.append('name', $('#draftName').value.trim());
       if (territory.geometry) fd.append('geometry', JSON.stringify(territory.geometry));
+      fd.append('cardPrint', '1'); // ახალი ბარათი ჯერ დაბეჭდილი არ არის
       const t = await api('POST', '/api/territories', fd, true);
       await api('PUT', `/api/cards/${t.id}`, cardBody());
       try {
