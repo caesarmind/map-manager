@@ -1557,8 +1557,14 @@ body.welcome-mode .layout__content, body.welcome-mode #syncBar, body.welcome-mod
 .card-print { color: var(--st-dueSoon-text); }
 .card-lost { color: var(--st-overdue-text); }
 .card-lost .ico { width: 16px; height: 16px; }
-#terrLost .notification { margin-bottom: 1rem; }
-#terrLost .notification .btn { margin-left: .5rem; }
+#terrLost .notification { align-items: center; gap: .75rem; padding: .625rem .75rem; margin-bottom: 1rem; }
+#terrLost .notification .btn { flex: none; }
+#terrLost .notification .btn .ico { width: 18px; height: 18px; }
+@media (max-width: 640px) {
+  #terrLost .notification { flex-wrap: wrap; align-items: flex-start; }
+  #terrLost .notification__body { flex-basis: calc(100% - 3rem); }
+  #terrLost .notification .btn { width: 100%; min-height: 44px; justify-content: center; }
+}
 
 /* ---------- მსახურების ანგარიშები ---------- */
 .rep-ok, .rep-no, .rep-warn { font-weight: 600; }
