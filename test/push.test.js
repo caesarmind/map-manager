@@ -82,9 +82,9 @@ test('/api/push: საათში გაგზავნის ზღვარ�
   assert.equal(last.status, 429);
 });
 
-test('Web Push: ნამდვილი დაშიფვრა ხდება და ტექსტი ღიად არ ჩანს', () => {
+test('Web Push: ნამდვილი დაშიფვრა ხდება და ტექსტი ღიად არ ჩანს', async () => {
   const crypto = require('node:crypto');
-  const webpush = require('web-push');
+  const webpush = await import('web-push');
   const ec = crypto.createECDH('prime256v1');
   const s = { endpoint: sub('x').endpoint, keys: { p256dh: ec.generateKeys('base64url'), auth: crypto.randomBytes(16).toString('base64url') } };
   const r = webpush.generateRequestDetails(s, JSON.stringify({ kind: 'reports' }), { TTL: 60, topic: 'reports', urgency: 'normal', vapidDetails: { subject: 'https://example.com', ...webpush.generateVAPIDKeys() } });
@@ -99,4 +99,12 @@ test('settings.push: ახალ კრებაში არ გადად�
   assert.equal(D.normalize({ settings: { push: '<x>' } }).settings.push, undefined);
   assert.equal(D.forNewCongregation(data, 'a@b.c').settings.push, undefined);
   assert.ok(D.ROLE_KEYS.includes('push'));
+});
+
+test('api/push.js იტვირთება იქაც, სადაც ES მოდულის require აკრძალულია (Vercel)', () => {
+  const { spawnSync } = require('node:child_process');
+  const flag = process.allowedNodeEnvironmentFlags.has('--experimental-require-module') ? ['--no-experimental-require-module'] : [];
+  const code = "const { memoryKv } = require('./api/share.js'); require('./api/push.js').createHandler(memoryKv())({ method: 'GET', headers: {} }, { setHeader() {}, end(s) { console.log(this.statusCode, JSON.parse(s).key.length); } });";
+  const r = spawnSync(process.execPath, [...flag, '-e', code], { cwd: require('node:path').join(__dirname, '..'), encoding: 'utf8' });
+  assert.equal(r.stdout.trim(), '200 87', r.stderr);
 });

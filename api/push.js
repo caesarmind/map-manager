@@ -12,7 +12,8 @@
  * ამიტომ სახელები, მისამართები და ანგარიშის რიცხვები სერვერზე არ ხვდება.
  * საცავი იგივე Upstash Redis-ია, რაც api/share.js-ს აქვს. VAPID გასაღებები პირველ გამოძახებაზე იქმნება და იქვე ინახება.
  */
-const webpush = require('web-push');
+// web-push ES მოდულია: Vercel-ის Node მას require-ით ვერ ტვირთავს (მთელი ფუნქცია ვარდებოდა)
+const webpush = () => import('web-push');
 const { upstashKv, readBody, send, sha } = require('./share.js');
 
 const KINDS = { stand: 'schedules', midweek: 'schedules', meetings: 'schedules', cleaning: 'schedules', reports: 'reports' };
@@ -47,7 +48,7 @@ async function vapid(kv) {
   let keys = await read();
   if (!keys) {
     // ორმა ერთდროულად თუ სცადა, პირველის გასაღები რჩება
-    await kv.cmd(['SET', 'push:vapid', JSON.stringify(webpush.generateVAPIDKeys()), 'NX']);
+    await kv.cmd(['SET', 'push:vapid', JSON.stringify((await webpush()).generateVAPIDKeys()), 'NX']);
     keys = await read();
   }
   return keys;
@@ -57,7 +58,7 @@ async function vapid(kv) {
 const subject = (req) => `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL || String(req.headers.host || 'example.com').split(':')[0]}`;
 
 function createHandler(getKv, opts) {
-  const deliver = (opts && opts.deliver) || ((sub, body, options) => webpush.sendNotification(sub, body, options));
+  const deliver = (opts && opts.deliver) || (async (sub, body, options) => (await webpush()).sendNotification(sub, body, options));
   return async function handler(req, res) {
     const kv = typeof getKv === 'function' ? getKv() : getKv;
     if (!kv) return send(res, 503, { error: 'საიტის საცავი არ არის ჩართული' });
