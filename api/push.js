@@ -16,8 +16,10 @@
 const webpush = () => import('web-push');
 const { upstashKv, readBody, send, sha } = require('./share.js');
 
-const KINDS = { stand: 'schedules', midweek: 'schedules', meetings: 'schedules', cleaning: 'schedules', reports: 'reports' };
-const TOPICS = ['schedules', 'reports'];
+const KINDS = { stand: 'schedules', midweek: 'schedules', meetings: 'schedules', cleaning: 'schedules', reports: 'reports', paper: 'paper' };
+const TOPICS = ['schedules', 'reports', 'paper'];
+const WEEKLY = ['paper']; // შეხსენება: უბნები ხშირად გაიცემა, კრებას კი კვირაში ერთი მისდის
+const WEEK = 7 * 86400 - 6 * 3600; // ცოტა ნაკლები, რომ იმავე დღეს, ოდნავ ადრე გაცემულმა უბანმაც გააგზავნოს
 const LANGS = ['ka', 'ru', 'en'];
 const TTL = 180 * 86400; // კრება, რომელსაც ნახევარი წელი არავინ გახსნის, თავისით იშლება
 const MAX_DEVICES = 400;
@@ -97,6 +99,7 @@ function createHandler(getKv, opts) {
         if ((await kv.incr(`push:n:${sha(b.channel)}`, 3600)) > PER_CHANNEL) return send(res, 429, { error: 'ძალიან ბევრი შეტყობინება' });
         const list = (await kv.cmd(['HVALS', at])).map((x) => JSON.parse(x)).filter((x) => x.topics.includes(topic) && x.sub.endpoint !== b.from);
         if (!list.length) return send(res, 200, { sent: 0 });
+        if (WEEKLY.includes(b.kind) && (await kv.incr(`push:${b.kind}:${sha(b.channel)}`, WEEK)) > 1) return send(res, 200, { sent: 0 });
         const keys = await vapid(kv);
         const options = { TTL: 2 * 86400, urgency: 'normal', topic: b.kind, timeout: 8000, vapidDetails: { subject: subject(req), ...keys } };
         const gone = [];

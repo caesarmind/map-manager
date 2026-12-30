@@ -31,7 +31,9 @@ const pushIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator
 const pushChannel = () => (SERVER_MODE || isDemo() || !state ? '' : (schedSolo() ? schedBoard().push : state.settings.push) || '');
 const pushOwner = () => !schedSolo() && !!hasDrive() && !!Drive.state.folder && Drive.state.folder.role === 'owner';
 /** ანგარიშებზე მხოლოდ მას მისდის, ვინც ყველა ჯგუფს ხედავს (მდივანი, მფლობელი). */
-const pushTopics = () => ['schedules', ...(reportsOn() && !repOwnOnly(false) ? ['reports'] : [])];
+const pushTopics = () => ['schedules', ...(reportsOn() && !repOwnOnly(false) ? ['reports'] : []), ...(pushPaperOn() ? ['paper'] : [])];
+/** ჟურნალში გადატანა მას ახსენდება, ვინც უბნებს გასცემს, თუ კრება ქაღალდის ჟურნალს იყენებს (გადატანა ერთხელ მაინც მოინიშნა). */
+const pushPaperOn = () => !schedSolo() && !isViewer() && can('assign') && !!state.settings.paperMarkAt;
 const pushIsOn = () => !!pushMe().on && pushSupported() && Notification.permission === 'granted';
 
 function pushState() {
@@ -169,6 +171,10 @@ function pushNotify(kind, store, gid) {
   pushWrite(PUSH_QUEUE, [...pushRead(PUSH_QUEUE, []), { kind, store, gid: gid || '', at: Date.now() }]);
   pushTick();
 }
+/** უბანი გაიცა ან დაბრუნდა: ქაღალდის ჟურნალში გადასატანია. სერვერი კვირაში ერთს აგზავნის. */
+function pushPaper() {
+  if (!SERVER_MODE && paperCount()) pushNotify('paper', 'main');
+}
 /** დამტკიცება გაუქმდა, სანამ გაიგზავნებოდა */
 function pushDrop(kind, gid) {
   pushWrite(PUSH_QUEUE, pushRead(PUSH_QUEUE, []).filter((x) => !(x.kind === kind && x.gid === (gid || ''))));
@@ -180,7 +186,9 @@ function pushUploaded(x) {
 }
 async function pushFlush() {
   for (const x of pushRead(PUSH_QUEUE, [])) {
-    if (Date.now() - x.at > PUSH_STALE) pushDrop(x.kind, x.gid);
+    // ჩანაწერი წაიშალა ან გადატანილად მოინიშნა, სანამ გამოქვეყნდებოდა
+    const moot = x.kind === 'paper' && !paperCount();
+    if (moot || Date.now() - x.at > PUSH_STALE) pushDrop(x.kind, x.gid);
     else if (pushUploaded(x) && pushChannel()) {
       try {
         await pushCall({ do: 'send', channel: pushChannel(), kind: x.kind, from: pushMe().endpoint || '' });
@@ -242,6 +250,10 @@ const pushActions = {
   },
   'push-setup': () => openModal({ title: _t('შეტყობინებები'), body: `<div class="push-body">${pushBody()}</div>` }),
   'push-open': (kind) => {
+    if (kind === 'paper') {
+      paperOpenJournal();
+      return autoPull();
+    }
     const to = kind === 'reports' ? 'reports' : 'schedules';
     if (to === 'schedules' && SCHED[kind]) Object.assign(schedView, { kind, key: '' });
     if (view === to) render();

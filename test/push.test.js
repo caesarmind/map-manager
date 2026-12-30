@@ -16,9 +16,9 @@ function call(h, body, method = 'POST') {
     h(req, res);
   });
 }
-function setup(fail = {}) {
+function setup(fail = {}, clock) {
   const got = [];
-  const kv = memoryKv();
+  const kv = memoryKv(clock);
   const h = push.createHandler(kv, {
     deliver: async (s, body, o) => {
       const n = s.endpoint.split('/').pop();
@@ -73,6 +73,22 @@ test('/api/push: გასაღები ერთხელ იქმნებ�
   assert.equal(await bad('{'), 400);
   assert.equal((await call(h, null, 'PUT')).status, 405);
   assert.equal((await call(push.createHandler(() => null), null, 'GET')).status, 503);
+});
+
+test('/api/push: ჟურნალის შეხსენება კრებას კვირაში ერთხელ მისდის; უმისამართოდ კვირა არ იხარჯება', async () => {
+  let now = Date.now();
+  const { h, got } = setup({}, () => now);
+  await on(h, 'me', ['paper']);
+  await on(h, 'viewer');
+  const go = (from) => call(h, { do: 'send', channel: CH, kind: 'paper', from }).then((r) => r.body.sent);
+  assert.equal(await go(sub('me').endpoint), 0, 'მხოლოდ გამგზავნია ჩაწერილი');
+  await on(h, 'keeper', ['paper']);
+  assert.equal(await go(sub('me').endpoint), 1);
+  now += 6 * 86400000;
+  assert.equal(await go(sub('me').endpoint), 0, 'მეექვსე დღეს ჯერ ადრეა');
+  assert.deepEqual(got.map((x) => [x.n, x.kind]), [['keeper', 'paper']]);
+  now += 86400000;
+  assert.equal(await go(sub('me').endpoint), 1, 'კვირის მერე ისევ მიდის');
 });
 
 test('/api/push: საათში გაგზავნის ზღვარი', async () => {

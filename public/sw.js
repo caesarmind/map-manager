@@ -236,9 +236,9 @@ self.addEventListener('fetch', (e) => {
 /* ---------------- პუშ-შეტყობინებები ----------------
    სერვერიდან მხოლოდ სახეობა და ენა მოდის ({ kind, lang }, api/push.js); წინადადება აქ იწერება. */
 const PUSH_TEXT = {
-  ka: { app: 'კრების მენეჯერი', stand: 'დამტკიცდა სტენდის ცხრილი', midweek: 'დამტკიცდა შუა კვირის შეხვედრის განრიგი', meetings: 'დამტკიცდა საგუშაგოს განრიგი', cleaning: 'დამტკიცდა დარბაზის დალაგების გრაფიკი', reports: 'ჯგუფის ანგარიში გამოიგზავნა', other: 'კრების მონაცემები განახლდა' },
-  ru: { app: 'Менеджер собрания', stand: 'Утверждён график стенда', midweek: 'Утверждён график встречи в будний день', meetings: 'Утверждён график изучения «Сторожевой башни»', cleaning: 'Утверждён график уборки зала', reports: 'Группа отправила отчёт', other: 'Данные собрания обновлены' },
-  en: { app: 'Congregation Manager', stand: 'The cart schedule was approved', midweek: 'The midweek meeting schedule was approved', meetings: 'The Watchtower schedule was approved', cleaning: 'The hall cleaning schedule was approved', reports: 'A group report was sent in', other: 'Congregation data was updated' },
+  ka: { app: 'კრების მენეჯერი', stand: 'დამტკიცდა სტენდის ცხრილი', midweek: 'დამტკიცდა შუა კვირის შეხვედრის განრიგი', meetings: 'დამტკიცდა საგუშაგოს განრიგი', cleaning: 'დამტკიცდა დარბაზის დალაგების გრაფიკი', reports: 'ჯგუფის ანგარიში გამოიგზავნა', paper: 'უბნების მოძრაობა ჟურნალში გადასატანია', other: 'კრების მონაცემები განახლდა' },
+  ru: { app: 'Менеджер собрания', stand: 'Утверждён график стенда', midweek: 'Утверждён график встречи в будний день', meetings: 'Утверждён график изучения «Сторожевой башни»', cleaning: 'Утверждён график уборки зала', reports: 'Группа отправила отчёт', paper: 'Движение участков нужно перенести в журнал', other: 'Данные собрания обновлены' },
+  en: { app: 'Congregation Manager', stand: 'The cart schedule was approved', midweek: 'The midweek meeting schedule was approved', meetings: 'The Watchtower schedule was approved', cleaning: 'The hall cleaning schedule was approved', reports: 'A group report was sent in', paper: 'Territory changes need copying to the paper record', other: 'Congregation data was updated' },
 };
 self.addEventListener('push', (e) => {
   let m = {};

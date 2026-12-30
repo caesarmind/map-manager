@@ -103,6 +103,7 @@ function assignForm(territoryId) {
           if (have) await api('PUT', `/api/territories/${territoryId}/${t.cardLostAt ? 'card-lost' : 'card-print'}`, t.cardLostAt ? { lost: false } : { print: false });
           closeModal(false);
         }, _t('უბანი {title} გაიცა', { title: terrTitle(t) }));
+        if (ok) pushPaper();
         if (ok) shareAfterAssign(territoryId, ctx);
       });
     },
@@ -129,6 +130,7 @@ function returnForm(assignmentId) {
           });
           closeModal(false);
         }, _t('უბანი №{number} დაბრუნდა', { number: a.territoryNumber }));
+        if (ok) pushPaper();
         if (ok) reopenDetail(ctx);
       });
     },

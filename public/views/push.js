@@ -1,7 +1,7 @@
 'use strict';
 /* უბნების მენეჯერი — პუშ-შეტყობინებების ჩართვა: პარამეტრებში, ფანჯარაში და მოკლე სტრიქონი დაფაზე. */
 Views.push = {
-  topicLabel: (t) => ({ schedules: _t('ცხრილი დამტკიცდა'), reports: _t('ჯგუფის ანგარიში გამოიგზავნა') })[t],
+  topicLabel: (t) => ({ schedules: _t('ცხრილი დამტკიცდა'), reports: _t('ჯგუფის ანგარიში გამოიგზავნა'), paper: _t('უბნების მოძრაობა ჟურნალში გადასატანია (კვირაში ერთხელ)') })[t],
 
   /** m = { state, owner, topics: [{ id, on }] }; state: 'on' | 'off' | 'ios' | 'unsupported' | 'denied' | 'offline' | 'owner' */
   body: (m) => {

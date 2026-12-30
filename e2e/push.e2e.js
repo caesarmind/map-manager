@@ -154,6 +154,28 @@ describe('პუშ-შეტყობინებები', { concurrency: fal
     assert.deepEqual(env.pushed, [{ to: 'owner', kind: 'reports', lang: 'ka' }]);
   });
 
+  run('უბანი გაიცა: ჟურნალში გადატანის შეხსენება უბნების გამცემს მისდის, გამოქვეყნების მერე', async () => {
+    assert.deepEqual(await owner.eval(`pushTopics()`), ['schedules', 'reports'], 'ქაღალდის ჟურნალს ჯერ არ იყენებენ');
+    await owner.eval(`(async () => {
+      const fd = new FormData(); fd.append('number', '7'); await api('POST', '/api/territories', fd);
+      await api('PUT', '/api/settings', { paperMarkAt: new Date(Date.now() - 60000).toISOString() });
+      await refresh(); await runSync('push'); return true;
+    })()`);
+    await owner.waitFor(`JSON.parse(pushMe().sig)[2].includes('paper')`, { message: 'თემა თავისით დაემატა' });
+    // მეორე გამცემის ტელეფონი
+    await owner.eval(`pushCall({ do: 'on', channel: state.settings.push, sub: { endpoint: 'https://fcm.googleapis.com/fcm/send/second', keys: { p256dh: '${'B'.repeat(87)}', auth: '${'a'.repeat(22)}' } }, topics: ['paper'], lang: 'ka' }).then(() => true)`);
+    env.pushed.length = 0;
+    await owner.eval(`(closeModal(false), assignForm(state.territories[0].id), true)`);
+    await owner.waitFor(`document.querySelector('#assignForm')`);
+    await owner.eval(`(() => { const f = document.querySelector('#assignForm'); f.memberId.value = state.members[0].id; if (f.card) for (const r of f.querySelectorAll('[name=card]')) if (r.value !== 'locked') { r.click(); break; } f.requestSubmit(); return true; })()`);
+    await until(async () => (await queue(owner)) === 1, 'რიგში დადგა');
+    await owner.eval(`runSync('push').then(() => true)`);
+    await until(() => env.pushed.length === 1, 'გაიგზავნა');
+    assert.deepEqual(env.pushed, [{ to: 'second', kind: 'paper', lang: 'ka' }]);
+    await owner.eval(`(closeModal(false), pushActions['push-open']('paper'), true)`);
+    assert.deepEqual(await owner.eval(`[view, journalTab, movesPeriod]`), ['journal', 'moves', 'since']);
+  });
+
   run('შეტყობინებაზე დაჭერა შესაბამის გვერდს ხსნის', async () => {
     await ov.goto(`${env.base}/about.html`);
     await ov.goto(`${env.base}/#go=do:push-open:reports`);

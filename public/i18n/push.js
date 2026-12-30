@@ -3,6 +3,7 @@ I18N.add({
   'შეტყობინებები': { ru: 'Уведомления', en: 'Notifications' },
   'ცხრილი დამტკიცდა': { ru: 'График утверждён', en: 'A schedule was approved' },
   'ჯგუფის ანგარიში გამოიგზავნა': { ru: 'Группа отправила отчёт', en: 'A group report was sent in' },
+  'უბნების მოძრაობა ჟურნალში გადასატანია (კვირაში ერთხელ)': { ru: 'Движение участков нужно перенести в журнал (раз в неделю)', en: 'Territory changes need copying to the paper record (once a week)' },
   'iPhone-სა და iPad-ზე შეტყობინებები მხოლოდ მთავარ ეკრანზე დამატებულ პროგრამაში მუშაობს (iOS 16.4 ან უფრო ახალი):': { ru: 'На iPhone и iPad уведомления работают только в программе, добавленной на экран «Домой» (iOS 16.4 или новее):', en: 'On iPhone and iPad, notifications only work once the app is on your Home Screen (iOS 16.4 or later):' },
   'Safari-ში დააჭირეთ გაზიარების ღილაკს': { ru: 'В Safari нажмите кнопку «Поделиться»', en: 'In Safari, tap the Share button' },
   'აირჩიეთ „მთავარ ეკრანზე დამატება“ (Add to Home Screen)': { ru: 'Выберите «На экран “Домой”»', en: 'Choose “Add to Home Screen”' },
