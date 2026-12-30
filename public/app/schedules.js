@@ -214,14 +214,19 @@ async function schedApprove(kind) {
   if (kind === 'stand') {
     const range = standRange();
     const r = await standDo((doc) => Ubnebi.stand.approve(doc, range, schedMe()));
-    if (r.ok) toast(done);
+    if (r.ok) {
+      toast(done);
+      pushNotify('stand', 'stand');
+    }
     return;
   }
-  const save = () => {
+  const save = async () => {
     const draft = schedDraft(kind);
     if (!draft) return null;
     const key = Ubnebi.schedules.KEY[kind];
-    return act(() => api('PUT', '/api/settings', { [key]: Ubnebi.schedules.put(state.settings[key], { ...draft, at: new Date().toISOString(), by: schedMe() }) }), done);
+    const ok = await act(() => api('PUT', '/api/settings', { [key]: Ubnebi.schedules.put(state.settings[key], { ...draft, at: new Date().toISOString(), by: schedMe() }) }), done);
+    if (ok) pushNotify(kind, 'main');
+    return ok;
   };
   // ღილაკზე დაჭერამდე აკრეფილი ველი ჯერ უნდა შეინახოს, თორემ ასლში არ მოხვდება
   if (kind === 'midweek') return mwQueued(save);
@@ -234,6 +239,7 @@ async function schedWithdraw(id) {
   if (!SCHED[kind] || !SCHED[kind].canEdit()) return;
   if (!(await confirmDialog(_t('ეს ცხრილი „ცხრილებიდან“ და დაფიდან გაქრება. თავად განრიგი არ წაიშლება. გავაუქმო დამტკიცება?'), { okLabel: _t('დამტკიცების გაუქმება'), danger: true }))) return;
   const done = _t('დამტკიცება გაუქმდა');
+  pushDrop(kind);
   if (kind === 'stand') {
     const r = await standDo((doc) => Ubnebi.stand.unapprove(doc, key));
     if (r.ok) toast(done);

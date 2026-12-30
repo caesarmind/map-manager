@@ -294,6 +294,9 @@
     return { items: [...byStart.values()].sort((a, b) => a.start.localeCompare(b.start)).slice(-12) };
   }
 
+  /** კრების კოდი პუშ-შეტყობინებებისთვის (public/app/push.js): 32 შემთხვევითი ბაიტი. */
+  const PUSH_CODE = /^[\w-]{43}$/;
+
   function cleanSettings(raw) {
     const s = { ...DEFAULT_SETTINGS, ...(isObj(raw) ? raw : {}) };
     const int = (v, lo, hi) => Number.isInteger(Number(v)) && Number(v) >= lo && Number(v) <= hi;
@@ -325,6 +328,7 @@
       s[k] = cleanApproved(kind, s[k]);
       if (!s[k]) delete s[k];
     }
+    if (s.push !== undefined && !PUSH_CODE.test(String(s.push))) delete s.push;
     s.focus = cleanFocus(s.focus);
     // დადასტურებული მოწყობილობების სია (src/keys.js); ხელმოწერებს მოწყობილობები თვითონ ამოწმებენ
     if (s.devices !== undefined) {
@@ -393,6 +397,7 @@
     }
     delete settings.standFileId;
     delete settings.reportsFileId;
+    delete settings.push;
     delete settings.devices; // დადასტურებები წინა კრებისაა
     if (name) settings.congregationName = str(name);
     return { ...data, settings };
@@ -1480,6 +1485,10 @@
         if (b.standFileId && STAND_ID.test(String(b.standFileId))) s.standFileId = String(b.standFileId);
         else delete s.standFileId;
       }
+      if (b.push !== undefined) {
+        if (PUSH_CODE.test(String(b.push))) s.push = String(b.push);
+        else delete s.push;
+      }
       if (b.reportsFileId !== undefined) {
         if (b.reportsFileId && STAND_ID.test(String(b.reportsFileId))) s.reportsFileId = String(b.reportsFileId);
         else delete s.reportsFileId;
@@ -1545,8 +1554,8 @@
         s.paperMarkAt = v;
         s.paperMarkSeen = v ? paperSeen(data.assignments, v) : null;
       }
-      // „ჩემი საქმე“ პირადი ხედია — ჟურნალში არ იწერება
-      const changes = diffFields(data.settings, s).filter((c) => c.field !== 'focus' && c.field !== 'paperMarkSeen');
+      // „ჩემი საქმე“ პირადი ხედია, push კი საიდუმლო კოდი — ჟურნალში არ იწერება
+      const changes = diffFields(data.settings, s).filter((c) => c.field !== 'focus' && c.field !== 'push' && c.field !== 'paperMarkSeen');
       data.settings = s;
       if (changes.length === 1 && changes[0].field === 'paperMarkAt') {
         log(data, ctx, { action: 'paper', collection: 'settings', label: _t('უბნების მოძრაობა ქაღალდზე გადატანილად მოინიშნა'), changes });
@@ -1634,6 +1643,7 @@
     strictRoles: _t('მკაცრი რეჟიმი'),
     devices: _t('დადასტურებული მოწყობილობები'),
     names: _t('სახელები'),
+    push: _t('შეტყობინებები'),
   };
 
   function describe(collection, e) {
@@ -2101,7 +2111,7 @@
      ინახავს, ვინ ატვირთა (revisions → lastModifyingUser), და ამას ვერავინ გააყალბებს. sync.js ყოველ ახალ
      ვერსიას წინა სანდო მდგომარეობას ადარებს და ავტორს უტოვებს მხოლოდ იმას, რისი უფლებაც ჰქონდა:
      როლებს — მხოლოდ მფლობელი, დანარჩენს — როლის უფლებების მიხედვით (როლები წინა სანდო ვერსიიდან). */
-  const ROLE_KEYS = ['roles', 'roleOf', 'strictRoles', 'handover', 'formerOwners', 'names', 'standFileId', 'reportsFileId'];
+  const ROLE_KEYS = ['roles', 'roleOf', 'strictRoles', 'handover', 'formerOwners', 'names', 'standFileId', 'reportsFileId', 'push'];
   const COLLECTION_CAP = { members: 'members', territories: 'territories', cards: 'cards', notes: 'map', congregation: 'map', assignments: 'history' };
   // „გაცემის“ უფლებით არსებულ გაცემაში იცვლება მხოლოდ ეს ველები (დაბრუნება, შეხსენება, შენიშვნა)
   const ASSIGN_FIELDS = new Set(['returnedAt', 'returnRecordedAt', 'autoReturned', 'remindedAt', 'notes', 'updatedAt', 'updatedBy']);

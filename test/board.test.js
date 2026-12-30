@@ -44,3 +44,12 @@ test('board.from: დამტკიცებული და ჯგუფებ
   assert.deepEqual(b.groups, [{ id: 'g', name: 'გელა', times: [{ weekday: 6, time: '10:00' }], overseer: 'გელა', people: ['გელა', 'ნინო'] }]);
   assert.doesNotMatch(JSON.stringify(b), /555|@/);
 });
+
+test('board.push: კოდი უფრო ახალი ვერსიიდან; არასწორი იშლება', () => {
+  const [x, y] = ['a'.repeat(43), 'b'.repeat(43)];
+  const a = B.clean({ rev: 5, push: x });
+  assert.equal(a.push, x);
+  assert.equal(B.clean({ rev: 5, push: 'მოკლე' }).push, undefined);
+  assert.equal(B.later(a, B.clean({ rev: 6, push: y })).push, y);
+  assert.equal(B.later(a, B.clean({ rev: 4 })).push, x);
+});

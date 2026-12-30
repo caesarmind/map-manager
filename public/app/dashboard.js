@@ -266,6 +266,7 @@ function renderDashboard() {
   root.innerHTML = Views.dashboard(dashboardModel());
   const calm = $('.focus-calm', root);
   if (calm && unfolded) calm.open = true;
+  if (typeof pushHint === 'function') pushHint();
   const box = $('.gsearch', root);
   if (!box) return;
   bindSearch(box);

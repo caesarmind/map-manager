@@ -22,6 +22,7 @@ const SHELL = [
   'i18n/schedules.js',
   'i18n/focus.js',
   'i18n/devices.js',
+  'i18n/push.js',
   'i18n/card.js',
   'i18n/about.js',
   'about.html',
@@ -38,6 +39,7 @@ const SHELL = [
   'theme.js',
   'views/common.js',
   'views/reminders.js',
+  'views/push.js',
   'views/dashboard.js',
   'views/ui.js',
   'views/sync.js',
@@ -98,6 +100,7 @@ const SHELL = [
   'app/congregation.js',
   'app/notes.js',
   'app/map-draw.js',
+  'app/push.js',
   'app/main.js',
   'app/journal.js',
   'store.js',
@@ -227,5 +230,37 @@ self.addEventListener('fetch', (e) => {
         if (req.mode === 'navigate') return (await fromShell('index.html')) || Response.error();
         return Response.error();
       })
+  );
+});
+
+/* ---------------- პუშ-შეტყობინებები ----------------
+   სერვერიდან მხოლოდ სახეობა და ენა მოდის ({ kind, lang }, api/push.js); წინადადება აქ იწერება. */
+const PUSH_TEXT = {
+  ka: { app: 'კრების მენეჯერი', stand: 'დამტკიცდა სტენდის ცხრილი', midweek: 'დამტკიცდა შუა კვირის შეხვედრის განრიგი', meetings: 'დამტკიცდა საგუშაგოს განრიგი', cleaning: 'დამტკიცდა დარბაზის დალაგების გრაფიკი', reports: 'ჯგუფის ანგარიში გამოიგზავნა', other: 'კრების მონაცემები განახლდა' },
+  ru: { app: 'Менеджер собрания', stand: 'Утверждён график стенда', midweek: 'Утверждён график встречи в будний день', meetings: 'Утверждён график изучения «Сторожевой башни»', cleaning: 'Утверждён график уборки зала', reports: 'Группа отправила отчёт', other: 'Данные собрания обновлены' },
+  en: { app: 'Congregation Manager', stand: 'The cart schedule was approved', midweek: 'The midweek meeting schedule was approved', meetings: 'The Watchtower schedule was approved', cleaning: 'The hall cleaning schedule was approved', reports: 'A group report was sent in', other: 'Congregation data was updated' },
+};
+self.addEventListener('push', (e) => {
+  let m = {};
+  try {
+    m = e.data.json();
+  } catch (err) {
+    /* შეტყობინება მაინც უნდა გამოჩნდეს, თორემ ბრაუზერი ჩაწერას აუქმებს */
+  }
+  const t = PUSH_TEXT[m.lang] || PUSH_TEXT.ka;
+  const kind = m.kind !== 'app' && t[m.kind] ? m.kind : 'other';
+  e.waitUntil(self.registration.showNotification(t.app, { body: t[kind], icon: 'icon-192.png', tag: `ubnebi-${kind}`, renotify: true, data: { kind } }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const { kind } = e.notification.data || {};
+  const root = new URL('./', self.registration.scope).pathname;
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (list) => {
+      const open = list.find((c) => [root, `${root}index.html`].includes(new URL(c.url).pathname));
+      if (!open) return self.clients.openWindow(kind && kind !== 'other' ? `./#go=do:push-open:${kind}` : './');
+      await open.focus();
+      if (kind && kind !== 'other') open.postMessage({ push: kind });
+    })
   );
 });

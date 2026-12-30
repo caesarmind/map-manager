@@ -297,6 +297,7 @@ async function reportsSend(gid) {
   }
   const r = await reportsDo(gid, (doc) => R.send(doc, month, { by: repBy(gid) }));
   if (!r.ok) return;
+  if (repMine(gid)) pushNotify('reports', 'reports', gid);
   toast(repMine(gid) ? _t('ანგარიში გაიგზავნა: მდივანი დაინახავს') : _t('ჯგუფის ანგარიში გაგზავნილად ჩაითვალა'));
   reportsRepaint(true);
   reportsSyncSoon(0);

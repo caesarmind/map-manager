@@ -23,6 +23,7 @@
     "leaflet": "^1.9.4",
     "leaflet-rotate": "^0.2.8",
     "multer": "^2.3.0",
-    "qrcode-generator": "^2.0.4"
+    "qrcode-generator": "^2.0.4",
+    "web-push": "^4.0.0"
   }
 }
