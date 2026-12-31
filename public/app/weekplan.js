@@ -393,7 +393,7 @@ function weekPage(K) {
       if (P.pick) closeModal(false);
       queued(() => {
         const p = period();
-        if (p) paperView({ title: `${K.title()} — ${M.rangeLabel(p, true)}`, html: K.paper(p), file: `${K.title()} ${p.start}`, xlsx: acts.xlsx });
+        if (p) paperView({ title: `${K.title()} — ${M.rangeLabel(p, true)}`, html: K.paper(p), file: `${K.title()} ${p.start}`, sheets: () => [M.sheet(p, { congregationName: state.settings.congregationName })] });
       });
     },
     xlsx: () => queued(() => period() && saveXlsx([M.sheet(period(), { congregationName: state.settings.congregationName })], K.title())),

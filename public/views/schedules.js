@@ -60,6 +60,15 @@ Views.schedules = {
     .map((t) => `<button type="button" class="sched-opt" data-action="sched-choose" data-id="${t.kind}" aria-pressed="${t.on}">${Views.schedules.name(t)}${t.on ? ico('check') : ''}</button>`)
     .join('')}</div>`,
 
+  /** გაზიარება: რა გაიგზავნოს. ღილაკი ირთვება, როცა მისი ფაილი მზადაა. m = { fits (ერთ A4 ფურცელზე ეტევა) } */
+  share: (m) => `${m.fits ? '' : `<p class="notification notification--warning">${_t('ცხრილი ერთ A4 ფურცელზე არ ეტევა: სურათი და PDF დაპატარავდება და წვრილი გამოვა. სჯობს პერიოდი შეამციროთ.')}</p>`}<div class="sp-sheet sched-list">${[
+    ['png', 'image', _t('სურათი'), _t('ჩატში მაშინვე ჩანს')],
+    ['pdf', 'print', 'PDF', _t('დასაბეჭდად, ზუსტად A4')],
+    ['xlsx', 'grid', 'Excel', _t('ცხრილი, რომლის შეცვლაც შეიძლება')],
+  ]
+    .map(([kind, icon, title, label]) => `<button type="button" class="sched-opt" data-share="${kind}" disabled>${Views.schedules.name({ icon, title, label })}</button>`)
+    .join('')}</div>`,
+
   /** დაფის სექცია. rows = [{ id, title, day, dow, long, meta }]; ჯგუფების სიას თარიღი არ აქვს */
   dashboard: (rows) => `<section class="home-section sched-home">
       ${homeHead(_t('ცხრილები'), 'doc')}

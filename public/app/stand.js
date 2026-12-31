@@ -542,7 +542,7 @@ const fitText = (fit) =>
 
 /**
  * წინასწარი ნახვა: ნამდვილი ზომის ფურცელი, მთლიანად დაპატარავებული, გადიდებით და დაშორებით (paperZoom). აბრუნებს fitPaper-ის შედეგს.
- * trim — ფურცლის ქვედა ცარიელი ნაწილის გარეშე (გასაზიარებელი სურათი ასეთია).
+ * trim — ფურცლის ქვედა ცარიელი ნაწილის გარეშე (ეკრანზე ფინანსების განცხადება ასეთია; სურათი და ბეჭდვა მაინც სრული A4-ია).
  */
 function paperPreview(el, html, note, fit = fitPaper(html), trim = false) {
   const w = fit.landscape ? PAPER.h : PAPER.w;
@@ -636,13 +636,13 @@ function paperZoom(el) {
 
 /**
  * ცხრილის ნახვა ფანჯარაში, სანამ დაამტკიცებენ ან დაბეჭდავენ: ზუსტად ის ფურცელი, რასაც სხვები ნახავენ. საერთოა ყველა ცხრილისთვის.
- * file — ფაილის სახელი; xlsx() — Excel ფაილი; print() — თუ ბეჭდვამდე კიდევ რამეა ასარჩევი (სტენდი).
+ * file — ფაილის სახელი; sheets() — Excel-ის ფურცლები; print() — თუ ბეჭდვამდე კიდევ რამეა ასარჩევი (სტენდი).
  */
-function paperView({ title, html, file, xlsx, print }) {
+function paperView({ title, html, file, sheets, print }) {
   openModal({
     title,
     wide: true,
-    body: Views.stand.paperView({ canShare: canShareImage(), xlsx: !!xlsx }),
+    body: Views.stand.paperView({ canShare: canShareImage() }),
     onMount(modal) {
       const fit = paperPreview($('#paperView', modal), html, $('#paperViewFit', modal));
       const on = (id, fn) => {
@@ -659,9 +659,9 @@ function paperView({ title, html, file, xlsx, print }) {
           });
       };
       on('#paperViewPrint', () => (print ? print() : printHtml(html, fit)));
-      on('#paperViewXlsx', () => xlsx());
+      on('#paperViewXlsx', () => saveXlsx(sheets(), file));
       on('#paperViewImage', async () => saveFile((await paperImage(html, fit)).blob, `${file}.png`, 'image/png'));
-      on('#paperViewShare', async () => shareImage((await paperImage(html, fit)).blob, `${file}.png`, title));
+      on('#paperViewShare', () => shareTable({ title, html, fit, file, sheets }));
     },
   });
 }
@@ -730,7 +730,7 @@ function standFitCheck(m) {
   el.textContent = fit.fits ? '' : _t('ეს ცხრილი ერთ A4 ფურცელზე არ ეტევა (დაახლოებით {n} გვერდი). შეამცირეთ პერიოდი ან ნაწილებად დაბეჭდეთ.', { n: fit.pages });
 }
 
-/** რომელი დღეები და ვისი ცვლები გვინდა, წინასწარი ნახვით. share: false — ბეჭდვა და Excel; true — ერთ სურათად გაზიარება.
+/** რომელი დღეები და ვისი ცვლები გვინდა, წინასწარი ნახვით. share: false — ბეჭდვა და Excel; true — გაზიარება (სურათი, PDF ან Excel).
  *  doc და range — დამტკიცებული ასლისთვის („ცხრილები“); თავისით ის იხსნება, რაც გვერდზეა. */
 function standPrintForm({ doc = StandStore.doc, range = standRange(), share = false } = {}) {
   const S = Ubnebi.stand;
@@ -747,10 +747,9 @@ function standPrintForm({ doc = StandStore.doc, range = standRange(), share = fa
       let image = null;
       const show = () => {
         const html = standPaper(keys(), doc, range);
-        fit = paperPreview($('#standPreview', modal), html, share ? null : $('#standFit', modal), undefined, share);
+        fit = paperPreview($('#standPreview', modal), html, share ? null : $('#standFit', modal));
         if (!share) return;
-        // სურათი წინასწარ მზადდება: ტელეფონი გაზიარებას მხოლოდ დაჭერისთანავე უშვებს
-        image = keys().length ? paperImage(html, fit, true).then((x) => x.blob) : null;
+        image = keys().length ? paperImage(html, fit).then((x) => x.blob) : null;
         if (image) image.catch(() => {});
       };
       show();
@@ -774,9 +773,7 @@ function standPrintForm({ doc = StandStore.doc, range = standRange(), share = fa
       on('#standPrintGo', (k) => printHtml(standPaper(k, doc, range), fit));
       on('#standXlsx', (k) => saveXlsx([S.monthSheet(doc, range, null, k)], name));
       on('#standCopyTable', (k) => standCopyTable(doc, range, k, _t('დაკოპირდა. Excel-ში ჩასვით Ctrl+V-ით, ფერები გადაჰყვება.')));
-      on('#standShareGo', async () => {
-        if ((await shareImage(await image, `${name}.png`, `${_t('სტენდი')} · ${S.rangeTitle(range)}`)) === 'shared') closeModal(false);
-      });
+      on('#standShareGo', (k) => shareTable({ title: `${_t('სტენდი')} · ${S.rangeTitle(range)}`, html: standPaper(k, doc, range), fit, file: name, sheets: () => [S.monthSheet(doc, range, null, k)] }));
       on('#standImageSave', async () => saveFile(await image, `${name}.png`, 'image/png'));
       on('#standImageCopy', async () => {
         if (await copyImageFile(image)) toast(_t('სურათი დაკოპირდა — ჩასვით WhatsApp-ში ან Viber-ში (Ctrl+V ან „ჩასმა“)'));
@@ -1158,7 +1155,7 @@ const standActions = {
     const range = standRange();
     const keys = standPrintParts().map((x) => x.key);
     if (!keys.length) return toast(_t('ამ პერიოდში ცვლები არ არის.'), 'info');
-    paperView({ title: `${_t('სტენდის განრიგი')} — ${Ubnebi.stand.rangeTitle(range)}`, html: standPaper(keys), file: `${_t('სტენდი')} ${Ubnebi.stand.rangeKey(range)}`, print: () => standPrintForm() });
+    paperView({ title: `${_t('სტენდის განრიგი')} — ${Ubnebi.stand.rangeTitle(range)}`, html: standPaper(keys), file: `${_t('სტენდი')} ${Ubnebi.stand.rangeKey(range)}`, sheets: () => [Ubnebi.stand.monthSheet(StandStore.doc, range, null, keys)], print: () => standPrintForm() });
   },
   'stand-copy-month': () => standCopyTable(StandStore.doc, standRange(), undefined, _t('ცხრილის ტექსტი დაკოპირდა')),
   'stand-share-month': () => standPrintForm({ share: true }),

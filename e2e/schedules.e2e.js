@@ -115,6 +115,78 @@ describe('დამტკიცებული ცხრილები', { conc
     }
   });
 
+  run('გაზიარება: სურათი, PDF თუ Excel; A4 ზუსტია; რასაც ბრაუზერი არ აზიარებს, ჩამოიტვირთება', async () => {
+    await owner.eval(`(() => {
+      window.shares = []; window.saves = [];
+      navigator.canShare = () => true;
+      // Chrome-ის მსგავსად: canShare თანხმდება, .xlsx-ზე კი share უარს ამბობს
+      navigator.share = async (x) => {
+        const f = x.files[0];
+        if (window.shareCancel) throw new DOMException('', 'AbortError');
+        if (/xlsx$/.test(f.name)) throw new DOMException('Permission denied', 'NotAllowedError');
+        window.shares.push([f.name.split('.').pop(), f.type, [...new Uint8Array(await f.arrayBuffer())].map((c) => String.fromCharCode(c)).join('')]);
+      };
+      window.toasts = []; window.toastWas = toast;
+      toast = (x) => window.toasts.push(x);
+      window.saveFileWas = saveFile;
+      saveFile = (b, name) => window.saves.push([name, b.type, b.size]);
+      return true;
+    })()`);
+    const pick = async (kind) => {
+      await owner.eval(`(scheduleActions['sched-share'](), true)`);
+      await owner.waitFor(`document.querySelector('[data-share=${kind}]:not(:disabled)')`, { message: `${kind} მზადაა` });
+      await owner.eval(`(document.querySelector('[data-share=${kind}]').click(), true)`);
+    };
+    const closed = () => owner.waitFor(`!document.querySelector('#modal-root .overlay')`, { message: 'ფანჯარა დაიხურა' });
+    for (const kind of ['midweek', 'meetings', 'cleaning', 'stand', 'groups']) {
+      await owner.eval(`(scheduleActions['sched-open']('${kind}'), window.shares.length = window.saves.length = 0, true)`);
+      await pick('png');
+      await closed();
+      await pick('pdf');
+      await closed();
+      await pick('xlsx');
+      await closed();
+      const [png, pdf] = await owner.eval(`window.shares`);
+      const b = Buffer.from(png[2], 'latin1');
+      assert.deepEqual([png[0], png[1], b.toString('latin1', 37, 41)], ['png', 'image/png', 'pHYs']);
+      const mm = [b.readUInt32BE(16), b.readUInt32BE(20)].map((n) => (n / b.readUInt32BE(41)) * 1000).sort((x, y) => x - y);
+      assert.ok(Math.abs(mm[0] - 210) < 0.5 && Math.abs(mm[1] - 297) < 0.5, `${kind}: ${mm}`);
+      assert.deepEqual(pdf.slice(0, 2), ['pdf', 'application/pdf']);
+      const text = pdf[2];
+      assert.match(text, /^%PDF-1\.4[\s\S]*%%EOF\n$/);
+      assert.match(text, /MediaBox \[0 0 (595\.28 841\.89|841\.89 595\.28)\]/);
+      // ობიექტების ცხრილი ზუსტ ადგილებს უჩვენებს
+      const xref = Number(text.match(/startxref\n(\d+)/)[1]);
+      assert.equal(text.slice(xref, xref + 4), 'xref');
+      [...text.slice(xref).matchAll(/(\d{10}) 00000 n/g)].forEach((m, i) => assert.ok(text.slice(Number(m[1])).startsWith(`${i + 1} 0 obj`)));
+      const saved = await owner.eval(`window.saves`);
+      assert.equal(saved.length, 1, 'Excel ჩამოიტვირთა');
+      assert.match(saved[0][0], /\.xlsx$/);
+      assert.ok(saved[0][2] > 500);
+    }
+    assert.ok((await owner.eval(`window.toasts`)).every((x) => /ჩამოტვირთვებიდან: .*\.xlsx$/.test(x)) && (await owner.eval(`window.toasts.length`)) === 5, 'ნათქვამია, საიდან გაიგზავნოს');
+    // გაზიარების გაუქმება: არჩევანი ღია რჩება, არაფერი იწერება
+    await owner.eval(`(window.shareCancel = true, window.saves.length = 0, true)`);
+    await pick('png');
+    await owner.waitFor(`document.querySelector('[data-share=png]:not(:disabled)')`);
+    assert.equal(await owner.eval(`window.saves.length`), 0);
+    // ერთ ფურცელზე რაც არ ეტევა: სურათი მაინც A4-ია და გაფრთხილებაც ჩანს
+    const big = await owner.eval(`(async () => {
+      const html = '<div class="stand-paper"><p>სტრიქონი</p>'.concat('<p>სტრიქონი</p>'.repeat(300), '</div>');
+      const fit = fitPaper(html);
+      const x = await paperImage(html, fit);
+      shareTable({ title: 'x', html, fit, file: 'x', sheets: () => [] });
+      const warned = !!document.querySelector('#modal-root .notification--warning');
+      closeModal(false);
+      saveFile = window.saveFileWas;
+      toast = window.toastWas;
+      return { fits: fit.fits, ratio: Math.max(x.width, x.height) / Math.min(x.width, x.height), warned };
+    })()`);
+    assert.equal(big.fits, false);
+    assert.ok(Math.abs(big.ratio - 297 / 210) < 0.003, String(big.ratio));
+    assert.equal(big.warned, true);
+  });
+
   run('ტელეფონი: ღილაკები ფურცლის ქვეშაა, ცხრილი სიიდან ირჩევა; კომპიუტერზე ყველაფერი გვერდზეა', async () => {
     const size = (width) => owner.send('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 1, mobile: width < 700 });
     await size(390);

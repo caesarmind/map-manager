@@ -141,7 +141,7 @@ describe('სტენდის ცხრილი Google Drive-ზე', { concu
     await owner.waitFor(`!document.querySelector('#standPrintForm .stand-daycard')`, { message: 'წინასწარი ნახვა განახლდა' });
     await owner.eval(`(closeModal(false), true)`);
 
-    // გაზიარება: იგივე არჩევა, ოღონდ შედეგი სურათია (ქვედა ცარიელი ადგილის გარეშე) — მხოლოდ მონიშნული დღეები
+    // გაზიარება: იგივე არჩევა, მერე კითხვა: სურათი, PDF თუ Excel. სურათი სრული A4 ფურცელია — მხოლოდ მონიშნული დღეები
     await owner.eval(`(document.querySelector('#view-stand .sd-menu').open = true)`);
     await owner.clickEl('#view-stand [data-action="stand-share-month"]');
     await owner.waitFor(`document.querySelector('#standPrintForm #standImageSave') && document.querySelector('#standPreview .stand-daycard')`, { message: 'გაზიარების ფანჯარა' });
@@ -151,18 +151,20 @@ describe('სტენდის ცხრილი Google Drive-ზე', { concu
       navigator.share = async (x) => { out.files.push(...x.files.map((f) => [f.name, f.type, f.size])); out.title = x.title; };
       closeModal(false);
       standPrintForm({ share: true });
-      const b = await createImageBitmap(await paperImage(standPaper(['6|all']), undefined, true).then((r) => r.blob));
+      const b = await createImageBitmap(await paperImage(standPaper(['6|all'])).then((r) => r.blob));
       out.ratio = b.height / b.width;
       document.querySelector('#standShareGo').click();
+      for (let i = 0; i < 50 && !document.querySelector('[data-share=png]:not(:disabled)'); i++) await new Promise((r) => setTimeout(r, 100));
+      document.querySelector('[data-share=png]').click();
       for (let i = 0; i < 50 && !out.files.length; i++) await new Promise((r) => setTimeout(r, 100));
       await new Promise((r) => setTimeout(r, 50));
-      out.closed = !document.querySelector('#standPrintForm');
+      out.closed = !document.querySelector('#modal-root .overlay');
       return out;
     })()`);
     assert.equal(shared.files.length, 1);
     assert.match(shared.files[0][0], /^სტენდი .*\.png$/);
     assert.equal(shared.files[0][1], 'image/png');
-    assert.ok(shared.files[0][2] > 5000 && shared.ratio < 1.41, JSON.stringify(shared));
+    assert.ok(shared.files[0][2] > 5000 && Math.min(Math.abs(shared.ratio - 297 / 210), Math.abs(shared.ratio - 210 / 297)) < 0.003, JSON.stringify(shared));
     assert.equal(shared.closed, true);
     await owner.eval(`StandStore.mutate((d) => Ubnebi.stand.clearAssigned(d, standView.year, standView.month)).then(() => (renderStand(), true))`);
 

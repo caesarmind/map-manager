@@ -432,11 +432,12 @@ function groupsPaperBest(title, board) {
   return best.html;
 }
 const groupsPaperHtml = () => groupsPaperBest(congTitle(_t('სამქადაგებლო ჯგუფები')), groupBoardModel());
+const groupsXlsxSheet = () => Ubnebi.stand.groupsSheet(memberGroups(), state.members, congTitle(_t('სამქადაგებლო ჯგუფები')));
 const memberGroupActions = {
   'group-print': () => printHtml(groupsPaperHtml()),
-  'group-view': () => paperView({ title: _t('სამქადაგებლო ჯგუფები'), html: groupsPaperHtml(), file: _t('სამქადაგებლო ჯგუფები'), xlsx: memberGroupActions['group-xlsx'] }),
+  'group-view': () => paperView({ title: _t('სამქადაგებლო ჯგუფები'), html: groupsPaperHtml(), file: _t('სამქადაგებლო ჯგუფები'), sheets: () => [groupsXlsxSheet()] }),
   'group-overseers': () => groupOverseersForm(),
-  'group-xlsx': () => saveXlsx([Ubnebi.stand.groupsSheet(memberGroups(), state.members, congTitle(_t('სამქადაგებლო ჯგუფები')))], _t('სამქადაგებლო ჯგუფები')),
+  'group-xlsx': () => saveXlsx([groupsXlsxSheet()], _t('სამქადაგებლო ჯგუფები')),
   'group-show': (id) => showGroup(id || ''),
   'group-more': (id) => terrMenuModal(groupLabel(id), [{ action: 'group-delete', id, icon: 'trash', label: _t('ჯგუფის წაშლა'), danger: true }]),
   'group-add': () => groupForm(null),

@@ -313,6 +313,12 @@ function cleanPaperModel(p, cfg = cleanCfg()) {
   };
 }
 
+/** გრაფიკი Excel-ის ფურცლად */
+function cleanSheet(p) {
+  const cfg = cleanCfg();
+  return Ubnebi.cleaning.sheet(p, { title: cfg.title, notes: cfg.notes, congregationName: state.settings.congregationName, label: cleanLabel });
+}
+
 const cleaningActions = {
   'cl-setup': () => cleanCanEdit() && cleanForm(),
   'cl-groups': () => {
@@ -350,13 +356,12 @@ const cleaningActions = {
     const p = cleanPlan();
     if (!p.dates.length) return;
     if (clPick) closeModal(false);
-    paperView({ title: _t('დარბაზის დალაგება'), html: Views.cleaning.paper(cleanPaperModel(p)), file: `${_t('დარბაზის დალაგება')} ${p.dates[0].date}`, xlsx: cleaningActions['cl-xlsx'] });
+    paperView({ title: _t('დარბაზის დალაგება'), html: Views.cleaning.paper(cleanPaperModel(p)), file: `${_t('დარბაზის დალაგება')} ${p.dates[0].date}`, sheets: () => [cleanSheet(p)] });
   },
   'cl-xlsx': () => {
     const p = cleanPlan();
     if (!p.dates.length) return;
-    const cfg = cleanCfg();
-    saveXlsx([Ubnebi.cleaning.sheet(p, { title: cfg.title, notes: cfg.notes, congregationName: state.settings.congregationName, label: cleanLabel })], _t('დარბაზის დალაგება'));
+    saveXlsx([cleanSheet(p)], _t('დარბაზის დალაგება'));
   },
   'cl-copy': async (id) => {
     const g = cleanGroups().find((x) => x.id === id);

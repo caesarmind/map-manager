@@ -265,12 +265,13 @@ async function schedImage(share) {
     const range = { from: cur.item.from, to: cur.item.to };
     if (Ubnebi.stand.parts(doc, range).length > 1) return standPrintForm({ doc, range, share: true });
   }
+  if (share) {
+    const title = [SCHED[cur.kind].title(), schedLabel(cur.kind, cur.item)].filter(Boolean).join(' · ');
+    return shareTable({ title, html: schedView.html, fit: schedView.fit || undefined, file: schedFileName(cur), sheets: () => [schedSheet(cur.kind, cur.item)] });
+  }
   schedBusy = true;
   try {
-    const { blob } = await paperImage(schedView.html, schedView.fit, cur.kind === 'finance');
-    const name = `${schedFileName(cur)}.png`;
-    if (share) await shareImage(blob, name, `${SCHED[cur.kind].title()} · ${schedLabel(cur.kind, cur.item)}`);
-    else saveFile(blob, name, 'image/png');
+    saveFile((await paperImage(schedView.html, schedView.fit)).blob, `${schedFileName(cur)}.png`, 'image/png');
   } catch (e) {
     toast(e.message, 'error');
   }

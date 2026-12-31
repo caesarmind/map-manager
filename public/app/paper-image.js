@@ -1,12 +1,15 @@
 'use strict';
-/* უბნების მენეჯერი — ქაღალდის ფურცელი სურათად (PNG): გასაზიარებლად და შესანახად.
+/* უბნების მენეჯერი — ქაღალდის ფურცელი სურათად (PNG) ან PDF-ად და ცხრილის გაზიარება: სურათი, PDF თუ Excel.
    ფურცელი ეკრანს მიღმა ზუსტად ისე იწყობა, როგორც იბეჭდება (fitPaper, app/stand.js), მერე კი ფონები, ხაზები და ტექსტი
    canvas-ზე გადაიხატება თავისი ადგილებით. ბიბლიოთეკა და ინტერნეტი არ სჭირდება. */
 
 const PAPER_IMAGE_SCALE = 2.5; // ~240 dpi: სახელები ტელეფონზე გადიდებისასაც მკაფიოა
 const PAPER_IMAGE_MAX = 16e6; // iPhone უფრო დიდ canvas-ს ვერ ქმნის (პიქსელი)
 
-/** html → { blob, width, height }. trim — ფურცლის ქვედა ცარიელი ნაწილის გარეშე (ეკრანის სურათივით, გასაგზავნად) */
+/**
+ * html → { blob, width, height, canvas }. სურათი ყოველთვის სრული A4 ფურცელია, რომ მიმღებმა პირდაპირ დაბეჭდოს; რაც ერთ
+ * ფურცელზე არ ეტევა, პატარავდება. trim — მხოლოდ ჩატში ჩასასმელად (ფინანსები): ქვედა ცარიელი ნაწილის გარეშე.
+ */
 async function paperImage(html, fit = fitPaper(html), trim = false) {
   if (document.fonts && document.fonts.ready) await document.fonts.ready;
   const box = document.createElement('div');
@@ -18,26 +21,80 @@ async function paperImage(html, fit = fitPaper(html), trim = false) {
   try {
     const sheet = box.firstElementChild;
     const o = sheet.getBoundingClientRect();
-    const scale = Math.min(PAPER_IMAGE_SCALE, Math.sqrt(PAPER_IMAGE_MAX / (o.width * o.height)));
+    const page = trim ? o.height : (o.width * h) / w;
+    const shrink = Math.min(1, page / o.height);
+    const scale = Math.min(PAPER_IMAGE_SCALE, Math.sqrt(PAPER_IMAGE_MAX / (o.width * page)));
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(o.width * scale);
-    canvas.height = Math.round(o.height * scale);
+    canvas.height = Math.round(page * scale);
     const ctx = canvas.getContext('2d');
-    ctx.scale(scale, scale);
-    ctx.translate(-o.left, -o.top);
     ctx.fillStyle = '#fff';
-    ctx.fillRect(o.left, o.top, o.width, o.height);
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.translate((canvas.width * (1 - shrink)) / 2, 0);
+    ctx.scale(scale * shrink, scale * shrink);
+    ctx.translate(-o.left, -o.top);
     const els = [...sheet.querySelectorAll('*')].map((el) => ({ el, cs: getComputedStyle(el), r: el.getBoundingClientRect() })).filter((x) => x.r.width && x.r.height);
     // ჯერ ყველა ფონი, მერე ხაზები, ბოლოს ტექსტი — მეზობელი უჯრის ფონი ხაზს არ ფარავს
     for (const x of els) paperImageFill(ctx, x);
     for (const x of els) paperImageBorders(ctx, x);
     paperImageText(ctx, sheet);
-    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
-    if (!blob) throw new Error(_t('სურათი ვერ შეიქმნა'));
-    return { blob, width: canvas.width, height: canvas.height };
+    const blob = await pngWithSize(await canvasBlob(canvas, 'image/png'), canvas.width / (w / 1000));
+    return { blob, width: canvas.width, height: canvas.height, canvas };
   } finally {
     box.remove();
   }
+}
+
+async function canvasBlob(canvas, type, quality) {
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, type, quality));
+  if (!blob) throw new Error(_t('სურათი ვერ შეიქმნა'));
+  return blob;
+}
+
+/** PNG-ში ფურცლის ზომა იწერება (pHYs, პიქსელი მეტრზე): ბეჭდვისას სურათი ზუსტად A4 გამოდის. */
+async function pngWithSize(blob, perMeter) {
+  const src = new Uint8Array(await blob.arrayBuffer());
+  const chunk = new Uint8Array(21);
+  const v = new DataView(chunk.buffer);
+  v.setUint32(0, 9);
+  chunk.set([0x70, 0x48, 0x59, 0x73], 4); // pHYs
+  v.setUint32(8, Math.round(perMeter));
+  v.setUint32(12, Math.round(perMeter));
+  chunk[16] = 1;
+  v.setUint32(17, Ubnebi.xlsx.crc32(chunk.subarray(4, 17)));
+  const at = 33; // ხელმოწერა (8) და IHDR (25)
+  return new Blob([src.subarray(0, at), chunk, src.subarray(at)], { type: 'image/png' });
+}
+
+/** ფურცლის სურათი ერთგვერდიან A4 PDF-ად: შიგნით JPEG დევს, ბიბლიოთეკა არ სჭირდება. */
+async function paperPdf({ canvas }) {
+  const jpeg = new Uint8Array(await (await canvasBlob(canvas, 'image/jpeg', 0.93)).arrayBuffer());
+  const mm = (n) => ((n * 72) / 25.4).toFixed(2);
+  const [w, h] = canvas.width > canvas.height ? [mm(PAPER.h), mm(PAPER.w)] : [mm(PAPER.w), mm(PAPER.h)];
+  const draw = `q ${w} 0 0 ${h} 0 0 cm /I Do Q`;
+  const objects = [
+    ['<< /Type /Catalog /Pages 2 0 R >>'],
+    ['<< /Type /Pages /Kids [3 0 R] /Count 1 >>'],
+    [`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Resources << /XObject << /I 4 0 R >> >> /Contents 5 0 R >>`],
+    [`<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`, jpeg, '\nendstream'],
+    [`<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`],
+  ];
+  const out = [];
+  const starts = [];
+  let size = 0;
+  const put = (x) => {
+    out.push(x);
+    size += x.length; // ტექსტი მხოლოდ ლათინურია: ასო — ერთი ბაიტი
+  };
+  put('%PDF-1.4\n');
+  objects.forEach((parts, i) => {
+    starts.push(size);
+    [`${i + 1} 0 obj\n`, ...parts, '\nendobj\n'].forEach(put);
+  });
+  const xref = size;
+  put(`xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${starts.map((n) => `${String(n).padStart(10, '0')} 00000 n \n`).join('')}`);
+  put(`trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(out, { type: 'application/pdf' });
 }
 
 function paperImageFill(ctx, { cs, r }) {
@@ -123,16 +180,51 @@ function canShareImage() {
   }
 }
 
-/** სურათის გაზიარება; თუ მოწყობილობამ ვერ შეძლო — ჩამოიტვირთება. აბრუნებს 'shared' | 'saved' | 'cancelled'. */
-async function shareImage(blob, name, title) {
-  if (canShareImage()) {
-    try {
-      await navigator.share({ files: [new File([blob], name, { type: 'image/png' })], title });
-      return 'shared';
-    } catch (e) {
-      if (e.name === 'AbortError') return 'cancelled';
-    }
+/**
+ * ფაილის გაზიარება; თუ ბრაუზერმა არ დაუშვა — ჩამოიტვირთება და ეს წერია. canShare-ს არ ვენდობით: Chrome Excel-ზე თანხმდება,
+ * გაზიარებისას კი უარს ამბობს (მის სიაში სურათი და PDF არის, .xlsx — არა). აბრუნებს 'shared' | 'saved' | 'cancelled'.
+ */
+async function shareFile(blob, name, title) {
+  try {
+    await navigator.share({ files: [new File([blob], name, { type: blob.type })], title });
+    return 'shared';
+  } catch (e) {
+    if (e.name === 'AbortError') return 'cancelled';
   }
-  saveFile(blob, name, 'image/png');
+  saveFile(blob, name, blob.type);
+  toast(_t('ბრაუზერმა ფაილი პირდაპირ არ გააზიარა და ჩამოტვირთა. გაგზავნეთ ჩამოტვირთვებიდან: {name}', { name }), 'info');
   return 'saved';
+}
+
+/**
+ * „გაზიარება“ ყველა ცხრილზე: ჯერ ირჩევა, რა გაიგზავნოს — სურათი, PDF თუ Excel.
+ * html, fit — ფურცელი; file — ფაილის სახელი გაფართოების გარეშე; sheets() — Excel-ის ფურცლები.
+ */
+function shareTable({ title, html, fit = fitPaper(html), file, sheets }) {
+  // ფაილები წინასწარ მზადდება: ტელეფონი გაზიარებას მხოლოდ დაჭერისთანავე უშვებს
+  const image = paperImage(html, fit);
+  const make = {
+    png: image.then((x) => x.blob),
+    pdf: image.then(paperPdf),
+    xlsx: Promise.resolve().then(() => new Blob([Ubnebi.xlsx.build(sheets())], { type: Ubnebi.xlsx.MIME })),
+  };
+  openModal({
+    title: _t('რა გავაზიაროთ: {name}', { name: title }),
+    body: Views.schedules.share({ fits: fit.fits }),
+    onMount(modal) {
+      $$('[data-share]', modal).forEach((b) => {
+        const kind = b.dataset.share;
+        make[kind].then(
+          () => (b.disabled = false),
+          (e) => toast(e.message, 'error')
+        );
+        b.addEventListener('click', async () => {
+          b.disabled = true;
+          const r = await shareFile(await make[kind], `${file}.${kind}`, title);
+          b.disabled = false;
+          if (r !== 'cancelled' && modal.isConnected) closeModal(false);
+        });
+      });
+    },
+  });
 }

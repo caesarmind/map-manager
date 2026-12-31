@@ -101,7 +101,7 @@ Views.stand = {
         m.people.length
           ? `<div class="sd-bar"><input id="standFindPerson" type="search" placeholder="${_t('ძებნა სახელით…')}" aria-label="${_t('ძებნა სახელით…')}" value="${esc(s.q)}">
         <select id="standSort" aria-label="${_t('დალაგება')}"><option value="">${_t('ანბანით')}</option><option value="n"${s.sort === 'n' ? ' selected' : ''}>${_t('ვისაც მეტი ცვლა აქვს')}</option></select>
-        <span class="sd-acts"><button class="btn" data-action="stand-share-month">${ico('image')}${_t('სურათად გაზიარება')}</button><button class="btn" data-action="stand-copy-month">${ico('copy')}${_t('მთელი ცხრილის ტექსტი')}</button></span></div>
+        <span class="sd-acts"><button class="btn" data-action="stand-share-month">${ico('send')}${_t('ცხრილის გაზიარება')}</button><button class="btn" data-action="stand-copy-month">${ico('copy')}${_t('მთელი ცხრილის ტექსტი')}</button></span></div>
       <div class="sd-send" id="standPeople">${m.people
         .map(
           (p) => `<div class="sd-person" data-name="${esc(p.name.toLowerCase())}"><div class="sd-person__main">${Views.stand.name({ name: p.name, gender: p.gender })}
@@ -300,13 +300,13 @@ Views.stand = {
         <button type="button" class="btn sm" data-zoom="all">${_t('მთელი ფურცელი')}</button>
       </div>`,
 
-  /** ცხრილის ნახვა ფანჯარაში (app/stand.js → paperView). f = { canShare, xlsx } */
+  /** ცხრილის ნახვა ფანჯარაში (app/stand.js → paperView). f = { canShare } */
   paperView: (f) => `<div class="form paper-view">
       <p id="paperViewFit"></p>
       <div class="stand-preview" id="paperView" tabindex="0" role="region" aria-label="${_t('ფურცელი')}"></div>
       <div class="form-actions">
         <button type="button" class="btn" data-close>${_t('დახურვა')}</button>
-        ${f.xlsx ? `<button type="button" class="btn" id="paperViewXlsx">${ico('download')}Excel</button>` : ''}
+        <button type="button" class="btn" id="paperViewXlsx">${ico('download')}Excel</button>
         ${f.canShare ? `<button type="button" class="btn" id="paperViewShare">${ico('send')}${_t('გაზიარება')}</button>` : `<button type="button" class="btn" id="paperViewImage">${ico('image')}${_t('სურათი')}</button>`}
         <button type="button" class="btn primary" id="paperViewPrint">${ico('print')}${_t('ბეჭდვა')}</button>
       </div>
@@ -319,7 +319,7 @@ Views.stand = {
       </fieldset>
       ${
         f.share
-          ? `<p class="hint">${_t('მონიშნული დღეები ერთ სურათად გაიგზავნება.')}</p>`
+          ? `<p class="hint">${_t('მონიშნული დღეები ერთ ფურცლად გაიგზავნება.')}</p>`
           : `<p class="hint">${_t('მაგალითად, პიონერების ცვლები ცალკე ფურცლად დაბეჭდეთ: მონიშნეთ მხოლოდ ისინი და დააჭირეთ „ბეჭდვა“.')}</p>
       <p class="hint" id="standFit"></p>`
       }
