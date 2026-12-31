@@ -6,6 +6,7 @@
  *
  *   board: { rev, midweek, meetings, cleaning, finance: { items } (როგორც settings.approved*),
  *            groups: [{ id, name, times: [{ weekday, time }], overseer, people: [სახელი] }],
+ *            push: კრების კოდი შეტყობინებებისთვის (settings.push),
  *            standRev, stand: [stand.json → approved] (მხოლოდ reports.json-ში) }
  *
  * rev — კრების მონაცემების ვერსია, საიდანაც ასლი აიგო; standRev — stand.json-ისა. ორი მოწყობილობის ასლიდან თითო ნაწილი
@@ -42,6 +43,7 @@
     const out = { rev: rev(x.rev) };
     for (const k of KINDS) out[k] = domain.cleanApproved(k, x[k]) || { items: [] };
     out.groups = list(x.groups).map(cleanGroup).filter(Boolean).slice(0, 60);
+    if (/^[\w-]{43}$/.test(String(x.push))) out.push = x.push;
     out.standRev = rev(x.standRev);
     out.stand = list(x.stand).slice(-24);
     return out.rev || out.standRev ? out : null;
@@ -57,14 +59,14 @@
   /** კრების მონაცემებიდან. groupBoard — stand.groupBoard. დამმტკიცებლის ელფოსტის ნაცვლად სახელი იწერება. */
   function from(data, groupBoard) {
     const s = data.settings;
-    const out = { rev: data.rev, groups: groupsOf(groupBoard(s.groups, data.members), s.groups, data.members) };
+    const out = { rev: data.rev, push: s.push, groups: groupsOf(groupBoard(s.groups, data.members), s.groups, data.members) };
     for (const k of KINDS) out[k] = { items: ((s[KEY[k]] || {}).items || []).map((x) => ({ ...x, by: domain.nameOf(s, x.by) || '' })) };
     return clean(out);
   }
   /** სტენდის დამტკიცებული ცხრილები reports.json-ისთვის. name(ელფოსტა) → სახელი */
   const fromStand = (approved, standRev, name) => clean({ standRev, stand: approved.map((x) => ({ ...x, by: name(x.by) || '' })) });
 
-  const main = ({ midweek, meetings, cleaning, finance, groups }) => ({ midweek, meetings, cleaning, finance, groups });
+  const main = ({ midweek, meetings, cleaning, finance, groups, push }) => ({ midweek, meetings, cleaning, finance, groups, push });
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   /** თითო ნაწილი უფრო ახალი ვერსიიდან. იგივე შიგთავსი ახალ ვერსიად არ ითვლება, თორემ ფაილი ყოველ ჯერზე თავიდან ჩაიწერებოდა. */
   function later(a, b) {

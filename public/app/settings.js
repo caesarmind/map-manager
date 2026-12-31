@@ -645,6 +645,7 @@ function renderSettings() {
     s: state.settings,
     serverMode: SERVER_MODE,
     notif: 'Notification' in window ? Notification.permission : 'unsupported',
+    push: SERVER_MODE || isDemo() ? '' : pushBody(),
     app: APP,
     build: window.UBNEBI_VERSION || '',
     share: !!navigator.share,
@@ -780,6 +781,7 @@ async function wipeFromDevice() {
   );
   if (!ok) return;
   if (typeof shareForgetAll === 'function') await shareForgetAll();
+  await pushOff();
   if (window.Sync) Sync.configure(null);
   if (window.Drive) Drive.reset();
   await LocalStore.wipe();

@@ -482,7 +482,8 @@
     },
     get info() {
       const dirty = rec.index.dirty && !solo() ? true : Object.values(rec.groups).some((g) => g.dirty);
-      return { dirty, fileId: indexId(), syncedAt: rec.syncedAt, solo: solo(), online: online(), fileIds: Object.values(rec.groups).map((g) => g.fileId).filter(Boolean) };
+      const dirtyGroups = Object.keys(rec.groups).filter((gid) => rec.groups[gid].dirty);
+      return { dirty, dirtyGroups, fileId: indexId(), syncedAt: rec.syncedAt, solo: solo(), online: online(), fileIds: Object.values(rec.groups).map((g) => g.fileId).filter(Boolean) };
     },
     /** სხვა ჩანართის ან სინქრონიზაციის შემდეგ — ასლის თავიდან წაკითხვა და სარკის განახლება. */
     async refresh() {

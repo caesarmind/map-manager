@@ -356,7 +356,8 @@ Views.settings = {
       ${panelHead(_t('შეხსენებები'), 'bell')}
       <p>${_t('ვადაგადაცილებული უბნები ყოველთვის ჩანს „დაფაზე“ და მენიუში წითელი ნიშნით. დამატებით, ბრაუზერს შეუძლია დღეში ერთხელ შეტყობინება გაჩვენოთ, როცა პროგრამას გახსნით.')}</p>
       <p>${_t('ბრაუზერის შეტყობინებები:')} <b id="notifStatus">${Views.settings.notifLabel(m.notif)}</b></p>
-      ${m.notif === 'default' ? `<button class="btn" id="btnNotify">${ico('bell')}${_t('შეტყობინებების ჩართვა')}</button>` : ''}
+      ${m.notif === 'default' && !m.push ? `<button class="btn" id="btnNotify">${ico('bell')}${_t('შეტყობინებების ჩართვა')}</button>` : ''}
+      ${m.push ? `<h3>${_t('შეტყობინებები')}</h3><div class="push-body">${m.push}</div>` : ''}
     </section>`,
 
   /** b = { day, error, paused } — დღის ასლის მდგომარეობა ამ მოწყობილობიდან (მფლობელს უჩანს). */

@@ -31,6 +31,7 @@ const TYPES = {
 let fakeRemote = null;
 const shareMod = require(path.join(__dirname, '..', 'api', 'share.js'));
 const shareApi = shareMod.createHandler(shareMod.memoryKv());
+const pushApi = require(path.join(__dirname, '..', 'api', 'push.js')).createHandler(shareMod.memoryKv());
 const fakeImages = new Map(); // id → Buffer  (/__remote/images/<id>: PUT / GET)
 function handleFakeImage(req, res, id) {
   if (req.method === 'PUT') {
@@ -95,6 +96,7 @@ function serve(root, port) {
     let p = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
     if (p === '/__remote/db') return handleFakeRemote(req, res);
     if (p === '/api/share') return shareApi(req, res); // დროებითი ბმულები — მეხსიერებაში (საიტზე Upstash)
+    if (p === '/api/push') return pushApi(req, res);
     if (p === '/__remote/images') {
       const idx = {};
       for (const [id, buf] of fakeImages) idx[id] = buf.length;

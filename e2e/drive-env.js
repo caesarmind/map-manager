@@ -32,10 +32,11 @@ const VENDOR = {
 };
 
 /** აპის სტატიკური სერვერი ბრაუზერულ რეჟიმში (config.js — local, SW გამორთული). */
-function serveApp(port, shareApi) {
+function serveApp(port, shareApi, pushApi) {
   const server = http.createServer((req, res) => {
     const url = decodeURIComponent(req.url.split('?')[0]);
     if (url === '/api/share' && shareApi) return shareApi(req, res);
+    if (url === '/api/push' && pushApi) return pushApi(req, res);
     if (url === '/config.js') {
       res.writeHead(200, { 'Content-Type': TYPES['.js'] });
       return res.end("window.UBNEBI_MODE = 'local';\n");
@@ -148,7 +149,10 @@ async function startDrive() {
   const shareMod = require(path.join(ROOT, 'api', 'share.js'));
   const shareClock = { offset: 0 };
   const shareApi = shareMod.createHandler(shareMod.memoryKv(() => Date.now() + shareClock.offset), { now: () => Date.now() + shareClock.offset });
-  const server = await serveApp(port, shareApi);
+  // პუში ნამდვილ სერვისს არ ეგზავნება: pushed-ში იწერება, ვის რა მივიდოდა
+  const pushed = [];
+  const pushApi = require(path.join(ROOT, 'api', 'push.js')).createHandler(shareMod.memoryKv(), { deliver: async (sub, body) => void pushed.push({ to: sub.endpoint.split('/').pop(), ...JSON.parse(body) }) });
+  const server = await serveApp(port, shareApi, pushApi);
   const base = `http://127.0.0.1:${port}`;
   await waitHttp(`${base}/config.js`);
 
@@ -223,7 +227,7 @@ async function startDrive() {
     rmTmp(tmp);
   }
 
-  return { base, FD, hooks, person, tab, files, byName, folder, readJson, doc, stop, shareClock, browser, driveRoute };
+  return { base, FD, hooks, person, tab, files, byName, folder, readJson, doc, stop, shareClock, pushed, browser, driveRoute };
 }
 
 module.exports = { startDrive, personScript };

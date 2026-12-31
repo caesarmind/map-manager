@@ -39,6 +39,7 @@ const actions = {
   ...offerActions,
   ...memberGroupActions,
   ...focusActions,
+  ...pushActions,
   'rem-goto': (v) => {
     closeModal(true);
     switchView(v);

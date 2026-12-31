@@ -102,6 +102,7 @@ async function refresh() {
   if (!SERVER_MODE) await updatePending();
   renderSync();
   renderHandoverBar();
+  if (!SERVER_MODE) pushTick();
 }
 
 /* დღე შეიცვალა, პროგრამა კი ღია დარჩა (ტელეფონში რამდენიმე დღე): state.today და ვადების სტატუსები ძველია.

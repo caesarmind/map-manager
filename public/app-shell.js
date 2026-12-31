@@ -8,7 +8,7 @@
 (function () {
   const KEY = 'ubnebi.nav'; // „ubnebi.“-ით იწყება — მოწყობილობიდან წაშლისას სხვებთან ერთად იშლება
   const BASE = (document.currentScript.getAttribute('src') || '').replace(/app-shell\.js.*$/, ''); // '' ან '../'
-  const GO_ACTIONS = ['search', 'reminders', 'cong-manage', 'paper-import', 'qr-scan', 'focus-mode', 'focus-pick'];
+  const GO_ACTIONS = ['search', 'reminders', 'cong-manage', 'paper-import', 'qr-scan', 'focus-mode', 'focus-pick', 'push-open'];
   const i = (n, cls) => `<svg class="ico${cls ? ' ' + cls : ''}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 

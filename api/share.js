@@ -35,6 +35,7 @@ function upstashKv() {
     return j.result;
   };
   return {
+    cmd,
     get: (k) => cmd(['GET', k]),
     set: (k, v, ttl) => cmd(['SET', k, v, 'EX', String(ttl), 'NX']),
     del: (k) => cmd(['DEL', k]),
@@ -55,7 +56,26 @@ function memoryKv(now) {
     if (e && e.until <= clock()) m.delete(k);
     return m.get(k);
   };
+  /** Redis-ის ბრძანებები, რომლებსაც api/push.js იყენებს. */
+  const cmd = async ([op, k, ...a]) => {
+    const e = live(k);
+    if (op === 'GET') return e ? e.v : null;
+    if (op === 'SET') return e && a.includes('NX') ? null : (m.set(k, { v: a[0], until: Infinity }), 'OK');
+    if (op === 'EXPIRE') return e ? ((e.until = clock() + a[0] * 1000), 1) : 0;
+    if (op === 'HSET') {
+      const h = e || { v: new Map(), until: Infinity };
+      h.v.set(a[0], a[1]);
+      m.set(k, h);
+      return 1;
+    }
+    if (op === 'HVALS') return e ? [...e.v.values()] : [];
+    if (op === 'HLEN') return e ? e.v.size : 0;
+    if (op === 'HEXISTS') return e && e.v.has(a[0]) ? 1 : 0;
+    if (op === 'HDEL') return e ? a.filter((f) => e.v.delete(f)).length : 0;
+    throw new Error(`memoryKv: ${op}`);
+  };
   return {
+    cmd,
     map: m,
     get: async (k) => (live(k) ? live(k).v : null),
     set: async (k, v, ttl) => {
@@ -149,4 +169,5 @@ function createHandler(getKv, opts) {
 module.exports = createHandler(upstashKv);
 module.exports.createHandler = createHandler;
 module.exports.memoryKv = memoryKv;
+Object.assign(module.exports, { upstashKv, readBody, send, sha });
 module.exports.MAX_BYTES = MAX_BYTES;

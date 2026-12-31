@@ -616,6 +616,7 @@ async function accessRevoke(p, ask) {
   if (p.email) await dropOfferTo(p.email);
   await Drive.revoke(p.id);
   await offerDrop(p.id);
+  await pushRotate();
   if (p.email) {
     await devDropPerson(p.email);
     // აპის როლიც იშლება (settings.roleOf), რომ როლით მიცემული უფლებები მოგვიანებით თავისით არ დაბრუნდეს
@@ -657,6 +658,7 @@ async function accessDropFiles(p, only) {
       }
     }
     await offerDrop(p.id);
+    await pushRotate();
     toast(_t('წვდომა მოიხსნა'));
     if ((stand || !p.stand) && (reports || !p.reports)) accessLeft();
   } finally {
