@@ -13,7 +13,7 @@ Views.offers = (rows) =>
 
 Views.schedules = {
   /**
-   * გვერდი. m = { phone (ღილაკები ფურცლის ქვეშაა, ჩანართები ერთ ხაზად), sub, tabs: [{ kind, title, icon, on }], periods: [{ key, label, selected }], approved: ტექსტი,
+   * გვერდი. m = { phone (ღილაკები ფურცლის ქვეშაა, ჩანართების ნაცვლად ღილაკია „აირჩიე ცხრილი“), sub, tabs: [{ kind, title, icon, on, label }], periods: [{ key, label, selected }], approved: ტექსტი,
    *               id: 'სახე|გასაღები' | null, share, canWithdraw, pick (სტენდის ფაილი მოსანიშნია) }
    */
   page: (m) => (m.phone ? `<div class="sp">${Views.schedules.body(m)}</div>` : Views.schedules.body(m)),
@@ -33,9 +33,7 @@ Views.schedules = {
         ? `<div class="notification notification--warning stand-notice no-print"><span>${_t('სტენდის ცხრილი რომ გამოჩნდეს, Google-ის ფანჯარაში ერთხელ მონიშნეთ ფაილი stand.json.')}</span><button class="btn sm" data-action="sched-pick">${_t('ფაილის მონიშვნა')}</button></div>`
         : ''
     }
-    ${m.phone && m.tabs.length > 1 ? `<div class="sp-chips no-print" role="group" aria-label="${_t('ცხრილები')}">${m.tabs
-      .map((t) => `<button type="button" class="sp-chip" data-action="sched-tab" data-id="${t.kind}" aria-pressed="${t.on}">${esc(t.title)}</button>`)
-      .join('')}</div>` : ''}
+    ${m.phone && m.tabs.length > 1 ? m.tabs.filter((t) => t.on).map((t) => `<div class="sched-pick no-print"><button type="button" class="sched-pick__btn" data-action="sched-list" aria-haspopup="dialog">${Views.schedules.name({ icon: 'doc', title: _t('აირჩიე ცხრილი'), label: [t.title, t.label].filter(Boolean).join(' · ') })}${ico('chevron-down')}</button></div>`).join('') : ''}
     ${!m.phone && m.tabs.length ? `<div class="subtabs no-print" role="group" aria-label="${_t('ცხრილები')}">${m.tabs
       .map((t) => `<button type="button" class="subtab${t.on ? ' active' : ''}" data-action="sched-tab" data-id="${t.kind}" aria-pressed="${t.on}">${esc(t.title)}</button>`)
       .join('')}</div>` : ''}
@@ -54,6 +52,13 @@ Views.schedules = {
           <p class="hint sched-foot" ${m.approved ? '' : 'hidden'}><span>${ico('check-circle')} ${esc(m.approved)}</span>${m.canWithdraw ? ` <button class="btn link" data-action="appr-del" data-id="${esc(m.id)}">${_t('დამტკიცების გაუქმება')}</button>` : ''}</p>`
         : `<div class="notification notification--info">${ico('info')}<div class="notification__body">${_t('დამტკიცებული ცხრილი ჯერ არ არის. როცა პასუხისმგებელი განრიგს დაამტკიცებს, აქ გამოჩნდება.')}</div></div>`
     }`,
+
+  /** ცხრილის იკონა, სახელი და თარიღები: ღილაკსა და სიაში ერთნაირად ეწყობა. */
+  name: (t) => `${ico(t.icon)}<span class="sched-name"><b>${esc(t.title)}</b>${t.label ? `<span>${esc(t.label)}</span>` : ''}</span>`,
+  /** ტელეფონზე ქვემოდან ამოსული სია: ყველა ცხრილი ერთად. */
+  list: (tabs) => `<div class="sp-sheet sched-list">${tabs
+    .map((t) => `<button type="button" class="sched-opt" data-action="sched-choose" data-id="${t.kind}" aria-pressed="${t.on}">${Views.schedules.name(t)}${t.on ? ico('check') : ''}</button>`)
+    .join('')}</div>`,
 
   /** დაფის სექცია. rows = [{ id, title, day, dow, long, meta }]; ჯგუფების სიას თარიღი არ აქვს */
   dashboard: (rows) => `<section class="home-section sched-home">

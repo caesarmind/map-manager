@@ -115,18 +115,34 @@ describe('დამტკიცებული ცხრილები', { conc
     }
   });
 
-  run('ტელეფონი: ღილაკები ფურცლის ქვეშაა, ცხრილის არჩევა ერთ ხაზად; კომპიუტერზე ყველაფერი გვერდზეა', async () => {
+  run('ტელეფონი: ღილაკები ფურცლის ქვეშაა, ცხრილი სიიდან ირჩევა; კომპიუტერზე ყველაფერი გვერდზეა', async () => {
     const size = (width) => owner.send('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 1, mobile: width < 700 });
     await size(390);
     await go(owner, 'schedules');
     await owner.eval(`(scheduleActions['sched-tab']('stand'), true)`);
-    await owner.waitFor(`document.querySelector('#view-schedules .sp-chips')`, { message: 'ტელეფონის ხედი' });
+    await owner.waitFor(`document.querySelector('#view-schedules .sched-pick__btn')`, { message: 'ტელეფონის ხედი' });
     assert.equal(await owner.eval(`document.querySelectorAll('#view-schedules .page-sub, #view-schedules .page-head .btn').length`), 0);
     assert.ok(await owner.eval(`document.documentElement.scrollWidth <= innerWidth`));
-    // ყველა ჩანართი ერთ ხაზზეა და არჩეული ჩანს
-    assert.equal(await owner.eval(`new Set([...document.querySelectorAll('#view-schedules .sp-chip')].map((b) => b.offsetTop)).size`), 1);
-    await owner.eval(`(scheduleActions['sched-tab']('groups'), true)`);
-    assert.ok(await owner.eval(`(() => { const r = document.querySelector('#view-schedules .sp-chip[aria-pressed=true]').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })()`), 'არჩეული ჩანართი ეკრანზეა');
+    // ღილაკი ყველა ცხრილის სიას ხსნის, არჩევა კი სიას ხურავს
+    await owner.eval(`(document.querySelector('.sched-pick__btn').click(), true)`);
+    assert.equal(await owner.eval(`document.querySelectorAll('#modal-root .sched-opt').length`), 5);
+    assert.deepEqual(await owner.eval(`[...document.querySelectorAll('.sched-opt[aria-pressed=true]')].map((b) => b.dataset.id)`), ['stand']);
+    await owner.eval(`(document.querySelector('.sched-opt[data-id=groups]').click(), true)`);
+    assert.equal(await owner.eval(`document.querySelectorAll('#modal-root .sched-opt').length`), 0);
+    assert.equal(await owner.eval(`schedView.kind`), 'groups');
+    // ნამდვილი დაჭერით: სიის დახურვა ისტორიაში უკან ბრუნდება, გვერდი კი მაინც თავიდან იწყება
+    const tap = async (sel) => {
+      const p = await owner.eval(`(() => { const r = document.querySelector('${sel}').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+      await owner.click(p.x, p.y);
+    };
+    await owner.eval(`(scheduleActions['sched-tab']('meetings'), window.scrollTo(0, 9999), true)`);
+    assert.ok(await owner.eval(`scrollY > 0`), 'გვერდი ჩამოწეულია');
+    await tap('.sched-pick__btn');
+    await owner.waitFor(`history.state.layer && document.querySelector('.sched-opt[data-id=cleaning]')`, { message: 'სია გაიხსნა' });
+    await new Promise((r) => setTimeout(r, 400));
+    await tap('.sched-opt[data-id=cleaning]');
+    await owner.waitFor(`schedView.kind === 'cleaning' && !history.state.layer && history.scrollRestoration === 'auto'`, { message: 'სია დაიხურა' });
+    assert.equal(await owner.eval(`scrollY`), 0);
     await owner.eval(`(scheduleActions['sched-tab']('meetings'), true)`);
     assert.deepEqual(await owner.eval(`[...document.querySelectorAll('#schedPaper ~ .sched-acts .btn')].map((b) => b.dataset.action).filter((a) => a !== 'sched-share')`), ['sched-image', 'sched-xlsx', 'sched-print']);
     assert.equal(await owner.eval(`document.querySelectorAll('#view-schedules .sched-foot [data-action="appr-del"]').length`), 1);

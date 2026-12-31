@@ -82,6 +82,14 @@ function schedCurrent() {
 }
 const schedWho = (x) => [fmtWhen(x.at, true), x.by && personName(x.by)].filter((s) => s && s !== '—').join(' · ');
 
+/** ცხრილების სია ასარჩევად; label — რომელი თარიღები გაიხსნება. */
+const schedTabs = (cur) =>
+  cur.kinds.map((k) => {
+    const on = k === cur.kind;
+    const x = on ? cur.item : Ubnebi.schedules.current(schedItems(k), Ubnebi.dates.localDate());
+    return { kind: k, title: SCHED[k].title(), icon: SCHED[k].icon, on, label: k === 'groups' ? _t('{n} ჯგუფის სია', { n: x.groups.length }) : schedLabel(k, x) };
+  });
+
 function renderSchedules() {
   const el = $('#view-schedules');
   if (!el) return;
@@ -89,7 +97,7 @@ function renderSchedules() {
   const page = Views.schedules.page({
     phone: weekNarrow.matches,
     sub: schedCong(),
-    tabs: cur ? cur.kinds.map((k) => ({ kind: k, title: SCHED[k].title(), on: k === cur.kind })) : [],
+    tabs: cur ? schedTabs(cur) : [],
     periods: cur ? [...cur.items].reverse().map((x) => ({ key: x.key, label: schedLabel(cur.kind, x), selected: x.key === cur.item.key })) : [],
     approved: cur && cur.item.at ? `${_t('დამტკიცებულია')}: ${schedWho(cur.item)}` : '',
     id: cur ? `${cur.kind}|${cur.item.key}` : null,
@@ -101,10 +109,7 @@ function renderSchedules() {
   // ფონური განახლებისას იგივე ცხრილი თავიდან არ იხატება — გადახვეული ადგილი არ იკარგება
   if (el._sig === page + html && el.childElementCount) return;
   el._sig = page + html;
-  const chips = $('.sp-chips', el);
-  const x = chips ? chips.scrollLeft : 0;
   el.innerHTML = page;
-  schedChips(x);
   if (!cur) return;
   if (schedView.html !== html) Object.assign(schedView, { html, fit: cur.kind === 'finance' ? FIN_FIT : fitPaper(html) });
   schedFit();
@@ -114,15 +119,6 @@ function renderSchedules() {
       schedView.key = sel.value;
       renderSchedules();
     });
-}
-/** ტელეფონზე არჩეული ჩანართი ყოველთვის ჩანს: გაწეული ადგილი რჩება, საჭიროების შემთხვევაში კი მისკენ იწევს. */
-function schedChips(x) {
-  const box = $('#view-schedules .sp-chips');
-  if (!box) return;
-  box.scrollLeft = x;
-  const on = $('[aria-pressed=true]', box);
-  const from = on.offsetLeft - box.offsetLeft;
-  if (from < box.scrollLeft || from + on.offsetWidth > box.scrollLeft + box.clientWidth) box.scrollLeft = from - 16;
 }
 weekNarrow.addEventListener('change', () => view === 'schedules' && renderSchedules());
 /** ფურცელი გვერდის სიგანეზე; ტელეფონზე მთლიანად ჩანს და ორი თითით დიდდება (paperZoom). */
@@ -293,6 +289,23 @@ const scheduleActions = {
   'sched-tab': (kind) => {
     Object.assign(schedView, { kind, key: '' });
     renderSchedules();
+  },
+  'sched-list': () => {
+    const cur = schedCurrent();
+    if (!cur) return;
+    // სიის დახურვა ისტორიაში უკან დაბრუნებაა (back.js) და ბრაუზერი ძველ გადახვეულ ადგილს აღადგენდა
+    history.scrollRestoration = 'manual';
+    window.addEventListener('popstate', () => setTimeout(() => (history.scrollRestoration = 'auto'), 300), { once: true });
+    openModal({ title: _t('აირჩიე ცხრილი'), body: Views.schedules.list(schedTabs(cur)) });
+  },
+  'sched-choose': (kind) => {
+    closeModal();
+    if (kind !== schedView.kind) {
+      scheduleActions['sched-tab'](kind);
+      window.scrollTo(0, 0); // ახალი ცხრილი თავიდან იკითხება
+    }
+    const btn = $('#view-schedules .sched-pick__btn');
+    if (btn) btn.focus({ preventScroll: true });
   },
   'sched-print': () => schedCurrent() && printHtml(schedView.html, schedView.fit),
   'sched-xlsx': () => {
