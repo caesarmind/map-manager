@@ -421,4 +421,11 @@ I18N.add({
   'სურათი ვერ დაკოპირდა. შეინახეთ და ისე გაგზავნეთ.': { ru: 'Не удалось скопировать картинку. Сохраните её и отправьте файлом.', en: 'The picture could not be copied. Save it and send the file.' },
   'კოპირება Excel-ისთვის': { ru: 'Копировать для Excel', en: 'Copy for Excel' },
   'დაკოპირდა. Excel-ში ჩასვით Ctrl+V-ით, ფერები გადაჰყვება.': { ru: 'Скопировано. Вставьте в Excel через Ctrl+V, цвета сохранятся.', en: 'Copied. Paste into Excel with Ctrl+V; the colours come along.' },
+  'ცხრილს ადგენს: {name}.': { ru: 'График составляет: {name}.', en: 'This schedule is being made by {name}.' },
+  'დამტკიცებულია.': { ru: 'Утверждён.', en: 'It is approved.' },
+  'მუშავდება, ჯერ არ არის დამტკიცებული.': { ru: 'В работе, ещё не утверждён.', en: 'It is in progress and not approved yet.' },
+  'დამტკიცების შემდეგ შეიცვალა და ახალი ვარიანტი ჯერ არ არის დამტკიცებული.': { ru: 'Изменён после утверждения, новый вариант ещё не утверждён.', en: 'It changed after approval, and the new version is not approved yet.' },
+  'ბოლოს შეცვალა: {name} · {when}': { ru: 'Последнее изменение: {name} · {when}', en: 'Last changed by {name} · {when}' },
+  'შეცვალა: {name} · {when}': { ru: 'Изменено: {name} · {when}', en: 'Changed by {name} · {when}' },
+  'ამ ცხრილს {name} ადგენს. თქვენი ცვლილება მასთანაც აისახება და თქვენი სახელით გამოჩნდება.': { ru: 'Этот график составляет {name}. Ваши изменения появятся и там, с вашим именем.', en: '{name} is making this schedule. Your changes will appear there too, under your name.' },
 });

@@ -479,6 +479,20 @@ describe('მსახურების ანგარიშები Google D
     assert.match(await card(), /ჯერ არ გაუგზავნია/);
     assert.doesNotMatch(await card(), /ნინო/);
     assert.equal(await total(), 0);
+    // Excel: ყველა ჯგუფი გვერდიგვერდ; გაუგზავნელის სახელები წერია, საათები — არა
+    const sheet = (p) =>
+      p.eval(`(async () => {
+        const build = Ubnebi.xlsx.build, click = HTMLAnchorElement.prototype.click;
+        let got = null, file = '';
+        Ubnebi.xlsx.build = (sheets) => ((got = sheets[0]), build(sheets));
+        HTMLAnchorElement.prototype.click = function () { file = this.download; };
+        try { await actions['rep-xlsx'](); } finally { Ubnebi.xlsx.build = build; HTMLAnchorElement.prototype.click = click; }
+        return { file, heads: got.rows[1].map((c) => c.v).filter(Boolean), cells: got.rows.slice(3).map((r) => r.map((c) => (c ? c.v : ''))) };
+      })()`);
+    const before = await sheet(owner);
+    assert.match(before.file, /\.xlsx$/);
+    assert.ok(before.heads.length > 1 && /ჯერ არ გაუგზავნია/.test(before.heads[0]), before.heads.join(' | '));
+    assert.equal(before.cells.find((r) => r[0] === 'ნინო ბერიძე')[1], '');
 
     await o.eval(`(reportsView.month = ${JSON.stringify(month)}, switchView('reports'), renderReports(), true)`);
     await setField(o, 'ნინო ბერიძე', 'done', 52);
@@ -491,6 +505,12 @@ describe('მსახურების ანგარიშები Google D
     await repSync(owner);
     await owner.waitFor(`reportsModel().sum.pioneers.hours === 52`, { message: 'მდივანთან გამოჩნდა' });
     assert.match(await card(), /გაგზავნილია/);
+    const after = await sheet(owner);
+    assert.doesNotMatch(after.heads[0], /ჯერ არ გაუგზავნია/);
+    assert.equal(after.cells.find((r) => r[0] === 'ნინო ბერიძე')[1], 52);
+    assert.equal(after.cells.find((r) => r[0] === 'ჯამი')[1], 52);
+    assert.equal(after.cells.find((r) => r[0] === 'პიონერები')[2], 52);
+    assert.equal(before.cells.find((r) => r[0] === 'ჯამი')[1], '');
 
     await o.clickEl('[data-action="rep-edit"]');
     await o.waitFor(`document.querySelector('.rep-send--edit')`, { message: 'სწორდება' });

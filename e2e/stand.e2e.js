@@ -44,6 +44,13 @@ const until = async (fn, message) => {
   }
   assert.fail(message);
 };
+/** SHOTS=საქაღალდე — ეკრანის სურათები თვალით შესამოწმებლად */
+const shot = async (p, name) => {
+  if (!process.env.SHOTS) return;
+  await sleep(300);
+  const r = await p.send('Page.captureScreenshot', { format: 'png' });
+  require('fs').writeFileSync(require('path').join(process.env.SHOTS, `${name}.png`), Buffer.from(r.data, 'base64'));
+};
 const okConfirm = (p) => p.eval(`(() => { const b = [...document.querySelectorAll('#modal-root .btn')].find((x) => x.classList.contains('danger') || x.classList.contains('primary')); b.click(); return true; })()`);
 
 describe('სტენდის ცხრილი Google Drive-ზე', { concurrency: false }, () => {
@@ -350,6 +357,41 @@ describe('სტენდის ცხრილი Google Drive-ზე', { concu
     await resp.eval(`((Ubnebi.dates.localDate = window.realToday), StandStore.mutate((d) => { for (const x of Ubnebi.stand.approvedList(d)) Ubnebi.stand.unapprove(d, x.id); }).then(() => ((standView.tab = 'send'), switchView('stand'), true)))`);
     await syncStand(resp);
     await syncStand(owner);
+  });
+
+  it('S4c სხვისი ცხრილი ადმინისტრატორთან ჩაკეტილია „რედაქტირებამდე“, მერე პასუხისმგებელი ხედავს, ვინ რა შეცვალა', async (t) => {
+    if (skip) return t.skip(skip);
+    await syncStand(resp);
+    await syncStand(owner);
+    await owner.eval(`((standView.tab = 'list'), (standView.past = true), switchView('stand'), renderStand(), true)`);
+    assert.match(await owner.eval(`document.querySelector('.stand-notice').textContent`), /ცხრილს ადგენს: სტენდის ძმა\. მუშავდება, ჯერ არ არის დამტკიცებული/);
+    assert.equal(await owner.eval(`document.querySelectorAll('#view-stand button.sd-shift, #view-stand .sd-next, #view-stand [data-action="stand-clear-all"]').length`), 0, 'შესაცვლელი არაფერია');
+    assert.ok((await owner.eval(`document.querySelectorAll('#view-stand div.sd-shift').length`)) > 0, 'ცხრილი კი ჩანს');
+    await shot(owner, 'stand-locked');
+    await owner.clickEl('[data-action="stand-edit"]');
+    await owner.waitFor(`/თქვენი ცვლილება მასთანაც აისახება/.test(document.querySelector('#modal-root').textContent)`);
+    await okConfirm(owner);
+    await owner.waitFor(`document.querySelector('#view-stand button.sd-shift')`, { message: 'რედაქტირება გაიხსნა' });
+    const id = await owner.eval(`StandStore.doc.slots.find((s) => !s.deletedAt && !s.memberIds.length).id`);
+    await owner.eval(`standDo((d) => Ubnebi.stand.slots.update(d, ${JSON.stringify(id)}, { notes: 'ადმინის შენიშვნა' }))`);
+    await syncStand(owner);
+    await syncStand(resp);
+    await resp.eval(`((standView.tab = 'list'), (standView.past = true), switchView('stand'), renderStand(), true)`);
+    assert.equal(await resp.eval(`!!document.querySelector('[data-action="stand-edit"]')`), false, 'პასუხისმგებელთან არ იკეტება');
+    assert.match(await resp.eval(`document.querySelector('#standLast').textContent`), /ბოლოს შეცვალა: owner@e2e\.test/);
+    // მფლობელის შეცვლილ ცვლას მისი სახელი აწერია, პასუხისმგებლის შევსებულს — არა
+    const by = await resp.eval(`Object.fromEntries([...document.querySelectorAll('#view-stand .sd-shift')].map((b) => [b.dataset.id, (b.querySelector('.stand-by') || {}).textContent || '']))`);
+    assert.match(by[id], /შეცვალა: owner@e2e\.test/);
+    const mine = await resp.eval(`StandStore.doc.slots.find((s) => !s.deletedAt && s.memberIds.length === 2).id`);
+    assert.equal(by[mine], '');
+    await shot(resp, 'stand-changed-by');
+    await owner.eval(`((standView.unlocked = ''), renderStand(), true)`);
+    assert.equal(await owner.eval(`!!document.querySelector('[data-action="stand-edit"]')`), true);
+    // „ჩემს საქმეში“ სტენდი თუ მონიშნულია, მფლობელთანაც ღიაა
+    await owner.eval(`(state.settings.focus = { ...(state.settings.focus || {}), [Ubnebi.domain.focusKey(focusEmail())]: ['stand'] }, renderStand(), true)`);
+    assert.equal(await owner.eval(`!!document.querySelector('[data-action="stand-edit"]')`), false);
+    await owner.eval(`refresh().then(() => ((standView.unlocked = standRange().from), renderStand(), true))`);
+    await resp.eval(`((standView.tab = 'send'), renderStand(), true)`);
   });
 
   it('S5 მაუწყებლის ტელეფონი მთავარ პროგრამაში იცვლება — ცხრილშიც ახლდება; უკან არაფერი ბრუნდება', async (t) => {
@@ -685,6 +727,13 @@ describe('სტენდის ცხრილი Google Drive-ზე', { concu
       assert.deepEqual(await primary(), []);
 
       // „გაგზავნა“: ძებნა ადგილზე ფილტრავს
+      // დამტკიცების გაუქმება და გასუფთავება იქვეა, მენიუს გახსნის გარეშე
+      await p.clickEl('.sd-next--next [data-action="appr-del"]');
+      await p.waitFor(`document.querySelector('#modal-root .btn.danger, #modal-root .btn.primary')`, { message: 'გაუქმებამდე კითხულობს' });
+      await okConfirm(p);
+      await p.waitFor(`document.querySelector('.sd-next [data-action="appr-put"], .sd-next [data-action="stand-auto"]') && document.querySelector('.sd-next [data-action="stand-clear-assigned"]')`, { message: 'გაუქმდა, „გასუფთავება“ ჩანს' });
+      await p.eval(`schedApprove('stand').then(() => true)`);
+      await p.waitFor(`document.querySelector('.sd-next--next')`, { message: 'ისევ დამტკიცდა' });
       await p.clickEl('.sd-next--next [data-id="send"]');
       assert.equal(await q(`document.querySelectorAll('#standPeople .sd-person').length`) >= 1, true);
       await q(`((i) => ((i.value = 'ყყყ'), i.dispatchEvent(new Event('input', { bubbles: true })), true))(document.querySelector('#standFindPerson'))`);

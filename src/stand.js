@@ -10,7 +10,7 @@
  *     rules:   { gap (წუთი ჯგუფის შეხვედრამდე/შემდეგ), mixed (შერეული წყვილების წილი: 0 — არ შედგეს, 10…100 — ცვლების %, -1 — როგორც მოხვდება),
  *                sameGender (= mixed === 0; ძველი ვერსიებისთვის), updatedAt }
  *     pattern: [{ id, weekday (1 = ორშ … 7 = კვ), from, to, len (ერთი ცვლა, წუთი), who ('all' | 'pioneers'), count, updatedAt, deletedAt? }]
- *     slots:   [{ id, date, from, to, who, count, memberIds, notes, updatedAt, deletedAt? }]
+ *     slots:   [{ id, date, from, to, who, count, memberIds, notes, by? (ვინ შეცვალა ბოლოს — ელფოსტა), updatedAt, deletedAt? }]
  *     approved: [{ id, from, to, at, by, members: [{ id, name, gender }], slots, updatedAt, deletedAt? }] }   ← დამტკიცებული ცხრილები
  *     offers — ახალი წვდომა იმათთვის, ვისაც ეს ფაილი უკვე აქვს (src/offers.js)
  *     board — კრების დამტკიცებული ცხრილები და ჯგუფების სია სტენდის პასუხისმგებლისთვის (src/board.js)
@@ -97,7 +97,7 @@
       const from = validDate(x.from);
       const to = validDate(x.to);
       if (!from || !to || to < from) return null;
-      const slots = (Array.isArray(x.slots) ? x.slots : []).map((s) => cleanRecord('slots', s)).filter((s) => s && !s.deletedAt).map(({ updatedAt, ...s }) => s);
+      const slots = (Array.isArray(x.slots) ? x.slots : []).map((s) => cleanRecord('slots', s)).filter((s) => s && !s.deletedAt).map(({ updatedAt, by, ...s }) => s);
       const members = (Array.isArray(x.members) ? x.members : []).map(cleanMember).filter(Boolean).map((m) => ({ id: m.id, name: m.name, gender: m.gender }));
       return slots.length ? { ...base, from, to, at: str(x.at, 40), by: str(x.by, 120), members, slots } : null;
     }
@@ -115,7 +115,8 @@
     const date = validDate(x.date);
     if (!date) return null;
     const memberIds = [...new Set((Array.isArray(x.memberIds) ? x.memberIds : []).filter(safeId))].slice(0, MAX_PER_SLOT);
-    return { ...base, date, from, to, who, count, memberIds, notes: str(x.notes, 200) };
+    const by = str(x.by, 120);
+    return { ...base, date, from, to, who, count, memberIds, notes: str(x.notes, 200), ...(by ? { by } : {}) };
   }
 
   function cleanMember(m) {
@@ -396,7 +397,7 @@
    * ასლი, რომელსაც დანარჩენები ხედავენ: ცვლები და ჩაწერილების სახელები (სიიდან წაშლილის სახელიც რჩება).
    * ასლს თავად აქვს members და slots, ამიტომ columns / monthSheet / monthText მასზეც მუშაობს. */
   function approvedDraft(doc, range) {
-    const slots = monthSlots(doc, range).map(({ updatedAt, deletedAt, ...s }) => s);
+    const slots = monthSlots(doc, range).map(({ updatedAt, deletedAt, by, ...s }) => s);
     const used = new Set(slots.flatMap((s) => s.memberIds));
     const members = doc.members.filter((m) => used.has(m.id)).map((m) => ({ id: m.id, name: m.name, gender: m.gender }));
     return { from: range.from, to: range.to, members, slots };
@@ -974,6 +975,45 @@
     if (JSON.stringify(before.rules) !== JSON.stringify(doc.rules)) doc.rules.updatedAt = stampAfter(before.rules.updatedAt, doc.rules.updatedAt);
   }
 
+  /** ვინ შეცვალა: ახალ და შეცვლილ ცვლებს ავტორი ეწერება, დანარჩენს ძველი რჩება. by — ელფოსტა ან '' (უცნობია).
+   *  კვირის განრიგიდან შექმნილი ცარიელი ცვლა არავისია — ის ჯერ არავის შეუვსია. */
+  function sign(before, doc, by) {
+    const old = new Map(before.slots.map((x) => [x.id, x]));
+    const key = (s) => JSON.stringify([s.date, s.from, s.to, s.who, s.count, s.memberIds, s.notes || '']);
+    for (const s of live(doc.slots)) {
+      const o = old.get(s.id);
+      const same = o && !o.deletedAt && key(o) === key(s);
+      const blank = !o && !s.memberIds.length && !s.notes;
+      const who = same ? o.by : blank ? '' : str(by, 120);
+      if (who) s.by = who;
+      else delete s.by;
+    }
+  }
+
+  /**
+   * ვის ნამუშევარია ეს პერიოდი. isMe(ელფოსტა) → მე ვარ თუ არა.
+   * ითვლება შევსებული ცვლები (თუ არცერთია — ყველა).
+   * other — სხვა ადამიანი, ვისაც ყველაზე მეტი აქვს და ჩემზე ნაკლები არა (ავტორი თუ არსად წერია — ვინც დაამტკიცა), ან '';
+   * last — ბოლო ცნობილი ცვლილება { by, at } ან null; single — ყველა ერთი ადამიანისაა: მისი ელფოსტა, თორემ ''.
+   */
+  function authors(doc, range, isMe) {
+    const slots = monthSlots(doc, range);
+    const filled = slots.filter((s) => s.memberIds.length);
+    const pool = filled.length ? filled : slots;
+    const count = new Map();
+    let mine = 0;
+    let last = null;
+    for (const s of slots) if (s.by && (!last || s.updatedAt > last.at)) last = { by: s.by, at: s.updatedAt };
+    for (const s of pool) {
+      if (s.by && isMe(s.by)) mine++;
+      else if (s.by) count.set(s.by, (count.get(s.by) || 0) + 1);
+    }
+    const top = [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
+    const appr = approvedList(doc).find((x) => crosses(x, range));
+    const other = top ? (top[1] >= mine ? top[0] : '') : !mine && slots.length && appr && appr.by && !isMe(appr.by) ? appr.by : '';
+    return { other, last, single: pool.length && pool.every((s) => s.by === pool[0].by) ? pool[0].by || '' : '' };
+  }
+
   /** დღის ასლიდან აღდგენა: ასლის ჩანაწერები ბრუნდება (ახალი დროით, რომ შერწყმისას მოიგოს), ასლის შემდეგ შექმნილი რჩება. */
   function restore(doc, backup, now) {
     const b = normalize(backup);
@@ -1177,6 +1217,8 @@
     isShort,
     upcoming,
     restamp,
+    sign,
+    authors,
     restore,
     gaps,
     twice,

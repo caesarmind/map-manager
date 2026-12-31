@@ -610,3 +610,37 @@ test('rules.mixed: ძველი sameGender, ხელით ჩაწერ�
   old.rules.updatedAt = '2026-12-02T10:00:00.000Z';
   assert.equal(stand.merge(stand.normalize(doc), stand.normalize(old)).rules.mixed, -1, 'ძველ ვერსიაში წესი მართლა შეიცვალა — ახალი რჩება');
 });
+
+test('ვინ შეცვალა: ავტორი მხოლოდ შეცვლილ ცვლას ეწერება, დამტკიცებულ ასლში არ ხვდება', () => {
+  const range = { from: '2026-12-01', to: '2026-12-31' };
+  const slot = (id, date, x) => ({ id, date, from: '10:00', to: '12:00', who: 'all', count: 2, memberIds: [], notes: '', updatedAt: '2026-12-01T10:00:00.000Z', ...x });
+  const before = stand.normalize({ members: PEOPLE, slots: [slot('s1', '2026-12-20', { by: 'resp@x.ge', memberIds: ['m2'] }), slot('s2', '2026-12-21', { by: 'resp@x.ge' }), slot('s3', '2026-12-22')] });
+  const doc = stand.normalize(JSON.parse(JSON.stringify(before)));
+  stand.slots.update(doc, 's2', { memberIds: ['m1'] }, ctx('2026-12-05T10:00:00.000Z'));
+  stand.sign(before, doc, 'admin@x.ge');
+  assert.deepEqual(doc.slots.map((s) => s.by), ['resp@x.ge', 'admin@x.ge', undefined]);
+  assert.deepEqual(stand.normalize(doc).slots.map((s) => s.by), ['resp@x.ge', 'admin@x.ge', undefined], 'შენახვისას რჩება');
+
+  const is = (me) => (e) => e === me;
+  assert.deepEqual(stand.authors(doc, range, is('admin@x.ge')), { other: 'resp@x.ge', last: { by: 'admin@x.ge', at: '2026-12-05T10:00:00.000Z' }, single: '' });
+  assert.equal(stand.authors(doc, range, is('resp@x.ge')).other, 'admin@x.ge');
+  assert.equal(stand.authors(doc, { from: '2027-01-01', to: '2027-01-31' }, is('admin@x.ge')).other, '', 'ცარიელი პერიოდი არავისია');
+  assert.equal(stand.authors(before, range, is('resp@x.ge')).other, '', 'მხოლოდ ჩემი და უცნობი ცვლები');
+
+  stand.approve(doc, range, 'resp@x.ge', ctx());
+  assert.ok(doc.approved[0].slots.every((s) => !('by' in s)));
+  assert.equal(stand.approvedStatus(doc, range).state, 'ok');
+  // ჩემი ნამუშევარი სხვის ერთი შესწორების გამო სხვისი არ ხდება; ახალი ცარიელი ცვლა არავისია
+  const own = stand.normalize({ slots: [slot('a', '2026-12-20', { by: 'admin@x.ge', memberIds: ['m1'] }), slot('b', '2026-12-21', { by: 'admin@x.ge', memberIds: ['m1'] }), slot('c', '2026-12-22', { by: 'resp@x.ge', memberIds: ['m2'] })] });
+  assert.equal(stand.authors(own, range, is('admin@x.ge')).other, '');
+  const blank = stand.normalize({ slots: [slot('n', '2026-12-20')] });
+  stand.sign(stand.empty(), blank, 'admin@x.ge');
+  assert.equal(blank.slots[0].by, undefined);
+  // უცნობი ავტორი (შესვლის გარეშე): ძველი სახელი შეცვლილ ცვლაზე არ რჩება
+  const next = stand.normalize(JSON.parse(JSON.stringify(doc)));
+  stand.slots.update(next, 's1', { notes: 'ა' }, ctx());
+  stand.sign(doc, next, '');
+  assert.equal(next.slots[0].by, undefined);
+  // შერწყმა: ავტორი გვიან შეცვლილ ვერსიას მიჰყვება
+  assert.equal(stand.merge(before, doc, {}).slots.find((s) => s.id === 's2').by, 'admin@x.ge');
+});

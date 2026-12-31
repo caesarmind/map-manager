@@ -179,4 +179,7 @@ I18N.add({
   'ანბანით დალაგება': { ru: 'По алфавиту', en: 'Sort alphabetically' },
   'სახელების გარეშე ჩასმული სვეტი იმ უჯრიდან ივსება, სადაც დგახართ.': { ru: 'Столбец без имён заполняется с той ячейки, где вы стоите.', en: 'A column without names fills down from the cell you are in.' },
   'შემთხვევით მონიშნეთ? იმავე ღილაკს კიდევ ერთხელ დააჭირეთ და მოიხსნება.': { ru: 'Отметили случайно? Нажмите ту же кнопку ещё раз, и отметка снимется.', en: 'Marked by mistake? Press the same button again to clear it.' },
+  'ჯგუფების სია საათებით (Excel)': { ru: 'Списки групп с часами (Excel)', en: 'Group lists with hours (Excel)' },
+  'ფაილში საათები არ უწერია {n} ჯგუფს: ჯერ არ გაუგზავნია ან ფაილი არ გახსნილა': { ru: 'Групп без часов в файле: {n}. Отчёт ещё не отправлен или файл не открыт', en: 'Groups without hours in the file: {n}. Not sent yet, or the file has not been opened' },
+  'ჯამი': { ru: 'Итого', en: 'Total' },
 });

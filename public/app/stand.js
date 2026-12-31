@@ -17,6 +17,7 @@ const standView = {
   past: false,
   q: '', // „გაგზავნა“: ძებნა და დალაგება
   sort: '',
+  unlocked: '', // პერიოდი, რომელზეც „რედაქტირება“ დააჭირეს (იხ. standLock)
   tried: '', // პერიოდი, რომელიც უკვე ავტომატურად განაწილდა (რაც დარჩა, ხელით ივსება)
   fitKey: '',
   fit: null,
@@ -60,6 +61,16 @@ function standWaitsOwner() {
 }
 const standCanEdit = () => standOn() && !StandStore.state.needPick && !StandStore.state.noAccess && !sideLocked(StandStore) && !standWaitsOwner();
 
+const standIsMe = (email) => Ubnebi.domain.canonEmail(email) === Ubnebi.domain.canonEmail(focusEmail());
+/** სტენდი თვითონ აბარია: მხოლოდ სტენდის უფლება აქვს, ან „ჩემს საქმეში“ სტენდი მონიშნა. */
+const standIsMine = () => !focusWide() || focusIds().includes('stand');
+/** ადმინისტრატორმა სხვისი ცხრილი გახსნა: თავიდან მხოლოდ სანახავია, რომ შემთხვევით არაფერი შეიცვალოს. აბრუნებს შემდგენელს ან ''.
+ *  ეს ეკრანის დაცვაა და არა უფლება (standCanEdit): ღია ფანჯრის შენახვას შუა გზაზე არ აჩერებს. */
+function standLock(range = standRange()) {
+  if (standIsMine() || standView.unlocked === range.from) return '';
+  return Ubnebi.stand.authors(StandStore.doc, range, standIsMe).other;
+}
+
 /** ხანგრძლივობა წუთებში → „1 სთ“, „1,5 სთ“, „30 წთ“ */
 const standLen = (min) => (min % 60 === 0 ? _t('{n} სთ', { n: min / 60 }) : min > 60 ? _t('{n} სთ', { n: String(min / 60).replace('.', ',') }) : _t('{n} წთ', { n: min }));
 const standWho = (who) => (who === 'pioneers' ? _t('მხოლოდ პიონერები') : _t('ყველა მაუწყებელი'));
@@ -67,8 +78,8 @@ const standWho = (who) => (who === 'pioneers' ? _t('მხოლოდ პიო
 const standWhy = (code) =>
   ({ inactive: _t('სტენდზე არ დგას'), pioneer: _t('პიონერი არ არის'), group: _t('ჯგუფის შეხვედრა აქვს'), busy: _t('ამ დროს დაკავებულია') })[code] || '';
 
-/** Ubnebi.stand.columns → იერსახის მოდელი (სათაურები, ფერი, გაფრთხილებები). clash — Set('slotId|memberId'). */
-function standCols(doc, columns, clash) {
+/** Ubnebi.stand.columns → იერსახის მოდელი (სათაურები, ფერი, გაფრთხილებები). clash — Set('slotId|memberId'); byOf(ცვლა) → ვინ შეცვალა, თუ საჩვენებელია. */
+function standCols(doc, columns, clash, byOf) {
   const S = Ubnebi.stand;
   const memberOf = new Map(doc.members.map((m) => [m.id, m]));
   return columns.map((col) => {
@@ -94,6 +105,7 @@ function standCols(doc, columns, clash) {
             return { name: m ? m.name : _t('(სიაში აღარ არის)'), gender: m ? m.gender : '', clash: !!clash && clash.has(`${s.id}|${id}`), warn: why && why !== 'busy' ? standWhy(why) : '' };
           }),
           notes: s.notes,
+          by: byOf ? byOf(s) : '',
         })),
       })),
     };
@@ -148,7 +160,7 @@ function standList(m, range) {
     only,
     empty,
     next: S.rangeTitle(S.shiftRange(doc.rules, range, 1)),
-    foot: { kind, short: m.shortCount, again: m.ahead.filled > 0, by: m.appr.by, seeId: m.appr.seeId },
+    foot: { kind, short: m.shortCount, again: m.ahead.filled > 0, by: m.appr.by, apprId: m.appr.id, seeId: m.appr.seeId },
   };
 }
 
@@ -160,7 +172,12 @@ function standModel() {
   const range = standRange();
   const list = S.monthSlots(doc, range);
   const clash = new Set(S.clashes(doc, range).flatMap((c) => [`${c.a}|${c.memberId}`, `${c.b}|${c.memberId}`]));
-  const cols = standCols(doc, S.columns(doc, range), clash);
+  const lockBy = standCanEdit() ? standLock(range) : '';
+  const who = S.authors(doc, range, standIsMe);
+  // ცვლასთან სხვისი სახელი მხოლოდ მაშინ ჩანს, როცა გამონაკლისია: მთელი ცხრილი თუ ერთი ადამიანისაა, ზედა ხაზიც საკმარისია
+  const usual = standIsMine() ? who.single : who.other;
+  const byOf = (s) => (standCanEdit() && s.by && s.by !== usual && !standIsMe(s.by) ? _t('შეცვალა: {name} · {when}', { name: personName(s.by), when: fmtWhen(s.updatedAt) }) : '');
+  const cols = standCols(doc, S.columns(doc, range), clash, byOf);
   const counts = S.memberCounts(doc, range);
   const ios = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
   const people = doc.members
@@ -200,10 +217,10 @@ function standModel() {
   const today = Ubnebi.dates.localDate();
   const ahead = S.aheadSlots(doc, range, null, { today });
   const filled = ahead.filter((s) => s.memberIds.length).length;
-  const canEdit = standCanEdit();
+  const canEdit = standCanEdit() && !lockBy;
   // დამტკიცებაზე მხოლოდ შემდგენელს ვეუბნებით, და მაშინ, როცა ვინმე უკვე წერია
   const written = list.some((s) => s.memberIds.length);
-  const apprNow = canEdit ? S.approvedStatus(doc, range) : { state: '' };
+  const apprNow = standCanEdit() ? S.approvedStatus(doc, range) : { state: '' };
   const appr = {
     state: written ? apprNow.state : '',
     id: apprNow.item ? `stand|${apprNow.item.id}` : '',
@@ -211,7 +228,7 @@ function standModel() {
   };
   appr.seeId = appr.id; // „ცხრილები“ სტენდის პასუხისმგებელსაც უჩანს
   // აქ ყველაფერი წაიშალა, დამტკიცებული ასლი კი სხვებს ისევ უჩანს
-  if (!notice && appr.id && !written) notice = { tone: 'info', text: _t('ამ პერიოდის დამტკიცებული ცხრილი სხვებს ისევ უჩანთ.'), action: 'appr-del', id: appr.id, actionLabel: _t('დამტკიცების გაუქმება') };
+  if (!notice && canEdit && appr.id && !written) notice = { tone: 'info', text: _t('ამ პერიოდის დამტკიცებული ცხრილი სხვებს ისევ უჩანთ.'), action: 'appr-del', id: appr.id, actionLabel: _t('დამტკიცების გაუქმება') };
   const m = {
     title: _t('სტენდის ცხრილი'),
     monthLabel: S.rangeTitle(range),
@@ -224,6 +241,15 @@ function standModel() {
     send: { warn: appr.state === 'ok' ? '' : appr.state, q: standView.q, sort: standView.sort },
     status,
     notice,
+    lock: lockBy
+      ? {
+          tone: 'info',
+          text: `${_t('ცხრილს ადგენს: {name}.', { name: personName(lockBy) })} ${{ ok: _t('დამტკიცებულია.'), changed: _t('დამტკიცების შემდეგ შეიცვალა და ახალი ვარიანტი ჯერ არ არის დამტკიცებული.') }[apprNow.state] || _t('მუშავდება, ჯერ არ არის დამტკიცებული.')}`,
+          action: 'stand-edit',
+          actionLabel: _t('რედაქტირება'),
+        }
+      : null,
+    last: standCanEdit() && who.last && !standIsMe(who.last.by) ? _t('ბოლოს შეცვალა: {name} · {when}', { name: personName(who.last.by), when: fmtWhen(who.last.at) }) : '',
     cols,
     slotCount: list.length,
     emptyCount: list.filter((s) => !s.memberIds.length).length,
@@ -919,7 +945,7 @@ function standMenuItems(m) {
     m.slotCount && { action: 'stand-copy-month', icon: 'copy', label: _t('ტექსტის კოპირება') },
     // შეუვსებელი ადგილებით დამტკიცებაც შეიძლება: მთავარი ღილაკი ამ დროს „განაწილებაა“
     ['none', 'changed'].includes(m.appr.state) && kind === 'auto' && { action: 'appr-put', id: 'stand', icon: 'check', label: _t('დამტკიცება') },
-    m.appr.id && { action: 'appr-del', id: m.appr.id, icon: 'undo', label: _t('დამტკიცების გაუქმება') },
+    edit && m.appr.id && { action: 'appr-del', id: m.appr.id, icon: 'undo', label: _t('დამტკიცების გაუქმება') },
     edit && m.ahead.filled && { action: 'stand-refill', icon: 'refresh', label: _t('თავიდან განაწილება') },
     edit && m.ahead.filled && { action: 'stand-clear-assigned', icon: 'users', label: _t('ხალხის ამოშლა, ცვლები დარჩება'), danger: true },
     edit && m.ahead.empty && { action: 'stand-clear-empty', icon: 'trash', label: _t('თავისუფალი ცვლების წაშლა'), danger: true },
@@ -1093,6 +1119,15 @@ const standActions = {
   'stand-menu': () => standMenu(),
   'stand-counts': () => standCounts(),
   'stand-open': (id) => standSheet(id),
+  'stand-edit': async () => {
+    const range = standRange();
+    const by = standLock(range);
+    if (!by) return renderStand();
+    if (!(await confirmDialog(_t('ამ ცხრილს {name} ადგენს. თქვენი ცვლილება მასთანაც აისახება და თქვენი სახელით გამოჩნდება.', { name: personName(by) }), { okLabel: _t('რედაქტირება') }))) return;
+    standView.unlocked = range.from;
+    renderStandIfOpen();
+    standSync(false); // რედაქტირება უახლესი ვერსიიდან იწყება
+  },
   'stand-refill': () => standSweep('refill'),
   'stand-clear-all': () => standSweep('all'),
   'stand-sync': () => standSync(true),

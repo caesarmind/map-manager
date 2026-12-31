@@ -251,6 +251,7 @@ function reportsModel() {
           canSheet && !phone && { action: 'rep-sheet', icon: 'grid', label: _t('ცხრილად შევსება (Excel)') },
           list.length && { action: 'rep-order', icon: 'users', label: repByName() ? _t('ძმები თავში') : _t('ანბანით დალაგება') },
           list.length && { action: 'rep-copy', icon: 'copy', label: _t('ჯამის კოპირება') },
+          list.length && { action: 'rep-xlsx', icon: 'download', label: _t('ჯგუფების სია საათებით (Excel)') },
           list.length && { action: 'rep-print', icon: 'print', label: _t('ბეჭდვა') },
           access && { action: 'rep-access', icon: 'user', label: _t('ვინ ავსებს ანგარიშებს') },
         ].filter(Boolean)
@@ -316,6 +317,29 @@ async function reportsFill(gids) {
   }
   repFillSet(month, [...repFillIds(month), ...gids]);
   reportsRepaint(true);
+}
+
+/** ყველა ჯგუფი გვერდიგვერდ საათებით, Excel-ში. რაც ეკრანზე არ უჩანს (გაუგზავნელი, გაუხსნელი ფაილი), არც ფაილში წერია. */
+async function reportsXlsx() {
+  await ReportsStore.refresh(); // ახლახან ჩაწერილი უჯრაც რომ მოხვდეს
+  const m = reportsModel();
+  const list = m.groups
+    .filter((g) => g.hidden || g.rows.length)
+    .map((g) => {
+      const waits = !!g.send && g.send.waits;
+      return {
+        name: g.name,
+        noTotal: g.hidden || waits,
+        note: g.hidden ? _t('ფაილი ჯერ არ გახსნილა') : waits ? _t('ჯერ არ გაუგზავნია') : '',
+        rows: waits ? g.rows.filter((r) => !r.gone).map((r) => ({ name: r.name, hours: null, doneText: '' })) : g.rows,
+      };
+    });
+  if (!list.length) return void toast(_t('ამ ჯგუფში მაუწყებელი არ არის.'), 'info');
+  const part = m.sending && m.sending.sent < m.sending.total;
+  const total = { title: m.own ? _t('ჯგუფის ჯამი') : _t('კრების ჯამი'), sum: m.sum, note: part ? _t('ჩათვლილია {a} ჯგუფი {b}-დან', { a: m.sending.sent, b: m.sending.total }) : '' };
+  saveXlsx([Ubnebi.reports.groupsSheet(list, m.month, m.sub, total)], `${_t('ანგარიშები')} ${m.month}`);
+  const missing = list.filter((g) => g.note).length;
+  if (missing) toast(_t('ფაილში საათები არ უწერია {n} ჯგუფს: ჯერ არ გაუგზავნია ან ფაილი არ გახსნილა', { n: missing }), 'info');
 }
 
 function renderReports() {
@@ -1209,6 +1233,7 @@ const reportsActions = {
     reportsRepaint(true);
   },
   'rep-print': () => window.print(),
+  'rep-xlsx': () => reportsXlsx(),
   'rep-sheet': () => reportsSheetForm(),
   'rep-copy': () => {
     const hidden = new Set(ReportsStore.state.needPick || []);

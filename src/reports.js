@@ -601,6 +601,62 @@
     ].join('\n');
   }
 
+  /**
+   * Excel-ის ფურცელი (Ubnebi.xlsx.build-ისთვის): ყველა ჯგუფი გვერდიგვერდ, თითოს ორი სვეტი — მაუწყებელი და საათები
+   * (ვისაც საათები არ ეწერება — „დიახ“ ან „არა“; ცარიელი — ჯერ არ ჩაუბარებია).
+   * list = [{ name, note (მაგ. „ჯერ არ გაუგზავნია“), noTotal (საათები არ ჩანს), rows: [{ name, hours, doneText }] }]
+   * ბოლოში თითო ჯგუფის საათების ჯამია, მის ქვეშ კი — sum (summary()-ის პასუხი), თუ გადმოცემულია: { title, note, sum }.
+   */
+  function groupsSheet(list, month, title, total) {
+    const col = (i) => (i < 26 ? '' : String.fromCharCode(64 + Math.floor(i / 26))) + String.fromCharCode(65 + (i % 26));
+    const width = (g) => Math.min(40, Math.max(20, ...g.rows.map((r) => r.name.length + 3)));
+    const last = Math.max(1, list.length * 2 - 1);
+    const rows = [
+      [{ v: [title, monthLabel(month)].filter(Boolean).join(' — '), s: 'ctitle' }],
+      list.flatMap((g) => [{ v: [g.name, g.note].filter(Boolean).join('\n'), s: 'green' }, { v: '', s: 'green' }]),
+      list.flatMap(() => [{ v: _t('მაუწყებელი'), s: 'head' }, { v: _t('საათები'), s: 'head' }]),
+    ];
+    const max = Math.max(0, ...list.map((g) => g.rows.length));
+    for (let i = 0; i < max; i++) {
+      rows.push(
+        list.flatMap((g) => {
+          const r = g.rows[i];
+          if (!r) return [{ v: '', s: 'plain' }, { v: '', s: 'time' }]; // ცარიელი უჯრა მაინც იწერება: ზოგი პროგრამა გამოტოვებულზე ჩერდება
+          return [{ v: r.name, s: 'plain' }, r.hours && r.doneText === String(r.hours) ? { v: r.hours, s: 'time', num: true } : { v: r.doneText || '', s: 'time' }];
+        })
+      );
+    }
+    rows.push(
+      list.flatMap((g, i) => {
+        const c = col(i * 2 + 1);
+        const hours = g.rows.reduce((n, r) => n + (r.hours || 0), 0);
+        return [{ v: _t('ჯამი'), s: 'head' }, g.noTotal || !g.rows.length ? { v: '', s: 'head' } : { v: hours, s: 'head', num: true, f: `SUM(${c}4:${c}${3 + g.rows.length})` }];
+      })
+    );
+    const cols = list.flatMap((g) => [width(g), 10]);
+    if (total) {
+      const s = total.sum;
+      const n = (v) => (v === undefined ? { v: '', s: 'time' } : { v, s: 'time', num: true });
+      const line = (label, b) => [{ v: label, s: 'plain' }, n(b.count), n(b.hours), n(b.studies)];
+      rows.push([], [total.title, _t('რაოდ.'), _t('საათი'), _t('შესწავლა')].map((v) => ({ v, s: 'head' })));
+      rows.push(line(_t('მაუწყებლები'), s.publishers), line(_t('დამხმარე პიონერები'), s.aux), line(_t('პიონერები'), s.pioneers));
+      const notes = [s.notShared ? _t('არ უმსახურია: {n}', { n: s.notShared }) : '', s.missing ? _t('ჯერ არ ჩაუბარებია: {n}', { n: s.missing }) : '', total.note || ''];
+      for (const v of notes) if (v) rows.push([{ v, s: 'plain' }]);
+      while (cols.length < 4) cols.push(12);
+      cols[0] = Math.max(cols[0], 24);
+    }
+    return {
+      name: monthLabel(month),
+      cols,
+      rows,
+      merges: [`A1:${col(last)}1`, ...list.map((_, i) => `${col(i * 2)}2:${col(i * 2 + 1)}2`)],
+      heights: { 0: 28, 1: list.some((g) => g.note) ? 34 : 20 },
+      landscape: list.length > 2,
+      titleRows: 3,
+      onePage: true,
+    };
+  }
+
   /* ---------------- ჩასმა Excel-იდან / ჯგუფის სიიდან ----------------
      უჯრის ტექსტი → ველის მნიშვნელობა. გვერდი (public/app/reports.js) მხოლოდ სვეტებს ადგენს და სტრიქონს პოულობს. */
   const PASTE_NUM = /^\d+([.,]\d+)?$/;
@@ -727,6 +783,7 @@
     defaultMonth,
     shiftMonth,
     summaryText,
+    groupsSheet,
     pasteNorm,
     parseShared,
     parseKind,

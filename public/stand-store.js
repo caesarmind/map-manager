@@ -24,6 +24,8 @@
    *  ცხრილების სანახავად. Drive-ზე მისგან მხოლოდ საერთო ცხრილები (board) იწერება: შუა კვირის პასუხისმგებელმა განრიგი
    *  დაამტკიცა და სტენდის პასუხისმგებელმა მაშინვე უნდა დაინახოს. მნახველი არაფერს წერს. */
   const readOnly = () => !solo() && !LocalStore.can('stand');
+  /** ვინ ცვლის (ცვლაში ეწერება); დემოში და შესვლამდე უცნობია. */
+  const author = () => (LocalStore.demo ? '' : LocalStore.meta.user || (window.Drive && Drive.state.email) || '');
   const folderId = () => (window.Drive && Drive.state.folder ? Drive.state.folder.id : null);
   /** ამ მოწყობილობის ასლი რომელ ფაილს/კრებას ეკუთვნის */
   const owner = () => (solo() ? `file:${LocalStore.meta.stand.fileId}` : LocalStore.meta.dataOf || folderId() || null);
@@ -72,6 +74,7 @@
         const before = S.normalize(JSON.parse(JSON.stringify(rec.doc)));
         const draft = S.normalize(JSON.parse(JSON.stringify(rec.doc)));
         const out = fn(draft);
+        S.sign(before, draft, author());
         S.restamp(before, draft);
         rec.doc = draft;
         rec.dirty = true;

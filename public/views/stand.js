@@ -17,7 +17,7 @@ Views.stand = {
       `<span class="stand-status stand-status--${m.status.kind}" id="standStatus">${m.status.kind === 'busy' ? '<span class="spinner"></span>' : ''}${esc(m.status.text)}</span>
        ${m.status.canSync ? `<button class="btn" data-action="stand-sync" title="${_t('ცხრილის სინქრონიზაცია Google Drive-თან')}">${ico('refresh')}<span class="sr-only">${_t('სინქრონიზაცია')}</span></button>` : ''}`
     )}
-    ${Views.stand.notice(m.notice)}
+    ${Views.stand.notice(m.notice)}${Views.stand.notice(m.lock)}${m.last ? `<p class="muted small no-print" id="standLast">${esc(m.last)}</p>` : ''}
     <div class="sd-tabs no-print" role="tablist">${tab('list', _t('ცხრილი'))}${tab('send', _t('გაგზავნა'))}${tab('set', _t('პარამეტრები'))}</div>
     ${p.tab === 'set' ? Views.stand.settings(m) : Views.stand.periodBar(m) + (p.tab === 'send' ? Views.stand.send(m) : Views.stand.next(m) + Views.stand.week(m))}
     </div>`;
@@ -39,6 +39,10 @@ Views.stand = {
     </div>`;
   },
 
+  /** უკან დაბრუნება მდგომარეობის გვერდით („⋯“ მენიუშიც არის): ხალხის ამოშლა და დამტკიცების გაუქმება. ორივე ჯერ კითხულობს. */
+  clearLink: (f) => (f.again ? ` · <button class="link-btn" data-action="stand-clear-assigned">${_t('გასუფთავება')}</button>` : ''),
+  undoLink: (f) => (f.apprId ? ` · <button class="link-btn" data-action="appr-del" data-id="${esc(f.apprId)}">${_t('დამტკიცების გაუქმება')}</button>` : ''),
+
   /** რა მდგომარეობაა და რა არის შემდეგი ნაბიჯი — ერთი ლურჯი ღილაკით. foot: იხ. phoneFoot */
   next: (m) => {
     const f = m.list.foot;
@@ -51,13 +55,13 @@ Views.stand = {
     return {
       pattern: () => box(`<b>${_t('ჯერ შეავსეთ კვირის განრიგი')}</b>`, _t('რომელ დღეს და რომელ საათებში დგას სტენდი.'), btn('stand-tab', 'set', 'settings', _t('კვირის განრიგის შევსება'), ' primary')),
       fill: () => box(`<b>${m.slotCount ? _t('დარჩენილ დღეებში ცვლები აღარ არის.') : _t('ცხრილი ჯერ ცარიელია')}</b>`, _t('ცვლები კვირის განრიგიდან შეიქმნება.'), btn('stand-fill', '', 'calendar', _t('ცვლების შექმნა'), ' primary')),
-      auto: () => box(left, _t('თავისუფალ ადგილებზე ხალხი წესების მიხედვით განაწილდება.'), btn('stand-auto', '', 'sparkles', _t('ავტომატური განაწილება'), ' primary')),
-      approve: () => box(left, _t('სხვებს დამტკიცების შემდეგ გამოუჩნდება.'), ok()),
-      changed: () => box(left, _t('შეიცვალა დამტკიცების შემდეგ. სხვებს ჯერ ძველი უჩანთ.'), ok()),
+      auto: () => box(left + Views.stand.clearLink(f), _t('თავისუფალ ადგილებზე ხალხი წესების მიხედვით განაწილდება.'), btn('stand-auto', '', 'sparkles', _t('ავტომატური განაწილება'), ' primary')),
+      approve: () => box(left + Views.stand.clearLink(f), _t('სხვებს დამტკიცების შემდეგ გამოუჩნდება.'), ok()),
+      changed: () => box(left + Views.stand.clearLink(f), _t('შეიცვალა დამტკიცების შემდეგ. სხვებს ჯერ ძველი უჩანთ.') + Views.stand.undoLink(f), ok()),
       next: () =>
         box(
           `<b class="sd-ok">${ico('check-circle')} ${_t('დამტკიცებულია')}</b>${f.short ? ` · ${left}` : ''}`,
-          esc(f.by) + (f.seeId ? ` · <button class="link-btn" data-action="sched-open" data-id="${esc(f.seeId)}">${_t('ცხრილებში ნახვა')}</button>` : ''),
+          esc(f.by) + (f.seeId ? ` · <button class="link-btn" data-action="sched-open" data-id="${esc(f.seeId)}">${_t('ცხრილებში ნახვა')}</button>` : '') + Views.stand.undoLink(f),
           btn('stand-tab', 'send', 'send', _t('გაგზავნა')) + btn('stand-month', '1', 'chevron-right', _t('შემდეგი პერიოდი'))
         ),
     }[f.kind]();
@@ -82,7 +86,7 @@ Views.stand = {
       const free = d.past ? 0 : Math.max(0, s.count - s.names.length);
       const body = `<span class="sp-time">${esc(s.from)}<small>${esc(s.to)}</small></span><span class="sd-who">${s.names.map((n) => Views.stand.name(n)).join('')}${`<span class="sd-free">${_t('თავისუფალია')}</span>`.repeat(free)}${
         s.pioneers && !d.pioneers ? `<small>${_t('მხოლოდ პიონერები')}</small>` : ''
-      }${s.notes ? `<small>${esc(s.notes)}</small>` : ''}</span>`;
+      }${s.notes ? `<small>${esc(s.notes)}</small>` : ''}${s.by ? `<small class="stand-by">${esc(s.by)}</small>` : ''}</span>`;
       const cls = `sd-shift${d.seats > 1 ? ' sd-shift--two' : ''}`;
       return edit ? `<button class="${cls}" data-action="stand-open" data-id="${s.id}">${body}</button>` : `<div class="${cls}">${body}</div>`;
     };
@@ -128,7 +132,7 @@ Views.stand = {
          ${m.slotCount ? `<button class="btn" data-action="stand-view" title="${_t('როგორ გამოიყურება მზა ცხრილი')}">${ico('eye', '', _t('ნახვა'))}</button>` : ''}
          ${m.canEdit || m.slotCount ? `<button class="btn" data-action="stand-menu" title="${_t('მოქმედებები')}">${ico('more')}<span class="sr-only">${_t('მოქმედებები')}</span></button>` : ''}`
       )}
-      ${Views.stand.notice(m.notice)}
+      ${Views.stand.notice(m.notice)}${Views.stand.notice(m.lock)}${m.last ? `<p class="muted small no-print" id="standLast">${esc(m.last)}</p>` : ''}
       <div class="sp-tabs" role="tablist">${tab('list', _t('ცხრილი'))}${tab('set', _t('პარამეტრები'))}</div>
       ${p.tab === 'set' ? Views.stand.settings(m) : Views.stand.phoneList(m)}
     </div>`;
@@ -158,7 +162,7 @@ Views.stand = {
       const body = `<span class="sp-time">${esc(s.from)}<small>${esc(s.to)}</small></span>
         <span class="sp-who">${s.names.map((n) => `<span class="sp-name sp-name--${n.gender || 'x'}">${Views.stand.name(n)}</span>`).join('')}${
         free > 0 ? `<span class="sp-name sp-name--free">${s.names.length ? _t('აკლია {n}', { n: free }) : _t('თავისუფალია')}</span>` : ''
-      }${s.pioneers && !d.pioneers ? `<small>${_t('მხოლოდ პიონერები')}</small>` : ''}${s.notes ? `<small>${esc(s.notes)}</small>` : ''}</span>`;
+      }${s.pioneers && !d.pioneers ? `<small>${_t('მხოლოდ პიონერები')}</small>` : ''}${s.notes ? `<small>${esc(s.notes)}</small>` : ''}${s.by ? `<small class="stand-by">${esc(s.by)}</small>` : ''}</span>`;
       return edit ? `<button class="sp-shift" data-action="stand-open" data-id="${s.id}">${body}${ico('chevron-right')}</button>` : `<div class="sp-shift">${body}</div>`;
     };
     return `<section class="sp-day${d.today ? ' sp-day--today' : ''}${d.past ? ' sp-day--past' : ''}"><h2>${d.today ? `${_t('დღეს')} · ` : ''}${esc(d.title)}${d.pioneers ? ` <small>${_t('პიონერები')}</small>` : ''}</h2>${d.slots.map(row).join('')}</section>`;
@@ -176,11 +180,11 @@ Views.stand = {
     const body = {
       pattern: () => btn('stand-tab', 'set', 'settings', _t('კვირის განრიგის შევსება')),
       fill: () => btn('stand-fill', '', 'calendar', _t('ცვლების შექმნა')),
-      auto: () => `<p>${left}</p>${btn('stand-auto', '', 'sparkles', _t('ავტომატური განაწილება'))}`,
-      approve: () => `<p>${left}<br>${_t('სხვებს დამტკიცების შემდეგ გამოუჩნდება.')}</p>${ok}`,
-      changed: () => `<p>${f.short ? `${left}<br>` : ''}${_t('შეიცვალა დამტკიცების შემდეგ. სხვებს ჯერ ძველი უჩანთ.')}</p>${ok}`,
+      auto: () => `<p>${left}${Views.stand.clearLink(f)}</p>${btn('stand-auto', '', 'sparkles', _t('ავტომატური განაწილება'))}`,
+      approve: () => `<p>${left}${Views.stand.clearLink(f)}<br>${_t('სხვებს დამტკიცების შემდეგ გამოუჩნდება.')}</p>${ok}`,
+      changed: () => `<p>${left}${Views.stand.clearLink(f)}<br>${_t('შეიცვალა დამტკიცების შემდეგ. სხვებს ჯერ ძველი უჩანთ.')}${Views.stand.undoLink(f)}</p>${ok}`,
       next: () =>
-        `<p>${ico('check-circle')} ${_t('დამტკიცებულია')}${f.short ? `<br>${left}` : ''}</p><div class="sp-foot__row sp-foot__row--wrap">${f.seeId ? btn('sched-open', esc(f.seeId), 'doc', _t('ცხრილის ნახვა'), '') : ''}${btn('stand-month', '1', 'chevron-right', _t('შემდეგი პერიოდი'), '')}</div>`,
+        `<p>${ico('check-circle')} ${_t('დამტკიცებულია')}${Views.stand.undoLink(f)}${f.short ? `<br>${left}` : ''}</p><div class="sp-foot__row sp-foot__row--wrap">${f.seeId ? btn('sched-open', esc(f.seeId), 'doc', _t('ცხრილის ნახვა'), '') : ''}${btn('stand-month', '1', 'chevron-right', _t('შემდეგი პერიოდი'), '')}</div>`,
     }[f.kind];
     return `<div class="sp-foot no-print">${body()}</div>`;
   },

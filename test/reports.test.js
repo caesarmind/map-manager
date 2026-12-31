@@ -191,3 +191,20 @@ test('დღის ასლიდან აღდგენა: ასლის 
   assert.equal(R.entryOf(d, '2026-11', 'm1').hours, 50);
   assert.equal(R.entryOf(R.mergeGroup(damaged, d, {}), '2026-10', 'm2').studies, 3, 'სხვა მოწყობილობის ძველი ასლი აღარ გადაფარავს');
 });
+
+test('groupsSheet: ჯგუფები გვერდიგვერდ, საათები რიცხვად, გაუგზავნელს შენიშვნა აწერია', () => {
+  const list = Array.from({ length: 14 }, (_, i) => ({ name: `ჯგუფი ${i + 1}`, rows: [] }));
+  list[0].rows = [{ name: 'ნინო', hours: 55, doneText: '55' }, { name: 'გელა', hours: null, doneText: 'დიახ' }, { name: 'ლია', hours: null, doneText: '' }];
+  list[1] = { name: 'ჯგუფი 2', noTotal: true, note: 'ჯერ არ გაუგზავნია', rows: [{ name: 'დათო', hours: null, doneText: '' }] };
+  const s = R.groupsSheet(list, '2026-11', 'კრება', { title: 'კრების ჯამი', note: 'ნაწილი', sum: { publishers: { count: 1, studies: 2 }, aux: { count: 0, hours: 0, studies: 0 }, pioneers: { count: 1, hours: 55, studies: 3 }, notShared: 0, missing: 2, total: 4 } });
+  assert.equal(s.rows[0][0].v, 'კრება — ნოემბერი 2026');
+  assert.equal(s.rows[1][2].v, 'ჯგუფი 2\nჯერ არ გაუგზავნია');
+  assert.deepEqual(s.rows[3].slice(0, 4).map((c) => c.v), ['ნინო', 55, 'დათო', '']);
+  assert.deepEqual(s.rows[4].slice(0, 4).map((c) => c.v), ['გელა', 'დიახ', '', '']);
+  assert.deepEqual(s.rows[6].slice(0, 4).map((c) => c.v), ['ჯამი', 55, 'ჯამი', '']);
+  assert.deepEqual(s.rows.slice(8).map((r) => r.map((c) => c.v)), [['კრების ჯამი', 'რაოდ.', 'საათი', 'შესწავლა'], ['მაუწყებლები', 1, '', 2], ['დამხმარე პიონერები', 0, 0, 0], ['პიონერები', 1, 55, 3], ['ჯერ არ ჩაუბარებია: 2'], ['ნაწილი']]);
+  assert.deepEqual([s.merges[0], s.merges[14]], ['A1:AB1', 'AA2:AB2']);
+  const xml = new TextDecoder().decode(require('../src/xlsx-lite').build([s]));
+  assert.match(xml, /<c r="B4" s="6"><v>55<\/v><\/c>/);
+  assert.match(xml, /<c r="B7" s="2"><f>SUM\(B4:B6\)<\/f><v>55<\/v>/);
+});
