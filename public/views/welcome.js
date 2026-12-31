@@ -23,7 +23,7 @@ Views.welcome = (m) => {
     `<p class="welcome__who">${_t('შესული ხართ როგორც {email}', { email: `<b>${esc(m.email || '')}</b>` })} · <button class="link-btn" id="wcSwitch">${_t('სხვა ანგარიში')}</button></p>`;
   let body;
   if (m.step === 'busy') {
-    body = `${brand}<p class="welcome__lead welcome__lead--busy"><span class="spinner"></span>${esc(m.busyText)}</p>`;
+    body = `${brand}<p class="welcome__lead welcome__lead--busy"><span class="spinner"></span>${esc(m.busyText)}</p>${m.picking ? `<p class="hint" id="wcPicking">${_t('არჩეულია: {done}. დარჩა {n}, ფანჯარაში მხოლოდ ისინი ჩანს.', { done: `<b>${esc(m.picking.done.join(', '))}</b>`, n: m.picking.left })}</p>` : ''}`;
   } else if (m.step === 'login') {
     const inv = m.invite;
     body = `${brand}
@@ -83,6 +83,7 @@ Views.welcome = (m) => {
     body = `${brand}
       <section class="welcome__card welcome__invite">
         <h2>${ico('alert')}${n ? _t('კრება „{name}“ ამ ანგარიშით ვერ გაიხსნა', { name: esc(n) }) : _t('კრება ამ ანგარიშით ვერ გაიხსნა')}</h2>
+        ${m.picked && m.picked.length ? `<p id="wcPicked"><b>${_t('არჩევა ბოლომდე არ მისულა. უკვე არჩეულია: {done}. დააჭირეთ „თავიდან ცდას“: ფანჯარაში მხოლოდ დარჩენილი გამოჩნდება.', { done: esc(m.picked.join(', ')) })}</b></p>` : ''}
         <p>${_t('შესული ხართ როგორც {email}. კრების საქაღალდე ამ ანგარიშს არ უჩანს ან ფანჯარაში არ აირჩიეთ.', { email: `<b>${esc(m.email || '')}</b>` })}</p>
         <p>${_t('ყველაზე ხშირი მიზეზი: მოწვევა სხვა Gmail-ზე მოგივიდათ. იპოვეთ Google Drive-ის წერილი მოწვევით და შედით იმ მისამართით, რომელზეც ის მოვიდა. თუ ასეთი წერილი არ გაქვთ, სთხოვეთ კრების მფლობელს, თქვენი მისამართი შეამოწმოს.')}</p>
         <button class="btn btn-google lg" id="wcOtherAccount">${googleG()}${_t('სხვა ანგარიშით შესვლა')}</button>

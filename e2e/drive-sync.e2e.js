@@ -819,6 +819,11 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     await g.waitFor(`document.querySelector('#wcRetry')`, { message: 'ახსნა ეკრანზე' });
     assert.equal(await g.eval('window.__pickerOpened'), 3);
     assert.equal(await g.eval('Drive.state.folder'), null);
+    // ეკრანზეც და ფანჯრის სათაურშიც სახელებით ჩანს, რა არის უკვე არჩეული
+    assert.match(await g.eval(`document.querySelector('#wcPicked').textContent`), /უკვე არჩეულია: stand\.json, db\.json\./);
+    const titles = await g.eval('window.__pickerTitles');
+    assert.match(titles[1], /არჩეულია: stand\.json\. დარჩა 3:/);
+    assert.match(titles[2], /არჩეულია: stand\.json, db\.json\. დარჩა 2:/);
     // მეორე ცდა: მხოლოდ დარჩენილი ორი; საქაღალდე პირველ შემოწმებაზე ჯერ არ ჩანს, არჩევის მერე კი ჩანს
     let checks = 0;
     env.hooks.fail = (i) => isFolder(i) && ++checks === 1 && 404;
@@ -828,6 +833,8 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     await g.clickEl('#wcAccept');
     await g.waitFor(joined, { message: 'სათითაოდ შეუერთდა' });
     assert.equal(await g.eval('window.__pickerOpened'), 2);
+    assert.match((await g.eval('window.__pickerTitles'))[3], /არჩეულია: stand\.json, db\.json\. დარჩა 2:/);
+    assert.equal(await g.eval('Drive.state.picking'), null);
     assert.deepEqual(terrNumbers(await dataOf(g)), terrNumbers(await dataOf(owner)));
   });
 

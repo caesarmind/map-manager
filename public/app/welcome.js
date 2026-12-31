@@ -96,6 +96,15 @@ function needsWelcome() {
   return !state.territories.length && !state.members.length;
 }
 
+// Google-ის ფანჯარა სათითაოდ არჩევისას თავიდან იხსნება: ეკრანზე ჩანს, რა არის უკვე არჩეული და რამდენი დარჩა
+let pickingShown = '';
+Drive.onChange((s) => {
+  const now = JSON.stringify(s.picking || '');
+  if (now === pickingShown) return;
+  pickingShown = now;
+  if (welcome.busy) renderWelcome();
+});
+
 function renderWelcome() {
   const el = $('#welcome');
   if (!el) return;
@@ -122,6 +131,8 @@ function renderWelcome() {
     busyText: welcome.busy,
     invite: pendingInvite(),
     noAccess: welcome.noAccess,
+    picking: Drive.state.picking,
+    picked: Drive.pickedNames(),
     email: Drive.state.email,
     list: welcome.list,
     eldersHref: eldersHref(),

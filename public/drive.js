@@ -571,7 +571,7 @@
     }
     const files = (fileIds || []).filter(Boolean);
     const ids = [folderId, ...files].filter((id) => !picked.has(id));
-    const left = await pickAll(ids, [folderId, ...files.slice(0, 2)], _t('კრების მოწვევა: მონიშნეთ ყველა (საქაღალდე და ფაილები) და დააჭირეთ „Select“'));
+    const left = await pickAll(ids, [folderId, ...files.slice(0, 2)], _t('კრების მოწვევა: მონიშნეთ ყველა (საქაღალდე და ფაილები) და დააჭირეთ „Select“'), pickedNames());
     if (left.includes(folderId)) return null;
     try {
       await connect(folderId);
@@ -611,20 +611,33 @@
    * ამიტომ დარჩენილებზე ის თავიდან იხსნება. need — აუცილებლები: როცა რამდენიმე ერთად მოინიშნა და
    * ესენი უკვე არის, დანარჩენს აღარ ვთხოვთ. აბრუნებს აურჩეველ id-ებს (ფანჯარა დახურა).
    */
-  async function pickAll(ids, need, title) {
+  async function pickAll(ids, need, title, already) {
     let left = [...ids];
-    while (left.length) {
-      const first = left.length === ids.length;
-      const docs = await pick('ids', { ids: left, multi: left.length > 1, title: first ? title : _t('აირჩიეთ შემდეგი (დარჩა {n}) და დააჭირეთ „Select“', { n: left.length }) });
-      if (!docs) break;
-      for (const d of docs) picked.set(d.id, d.name);
-      const rest = left.filter((id) => !docs.some((d) => d.id === id));
-      if (rest.length === left.length) break;
-      left = rest;
-      if (docs.length > 1 && !left.some((id) => need.includes(id))) break;
+    const done = [...(already || [])]; // სახელები: ფანჯრის სათაურსა და ეკრანზე ჩანს, რა არის უკვე არჩეული
+    const show = (on) => {
+      state.picking = on && done.length ? { done: [...done], left: left.length } : null;
+      notify();
+    };
+    try {
+      while (left.length) {
+        show(true);
+        const docs = await pick('ids', { ids: left, multi: left.length > 1, title: done.length ? _t('არჩეულია: {done}. დარჩა {n}: აირჩიეთ შემდეგი და დააჭირეთ „Select“', { done: done.join(', '), n: left.length }) : title });
+        if (!docs) break;
+        for (const d of docs) picked.set(d.id, d.name);
+        const rest = left.filter((id) => !docs.some((d) => d.id === id));
+        if (rest.length === left.length) break;
+        done.push(...docs.map((d) => d.name).filter(Boolean));
+        left = rest;
+        if (docs.length > 1 && !left.some((id) => need.includes(id))) break;
+      }
+    } finally {
+      show(false);
     }
     return left;
   }
+
+  /** ამ გვერდზე უკვე არჩეულის სახელები (შუა გზაზე დახურული არჩევის ეკრანისთვის). */
+  const pickedNames = () => [...picked.values()].filter(Boolean);
 
   /** db.json და images.pack-ის არჩევა საქაღალდის შიგნიდან (Picker პირდაპირ იქ იხსნება), ერთად ან სათითაოდ. */
   async function pickFiles() {
@@ -1665,6 +1678,7 @@
     connect,
     disconnect,
     joinByPicker,
+    pickedNames,
     joinByLink,
     pickFiles,
     members,

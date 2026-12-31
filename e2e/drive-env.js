@@ -118,7 +118,8 @@ function personScript(email) {
       Feature: { MULTISELECT_ENABLED: 'multiselect' },
       DocsView: class { constructor() { chain(this, ['setOwnedByMe', 'setIncludeFolders', 'setSelectFolderEnabled', 'setParent', 'setFileIds']); } },
       PickerBuilder: class {
-        constructor() { chain(this, ['setDeveloperKey', 'setAppId', 'setOAuthToken', 'setTitle', 'enableFeature', 'addView']); }
+        constructor() { chain(this, ['setDeveloperKey', 'setAppId', 'setOAuthToken', 'enableFeature', 'addView']); }
+        setTitle(t) { (window.__pickerTitles = window.__pickerTitles || []).push(t); return this; }
         setCallback(cb) { this.cb = cb; return this; }
         build() {
           return { setVisible: () => setTimeout(() => {
