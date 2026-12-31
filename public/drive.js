@@ -585,12 +585,20 @@
       else if (picked.get(id) === PACK_NAME) next.packId = id;
     }
     await saveFolder(next);
-    // ძველ ბმულში ფაილები არ წერია — მაშინ საქაღალდის შიგნიდან
-    if (filesMissing() && files.length < 2) await pickFiles();
-    if (!state.folder.dbId) {
-      // ფანჯარა შუა გზაზე დახურა: ნახევრად გახსნილი კრება არ რჩება, არჩეული კი შემდეგ ცდაზე აღარ მოეთხოვება
-      await disconnect();
-      return null;
+    // ძველ ბმულში ფაილები არ წერია, ან ჩაწერილი ფაილი Drive-ზე აღარ არის (ფანჯარა ცარიელი იყო) — მაშინ საქაღალდის შიგნიდან
+    if (!state.folder.dbId || (filesMissing() && files.length < 2)) {
+      let failed = null;
+      try {
+        await pickFiles();
+      } catch (e) {
+        failed = e;
+      }
+      if (!state.folder.dbId) {
+        // ფანჯარა შუა გზაზე დახურა: ნახევრად გახსნილი კრება არ რჩება, არჩეული კი შემდეგ ცდაზე აღარ მოეთხოვება
+        await disconnect();
+        if (failed) throw failed;
+        return null;
+      }
     }
     return state.folder;
   }
@@ -633,6 +641,7 @@
         else if (d.name === PACK_NAME) next.packId = d.id;
       }
       if (next.dbId === dbId && next.packId === packId) {
+        if (done) return true; // მეორე წრეზე იგივე ფაილი აირჩია: რაც არის, იმით იხსნება
         throw new Error(_t('აირჩიეთ ფაილები სახელით db.json და images.pack'));
       }
       packHeader = null;

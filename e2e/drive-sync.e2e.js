@@ -831,6 +831,31 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     assert.deepEqual(terrNumbers(await dataOf(g)), terrNumbers(await dataOf(owner)));
   });
 
+  it('UC21გ ძველი ბმული: ჩაწერილი ფაილები Drive-ზე აღარ არის — ცარიელი ფანჯრის მერე საქაღალდის შიგნიდან ირჩევს', async (t) => {
+    if (skip) return t.skip(skip);
+    const OLD = 'oldlink@e2e.test';
+    await owner.eval(`Drive.invite('${OLD}', 'writer', '').then(() => true)`);
+    const [db, pack] = filePicks();
+    const g = await env.person(OLD);
+    await g.goto(`${env.base}/?join=${env.folder().id}&f=gone1,gone2`);
+    await g.waitFor(`window.LocalStore && document.querySelector('#wcLogin')`);
+    let checks = 0;
+    t.after(() => (env.hooks.fail = null));
+    env.hooks.fail = (i) => i.who === OLD && i.method === 'GET' && i.url.includes(`/files/${env.folder().id}?`) && ++checks === 1 && 404;
+    // საქაღალდე → ცარიელი ფანჯარა (დახურა) → საქაღალდის შიგნით ჯერ db.json, შემდეგ ისევ db.json (შეცდომის გარეშე)
+    await g.eval(`(window.__picks = ${JSON.stringify([env.doc(env.folder()), null, db, db])}, true)`);
+    await g.clickEl('#wcLogin');
+    await g.waitFor(`document.querySelector('#wcAccept')`);
+    await g.clickEl('#wcAccept');
+    await g.waitFor(`Drive.state.folder && Drive.state.folder.dbId && LocalStore.meta.lastPullAt && !Sync.state.busy && document.querySelector('#welcome').hidden`, { message: 'ძველი ბმულით შეუერთდა' });
+    assert.equal(await g.eval('window.__pickerOpened'), 4);
+    assert.equal(await g.eval('Drive.state.folder.packId'), null);
+    // სურათების ფაილი მოგვიანებით, პარამეტრებიდან
+    await g.eval(`(window.__picks = ${JSON.stringify([pack])}, Drive.pickFiles()).then(() => true)`);
+    assert.equal(await g.eval('Drive.filesMissing()'), false);
+    assert.deepEqual(terrNumbers(await dataOf(g)), terrNumbers(await dataOf(owner)));
+  });
+
   it('UC22 ერთი მოწყობილობა, ორი ჩანართი: ძველი ასლი ახალს არ ფარავს, მეორე ჩანართის ეკრანი თავად ახლდება', async (t) => {
     if (skip) return t.skip(skip);
     const tab2 = await env.tab(owner);
