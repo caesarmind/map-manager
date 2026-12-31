@@ -17,11 +17,14 @@ async function act(fn, successMsg) {
 
 /* ---------------- toast & modal ---------------- */
 let toastTimer;
+let toastSeq = 0; // რამდენი შეტყობინება გამოვიდა: „მუშავდება…“ ახალ შეტყობინებას არ ფარავს
 /** action = { label, run } — ღილაკი შეტყობინებაში (მაგ. „უკან დაბრუნება“) */
 function toast(msg, type = 'ok', action = null) {
   // რაც ადამიანმა შეცდომად ნახა, ტექნიკურ ინფორმაციაშიც ჩანს (პარამეტრები → ტექნიკური ინფორმაცია)
   if (type === 'error' && window.Diag) Diag.log('shown', msg);
   const el = $('#toast');
+  toastSeq++;
+  delete el.dataset.working;
   const icon = type === 'error' ? 'error' : type === 'warning' ? 'alert' : type === 'info' ? 'info' : 'check-circle';
   el.innerHTML = Views.toast(icon);
   el.lastChild.textContent = msg;
@@ -44,6 +47,21 @@ function toast(msg, type = 'ok', action = null) {
   el.onpointerenter = (e) => e.pointerType === 'mouse' && clearTimeout(toastTimer);
   el.onpointerleave = (e) => e.pointerType === 'mouse' && wait(2500);
   wait(action ? 10000 : toastTime(msg, type));
+}
+/** „მუშავდება…“ ტრიალა ნიშნით: არ ქრება, სანამ დაბრუნებული ფუნქცია არ გამოიძახება ან სხვა შეტყობინება არ შეცვლის. */
+function toastWorking(msg) {
+  const el = $('#toast');
+  clearTimeout(toastTimer);
+  el.innerHTML = '<span class="spinner"></span><span></span>';
+  el.lastChild.textContent = msg;
+  el.dataset.working = '1';
+  el.className = 'show info';
+  el.onclick = el.onpointerenter = el.onpointerleave = null;
+  return () => {
+    if (!el.dataset.working) return; // შედეგის შეტყობინებამ უკვე შეცვალა
+    delete el.dataset.working;
+    el.className = '';
+  };
 }
 /** რამდენ ხანს ჩანს შეტყობინება: რაც უფრო გრძელია, მით დიდხანს; შეცდომა და გაფრთხილება მინიმუმ 10 წამი. */
 const toastTime = (msg, type) => Math.min(16000, Math.max(type === 'error' || type === 'warning' ? 10000 : 6000, 3000 + String(msg).length * 80));

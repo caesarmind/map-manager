@@ -530,6 +530,7 @@ I18N.add({
   'ამ მოწყობილობაზე კრების მოხსნა': { ru: 'Отключить собрание на этом устройстве', en: 'Disconnect congregation on this device' },
   'Google-იდან გასვლა': { ru: 'Выйти из Google', en: 'Sign out of Google' },
   'ფაილების არჩევა': { ru: 'Выбрать файлы', en: 'Choose files' },
+  'მუშავდება, რამდენიმე წამი დაელოდეთ…': { ru: 'Обрабатывается, подождите несколько секунд…', en: 'Working, please wait a few seconds…' },
   'წევრების სია იტვირთება…': { ru: 'Загрузка списка участников…', en: 'Loading the member list…' },
   'მოწვევა': { ru: 'Приглашение', en: 'Invitation' },
   'როლი': { ru: 'Роль', en: 'Role' },

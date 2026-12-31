@@ -354,15 +354,48 @@ async function accessRename(email, name) {
   if (box) loadDriveMembers(box);
 }
 
+/**
+ * Drive-ზე ცვლილებას რამდენიმე წამი სჭირდება: სია მკრთალდება და ჩანს „მუშავდება…“.
+ * სანამ კითხვის ფანჯარა ღიაა, ნიშანი არ ჩანს — ჯერ არაფერი მუშავდება. წამიერ მოქმედებაზე არ ციმციმებს,
+ * მოქმედების მიერ უკვე ნაჩვენებ შეტყობინებას (მაგ. შეცდომას) კი არ ფარავს.
+ */
+function accessWorking() {
+  const el = $('#drvMembers');
+  let hide = null;
+  let shown = false;
+  let seq = toastSeq;
+  const tick = () => {
+    const asking = !!$('#modal-root').children.length;
+    if (el) el.toggleAttribute('aria-busy', !asking);
+    if (asking) {
+      if (hide) hide();
+      hide = null;
+      shown = false;
+      seq = toastSeq;
+    } else if (!shown && seq === toastSeq) {
+      hide = toastWorking(_t('მუშავდება, რამდენიმე წამი დაელოდეთ…'));
+      shown = true;
+    }
+  };
+  const timer = setInterval(tick, 150);
+  return () => {
+    clearInterval(timer);
+    if (el) el.removeAttribute('aria-busy');
+    if (hide) hide();
+  };
+}
+
 /** მოქმედება Drive-ზე: შუაში გვერდი თავიდან არ იხატება; ბოლოს სია ახლდება. */
 async function accessBusy(btn, fn) {
   if (btn) btn.disabled = true;
   settingsBusy++;
+  const stop = accessWorking();
   try {
     await fn();
   } catch (e) {
     toast(e.message, 'error');
   } finally {
+    stop();
     settingsBusy--;
     if (btn) btn.disabled = false;
     if (view === 'settings') renderSettings();

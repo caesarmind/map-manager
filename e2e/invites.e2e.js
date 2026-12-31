@@ -477,8 +477,20 @@ describe('მოწვევა პასუხისმგებლობის
     const before = await role(TWO);
     await owner.eval(`(accessGo({ p: 'role', r: 'p-cleaning' }), true)`);
     const id = await owner.eval(`accessPeople().find((p) => p.email === '${TWO}').id`);
+    // სანამ Drive პასუხობს, სია მკრთალია და ჩანს „მუშავდება…“; შედეგის შეტყობინება მას ცვლის
+    let release;
+    const held = new Promise((r) => (release = r));
+    t.after(() => (env.hooks.gate = null));
+    env.hooks.gate = async (i) => {
+      if (i.method === 'PATCH' || i.method === 'DELETE') await held;
+    };
     await owner.clickEl(`#drvMembers [data-acc-drop="${id}"]`);
+    await owner.waitFor(`document.querySelector('#toast.show[data-working] .spinner') && document.querySelector('#drvMembers[aria-busy]')`, { message: '„მუშავდება…“ ჩანს' });
+    assert.match(await owner.eval(toastText), /მუშავდება/);
+    release();
+    env.hooks.gate = null;
     await owner.waitFor(`document.querySelector('#toast.show .toast-act') && ${idle}`, { message: 'დაბრუნების ღილაკი ჩანს' });
+    assert.equal(await owner.eval(`!!document.querySelector('#toast[data-working]') || !!document.querySelector('#drvMembers[aria-busy]')`), false);
     assert.equal(await role(TWO), 'p-stand');
     await owner.eval(`(document.querySelector('#toast .toast-act').click(), true)`);
     await owner.waitFor(`/დაუბრუნდა/.test(${toastText}) && ${idle}`, { message: 'საქმე დაბრუნდა' });
