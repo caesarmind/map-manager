@@ -133,6 +133,9 @@ test('პარამეტრების ვალიდაცია', () => {
   assert.throws(() => domain.settings.update(data, { defaultMonths: 0 }, ctx()), /1–24/);
   const s = domain.settings.update(data, { congregationName: 'ზუგდიდი', warnDays: 7 }, ctx());
   assert.equal(s.warnDays, 7);
+  assert.equal(s.signInDays, 7);
+  assert.throws(() => domain.settings.update(data, { signInDays: 91 }, ctx()), /0–90/);
+  assert.equal(domain.settings.update(data, { signInDays: 0 }, ctx()).signInDays, 0);
   assert.equal(data.settings.congregationName, 'ზუგდიდი');
 });
 

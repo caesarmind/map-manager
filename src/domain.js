@@ -28,6 +28,8 @@
     congregationName: '',
     defaultMonths: 4,
     warnDays: 14,
+    // რამდენი დღე ჩანს მონაცემები მოწყობილობაზე Google-თან შემოწმების გარეშე (0 — ყოველთვის); მფლობელს არ ეხება
+    signInDays: 7,
     reminderOverdue: _t(
       'გამარჯობა, {name}! შეგახსენებთ, რომ №{number} უბნის დაბრუნების ვადა იყო {dueAt} ({days} დღის გადაცილება). გთხოვთ, დააბრუნოთ უბანი პირველივე შესაძლებლობისთანავე. მადლობა!'),
     reminderSoon: _t(
@@ -323,6 +325,7 @@
     else s.defaultMonths = Number(s.defaultMonths);
     if (!int(s.warnDays, 0, 120)) s.warnDays = DEFAULT_SETTINGS.warnDays;
     else s.warnDays = Number(s.warnDays);
+    s.signInDays = int(s.signInDays, 0, 90) ? Number(s.signInDays) : DEFAULT_SETTINGS.signInDays;
     const c = s.cardCenter;
     if (!isObj(c) || !Number.isFinite(c.lat) || !Number.isFinite(c.lng)) s.cardCenter = DEFAULT_SETTINGS.cardCenter;
     // სტენდის ცხრილის ფაილი Drive-ზე (stand.json) — ბმულებსა და მოთხოვნებში ისმება
@@ -1478,6 +1481,11 @@
         if (!Number.isInteger(n) || n < 0 || n > 120) fail(400, _t('გაფრთხილების დღეები უნდა იყოს 0–120'));
         s.warnDays = n;
       }
+      if (b.signInDays !== undefined) {
+        const n = Number(b.signInDays);
+        if (!Number.isInteger(n) || n < 0 || n > 90) fail(400, _t('შესვლის გარეშე დღეები უნდა იყოს 0–90'));
+        s.signInDays = n;
+      }
       if (b.reminderOverdue !== undefined) s.reminderOverdue = str(b.reminderOverdue).slice(0, 1000);
       if (b.reminderSoon !== undefined) s.reminderSoon = str(b.reminderSoon).slice(0, 1000);
       if (b.cardCenter !== undefined) s.cardCenter = latLng(b.cardCenter, _t('ცენტრი')) || DEFAULT_SETTINGS.cardCenter;
@@ -1653,6 +1661,7 @@
     congregationName: _t('კრების სახელი'),
     defaultMonths: _t('ვადა (თვე)'),
     warnDays: _t('გაფრთხილება (დღე)'),
+    signInDays: _t('შესვლის გარეშე (დღე)'),
     reminderOverdue: _t('შეხსენების ტექსტი (ვადაგადაცილებული)'),
     reminderSoon: _t('შეხსენების ტექსტი (ახლოვდება)'),
     cardCenter: _t('ბარათის ცენტრი'),

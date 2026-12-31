@@ -35,6 +35,15 @@ Views.welcome = (m) => {
         <button class="btn" id="lostRetry">${ico('refresh')}${_t('თავიდან შემოწმება')}</button>
         <button class="btn danger" id="lostWipe">${ico('trash')}${_t('ამ მოწყობილობიდან წაშლა')}</button>
       </section>`;
+  } else if (m.step === 'stale') {
+    const l = m.stale;
+    body = `<section class="welcome__card welcome__invite welcome__lost">
+        <h2>${ico('lock')}${_t('მონაცემების სანახავად შედით Google-ით')}</h2>
+        <p>${_t('ეს მოწყობილობა {n} დღეზე მეტია Google-ით არ შესულა, ამიტომ კრების მონაცემები დამალულია. შესვლის მერე ისევ გამოჩნდება.', { n: l.days })}</p>
+        ${l.dirty && l.pending ? `<p class="notification notification--warning" id="lostPending"><span><b>${_t('გაუგზავნელი ცვლილება: {n}.', { n: l.pending })}</b> ${_t('შესვლის მერე გაიგზავნება.')}</span></p>` : ''}
+        <button class="btn btn-google lg" id="staleLogin">${googleG()}${_t('შესვლა Google-ით')}</button>
+        <button class="btn danger" id="lostWipe">${ico('trash')}${_t('ამ მოწყობილობიდან წაშლა')}</button>
+      </section>`;
   } else if (m.step === 'login') {
     const inv = m.invite;
     body = `${brand}

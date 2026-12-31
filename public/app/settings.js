@@ -717,6 +717,7 @@ function renderSettings() {
           congregationName: f.congregationName.value,
           defaultMonths: Number(f.defaultMonths.value),
           warnDays: Number(f.warnDays.value),
+          signInDays: Number(f.signInDays.value),
           reminderOverdue: f.reminderOverdue.value,
           reminderSoon: f.reminderSoon.value,
           cardCenter: { lat: Number(f.cardCenterLat.value), lng: Number(f.cardCenterLng.value) },

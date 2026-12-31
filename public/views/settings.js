@@ -318,6 +318,8 @@ Views.settings = {
           <label>${_t('უბნის სტანდარტული ვადა (თვე)')}<input type="number" name="defaultMonths" min="1" max="24" value="${esc(s.defaultMonths)}" required></label>
           <label>${_t('გაფრთხილება ვადის გასვლამდე (დღე)')}<input type="number" name="warnDays" min="0" max="120" value="${esc(s.warnDays)}" required></label>
         </div>
+        <label>${_t('Google-ით შესვლის გარეშე მონაცემები ჩანს (დღე)')}<input type="number" name="signInDays" min="0" max="90" value="${esc(s.signInDays)}" required></label>
+        <p class="hint">${_t('ამ ვადის მერე მოწყობილობაზე მონაცემები იმალება, სანამ ადამიანი Google-ით არ შევა. ასე წვდომამოხსნილს ძველი ასლი დიდხანს არ რჩება. 0 ნიშნავს, რომ არასოდეს იმალება. მფლობელს არ ეხება.')}</p>
         <h3 id="setReminders">${_t('შეხსენების ტექსტები')}</h3>
         <label>${_t('შეხსენების ტექსტი — ვადაგადაცილებული')}<textarea name="reminderOverdue" rows="3">${esc(s.reminderOverdue)}</textarea></label>
         <label>${_t('შეხსენების ტექსტი — ვადა ახლოვდება')}<textarea name="reminderSoon" rows="3">${esc(s.reminderSoon)}</textarea></label>

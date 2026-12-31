@@ -243,6 +243,7 @@ async function waitSyncIdle(ms = 60000) {
 async function runSync(kind, opts) {
   const auto = !!(opts && opts.auto);
   const lost = accessLost(); // სინქრონიზაცია ნიშანს თვითონაც ხსნის, ამიტომ წინასწარ ვიმახსოვრებთ
+  const stale = accessStale();
   let r;
   try {
     // ტოკენის მოთხოვნა იმავე დაწკაპუნებაში (სინქრონულად) უნდა დაიწყოს — popup-ის ბლოკირების გამო; ლოდინი — მის შემდეგ
@@ -270,9 +271,12 @@ async function runSync(kind, opts) {
     renderSync();
     return null;
   }
-  if (lost && r.status !== 'no-remote') {
-    await Drive.regained();
-    await refresh();
+  if (r.status !== 'no-remote') {
+    // Google-მა უპასუხა: წვდომა ადგილზეა. დროს იშვიათად ვწერთ, თორემ ღია ჩანართები ერთმანეთს გაუთავებლად გააახლებდნენ
+    const seen = Date.parse(LocalStore.meta.seenAt || 0);
+    if (stale || !(Date.now() - seen < 6 * 3600000)) await LocalStore.sync.setSeen();
+    if (lost) await Drive.regained();
+    if (lost || stale) await refresh();
   }
   if (r.status === 'foreign') {
     const choice = await askReplaceLocal(r.counts, Sync.state.remote || '');

@@ -74,6 +74,8 @@ function inviteLinkHref() {
 const eldersHref = () => 'elders/';
 /** კრებაზე წვდომა მოხსნილია: ამ მოწყობილობის ასლი დამალულია (ინტერნეტის გარეშეც, რადგან ნიშანი შენახულია). */
 const accessLost = () => (hasDrive() && Drive.state.folder && LocalStore.meta.lost) || null;
+/** დიდი ხანია Google-ით არ შესულა (პარამეტრი signInDays): წვდომა ვერ მოწმდება, ამიტომ ასლი შესვლამდე დამალულია. */
+const accessStale = () => !!(hasDrive() && Drive.state.folder && !LocalStore.meta.lost && state && state.settings && LocalStore.stale(state.settings.signInDays));
 /** ხელახლა მოწვეული ბმულით შედის — მაშინ ჩვეულებრივი მოწვევის ეკრანი ჩანს. */
 const lostInvite = () => {
   const inv = pendingInvite();
@@ -96,7 +98,7 @@ async function showLost(manual) {
 function needsWelcome() {
   if (SERVER_MODE || !hasDrive()) return false;
   if (welcome.busy) return true;
-  if (accessLost()) return true;
+  if (accessLost() || accessStale()) return true;
   const inv = pendingInvite();
   if (inv && inv.kind === 'stand') {
     // ეს მოწყობილობა უკვე ამ ცხრილზეა, ან აქ მთელი კრებაა გახსნილი (მაშინ „სტენდი“ მენიუშია)
@@ -140,6 +142,8 @@ function renderWelcome() {
     ? 'busy'
     : lostStep
     ? 'lost'
+    : accessStale() && !lostInvite()
+    ? 'stale'
     : !Drive.signedIn()
       ? 'login'
       : welcome.noAccess
@@ -157,6 +161,7 @@ function renderWelcome() {
     busyText: welcome.busy,
     invite: pendingInvite(),
     noAccess: welcome.noAccess,
+    stale: { days: state && state.settings ? state.settings.signInDays : 0, dirty: LocalStore.meta.dirty, pending: welcome.pending },
     lost: lost && { email: lost.email, dirty: LocalStore.meta.dirty, pending: welcome.pending },
     picking: Drive.state.picking,
     picked: Drive.pickedNames(),
@@ -170,7 +175,7 @@ function renderWelcome() {
   });
   el.classList.toggle('welcome--site', !!$('.site', el));
   bindWelcome(el);
-  if (step === 'lost') return void lostPending();
+  if (step === 'lost' || step === 'stale') return void lostPending();
   if (Drive.signedIn() && welcome.list === null && !welcome.busy && !pendingInvite()) loadWelcomeList();
 }
 
@@ -179,7 +184,7 @@ async function lostPending() {
   const n = LocalStore.meta.dirty ? await LocalStore.sync.pendingCount().catch(() => 0) : 0;
   if (n === welcome.pending) return;
   welcome.pending = n;
-  if (welcome.step === 'lost') renderWelcome();
+  if (welcome.step === 'lost' || welcome.step === 'stale') renderWelcome();
 }
 
 /** ერთი გრძელი მოქმედება საწყის ეკრანზე: ტექსტი მიმდინარეობისას, შეცდომაზე — უკან არჩევანზე. */
@@ -311,12 +316,13 @@ function bindWelcome(el) {
       return true;
     })
   );
-  on('#lostRetry', 'click', (e) =>
+  const again = (e) =>
     lostTry(e.currentTarget, async () => {
       if (!Drive.signedIn()) await Drive.signIn('');
       return true;
-    })
-  );
+    });
+  on('#lostRetry', 'click', again);
+  on('#staleLogin', 'click', again);
   on('#lostWipe', 'click', () => wipeFromDevice());
   // კრება ვერ გაიხსნა: პირდაპირ სხვა ანგარიშით შესვლა (ფანჯარა დაწკაპუნებისას იხსნება)
   on('#wcOtherAccount', 'click', async (e) => {

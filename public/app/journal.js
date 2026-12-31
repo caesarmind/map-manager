@@ -82,6 +82,7 @@ const FIELD_LABEL = {
   congregationName: _t('კრების სახელი'),
   defaultMonths: _t('ვადა (თვე)'),
   warnDays: _t('გაფრთხილება (დღე)'),
+  signInDays: _t('შესვლის გარეშე (დღე)'),
   reminderOverdue: _t('შეხსენების ტექსტი (ვადაგადაცილებული)'),
   reminderSoon: _t('შეხსენების ტექსტი (ახლოვდება)'),
   cardCenter: _t('ბარათის ცენტრი'),

@@ -130,8 +130,9 @@
   // ownerSeen — კრების მფლობელი, რომელიც ამ მოწყობილობამ ბოლოს ნახა: მფლობელობის გადაცემისას ამით იცნობს ძველ მფლობელს
   // heldSig — Drive-ის ვერსია, რომლის როლების პარამეტრებიც არ მიგვიღია (ავტორი ვერ შემოწმდა; sync.js → verifyRemote)
   //   სხვა კრებასთან დაკავშირებისას მონაცემები არ ერწყმის — იცვლება (მომხმარებლის თანხმობით, sync.js / app.js)
+  // seenAt — როდის უპასუხა Google-მა ბოლოს ამ კრებაზე: დიდი ხნის უნახავ ასლს ვმალავთ (stale)
   // lost — Google-მა თქვა, რომ ამ ანგარიშს კრება აღარ უჩანს ({ email, at }): მონაცემები დამალულია, სანამ წვდომა არ დადასტურდება
-  const META0 = { dirty: false, user: null, role: 'editor', drive: null, lastPullAt: null, lastPushAt: null, remoteSig: null, dataOf: null, stand: null, reports: null, ownerSeen: null, ownerMoved: null, heldSig: null, lost: null };
+  const META0 = { dirty: false, user: null, role: 'editor', drive: null, lastPullAt: null, lastPushAt: null, remoteSig: null, dataOf: null, stand: null, reports: null, ownerSeen: null, ownerMoved: null, heldSig: null, lost: null, seenAt: null };
   let meta = { ...META0 };
   const urls = new Map(); // image id → blob URL
 
@@ -526,8 +527,10 @@
       if (!drive || !meta.drive || drive.id !== meta.drive.id) meta.remoteSig = null;
       meta.drive = drive || null;
       meta.lost = null; // საქაღალდე ახლა გაიხსნა (ან მოიხსნა)
+      meta.seenAt = drive ? new Date().toISOString() : null;
     }),
     setLost: metaSetter((email) => { meta.lost = email ? { email, at: new Date().toISOString() } : null; }),
+    setSeen: metaSetter((at) => { meta.seenAt = at || new Date().toISOString(); }),
     setUser: metaSetter((email) => { meta.user = email || null; }),
     // სტენდის რეჟიმი: ამ მოწყობილობაზე მხოლოდ სტენდის ცხრილია (stand.json), კრების მონაცემები — არა
     setStand: metaSetter((s) => { meta.stand = s && s.fileId ? { fileId: String(s.fileId), name: String(s.name || '') } : null; }),
@@ -1049,6 +1052,11 @@
     },
     get meta() {
       return meta;
+    },
+    /** კრების ასლს days დღეზე მეტია Google-თან არ შეუმოწმებია წვდომა (მოხსნილი ადამიანის ასლი ასე იმალება). მფლობელს არ ეხება. */
+    stale(days) {
+      const last = meta.seenAt || [meta.lastPullAt, meta.lastPushAt].filter(Boolean).sort().pop();
+      return !!(Number(days) > 0 && meta.drive && meta.role !== 'owner' && last && Date.now() - Date.parse(last) > Number(days) * 86400000);
     },
     /** მხოლოდ სინქრონიზაციის ფენისთვის — ნედლი მონაცემები. */
     get data() {

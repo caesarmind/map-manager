@@ -946,6 +946,49 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     assert.ok(env.folder(), 'Drive-ზე კრება ადგილზეა');
   });
 
+  it('UC21ე დიდი ხანია არ შესულა: მონაცემები იმალება, შესვლა ხსნის; 0 დღე თიშავს, მფლობელს არ ეხება', async (t) => {
+    if (skip) return t.skip(skip);
+    const WHO = 'stale@e2e.test';
+    const OLD = new Date(Date.now() - 8 * 86400000).toISOString();
+    await owner.eval(`Drive.invite('${WHO}', 'writer', '').then(() => setAppRole('${WHO}', 'editor')).then(() => true)`);
+    const g = await env.person(WHO);
+    await join(g);
+    const shown = `!document.querySelector('#welcome').hidden && !!document.querySelector('#staleLogin')`;
+    const visible = `!!document.querySelector('.layout__content').offsetParent`;
+    const away = async (p) => {
+      await p.eval(`LocalStore.sync.setSeen('${OLD}').then(() => (localStorage.removeItem('ubnebi.gtoken'), true))`);
+      await p.goto(`${env.base}/`);
+      await p.waitFor(`window.LocalStore && typeof state !== 'undefined' && state && state.settings && document.querySelector('#welcome')`, { message: 'გვერდი ჩაიტვირთა' });
+    };
+    assert.equal(await g.eval(`LocalStore.data.settings.signInDays`), 7);
+    assert.equal(await g.eval(shown), false, 'ახლახან შესულს არ ემალება');
+
+    await apiCall(g, 'POST', '/api/members', { name: 'ვადის მერე გასაგზავნი' });
+    await away(g);
+    await g.waitFor(`${shown} && !!document.querySelector('#lostPending')`, { message: '8 დღის მერე დამალულია' });
+    assert.equal(await g.eval(visible), false);
+    await shot(g, 'access-stale');
+    await g.goto(`${env.base}/print.html`);
+    await g.waitFor(`/index\\.html$/.test(location.pathname) && ${shown}`, { message: 'ბეჭდვის გვერდიდან უკან' });
+    await g.clickEl('#staleLogin');
+    await g.waitFor(`document.querySelector('#welcome').hidden && !Sync.state.busy`, { message: 'შესვლის მერე გაიხსნა' });
+    assert.ok((await dataOf(g)).members.some((m) => m.name === 'ვადის მერე გასაგზავნი'), 'გაუგზავნელი ცვლილება ადგილზეა');
+    if ((await metaOf(g)).dirty) assert.equal((await syncRun(g, 'push')).status, 'pushed');
+    assert.equal(await g.eval(visible), true);
+    assert.ok(Date.now() - Date.parse(await g.eval(`LocalStore.meta.seenAt`)) < 60000);
+
+    // მფლობელს არ ეხება; 0 დღე ყველასთვის თიშავს
+    await owner.eval(`LocalStore.sync.setSeen('${OLD}').then(() => true)`);
+    assert.equal(await owner.eval(`accessStale()`), false);
+    await apiCall(owner, 'PUT', '/api/settings', { signInDays: 0 });
+    await syncRun(owner, 'push');
+    await syncRun(g, 'pull');
+    await away(g);
+    assert.equal(await g.eval(`needsWelcome()`), false, '0 დღე: არ იმალება');
+    await apiCall(owner, 'PUT', '/api/settings', { signInDays: 7 });
+    await syncRun(owner, 'push');
+  });
+
   it('UC22 ერთი მოწყობილობა, ორი ჩანართი: ძველი ასლი ახალს არ ფარავს, მეორე ჩანართის ეკრანი თავად ახლდება', async (t) => {
     if (skip) return t.skip(skip);
     const tab2 = await env.tab(owner);
