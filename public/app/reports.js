@@ -227,7 +227,8 @@ function reportsModel() {
   let sel = list.find((g) => g.id === reportsView.gid) || null;
   if (single) sel = list[0];
   else if (phone) sel = sel && !(sel.send && sel.send.waits) ? sel : null;
-  else sel = sel || list.find((g) => g.send && g.send.changes.length) || list[0] || null;
+  // მდივანი, რომელიც ზედამხედველიცაა, თავის ჯგუფს „ჩემი ჯგუფიდან“ ხსნის: „ანგარიშები“ სხვისით იწყება
+  else sel = sel || list.find((g) => g.send && g.send.changes.length) || list.find((g) => own || !repMine(g.id)) || list[0] || null;
   const canSheet = canEdit && list.some((g) => g.canEdit && g.rows.length);
 
   return {
@@ -347,6 +348,7 @@ function renderReports() {
   const el = $('#view-reports');
   if (!el) return;
   if (!reportsOn()) return void (el.innerHTML = '');
+  navReportsMark();
   if (!reportsView.loaded) {
     el.innerHTML = `<p class="empty">${_t('იტვირთება…')}</p>`;
     ReportsStore.refresh()

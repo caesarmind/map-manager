@@ -225,7 +225,7 @@ async function init() {
   });
   renderDemoBar();
   // მენიუდან „პარამეტრები“ ყოველთვის მიმოხილვას ხსნის (ქვეგვერდიდანაც)
-  $$('.tab').forEach((b) => b.addEventListener('click', () => (b.dataset.view === 'settings' ? openSettingsAt('') : switchView(b.dataset.view))));
+  $$('.tab').forEach((b) => b.addEventListener('click', () => (b.dataset.view === 'settings' ? openSettingsAt('') : b.dataset.view === 'reports' && navMyGroup() ? openReports('') : switchView(b.dataset.view))));
   $$('.tab-link').forEach((a) =>
     a.addEventListener('click', (e) => {
       e.preventDefault();

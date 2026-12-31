@@ -30,7 +30,13 @@ function render() {
   const navStand = $('#sideNav .nav-stand');
   if (navStand) navStand.hidden = !standOn();
   const navRep = $('#sideNav .nav-reports');
-  if (navRep) navRep.hidden = !reportsOn();
+  const own = navMyGroup();
+  if (navRep) navRep.hidden = !reportsOn() || !!(own && own.alone);
+  const navOwn = $('#sideNav .nav-mygroup');
+  if (navOwn) {
+    navOwn.hidden = !own;
+    if (own) $('span', navOwn).textContent = own.n > 1 ? _t('ჩემი ჯგუფები') : _t('ჩემი ჯგუფი');
+  }
   document.body.classList.toggle('viewer', isViewer());
   applyCapStyle();
   const name = solo
@@ -61,6 +67,7 @@ function render() {
   renderReminders();
 
   $$('.tab').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
+  navReportsMark();
   // მენიუს ჯგუფი, რომელშიც მიმდინარე გვერდია — მონიშნული და გახსნილი
   $$('.side-nav__group').forEach((g) => {
     const has = !!$(`.tab[data-view="${view}"]`, g);
@@ -95,7 +102,7 @@ function render() {
   AppShell.save(
     document.body.classList.contains('welcome-mode')
       ? null
-      : { name, demo: isDemo(), solo: solo || repSolo, due, overdue, focus: wide ? focusSwitchModel() : null }
+      : { name, demo: isDemo(), solo: solo || repSolo, due, overdue, focus: wide ? focusSwitchModel() : null, mine: own ? own.n : 0 }
   );
 }
 
@@ -122,10 +129,19 @@ function switchView(v) {
 function gotoView(target) {
   const [v, gid] = String(target).split(':');
   if (v === 'reports' && gid !== undefined) {
-    Object.assign(reportsView, { gid, month: Ubnebi.reports.defaultMonth(), left: null, back: 0 });
-    if (view === v) repShow();
+    reportsView.month = Ubnebi.reports.defaultMonth();
+    return openReports(gid);
   }
   switchView(v);
+}
+/** ანგარიშები ამ ჯგუფზე; '' — სია. არჩეული თვე რჩება. */
+function openReports(gid) {
+  Object.assign(reportsView, { gid, left: null, back: 0 });
+  if (view === 'reports') {
+    repShow();
+    window.scrollTo(0, 0);
+  }
+  switchView('reports');
 }
 
 /** რუკიდან სხვა გვერდზე გადასვლა: დაუსრულებელ საზღვარზე ჯერ ვეკითხებით, რომ დახაზული ჩუმად არ დაიკარგოს. */

@@ -8,7 +8,7 @@
 (function () {
   const KEY = 'ubnebi.nav'; // „ubnebi.“-ით იწყება — მოწყობილობიდან წაშლისას სხვებთან ერთად იშლება
   const BASE = (document.currentScript.getAttribute('src') || '').replace(/app-shell\.js.*$/, ''); // '' ან '../'
-  const GO_ACTIONS = ['search', 'reminders', 'cong-manage', 'paper-import', 'qr-scan', 'focus-mode', 'focus-pick', 'push-open'];
+  const GO_ACTIONS = ['search', 'reminders', 'cong-manage', 'paper-import', 'qr-scan', 'focus-mode', 'focus-pick', 'push-open', 'my-group'];
   const i = (n, cls) => `<svg class="ico${cls ? ' ' + cls : ''}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -20,7 +20,7 @@
   ];
   const tab = (v, icon, label, cls, extra = '') =>
     `<li${cls ? ` class="${cls}"` : ''}><button type="button" class="side-nav__link tab" data-view="${v}">${i(icon)}${label}${extra}</button></li>`;
-  const act = (a, icon, label) => `<li><button type="button" class="side-nav__link" data-action="${a}">${i(icon)}${label}</button></li>`;
+  const act = (a, icon, label, cls) => `<li${cls ? ` class="${cls}" hidden` : ''}><button type="button" class="side-nav__link" data-action="${a}">${i(icon)}${label}</button></li>`;
   const link = (href, icon, label) => `<li><a class="side-nav__link" href="${BASE}${href}">${i(icon)}${label}</a></li>`;
   const group = (id, icon, label, items) => `<details class="side-nav__group" data-group="${id}">
         <summary class="side-nav__link side-nav__sum">${i(icon)}${label}${i('chevron-down', 'side-nav__chev')}</summary>
@@ -36,6 +36,7 @@
         ${tab('journal', 'calendar', 'ჟურნალი')}
         ${tab('schedules', 'doc', 'ცხრილები', 'nav-schedules')}
         ${tab('stand', 'stand', 'სტენდი', 'nav-stand')}
+        ${act('my-group', 'user', '<span>ჩემი ჯგუფი</span>', 'nav-mygroup')}
         ${tab('reports', 'clock', 'ანგარიშები', 'nav-reports')}
       </ul>
       <div class="side-nav__end">
@@ -110,7 +111,7 @@
       if (!m) return void localStorage.removeItem(KEY);
       const nav = document.getElementById('sideNav');
       const hide = items(nav).filter((el) => el.closest('li').hidden).map(idOf);
-      const v = JSON.stringify({ name: m.name || '', hide, solo: !!m.solo, due: m.due || 0, overdue: m.overdue || 0, focus: m.focus || null });
+      const v = JSON.stringify({ name: m.name || '', hide, solo: !!m.solo, due: m.due || 0, overdue: m.overdue || 0, focus: m.focus || null, mine: hide.includes('my-group') ? 0 : m.mine || 0 });
       (m.demo ? sessionStorage : localStorage).setItem(KEY, v);
     } catch (e) {
       /* მეხსიერება დაბლოკილია — სხვა გვერდებზე საიტის ბმულები გამოჩნდება */
@@ -155,6 +156,10 @@
   function buildNav(nav, me) {
     nav.innerHTML = navHtml();
     for (const el of items(nav)) if (me.hide.includes(idOf(el))) el.closest('li').hidden = true;
+    // „ჩემი ჯგუფი“ თავიდან დამალულია: ძველ ჩანაწერში ეს პუნქტი არ არის
+    const own = nav.querySelector('.nav-mygroup');
+    own.hidden = !me.mine;
+    if (me.mine > 1) own.querySelector('span').textContent = 'ჩემი ჯგუფები';
     for (const box of nav.querySelectorAll('.side-nav__more, .side-nav__group')) box.hidden = [...box.querySelectorAll('li')].every((li) => li.hidden);
     count(nav.querySelector('#badgeOverdue'), me.overdue);
     if (me.focus) {

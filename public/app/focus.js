@@ -127,6 +127,29 @@ function focusMyGroups() {
   return (state.settings.groups || []).filter((g) => mine.includes(g.id));
 }
 
+/** მენიუს „ჩემი ჯგუფი“: { n — რამდენი ჯგუფი, gid — რომელი იხსნება, alone — სხვისი ანგარიშები არ უჩანს და „ანგარიშები“ ზედმეტია }; null — არ ჩანს. */
+function navMyGroup() {
+  if (SERVER_MODE || !reportsOn()) return null;
+  if (reportsMode()) {
+    const only = LocalStore.meta.reports.only;
+    return Array.isArray(only) ? { n: only.length || 1, gid: '', alone: true } : null;
+  }
+  if (focusWide() && focusMode() !== 'mine') return null;
+  const mine = focusMyGroups();
+  if (!mine.length) return null;
+  const alone = repScoped() || !!focusReportGroups();
+  return { n: mine.length, gid: alone && mine.length > 1 ? '' : mine[0].id, alone };
+}
+/** რომელია მონიშნული: „ჩემი ჯგუფი“ თუ „ანგარიშები“ — ეს გახსნილ ჯგუფზეა დამოკიდებული. */
+function navReportsMark() {
+  const me = navMyGroup();
+  const own = view === 'reports' && !!me && (me.alone || repMine(reportsView.gid));
+  const btn = $('#sideNav .nav-mygroup .side-nav__link');
+  if (btn) btn.classList.toggle('active', own);
+  const rep = $('#sideNav .nav-reports .tab');
+  if (rep) rep.classList.toggle('active', view === 'reports' && !own);
+}
+
 /** „ჩემ საქმეში“ ჯგუფის ზედამხედველს ანგარიშებში მხოლოდ თავისი ჯგუფი უჩანს: [id]; null — ყველა (მთელი კრება, მდივანი). */
 function focusReportGroups() {
   if (reportsMode() || !focusWide() || focusMode() !== 'mine' || focusIds().includes('secretary')) return null;
@@ -194,6 +217,11 @@ function focusPick() {
 const focusActions = {
   'focus-mode': (mode) => setFocusMode(mode === 'mine' ? 'mine' : 'all'),
   'focus-pick': () => focusPick(),
+  'my-group': () => {
+    const me = navMyGroup();
+    if (me) openReports(me.gid);
+    else switchView('dashboard');
+  },
 };
 
 /* ---------------- სტენდისა და ანგარიშების ასლი დაფისთვის ---------------- */

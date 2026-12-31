@@ -198,7 +198,7 @@ describe('მოწვევა პასუხისმგებლობის
   });
 
   const MIX = 'mix@e2e.test';
-  const navOf = (p) => p.eval(`[...document.querySelectorAll('#sideNav .tab[data-view]')].filter((b) => !b.closest('li').hidden).map((b) => b.dataset.view)`).then((l) => l.filter((v) => DUTY.includes(v)).sort());
+  const navOf = (p) => p.eval(`[...document.querySelectorAll('#sideNav .tab[data-view], #sideNav [data-action=my-group]')].filter((b) => !b.closest('li').hidden).map((b) => b.dataset.view || b.dataset.action)`).then((l) => l.filter((v) => v === 'my-group' || DUTY.includes(v)).sort());
   const quiet = (p) => assert.deepEqual(p.consoleErrors.filter((e) => !/Failed to load resource|ERR_|net::|BlockedByClient|status of (4|5)\d\d/.test(e)), []);
   const groupsOf = (p) => p.eval(`(switchView('reports'), ReportsStore.refresh().then(() => ((reportsView.loaded = true), reportsSync(true))).then(() => ReportsStore.groups().map((g) => g.id)))`);
 
@@ -219,7 +219,7 @@ describe('მოწვევა პასუხისმგებლობის
     await p.waitFor(`document.querySelector('#wcAccept')`);
     await p.clickEl('#wcAccept');
     await p.waitFor(`Drive.state.folder && LocalStore.meta.lastPullAt && !Sync.state.busy && document.querySelector('#welcome').hidden`, { message: 'კრება გაიხსნა' });
-    assert.deepEqual(await navOf(p), ['cleaning', 'reports']);
+    assert.deepEqual(await navOf(p), ['cleaning', 'my-group']);
     assert.deepEqual(await groupsOf(p), ['g2']);
     assert.equal(await p.eval(`can('reports')`), false, 'მდივნის უფლება არ ეძლევა');
     assert.equal(await p.eval(`repMine('g2') && !repMine('g1')`), true);

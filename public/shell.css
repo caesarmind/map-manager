@@ -115,7 +115,7 @@ html.nav-collapsed .side-nav { width: 0; min-width: 0; }
 .side-nav__bottom { margin-bottom: 0; }
 
 .top-nav__lang .ico { width: 28px; height: 28px; }
-body.stand-mode .side-nav__main li:not(.nav-dashboard):not(.nav-stand):not(.nav-reports):not(.nav-schedules), body.stand-mode .side-nav__more, body.stand-mode .side-nav__group[data-group="tools"],
+body.stand-mode .side-nav__main li:not(.nav-dashboard):not(.nav-stand):not(.nav-mygroup):not(.nav-reports):not(.nav-schedules), body.stand-mode .side-nav__more, body.stand-mode .side-nav__group[data-group="tools"],
 body.stand-mode .side-nav__bottom, body.stand-mode .layout__footer-links .tab-link { display: none !important; }
 
 .focus-switch { display: inline-flex; border: 1px solid var(--border-default, var(--border-subtle)); border-radius: 4px; overflow: hidden; }

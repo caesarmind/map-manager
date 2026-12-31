@@ -179,7 +179,8 @@ describe('დაფა', { concurrency: false }, () => {
     assert.equal(await page.eval(`focusMode()`), 'mine');
     assert.equal(await page.eval(`!!document.querySelector('#focusForm')`), false, 'მოსანიშნი ფანჯარა არ იხსნება');
     const mine = await nav();
-    assert.ok(mine.includes('territories') && mine.includes('reports') && !mine.includes('stand') && !mine.includes('midweek'), mine.join());
+    assert.ok(mine.includes('territories') && !mine.includes('reports') && !mine.includes('stand') && !mine.includes('midweek'), mine.join());
+    assert.equal(await page.eval(`document.querySelector('#sideNav .nav-mygroup').hidden`), false, 'ზედამხედველს „ანგარიშების“ ნაცვლად „ჩემი ჯგუფი“');
     assert.deepEqual(await page.eval(`focusReportGroups()`), ['demo-g1']);
     await page.clickEl('#focusNav [data-id="all"]');
     assert.deepEqual(await nav(), all);
