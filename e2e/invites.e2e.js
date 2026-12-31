@@ -416,6 +416,118 @@ describe('მოწვევა პასუხისმგებლობის
     assert.equal(await owner.eval(`document.querySelector('#drvInvite').email.value`), 'none@e2e.test', 'შევსებული ფორმა რჩება');
   });
 
+  it('სრული წვდომა საქმის დამატებით არ იკარგება; ✕ უკან ბრუნდება; შეუნახავ ცვლილებაზე გასვლა კითხულობს', async (t) => {
+    if (skip) return t.skip(skip);
+    const FULL = 'editor@e2e.test';
+    const TWO = 'c-cle-sta@e2e.test';
+    const role = (e) => owner.eval(`Ubnebi.domain.roleIdOf(state.settings, '${e}')`);
+    const idle = `!settingsBusy && !Sync.state.busy && !LocalStore.meta.dirty`;
+    const toastText = `document.querySelector('#toast').textContent`;
+    const pick = async (key, duty) => {
+      await openInvite(owner, key);
+      await owner.fill('#drvInvite input[name=name]', 'ძმა editor');
+      await owner.clickEl('#accHits [data-acc-who]');
+      if (duty) await owner.eval(`(document.querySelector('#drvInvite input[name=duty][value=${duty}]').click(), true)`);
+      return owner.eval(`document.querySelector('#accWho').textContent`);
+    };
+    const send = () => owner.eval(`(document.querySelector('#drvInvite button[type=submit]').click(), true)`);
+    // ორივე გზა: საქმე ფორმაში ინიშნება, ან ბოქსიდან მოდის
+    assert.match(await pick('', 'p-cleaning'), /ყველა საქმეს მოიცავს/);
+    await send();
+    await owner.waitFor(`/სრული წვდომა უკვე აქვს/.test(${toastText}) && ${idle}`, { message: 'ახსნა ჩანს' });
+    assert.equal(await role(FULL), 'editor');
+    assert.match(await pick('p-midweek'), /ამ საქმესაც მოიცავს/);
+    await send();
+    await owner.waitFor(`/სრული წვდომა უკვე აქვს/.test(${toastText}) && ${idle}`);
+    assert.equal(await role(FULL), 'editor');
+    // მდივანი და „მხოლოდ ნახვა“ უფლებას ართმევს: ჯერ ეკითხება, უარით არაფერი იცვლება
+    await pick('p-secretary');
+    await send();
+    await owner.waitFor(`document.querySelector('#cfNo')`, { message: 'ჯერ ეკითხება' });
+    await owner.clickEl('#cfNo');
+    await owner.waitFor(idle);
+    assert.equal(await role(FULL), 'editor');
+    await pick('');
+    await owner.eval(`(document.querySelector('#drvInvite input[name=role][value=reader]').click(), true)`);
+    assert.equal(await owner.eval(`document.querySelector('#accPick').hidden`), true);
+    assert.match(await owner.eval(`document.querySelector('#accWho').textContent`), /ჩაანაცვლებს „მხოლოდ ნახვა“/);
+    await send();
+    await owner.waitFor(`document.querySelector('#cfNo')`);
+    await owner.clickEl('#cfNo');
+    await owner.waitFor(idle);
+    assert.equal(await role(FULL), 'editor');
+
+    // უკვე დამატებულები ფორმის გახსნისთანავე ჩანან; ვისაც საქმე უკვე აბარია და მფლობელი — არა
+    await openInvite(owner, 'p-midweek');
+    const picks = () => owner.eval(`[...document.querySelectorAll('#accPeople [data-acc-who]')].map((b) => accessPerson(b.dataset.accWho).email)`);
+    assert.equal((await picks()).length, 5);
+    await owner.clickEl('#accPeople [data-acc-all]');
+    const all = await picks();
+    assert.ok(all.length > 5 && all.includes(FULL) && all.includes(TWO));
+    assert.ok(!all.includes('owner@e2e.test') && !all.includes('p-midweek@e2e.test'));
+    await owner.eval(`(document.querySelector('#accPeople [data-acc-who="' + accessPeople().find((p) => p.email === '${TWO}').id + '"]').click(), true)`);
+    assert.equal(await owner.eval(`document.querySelector('#drvInvite [name=email]').value + document.querySelector('#accPeople').childElementCount`), TWO + '0', 'არჩეულია, სია იმალება');
+    // ბოქსში წერია, სრული წვდომით კიდევ ვის შეუძლია; ანგარიშებზე — არა
+    const can = (key) => owner.eval(`(accessGo({ p: 'role', r: '${key}' }), (document.querySelector('.acc-can') || {}).textContent || '')`);
+    assert.match(await can('p-cleaning'), /სრული წვდომის მქონეებსაც:.*ძმა editor/);
+    assert.equal(await can('p-secretary'), '');
+    assert.equal(await can('overseer'), '');
+
+    // ✕ და „უკან დაბრუნება“
+    const before = await role(TWO);
+    await owner.eval(`(accessGo({ p: 'role', r: 'p-cleaning' }), true)`);
+    const id = await owner.eval(`accessPeople().find((p) => p.email === '${TWO}').id`);
+    await owner.clickEl(`#drvMembers [data-acc-drop="${id}"]`);
+    await owner.waitFor(`document.querySelector('#toast.show .toast-act') && ${idle}`, { message: 'დაბრუნების ღილაკი ჩანს' });
+    assert.equal(await role(TWO), 'p-stand');
+    await owner.eval(`(document.querySelector('#toast .toast-act').click(), true)`);
+    await owner.waitFor(`/დაუბრუნდა/.test(${toastText}) && ${idle}`, { message: 'საქმე დაბრუნდა' });
+    assert.equal(await role(TWO), before);
+
+    // შეუნახავი ცვლილება
+    await openPerson(owner, TWO);
+    const back = () => owner.eval(`(document.querySelector('#drvMembers > .ctx-link').click(), true)`);
+    const tick = () => owner.eval(`(document.querySelector('#accPerson input[value=p-weekend]').click(), true)`);
+    await tick();
+    await back();
+    await owner.waitFor(`document.querySelector('#cfNo')`, { message: 'გასვლა კითხულობს' });
+    await owner.clickEl('#cfNo');
+    assert.equal(await owner.eval(`accessNav.p + document.querySelector('#accPerson input[value=p-weekend]').checked`), 'persontrue', 'მონიშვნა რჩება');
+    // „მხოლოდ ნახვა“ საქმეებს ხსნის: ჯერ ეკითხება, უარით არაფერი იცვლება
+    await owner.eval(`(document.querySelector('#accPerson input[name=mode][value=reader]').click(), document.querySelector('#accPerson button[type=submit]').click(), true)`);
+    await owner.waitFor(`document.querySelector('#cfNo') && /დარბაზის დალაგება/.test(document.querySelector('#modal-root').textContent)`, { message: 'ჩამოთვლის, რა მოეხსნება' });
+    await owner.clickEl('#cfNo');
+    await owner.waitFor(idle);
+    assert.equal(await role(TWO), before);
+    assert.equal(await owner.eval(`document.querySelector('#accPerson input[name=mode]:checked').value`), 'reader', 'არჩევანი ფორმაში რჩება');
+    await owner.eval(`(document.querySelector('#accPerson input[name=mode][value=duties]').click(), true)`);
+    // მონიშნული საქმეები სხვა არჩევანთან იმალება და არაფერს ცვლის
+    const listShown = () => owner.eval(`!!document.querySelector('#accDuties').offsetParent`);
+    const mode = (m) => owner.eval(`(document.querySelector('#accPerson input[name=mode][value=${m}]').click(), true)`);
+    assert.equal(await listShown(), true);
+    for (const m of ['reader', 'editor']) {
+      await mode(m);
+      assert.equal(await listShown(), false, `${m}: სია იმალება`);
+    }
+    await owner.eval(`(document.querySelector('#accPerson button[type=submit]').click(), true)`);
+    await owner.waitFor(`accessNav.p === 'home' && ${idle}`);
+    assert.equal(await role(TWO), 'editor', 'მონიშვნები სრულ წვდომას არ ცვლის');
+    await openPerson(owner, TWO);
+    await mode('duties');
+    await owner.eval(`(document.querySelector('#accPerson button[type=submit]').click(), true)`);
+    await owner.waitFor(`/ერთი პასუხისმგებლობა მაინც/.test(${toastText}) && ${idle}`, { message: 'ცარიელი სია არ ინახება' });
+    assert.equal(await role(TWO), 'editor');
+    await owner.eval(`(['p-cleaning', 'p-stand'].forEach((d) => document.querySelector('#accPerson input[value=' + d + ']').click()), document.querySelector('#accPerson button[type=submit]').click(), true)`);
+    await owner.waitFor(`accessNav.p === 'home' && ${idle}`);
+    assert.equal(await role(TWO), before);
+    await openPerson(owner, TWO);
+    await tick();
+    await tick(); // ისევ ისეა, როგორც შენახულია — აღარ კითხულობს
+    await back();
+    await owner.waitFor(`accessNav.p === 'home'`);
+    assert.equal(await role(TWO), before);
+  });
+
   it('კრების წევრი მეორედ არ იწვევა: პროგრამა ცნობს და საქმე ემატება; ბოქსიდან მოხსნისას დანარჩენი რჩება', async (t) => {
     if (skip) return t.skip(skip);
     await openInvite(owner);

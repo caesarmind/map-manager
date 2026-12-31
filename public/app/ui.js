@@ -17,13 +17,22 @@ async function act(fn, successMsg) {
 
 /* ---------------- toast & modal ---------------- */
 let toastTimer;
-function toast(msg, type = 'ok') {
+/** action = { label, run } — ღილაკი შეტყობინებაში (მაგ. „უკან დაბრუნება“) */
+function toast(msg, type = 'ok', action = null) {
   // რაც ადამიანმა შეცდომად ნახა, ტექნიკურ ინფორმაციაშიც ჩანს (პარამეტრები → ტექნიკური ინფორმაცია)
   if (type === 'error' && window.Diag) Diag.log('shown', msg);
   const el = $('#toast');
   const icon = type === 'error' ? 'error' : type === 'warning' ? 'alert' : type === 'info' ? 'info' : 'check-circle';
   el.innerHTML = Views.toast(icon);
   el.lastChild.textContent = msg;
+  if (action) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'toast-act';
+    b.textContent = action.label;
+    b.onclick = () => action.run(); // დაჭერა #toast-საც აღწევს და შეტყობინება იხურება
+    el.append(b);
+  }
   el.className = `show ${type}`;
   const hide = () => (el.className = '');
   const wait = (ms) => {
@@ -34,7 +43,7 @@ function toast(msg, type = 'ok') {
   // მაუსი ზედ უდგას — კითხულობს: არ ქრება, სანამ არ გადაიტანს
   el.onpointerenter = (e) => e.pointerType === 'mouse' && clearTimeout(toastTimer);
   el.onpointerleave = (e) => e.pointerType === 'mouse' && wait(2500);
-  wait(toastTime(msg, type));
+  wait(action ? 10000 : toastTime(msg, type));
 }
 /** რამდენ ხანს ჩანს შეტყობინება: რაც უფრო გრძელია, მით დიდხანს; შეცდომა და გაფრთხილება მინიმუმ 10 წამი. */
 const toastTime = (msg, type) => Math.min(16000, Math.max(type === 'error' || type === 'warning' ? 10000 : 6000, 3000 + String(msg).length * 80));

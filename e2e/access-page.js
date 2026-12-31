@@ -24,6 +24,8 @@ async function changeRole(page, email, mode) {
     if (!x) return void accessBusy(null, () => accessChange(accessPerson(accessNav.id), { drive: 'writer', role: '${mode}' })), true;
     x.click();
     document.querySelector('#accPerson button[type=submit]').click();
+    const yes = document.querySelector('#cfYes'); // „მხოლოდ ნახვა“ საქმეებს ხსნის და ჯერ კითხულობს
+    if (yes) yes.click();
     return true;
   })()`);
 }

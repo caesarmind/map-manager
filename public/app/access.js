@@ -36,7 +36,15 @@ function accessRole(key) {
   const role = stored || D.roleFor(state.settings, key) || { name: key, caps: [] };
   return { key, name: _t(role.name), icon: known ? known[1] : 'settings', text: role.caps.map((c) => D.CAPS[c]).filter(Boolean).join(', '), wide: false };
 }
-const accessDuties = () => Ubnebi.domain.pickablePresets().map((p) => ({ id: p.id, name: accessRole(p.id).name }));
+const accessDuties = () => Ubnebi.domain.pickablePresets().map((p) => ({ id: p.id, name: accessRole(p.id).name, text: accessRole(p.id).text }));
+/** რა წვდომა შეიძლება ჰქონდეს: ცალკე საქმეები, საკუთარი როლი, ყველაფერი ან მხოლოდ ნახვა. has — ახლანდელი როლი */
+function accessModes(has = '') {
+  const custom = allRoles().filter((r) => r.id !== 'editor' && !Ubnebi.domain.comboParts(r.id) && (r.id !== 'dispatcher' || has === r.id));
+  // „კონკრეტული“ ბოლოშია: საქმეების სია პირდაპირ მის ქვეშ იხსნება და სხვა არჩევანს არ ეკუთვნის
+  return [...['editor', 'reader', ...custom.map((r) => r.id)].map((id) => ({ id, name: accessRole(id).name, text: accessRole(id).text })), { id: 'duties', name: _t('კონკრეტული პასუხისმგებლობები'), text: _t('მხოლოდ იმას ცვლის, რასაც ქვემოთ მონიშნავთ.') }];
+}
+/** სრული წვდომა ამ საქმესაც მოიცავს? (ანგარიშები მასში არ შედის) */
+const accessInEditor = (id) => ((Ubnebi.domain.PRESET_ROLES.find((r) => r.id === id) || {}).caps || ['reports']).every((c) => c !== 'reports');
 const accessGroupList = () => (state.settings.groups || []).map((g) => ({ id: g.id, name: groupLabel(g.id, g.name) }));
 const accessOwner = () => !!Drive.state.folder && Drive.state.folder.role === 'owner';
 
@@ -84,6 +92,15 @@ function accessPeople() {
   return out;
 }
 const accessPerson = (id) => accessPeople().find((p) => p.id === id);
+/** ადამიანის გვერდის ფორმა ისე, როგორც ახლა შენახულია */
+const accessSaved = (p) => ({ mode: p.kind === 'reader' ? 'reader' : p.parts.length ? 'duties' : p.warn === 'lost' || (p.warn && state.settings.strictRoles) ? '' : p.roleId || 'editor', duties: p.parts, gids: p.gids });
+/** ადამიანის გვერდზე რამე შეიცვალა და ჯერ არ შენახულა */
+function accessUnsaved() {
+  const p = accessNav.p === 'person' && accessNav.touched && accessPerson(accessNav.id);
+  if (!p) return false;
+  const key = (f) => JSON.stringify([f.mode, f.mode === 'duties' ? [...f.duties].sort() : [], f.mode && f.mode !== 'reader' ? [...f.gids].sort() : []]);
+  return key(accessSaved(p)) !== key(accessNav.f);
+}
 
 /* ---------------- გვერდები ---------------- */
 function accessGo(nav) {
@@ -107,29 +124,30 @@ function accessHtml() {
   const nav = accessNav;
   if (owner && nav.p === 'role') {
     const r = accessRole(nav.r);
-    return V.role({ ...base, ...r, loading: loading && ['p-stand', 'overseer'].includes(nav.r), people: people.filter((p) => p.keys.includes(nav.r)) });
+    // ბოქსში ის წერია, ვისაც საქმე აბარია; სრული წვდომით კი სხვასაც შეუძლია
+    const can = accessDuties().some((d) => d.id === nav.r) && accessInEditor(nav.r) ? people.filter((p) => p.keys.includes('editor') && !p.keys.includes(nav.r)) : [];
+    return V.role({ ...base, ...r, loading: loading && ['p-stand', 'overseer'].includes(nav.r), people: people.filter((p) => p.keys.includes(nav.r)), can: can.map((p) => p.name), canOwner: can.every((p) => p.kind === 'owner') });
   }
   if (owner && nav.p === 'add') {
     const p = nav.who && people.find((x) => x.id === nav.who);
-    const f = (nav.f = nav.f || { name: p ? p.name : '', email: '', duties: [], overseer: false, group: (accessGroupList()[0] || {}).id || '', message: _t('გიწვევთ კრების უბნების პროგრამაში. გახსენით ეს ბმული და შედით Google-ით: {link}', { link: inviteLink(Drive.state.folder, location.origin + location.pathname) }), open: false });
+    const f = (nav.f = nav.f || { name: p ? p.name : '', email: '', level: 'duties', duties: [], overseer: false, group: (accessGroupList()[0] || {}).id || '', message: _t('გიწვევთ კრების უბნების პროგრამაში. გახსენით ეს ბმული და შედით Google-ით: {link}', { link: inviteLink(Drive.state.folder, location.origin + location.pathname) }), open: false });
     const duty = !nav.r || nav.r === 'overseer' || (Ubnebi.domain.comboParts(nav.r) || []).length;
     return V.add({
       key: nav.r || '',
       name: nav.r ? accessRole(nav.r).name : '',
       back: nav.r ? [`role:${nav.r}`, accessRole(nav.r).name] : p && nav.whoFrom ? [`person:${p.id}`, p.name] : ['tab:people', _t('ადამიანები')],
       f,
-      role: duty ? 'duties' : nav.r === 'reader' ? 'reader' : `writer:${nav.r}`,
+      role: !nav.r ? f.level : duty ? 'duties' : nav.r === 'reader' ? 'reader' : `writer:${nav.r}`,
+      levels: accessModes().map((x) => ({ ...x, id: x.id === 'duties' || x.id === 'reader' ? x.id : `writer:${x.id}` })),
       duties: accessDuties(),
       groups: accessGroupList(),
-      who: p ? { p, note: accessWhoNote(p, nav.r) } : null,
+      who: p ? { p, note: accessWhoNote(p, nav.r || f.level.replace(/^writer:|^duties$/, '')) } : null,
     });
   }
   if (owner && nav.p === 'person') {
     const p = people.find((x) => x.id === nav.id);
     if (p) {
-      const custom = allRoles().filter((r) => r.id !== 'editor' && !Ubnebi.domain.comboParts(r.id) && (r.id !== 'dispatcher' || p.roleId === r.id));
-      const mode = p.kind === 'reader' ? 'reader' : p.parts.length ? 'duties' : p.warn === 'lost' || (p.warn && s.strictRoles) ? '' : p.roleId || 'editor';
-      const f = (nav.f = (nav.touched && nav.f) || { mode, duties: p.parts, gids: p.gids }); // ხელუხლებელი ფორმა ახლანდელ მონაცემს მიჰყვება
+      const f = (nav.f = (nav.touched && nav.f) || accessSaved(p)); // ხელუხლებელი ფორმა ახლანდელ მონაცემს მიჰყვება
       const h = s.handover || null;
       return V.onePerson({
         ...base,
@@ -139,7 +157,7 @@ function accessHtml() {
         handover: h && Ubnebi.domain.canonEmail(h.to) === Ubnebi.domain.canonEmail(p.email) ? h : null,
         canHand: !h && p.drive === 'writer' && p.kind === 'writer' && !p.isMe,
         memberNames: accessMemberNames(),
-        modes: [{ id: 'duties', name: _t('კონკრეტული პასუხისმგებლობები') }, ...custom.map((r) => ({ id: r.id, name: accessRole(r.id).name })), ...['editor', 'reader'].map((id) => ({ id, name: accessRole(id).name }))],
+        modes: accessModes(p.roleId),
         duties: accessDuties(),
         groups: accessGroupList(),
       });
@@ -163,11 +181,18 @@ function accessHtml() {
 }
 const accessMemberNames = () => [...new Set(state.members.map((x) => x.name).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 
-/** ვინც უკვე იყენებს პროგრამას: რა აბარია და რა მოუვა ახალი საქმით */
+/** ვინც უკვე იყენებს პროგრამას: რა აბარია და რა მოუვა ახალი საქმით (key '' — საქმეები ფორმაში ინიშნება) */
 function accessWhoNote(p, key) {
   const now = _t('უკვე იყენებს პროგრამას: {email}. ახლა აბარია: {duties}.', { email: p.email, duties: p.duties || '—' });
-  const swap = key && key !== 'overseer' && p.kind !== 'separate' && (accessWide(key) || !(Ubnebi.domain.comboParts(key) || []).length || !p.parts.length);
-  return `${now} ${swap ? _t('ამას ჩაანაცვლებს „{name}“.', { name: accessRole(key).name }) : _t('ახალი საქმე დაემატება.')}`;
+  const duty = !!key && !!(Ubnebi.domain.comboParts(key) || []).length;
+  let next = _t('ახალი საქმე დაემატება.');
+  if (key !== 'overseer' && p.kind !== 'separate') {
+    if (p.roleId === 'editor' && duty && accessInEditor(key)) next = _t('სრული წვდომა ამ საქმესაც მოიცავს, დამატება არ სჭირდება.');
+    else if (p.roleId === 'editor' && !key) next = _t('სრული წვდომა ყველა საქმეს მოიცავს, ანგარიშების გარდა.');
+    else if (key && (!duty || !p.parts.length)) next = _t('ამას ჩაანაცვლებს „{name}“.', { name: accessRole(key).name });
+    else if (!key && !p.parts.length) next = _t('მონიშნული საქმეები ამას ჩაანაცვლებს.');
+  }
+  return `${now} ${next}`;
 }
 
 /** გვერდის დახატვა უკვე ჩამოსული სიით. keep — შევსებულ ფორმას ფონური განახლება არ ეხება. */
@@ -177,11 +202,12 @@ function accessPaint(keep) {
   // მოწყობილობები და დროებითი ბმული მხოლოდ მთავარ სიაზე ჩანს
   const sub = accessOwner() && accessNav.p !== 'home';
   $('#view-settings').classList.toggle('acc-sub', sub);
-  if (keep && el.childElementCount && $('form', el) && (accessNav.p === 'add' || accessNav.touched)) return;
+  if (keep && el.childElementCount && $('form', el) && (accessNav.p === 'add' || accessNav.touched)) return accessPicks();
   const html = accessHtml();
   if (keep && el._html === html) return;
   el._html = html;
   el.innerHTML = html;
+  accessPicks();
   accessBind(el);
   backSync(); // „უკან“ ღილაკმა იცოდეს, რომელი გვერდია ღია
 }
@@ -192,6 +218,7 @@ function accessBind(el) {
     const read = () => {
       const m = { name: f.name.value, email: accessNav.who ? '' : f.email.value };
       if (f.overseer && !accessNav.r) Object.assign(m, { duties: inviteDuties(f), overseer: f.overseer.checked });
+      if (!accessNav.r) m.level = f.role.value;
       if (f.group) m.group = f.group.value;
       if (f.message) Object.assign(m, { message: f.message.value, open: $('details', f).open });
       Object.assign(accessNav.f, m);
@@ -213,6 +240,11 @@ function accessBind(el) {
       if ($('#inviteScope', f)) inviteScopePaint(f);
       else if (f.overseer) $('#inviteGroupBox', f).hidden = !f.overseer.checked;
       read();
+      if (accessNav.r) return;
+      const { level } = accessNav.f;
+      $('#accPick', f).hidden = level !== 'duties';
+      const p = accessNav.who && accessPerson(accessNav.who);
+      if (p) $('#accWho', f).textContent = accessWhoNote(p, level.replace(/^writer:|^duties$/, ''));
     });
     f.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -248,21 +280,25 @@ function accessBind(el) {
 }
 
 /** დაჭერები (ერთხელ ებმის #drvMembers-ს) */
-function accessClick(e) {
+async function accessClick(e) {
   const b = e.target.closest('button');
   if (!b) return;
   const d = b.dataset;
   if (d.acc !== undefined) {
+    if (accessUnsaved() && !(await confirmDialog(_t('ცვლილებები არ შეგინახავთ. თუ გახვალთ, დაიკარგება.'), { okLabel: _t('შეუნახავად გასვლა'), noLabel: _t('დარჩენა'), danger: true }))) return;
     const at = d.acc.indexOf(':');
     const [p, v] = at < 0 ? [d.acc, ''] : [d.acc.slice(0, at), d.acc.slice(at + 1)];
     if (p === 'tab') accessGo({ p: 'home', tab: v });
     else if (p === 'role') accessGo({ p, r: v });
     else if (p === 'add') {
       accessGo({ p, r: v });
-      $('#drvInvite [name=name]').focus({ preventScroll: true });
+      if (!$('#accPeople').childElementCount) $('#drvInvite [name=name]').focus({ preventScroll: true }); // კლავიატურა სიას დაფარავდა
     } else if (p === 'more') accessGo({ p: 'add', r: '', who: v, whoFrom: true });
     else if (p === 'person') accessGo({ p, id: v, from: accessNav.p === 'role' ? accessNav.r : '' });
     else accessGo({ p: 'home' });
+  } else if (d.accAll !== undefined) {
+    accessNav.all = true;
+    accessPicks();
   } else if (d.accWho) {
     Object.assign(accessNav, { who: d.accWho });
     accessNav.f.name = accessPerson(d.accWho).name;
@@ -282,14 +318,25 @@ function accessClick(e) {
   } else if (d.rename) accessRename(d.rename, d.name);
 }
 
+/** ვისი არჩევა შეიძლება: მფლობელს და იმას, ვისაც ეს საქმე უკვე აბარია, არ სთავაზობს (ზედამხედველს მეორე ჯგუფიც შეიძლება მიეცეს) */
+const accessPickable = (people, key) => people.filter((p) => p.kind !== 'owner' && !(key && key !== 'overseer' && p.keys.includes(key)));
+const ACCESS_PICKS = 5; // მეტი „ახალი ადამიანის“ ველებს ძალიან ქვემოთ ჩასწევდა
+function accessPicks() {
+  const el = $('#accPeople');
+  if (!el) return;
+  const all = accessNav.who ? [] : accessPickable(accessPeople(), accessNav.r);
+  const people = accessNav.all ? all : all.slice(0, ACCESS_PICKS);
+  const html = Views.access.picks({ people, more: all.length - people.length });
+  if (el._html !== html) el.innerHTML = el._html = html;
+}
+
 function accessHits() {
   const el = $('#accHits');
   if (!el) return;
   const q = accessNav.f.name.trim().toLowerCase();
   if (!q || accessNav.who) return void (el.innerHTML = '');
   const all = accessPeople();
-  const key = accessNav.r;
-  const people = all.filter((p) => p.kind !== 'owner' && !(key && key !== 'overseer' && p.keys.includes(key)) && p.name.toLowerCase().includes(q)).slice(0, 5);
+  const people = accessPickable(all, accessNav.r).filter((p) => p.name.toLowerCase().includes(q)).slice(0, 5);
   const taken = new Set(all.map((p) => p.name));
   el.innerHTML = Views.access.hits({ people, names: accessMemberNames().filter((n) => n.toLowerCase().includes(q) && !taken.has(n) && n !== accessNav.f.name).slice(0, 6) });
 }
@@ -568,6 +615,8 @@ async function accessSave(p, f) {
   }
   const reader = f.mode === 'reader';
   const roleSame = reader ? p.kind === 'reader' : p.kind === 'writer' && role === p.roleId;
+  // „მხოლოდ ნახვა“ ყველა საქმეს ხსნის — ჯერ ეკითხება
+  if (reader && !roleSame && p.roleId && p.duties && !(await confirmDialog(_t('{name}: მოეხსნება „{duties}“ და მხოლოდ ნახვა შეეძლება. გავაგრძელოთ?', { name: p.name, duties: p.duties }), { okLabel: _t('შეცვლა'), danger: true }))) return;
   if (!roleSame || (!reader && f.gids.join() !== p.gids.join())) {
     if (!(await accessChange(p, reader ? { drive: 'reader' } : { drive: 'writer', role: roleSame ? undefined : role, gids: f.gids }))) return;
     toast(_t('{name}: შენახულია', { name: p.name }));
@@ -583,8 +632,19 @@ async function accessAddDuty(p, f) {
   const duties = driveRole === 'duties' ? inviteDuties(f) : [];
   if (driveRole === 'duties' && !duties.length && !gid) throw new Error(_t('მონიშნეთ ერთი პასუხისმგებლობა მაინც'));
   if (p.kind === 'reader' && gid && !duties.length) throw new Error(_t('{email} კრებაში მნახველია და ანგარიშებს ვერ გახსნის. ჯერ „პარამეტრებში“, წევრების სიაში პასუხისმგებლობა მიეცით.', { email: p.email }));
-  const role = driveRole === 'duties' ? (duties.length ? D.comboId([...p.parts, ...duties]) : undefined) : picked;
+  let role = driveRole === 'duties' ? (duties.length ? D.comboId([...p.parts, ...duties]) : undefined) : picked;
   const gids = gid ? [...new Set([...p.gids, gid])] : p.gids;
+  if (driveRole === 'duties' && p.roleId === 'editor' && duties.every(accessInEditor)) {
+    // სრული წვდომა ამ საქმეებს მოიცავს: როლის შეცვლა მას წაართმევდა
+    if (!gid) return toast(_t('{name}: სრული წვდომა უკვე აქვს და ეს საქმეც მასში შედის.', { name: p.name }), 'info');
+    role = undefined;
+  }
+  // რაც ახლა შეუძლია, ახალი არჩევანით თუ დაეკარგება — ჯერ ეკითხება
+  if (p.kind === 'writer' && p.roleId && (driveRole === 'reader' || role !== undefined)) {
+    const next = driveRole === 'reader' ? [] : D.withImplied((D.roleFor(state.settings, role) || D.PRESET_ROLES.find((r) => r.id === role) || D.comboRole(role) || { caps: [] }).caps);
+    const names = driveRole === 'duties' ? D.comboChecked(role).map((id) => accessRole(id).name).join(', ') : accessRole(driveRole === 'reader' ? 'reader' : role).name;
+    if (D.capsOf(state.settings, p.email).some((c) => !next.includes(c)) && !(await confirmDialog(_t('{name}: ახლა აქვს „{now}“. ამის ნაცვლად ექნება მხოლოდ „{next}“. გავაგრძელოთ?', { name: p.name, now: p.duties, next: names }), { okLabel: _t('შეცვლა'), danger: true }))) return;
+  }
   if (!(await accessChange(p, driveRole === 'reader' ? { drive: 'reader' } : { drive: 'writer', role, gids }))) return;
   toast(_t('{name}: დაემატა', { name: p.name }));
   accessAdded();
@@ -606,7 +666,14 @@ async function accessDrop(p, key) {
     if (!left.length) return accessRevoke(p, _t('{name}: ეს მისი ბოლო პასუხისმგებლობაა კრების მონაცემებში. თუ მოხსნით, წვდომა მთლიანად მოეხსნება. გავაგრძელოთ?', { name: p.name }));
     if (!(await accessChange(p, { drive: 'writer', role: D.comboId(left), gids: p.gids }))) return;
   }
-  toast(_t('{name}: მოეხსნა „{role}“', { name: p.name, role: accessRole(key).name }));
+  // შემთხვევით დაჭერილი ✕: საქმე იქვე ბრუნდება
+  const undo = () =>
+    accessBusy(null, async () => {
+      const q = accessPerson(p.id);
+      if (!q) return;
+      if (await accessChange(q, { drive: 'writer', role: key === 'overseer' ? undefined : D.comboId([...q.parts, key]), gids: key === 'overseer' ? p.gids : q.gids })) toast(_t('{name}: დაუბრუნდა „{role}“', { name: p.name, role: accessRole(key).name }));
+    });
+  toast(_t('{name}: მოეხსნა „{role}“', { name: p.name, role: accessRole(key).name }), 'ok', { label: _t('უკან დაბრუნება'), run: undo });
 }
 
 /** წვდომის სრულად მოხსნა */

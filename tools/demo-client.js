@@ -58,6 +58,8 @@
   .demo-tabs button.on{color:#1a73e8;border-color:#1a73e8}
   .demo-empty{color:#5f6368;padding:1.5rem .25rem;text-align:center}
   .dh-bar{position:fixed;left:.75rem;bottom:.75rem;z-index:9000;background:#202124;color:#fff;border-radius:6px;padding:.4rem .5rem;display:flex;gap:.35rem;align-items:center;font:13px/1.3 'Noto Sans Georgian',Arial,sans-serif;box-shadow:0 2px 10px #0005;flex-wrap:wrap;max-width:calc(100vw - 1.5rem)}
+  @media (min-width:900px){.dh-bar{left:calc(220px + .75rem);max-width:calc(100vw - 220px - 1.5rem)}} /* გვერდითა მენიუს არ ეფარება */
+  @media (max-width:899px){body.nav-open .dh-bar{display:none}}
   .dh-bar b{background:#f9ab00;color:#202124;border-radius:3px;padding:.1rem .35rem}
   .dh-bar button,.dh-bar a{background:#3c4043;color:#fff;border:0;border-radius:4px;padding:.3rem .55rem;font:inherit;cursor:pointer;text-decoration:none}
   .dh-bar button:hover,.dh-bar a:hover{background:#5f6368}

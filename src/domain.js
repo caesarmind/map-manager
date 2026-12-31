@@ -2304,6 +2304,7 @@
     comboId,
     comboParts,
     comboRole,
+    withImplied,
     comboChecked,
     pickablePresets,
     pruneCombos,
