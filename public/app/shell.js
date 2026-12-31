@@ -27,6 +27,7 @@ function render() {
   if (sidePanel && sidePanel.dataset.view !== view) closeModal(true); // თავისი onClose-ით: არჩეული სტრიქონიც იხსნება, დაბრუნებისას პანელი თავისით რომ არ გაიხსნას
   focusWarmUp();
   document.body.classList.toggle('stand-mode', solo || repSolo);
+  renderUpdate();
   const navStand = $('#sideNav .nav-stand');
   if (navStand) navStand.hidden = !standOn();
   const navRep = $('#sideNav .nav-reports');

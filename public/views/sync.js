@@ -51,6 +51,11 @@ Views.syncBar = (m) => {
     <button class="top-nav__icon-btn sync-btn ${m.dirty ? 'primary' : ''}" id="syncPush" ${m.busy || !m.dirty ? 'disabled' : ''} title="${_t('გამოქვეყნება — ჩემი ცვლილებების გაგზავნა')}">${ico('upload', '', _t('გამოქვეყნება'))}</button>`;
 };
 
+/** ზოლი: პროგრამის ახალი ვერსია ჩამოსულია. */
+Views.updateBar = () => `<div id="updateBar" class="update-bar notification notification--info no-print" role="status">${ico('refresh')}
+    <div class="notification__body"><b class="notification__title">${_t('პროგრამა განახლდა')}</b><div>${_t('ახალი ვერსიის გასახსნელად დააჭირეთ „განახლებას“.')}</div></div>
+    <div class="update-bar__btns"><button type="button" class="btn primary" id="updateGo">${_t('განახლება')}</button><button type="button" class="btn" id="updateLater">${_t('მერე')}</button></div></div>`;
+
 /** ბანერი სათაურის ქვეშ: ცვლილებები ჯერ მხოლოდ ამ მოწყობილობაზეა. pending — რიცხვი ან null. */
 Views.syncBanner = (pending) => {
   const n = pending === null ? '' : ` (${pending})`;

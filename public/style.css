@@ -444,6 +444,11 @@ select { max-width: 100%; overflow: hidden; text-overflow: ellipsis; -webkit-app
 @media (min-width: 768px) { .sync-banner { margin: 1.5rem 2rem 0; } }
 @media (min-width: 992px) { .sync-banner { margin: 2rem 3rem 0; } }
 .sync-banner .btn { margin-left: auto; }
+.update-bar { flex-wrap: wrap; align-items: center; gap: .75rem; margin: 1rem 1rem 0; }
+.update-bar .notification__body { flex: 1 1 calc(100% - 3rem); }
+.update-bar__btns { display: flex; gap: .5rem; width: 100%; } .update-bar__btns .btn { flex: 1; min-height: 44px; justify-content: center; }
+@media (min-width: 768px) { .update-bar { margin: 1.5rem 2rem 0; } .update-bar .notification__body { flex: 1; } .update-bar__btns { width: auto; } .update-bar__btns .btn { flex: none; } }
+@media (min-width: 992px) { .update-bar { margin: 2rem 3rem 0; } }
 .offer-bar { margin: 1rem 1rem 0; }
 .offer-bar .stand-notice { margin-bottom: 0; } .offer-bar .stand-notice + .stand-notice { margin-top: .5rem; }
 .offer-bar__btns { display: inline-flex; gap: .5rem; margin-left: auto; }
@@ -1005,7 +1010,7 @@ a.sp-row { text-decoration: none; }
 /* პანელის გვერდით ცხრილი ვიწროვდება; პატარა ფანჯარაში პანელი ზემოდან ადევს */
 @media (min-width: 1101px) {
   body:has(.overlay--side) main { max-width: calc(1280px + 22rem); padding-right: 25rem; }
-  body:has(.overlay--side) :is(.sync-banner, .offer-bar) { margin-right: 25rem; }
+  body:has(.overlay--side) :is(.sync-banner, .update-bar, .offer-bar) { margin-right: 25rem; }
   body:has(.overlay--side) .tw-x { display: none; }
   body:has(.overlay--side) :is(.tw-table th, .tw-table td) { padding-left: .5rem; padding-right: .5rem; }
 }

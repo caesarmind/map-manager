@@ -208,7 +208,9 @@ async function init() {
   }
   // სხვა გვერდის მენიუდან მოვიდა (app-shell.js): რომელი გვერდი ან მოქმედება გაიხსნას
   const go = AppShell.takeGo();
+  const updated = takeUpdated();
   if (go && go.view && $(`#view-${go.view}`)) view = go.view;
+  else if (updated && $(`#view-${updated}`)) view = updated;
   // ენის არჩევა — Hub-ის მსგავსად: იკონა ზედა ზოლში → ფანჯარა ენების ბარათებით
   const pickLang = () => {
     document.body.classList.remove('nav-open');
@@ -289,6 +291,7 @@ async function init() {
     startBack();
     if (go && go.action && !needsWelcome()) actions[go.action](go.id);
     checkNotifications();
+    if (updated) toast(_t('ახალი ვერსია გაიხსნა'));
   } catch (e) {
     clearTimeout(slow);
     $('#view-dashboard').innerHTML = Views.loadError({ title: SERVER_MODE ? _t('სერვერთან კავშირი ვერ მოხერხდა') : _t('მონაცემები ვერ ჩაიტვირთა'), error: e.message });
@@ -302,6 +305,7 @@ async function init() {
     });
     // გამოუქვეყნებელი ცვლილებებით გვერდის დახურვისას — გაფრთხილება (მაშინაც, თუ 1-საათიანი ტოკენის ვადა გავიდა)
     window.addEventListener('beforeunload', (e) => {
+      if (update.going) return; // შენახულია და გახსნის მერე გაიგზავნება
       if (!(hasSync() || (hasDrive() && Drive.state.folder)) || !LocalStore.meta.dirty || isViewer()) return;
       e.preventDefault();
       e.returnValue = '';
@@ -353,23 +357,108 @@ function bindNav() {
 /** აწყობილ (dist/) ვერსიაში აპის გარსი ქეშდება და ოფლაინაც იხსნება. */
 function registerServiceWorker() {
   if (SERVER_MODE || !window.UBNEBI_SW || !('serviceWorker' in navigator)) return;
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.register('sw.js').then(watchUpdates, () => {});
   let hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (hadController) freshVersion();
     hadController = true;
   });
 }
+
+/* ---------------- პროგრამის განახლება ----------------
+   ბრაუზერი ახალ ვერსიას მხოლოდ გვერდის გახსნისას ეძებს. დიდხანს ღია პროგრამა ამას თვითონ აკეთებს: დაბრუნებისას და საათში ერთხელ.
+   ჩამოსული ვერსია ზოლით ჩანს და „განახლებაზე“ დაჭერით იხსნება; თვითონ არ იტვირთება, რომ შეუნახავი არაფერი დაიკარგოს. */
+const UPDATE_GAP = 5 * 60 * 1000;
+const UPDATED_KEY = 'ubnebi.updated';
+const update = { ready: false, later: false, going: false, checked: Date.now() };
+
+function watchUpdates(reg) {
+  const look = () => {
+    if (document.visibilityState !== 'visible' || navigator.onLine === false || Date.now() - update.checked < UPDATE_GAP) return;
+    update.checked = Date.now();
+    reg.update().catch(() => {}); // საიტი არ პასუხობს — შემდეგ ჯერზე
+  };
+  document.addEventListener('visibilitychange', look);
+  setInterval(look, 60 * 60 * 1000);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !update.later) return;
+  update.later = false; // „მერე“ პროგრამაში შემდეგ დაბრუნებამდე მოქმედებს
+  renderUpdate();
+});
+
+const storesBusy = () => [window.Sync, window.StandStore, window.ReportsStore].some((s) => s && s.state && s.state.busy);
 /** ახალი ვერსია ჩვეულებრივ გახსნიდან რამდენიმე წამში მოდის. თუ ჯერ არაფერი დაგვიწყია (ფანჯარა არ არის ღია),
- *  გვერდი თვითონ გადაიტვირთება — თორემ ტელეფონზე ძველი კოდი რჩება და ახალი ღილაკები არ ჩანს. */
+ *  გვერდი თვითონ გადაიტვირთება, სხვა დროს კი ზოლი გამოჩნდება. */
 function freshVersion() {
+  if (update.going) return;
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
   // ხატვა, აკრეფა, Google-ში შესვლა ან კრების შექმნა შუა გზაზე არ უნდა გაწყდეს
   const busy = $('#modal-root').children.length || editing || noteMode || typing || welcome.busy || settingsBusy;
-  if (performance.now() >= 30000 || busy) return toast(_t('პროგრამის ახალი ვერსია ჩაიტვირთა — გადატვირთეთ გვერდი'));
+  if (performance.now() >= 30000 || busy) {
+    update.ready = true;
+    update.later = false;
+    return renderUpdate();
+  }
   // სინქრონიზაცია რამდენიმე წამში მთავრდება — ველოდებით
-  if ([window.Sync, window.StandStore, window.ReportsStore].some((s) => s && s.state && s.state.busy)) return setTimeout(freshVersion, 500);
+  if (storesBusy()) return setTimeout(freshVersion, 500);
   location.reload();
+}
+
+/** ზოლი ეკრანის თავში. რუკას მთელი სიმაღლე სჭირდება — იქიდან გასვლისას გამოჩნდება. */
+function renderUpdate() {
+  const show = update.ready && !update.later && view !== 'map';
+  const old = $('#updateBar');
+  if (!show) return old && old.remove();
+  if (old) return;
+  $('#offerBar').insertAdjacentHTML('beforebegin', Views.updateBar());
+  $('#updateGo').onclick = updateNow;
+  $('#updateLater').onclick = () => {
+    update.later = true;
+    renderUpdate();
+  };
+}
+
+/** გვერდზე (არა ფანჯარაში) რამე ჩაწერეს და ჯერ არ შეუნახავთ. */
+function pageUnsaved() {
+  if (accessUnsaved()) return true;
+  return $$('.view:not([hidden]) form :is(input, textarea)').some((f) => !/^(search|checkbox|radio|hidden|file|button|submit)$/.test(f.type) && f.value !== f.defaultValue);
+}
+
+async function updateNow() {
+  if (update.going) return;
+  if (pageUnsaved()) {
+    const yes = await confirmDialog(_t('განახლებისას პროგრამა თავიდან იხსნება და შეუნახავი ცვლილება დაიკარგება.'), { title: _t('ჩანაწერი შეუნახავია'), okLabel: _t('მაინც განახლდეს'), noLabel: _t('დარჩენა'), danger: true });
+    if (!yes) return;
+  }
+  update.going = true;
+  const go = $('#updateGo');
+  if (go) {
+    go.innerHTML = `<span class="spinner"></span>${_t('ახლდება…')}`;
+    go.disabled = $('#updateLater').disabled = true;
+  }
+  // დაწყებული შენახვა და გაგზავნა ჯერ მთავრდება. ნელ ინტერნეტზე გაუგზავნელი ამ მოწყობილობაზე რჩება და გახსნის მერე იგზავნება
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = Date.now() + 15000;
+  await wait(300);
+  while (storesBusy() && Date.now() < until) await wait(300);
+  await Promise.race([LocalStore.sync.atomic(() => {}).catch(() => {}), wait(3000)]);
+  try {
+    sessionStorage.setItem(UPDATED_KEY, view);
+  } catch (e) {
+    /* მთავარი გვერდი გაიხსნება */
+  }
+  location.reload();
+}
+/** განახლების მერე: რომელ გვერდზე იყო ადამიანი ('' — ჩვეულებრივი გახსნაა). */
+function takeUpdated() {
+  try {
+    const v = sessionStorage.getItem(UPDATED_KEY) || '';
+    sessionStorage.removeItem(UPDATED_KEY);
+    return v;
+  } catch (e) {
+    return '';
+  }
 }
 
 document.addEventListener('DOMContentLoaded', init);
