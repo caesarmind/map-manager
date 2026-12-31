@@ -775,8 +775,18 @@ function renderSettings() {
 /** ამ მოწყობილობიდან ყველა ლოკალური მონაცემისა და Google-ის სესიის სრულად წაშლა (Drive-ზე ხელუხლებელი რჩება). */
 async function wipeFromDevice() {
   if (isDemo()) return LocalStore.exitDemo();
-  const ok = await confirmDialog(
-    _t('ამ მოწყობილობიდან წაიშლება კრების ყველა ლოკალური მონაცემი, სურათი და სესია (Google Drive-ზე არსებული ფაილები ხელუხლებელი დარჩება). გავაგრძელოთ?') + (devOn() ? ` ${Devices.view.keeper ? _t('სხვა მოწყობილობებს აქედან ადასტურებთ: მერე ეს უფლება მხოლოდ სარეზერვო ფაილითა და აღდგენის ფურცლით დაბრუნდება.') : _t('თუ მერე დაბრუნდებით, მოწყობილობას თავიდან დადასტურება დასჭირდება.')}` : ''),
+  const lost = accessLost();
+  const n = lost && LocalStore.meta.dirty ? await LocalStore.sync.pendingCount().catch(() => 0) : 0;
+  const dev = devOn() ? ` ${Devices.view.keeper ? _t('სხვა მოწყობილობებს აქედან ადასტურებთ: მერე ეს უფლება მხოლოდ სარეზერვო ფაილითა და აღდგენის ფურცლით დაბრუნდება.') : _t('თუ მერე დაბრუნდებით, მოწყობილობას თავიდან დადასტურება დასჭირდება.')}` : '';
+  const ok = lost ? await confirmDialog(
+    [
+      _t('ამ მოწყობილობიდან წაიშლება კრების მონაცემები, სურათები და Google-ის სესია.'),
+      n ? _t('გაუგზავნელი ცვლილება ({n}) დაიკარგება.', { n }) : '',
+      _t('Google Drive-ზე არაფერი შეიცვლება.'),
+    ].filter(Boolean).join(' ') + dev,
+    { title: _t('ამ მოწყობილობიდან წაშლა'), okLabel: _t('წაშლა'), danger: true }
+  ) : await confirmDialog(
+    _t('ამ მოწყობილობიდან წაიშლება კრების ყველა ლოკალური მონაცემი, სურათი და სესია (Google Drive-ზე არსებული ფაილები ხელუხლებელი დარჩება). გავაგრძელოთ?') + dev,
     { okLabel: _t('წაშლა'), danger: true }
   );
   if (!ok) return;

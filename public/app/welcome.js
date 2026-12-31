@@ -72,9 +72,31 @@ function inviteLinkHref() {
 }
 /** უხუცესების პრეზენტაცია ამ ენაზე (public/elders/). */
 const eldersHref = () => 'elders/';
+/** კრებაზე წვდომა მოხსნილია: ამ მოწყობილობის ასლი დამალულია (ინტერნეტის გარეშეც, რადგან ნიშანი შენახულია). */
+const accessLost = () => (hasDrive() && Drive.state.folder && LocalStore.meta.lost) || null;
+/** ხელახლა მოწვეული ბმულით შედის — მაშინ ჩვეულებრივი მოწვევის ეკრანი ჩანს. */
+const lostInvite = () => {
+  const inv = pendingInvite();
+  return !!inv && !inv.kind;
+};
+
+/** წვდომის დაკარგვა დადასტურდა. manual — ადამიანმა თვითონ შეამოწმა. */
+async function showLost(manual) {
+  const was = accessLost();
+  const email = Drive.state.email || LocalStore.meta.user || '';
+  if (!was || was.email !== email) {
+    await LocalStore.sync.setLost(email || '—');
+    if (document.querySelector('#modal-root .overlay')) closeModal(false); // ღია ფანჯარაშიც კრების მონაცემებია
+    if (map) map.closePopup();
+    render();
+  } else if (manual) toast(_t('ამ ანგარიშს კრებაზე წვდომა ისევ არ აქვს'), 'info');
+  renderSync();
+}
+
 function needsWelcome() {
   if (SERVER_MODE || !hasDrive()) return false;
   if (welcome.busy) return true;
+  if (accessLost()) return true;
   const inv = pendingInvite();
   if (inv && inv.kind === 'stand') {
     // ეს მოწყობილობა უკვე ამ ცხრილზეა, ან აქ მთელი კრებაა გახსნილი (მაშინ „სტენდი“ მენიუშია)
@@ -112,8 +134,12 @@ function renderWelcome() {
   document.body.classList.toggle('welcome-mode', show);
   el.hidden = !show;
   if (!show) return;
+  const lost = accessLost();
+  const lostStep = !!lost && !lostInvite();
   const step = welcome.busy
     ? 'busy'
+    : lostStep
+    ? 'lost'
     : !Drive.signedIn()
       ? 'login'
       : welcome.noAccess
@@ -131,6 +157,7 @@ function renderWelcome() {
     busyText: welcome.busy,
     invite: pendingInvite(),
     noAccess: welcome.noAccess,
+    lost: lost && { email: lost.email, dirty: LocalStore.meta.dirty, pending: welcome.pending },
     picking: Drive.state.picking,
     picked: Drive.pickedNames(),
     email: Drive.state.email,
@@ -143,7 +170,16 @@ function renderWelcome() {
   });
   el.classList.toggle('welcome--site', !!$('.site', el));
   bindWelcome(el);
+  if (step === 'lost') return void lostPending();
   if (Drive.signedIn() && welcome.list === null && !welcome.busy && !pendingInvite()) loadWelcomeList();
+}
+
+/** რამდენი ცვლილება დაიკარგება წაშლისას — ითვლება ფონურად და ეკრანზე ემატება. */
+async function lostPending() {
+  const n = LocalStore.meta.dirty ? await LocalStore.sync.pendingCount().catch(() => 0) : 0;
+  if (n === welcome.pending) return;
+  welcome.pending = n;
+  if (welcome.step === 'lost') renderWelcome();
 }
 
 /** ერთი გრძელი მოქმედება საწყის ეკრანზე: ტექსტი მიმდინარეობისას, შეცდომაზე — უკან არჩევანზე. */
@@ -254,6 +290,34 @@ function bindWelcome(el) {
     renderWelcome();
     renderSync();
   });
+  // წვდომა მოხსნილია
+  const lostTry = async (btn, fn) => {
+    btn.disabled = true;
+    try {
+      if (await fn()) {
+        Sync.configure(Drive.remote);
+        await runSync('pull');
+      }
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+    btn.disabled = false;
+    renderWelcome();
+  };
+  on('#lostOther', 'click', (e) =>
+    lostTry(e.currentTarget, async () => {
+      Drive.signOut();
+      await Drive.signIn('select_account');
+      return true;
+    })
+  );
+  on('#lostRetry', 'click', (e) =>
+    lostTry(e.currentTarget, async () => {
+      if (!Drive.signedIn()) await Drive.signIn('');
+      return true;
+    })
+  );
+  on('#lostWipe', 'click', () => wipeFromDevice());
   // კრება ვერ გაიხსნა: პირდაპირ სხვა ანგარიშით შესვლა (ფანჯარა დაწკაპუნებისას იხსნება)
   on('#wcOtherAccount', 'click', async (e) => {
     e.currentTarget.disabled = true;

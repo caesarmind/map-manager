@@ -3,6 +3,7 @@
 
 /* ---------- notifications ---------- */
 function checkNotifications(force = false) {
+  if (accessLost()) return; // წვდომა მოხსნილია: შეტყობინებაშიც სახელებია
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   const overdue = seesTerrAlerts() ? state.territories.filter((t) => t.status === 'overdue') : [];
   if (!overdue.length) return;

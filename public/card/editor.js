@@ -1101,6 +1101,7 @@ ${qrSvg}
     bind();
     try {
       if (!SERVER_MODE) await LocalStore.ready;
+      if (!SERVER_MODE && LocalStore.meta.lost) return location.replace('index.html'); // წვდომა მოხსნილია
       data = await api('GET', '/api/data');
     } catch (e) {
       toast(_t('მონაცემები ვერ ჩაიტვირთა: {error}', { error: e.message }), 'error');

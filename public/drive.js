@@ -169,7 +169,8 @@
     }
     const u = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: `Bearer ${resp.access_token}` } }).then((r) => r.json());
     const email = u.email || null;
-    if (bound && email && window.Ubnebi.domain.canonEmail(email) !== window.Ubnebi.domain.canonEmail(bound)) {
+    // წვდომა მოხსნილია: სხვა ანგარიშით შესვლა დაშვებულია, კრება მასზე მხოლოდ მაშინ გადადის, თუ მართლა უჩანს (regained)
+    if (bound && email && !LocalStore.meta.lost && window.Ubnebi.domain.canonEmail(email) !== window.Ubnebi.domain.canonEmail(bound)) {
       throw new Error(_t('ეს კრება სხვა ანგარიშითაა დაკავშირებული ({email}). შედით იმავე ანგარიშით ან ჯერ მოხსენით კრება ამ მოწყობილობაზე.', { email: bound }));
     }
     state.needConsent = false;
@@ -368,6 +369,23 @@
     if (meta.trashed) throw new DriveError(404, _t('კრების საქაღალდე წაშლილია (ნაგავში)'));
     return folderInfo(meta);
   }
+
+  /**
+   * ამ ანგარიშს კრების საქაღალდე აღარ უჩანს? სხვა შეცდომა (ინტერნეტი, ლიმიტი, ერთი ფაილის 404, ნაგავში გადატანილი
+   * საქაღალდე) ამას არ ნიშნავს. მფლობელს არასოდეს ვუმალავთ: თუ საქაღალდე წაიშალა, მისი ასლი შეიძლება ერთადერთია.
+   */
+  async function accessGone() {
+    if (!state.folder || !signedIn() || LocalStore.meta.role === 'owner') return false;
+    try {
+      await drive('GET', `/files/${state.folder.id}`, { query: { fields: 'id' } });
+      return false;
+    } catch (e) {
+      return e instanceof DriveError && (e.status === 404 || (e.status === 403 && e.reason === 'insufficientFilePermissions'));
+    }
+  }
+
+  /** საქაღალდე ისევ უჩანს (შესაძლოა სხვა ანგარიშს) — კრება ამ ანგარიშს ებმის. */
+  const regained = () => saveFolder({ ...state.folder, accountEmail: state.email || state.folder.accountEmail });
 
   /** თუ ერთი სახელით ორი ფაილია (მაგ. ხელით დაკოპირებული), ყველა მოწყობილობა ერთსა და იმავეს ირჩევს: მეტი ვერსიით, მერე id-ით. */
   function pickFile(list, name) {
@@ -1678,6 +1696,8 @@
     connect,
     disconnect,
     joinByPicker,
+    accessGone,
+    regained,
     pickedNames,
     joinByLink,
     pickFiles,

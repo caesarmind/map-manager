@@ -863,6 +863,89 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     assert.deepEqual(terrNumbers(await dataOf(g)), terrNumbers(await dataOf(owner)));
   });
 
+  it('UC21დ წვდომა მოუხსნეს: მონაცემები იმალება (გადატვირთვის მერეც), სხვა ანგარიში და დაბრუნებული წვდომა ხსნის, წაშლა ასუფთავებს', async (t) => {
+    if (skip) return t.skip(skip);
+    const [GONE, OTHER] = ['gone@e2e.test', 'gone-other@e2e.test'];
+    t.after(() => (env.hooks.fail = null));
+    const id = env.folder().id;
+    const give = (who) => owner.eval(`Drive.invite('${who}', 'writer', '').then(() => setAppRole('${who}', 'editor')).then(() => true)`);
+    const take = (who) => owner.eval(`Drive.revoke('u-${who}').then(() => true)`);
+    await give(GONE);
+    const g = await env.person(GONE);
+    await join(g);
+    const shown = `!document.querySelector('#welcome').hidden && !!document.querySelector('#lostWipe')`;
+    const visible = `!!document.querySelector('.layout__content').offsetParent`;
+
+    // სხვა შეცდომა წვდომის მოხსნას არ ნიშნავს
+    env.hooks.fail = (i) => i.who === GONE && i.url.includes('/files/' + id);
+    await g.eval(`runSync('pull').then(() => true)`);
+    assert.equal(await g.eval(shown), false, 'Drive-ის 500 მონაცემებს არ მალავს');
+    env.hooks.fail = null;
+
+    // გაუგზავნელი ცვლილება და ღია ფანჯარა მოხსნის მომენტში
+    await apiCall(g, 'POST', '/api/members', { name: 'გაუგზავნელი წევრი' });
+    await g.eval(`(openModal({ title: 'x', body: 'სახელი' }), true)`);
+    await take(GONE);
+    await g.eval(`runSync('pull', { auto: true }).then(() => true)`);
+    await g.waitFor(`${shown} && !!document.querySelector('#lostPending')`, { message: 'წვდომა აღარ აქვს' });
+    assert.equal(await g.eval(visible), false, 'მონაცემები არ ჩანს');
+    assert.equal(await g.eval(`document.querySelector('#modal-root').children.length`), 0, 'ფანჯარა დაიხურა');
+    assert.match(await g.eval(`document.querySelector('#welcome').textContent`), new RegExp(GONE));
+    await shot(g, 'access-lost');
+
+    // გადატვირთვის მერე და Google-ის სესიის გარეშეც დამალულია; ბარათის გვერდებიც უკან აბრუნებს
+    await g.eval(`(localStorage.removeItem('ubnebi.token'), Drive.signOut(), true)`);
+    await g.goto(`${env.base}/`);
+    await g.waitFor(shown, { message: 'გადატვირთვის მერეც' });
+    assert.equal(await g.eval(visible), false);
+    await g.goto(`${env.base}/print.html`);
+    await g.waitFor(`/index\\.html$/.test(location.pathname) && ${shown}`, { message: 'ბეჭდვის გვერდიდან უკან' });
+
+    // თავიდან შემოწმება: ისევ არ აქვს
+    await g.clickEl('#lostRetry');
+    await g.waitFor(`/ისევ არ აქვს/.test(document.querySelector('#toast').textContent) && ${shown} && !Sync.state.busy`);
+
+    // სხვა ანგარიში, რომელსაც წვდომა არ აქვს — ისევ დამალულია; მიეცა — იხსნება და ცვლილებაც ადგილზეა
+    await g.eval(`(window.__loginAs = '${OTHER}', true)`);
+    await g.clickEl('#lostOther');
+    await g.waitFor(`${shown} && document.querySelector('#welcome').textContent.includes('${OTHER}') && !Sync.state.busy`, { message: 'სხვა ანგარიშითაც დამალულია' });
+    await give(OTHER);
+    await g.clickEl('#lostRetry');
+    await g.waitFor(`document.querySelector('#welcome').hidden && !LocalStore.meta.lost && !Sync.state.busy`, { message: 'გაიხსნა' });
+    assert.equal(await g.eval(`Drive.state.folder.accountEmail`), OTHER);
+    assert.ok((await dataOf(g)).members.some((m) => m.name === 'გაუგზავნელი წევრი'));
+
+    // ხელახლა მოწვეული ახალი ბმულით შედის: Google საქაღალდეს არჩევამდე არ აჩვენებს (404), არჩევის მერე კი ყველაფერი იხსნება
+    await take(OTHER);
+    await g.eval(`runSync('pull').then(() => true)`);
+    await g.waitFor(shown);
+    await give(OTHER);
+    let opened = 0;
+    env.hooks.fail = (i) => i.who === OTHER && !opened && i.url.includes('/files/' + id) && 404;
+    await g.eval(`(Drive.signOut(), true)`);
+    await g.goto(`${env.base}/?join=${id}`);
+    await g.waitFor(`window.LocalStore && document.querySelector('#wcLogin')`, { message: 'მოწვევის ეკრანი' });
+    assert.equal(await g.eval(visible), false);
+    await g.eval(`(window.__loginAs = '${OTHER}', window.__picks = ${JSON.stringify([[env.doc(env.folder()), ...filePicks()]])}, true)`);
+    await g.clickEl('#wcLogin');
+    await g.waitFor(`document.querySelector('#wcAccept')`, { message: 'მოწვევის მიღება' });
+    opened = 1;
+    await g.clickEl('#wcAccept');
+    await g.waitFor(`${joined} && !LocalStore.meta.lost`, { message: 'ახალი მოწვევით დაბრუნდა' });
+    assert.ok((await dataOf(g)).members.some((m) => m.name === 'გაუგზავნელი წევრი'));
+
+    // მოხსნა და წაშლა მოწყობილობიდან
+    await take(OTHER);
+    await g.eval(`runSync('pull').then(() => true)`);
+    await g.waitFor(shown);
+    await g.clickEl('#lostWipe');
+    await g.waitFor(`document.querySelector('#cfYes')`);
+    assert.match(await g.eval(`document.querySelector('#modal-root').textContent`), /დაიკარგება.*არაფერი შეიცვლება/s);
+    await g.clickEl('#cfYes');
+    await g.waitFor(`window.LocalStore && document.querySelector('#wcLogin') && !LocalStore.meta.lost && LocalStore.data.members.length === 0`, { message: 'წაიშალა' });
+    assert.ok(env.folder(), 'Drive-ზე კრება ადგილზეა');
+  });
+
   it('UC22 ერთი მოწყობილობა, ორი ჩანართი: ძველი ასლი ახალს არ ფარავს, მეორე ჩანართის ეკრანი თავად ახლდება', async (t) => {
     if (skip) return t.skip(skip);
     const tab2 = await env.tab(owner);

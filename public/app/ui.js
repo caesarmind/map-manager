@@ -137,7 +137,7 @@ function closeModal(byUser = true) {
   if (typeof showHeldReport === 'function') showHeldReport();
 }
 
-function confirmDialog(text, { okLabel = _t('დიახ'), noLabel = _t('გაუქმება'), danger = false } = {}) {
+function confirmDialog(text, { title = _t('დადასტურება'), okLabel = _t('დიახ'), noLabel = _t('გაუქმება'), danger = false } = {}) {
   return new Promise((resolve) => {
     let done = false;
     const finish = (v) => {
@@ -147,7 +147,7 @@ function confirmDialog(text, { okLabel = _t('დიახ'), noLabel = _t('გ�
     };
     const ctx = detailCtx;
     const m = openModal({
-      title: _t('დადასტურება'),
+      title,
       body: Views.confirmBody({ text, okLabel, noLabel, danger }),
       onClose: () => finish(false),
     });

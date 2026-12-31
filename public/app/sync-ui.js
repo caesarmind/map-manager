@@ -242,6 +242,7 @@ async function waitSyncIdle(ms = 60000) {
 
 async function runSync(kind, opts) {
   const auto = !!(opts && opts.auto);
+  const lost = accessLost(); // სინქრონიზაცია ნიშანს თვითონაც ხსნის, ამიტომ წინასწარ ვიმახსოვრებთ
   let r;
   try {
     // ტოკენის მოთხოვნა იმავე დაწკაპუნებაში (სინქრონულად) უნდა დაიწყოს — popup-ის ბლოკირების გამო; ლოდინი — მის შემდეგ
@@ -259,10 +260,19 @@ async function runSync(kind, opts) {
       renderSync();
       return null;
     }
+    // წვდომა მოხსნილია: შეცდომის ნაცვლად მონაცემები იმალება და ახსნა ჩანს (welcome.js)
+    if (e && (e.status === 403 || e.status === 404) && (await Drive.accessGone())) {
+      await showLost(!auto);
+      return null;
+    }
     // ავტომატურ გამოქვეყნებაზე ხმაურს არ ვქმნით: შეცდომა ზოლში ჩანს და თავიდან ვცდით
     if (!auto) toast(_t('სინქრონიზაცია ვერ მოხერხდა: {error}', { error: e.message }), 'error');
     renderSync();
     return null;
+  }
+  if (lost && r.status !== 'no-remote') {
+    await Drive.regained();
+    await refresh();
   }
   if (r.status === 'foreign') {
     const choice = await askReplaceLocal(r.counts, Sync.state.remote || '');

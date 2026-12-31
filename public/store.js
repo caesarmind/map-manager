@@ -130,7 +130,8 @@
   // ownerSeen — კრების მფლობელი, რომელიც ამ მოწყობილობამ ბოლოს ნახა: მფლობელობის გადაცემისას ამით იცნობს ძველ მფლობელს
   // heldSig — Drive-ის ვერსია, რომლის როლების პარამეტრებიც არ მიგვიღია (ავტორი ვერ შემოწმდა; sync.js → verifyRemote)
   //   სხვა კრებასთან დაკავშირებისას მონაცემები არ ერწყმის — იცვლება (მომხმარებლის თანხმობით, sync.js / app.js)
-  const META0 = { dirty: false, user: null, role: 'editor', drive: null, lastPullAt: null, lastPushAt: null, remoteSig: null, dataOf: null, stand: null, reports: null, ownerSeen: null, ownerMoved: null, heldSig: null };
+  // lost — Google-მა თქვა, რომ ამ ანგარიშს კრება აღარ უჩანს ({ email, at }): მონაცემები დამალულია, სანამ წვდომა არ დადასტურდება
+  const META0 = { dirty: false, user: null, role: 'editor', drive: null, lastPullAt: null, lastPushAt: null, remoteSig: null, dataOf: null, stand: null, reports: null, ownerSeen: null, ownerMoved: null, heldSig: null, lost: null };
   let meta = { ...META0 };
   const urls = new Map(); // image id → blob URL
 
@@ -524,7 +525,9 @@
     setDrive: metaSetter((drive) => {
       if (!drive || !meta.drive || drive.id !== meta.drive.id) meta.remoteSig = null;
       meta.drive = drive || null;
+      meta.lost = null; // საქაღალდე ახლა გაიხსნა (ან მოიხსნა)
     }),
+    setLost: metaSetter((email) => { meta.lost = email ? { email, at: new Date().toISOString() } : null; }),
     setUser: metaSetter((email) => { meta.user = email || null; }),
     // სტენდის რეჟიმი: ამ მოწყობილობაზე მხოლოდ სტენდის ცხრილია (stand.json), კრების მონაცემები — არა
     setStand: metaSetter((s) => { meta.stand = s && s.fileId ? { fileId: String(s.fileId), name: String(s.name || '') } : null; }),

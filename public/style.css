@@ -1341,6 +1341,8 @@ body.welcome-mode .layout__content, body.welcome-mode #syncBar, body.welcome-mod
 .welcome__card h2 .ico { width: 24px; height: 24px; color: var(--link); }
 .welcome__card p { margin: 0; color: var(--text-subdued); flex: 1; }
 .welcome__card .form { margin: 0; }
+.welcome__lost { max-width: 30rem; margin-top: 1rem; text-align: left; }
+.welcome__card .notification { flex: none; color: var(--text-default); }
 .btn.lg { font-size: 1.125rem; padding: .875rem 1.75rem; min-height: 52px; }
 .link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--link); text-decoration: underline; cursor: pointer; }
 .link-btn:hover { color: var(--link-hover); }

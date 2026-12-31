@@ -24,6 +24,17 @@ Views.welcome = (m) => {
   let body;
   if (m.step === 'busy') {
     body = `${brand}<p class="welcome__lead welcome__lead--busy"><span class="spinner"></span>${esc(m.busyText)}</p>${m.picking ? `<p class="hint" id="wcPicking">${_t('არჩეულია: {done}. დარჩა {n}, ფანჯარაში მხოლოდ ისინი ჩანს.', { done: `<b>${esc(m.picking.done.join(', '))}</b>`, n: m.picking.left })}</p>` : ''}`;
+  } else if (m.step === 'lost') {
+    const l = m.lost;
+    body = `<section class="welcome__card welcome__invite welcome__lost">
+        <h2>${ico('lock')}${_t('კრებაზე წვდომა აღარ გაქვთ')}</h2>
+        <p>${_t('შესული ხართ როგორც {email}. ეს ანგარიში კრების მონაცემებს ვეღარ ხსნის, ამიტომ ისინი აქ დამალულია.', { email: `<b>${esc(l.email)}</b>` })}</p>
+        ${l.dirty && l.pending ? `<p class="notification notification--warning" id="lostPending"><span><b>${_t('გაუგზავნელი ცვლილება: {n}.', { n: l.pending })}</b> ${_t('თუ მოწყობილობიდან წაშლით, დაიკარგება.')}</span></p>` : ''}
+        <p>${_t('თუ კრებაში სხვა Gmail-ით იყავით, შედით იმით. თუ წვდომა შეცდომით მოგეხსნათ, მიმართეთ კრების პასუხისმგებელს.')}</p>
+        <button class="btn btn-google lg" id="lostOther">${googleG()}${_t('სხვა ანგარიშით შესვლა')}</button>
+        <button class="btn" id="lostRetry">${ico('refresh')}${_t('თავიდან შემოწმება')}</button>
+        <button class="btn danger" id="lostWipe">${ico('trash')}${_t('ამ მოწყობილობიდან წაშლა')}</button>
+      </section>`;
   } else if (m.step === 'login') {
     const inv = m.invite;
     body = `${brand}
