@@ -1,5 +1,6 @@
 /* თარგმანები: ფინანსების ყოველთვიური განცხადება. ქართული გასაღები → { ru, en }. იხ. public/i18n.js */
 I18N.add({
+  'ფინანსები': { ru: 'Финансы', en: 'Finances' },
   '{month}-ის „კრების ფინანსების ყოველთვიური ანგარიშის“ ასლი გამოკრული იქნება საინფორმაციო დაფაზე. კრებაში ჯამში შემოვიდა {income}. ამ თვეში კრების გასავალმა შეადგინა {expense}. კრებაში თვის ბოლოს დარჩენილია {balance}.': {
     ru: 'Копия ежемесячного финансового отчёта собрания ({month}) будет вывешена на доске объявлений. Всего в собрание поступило {income}. Расходы собрания за этот месяц составили {expense}. Остаток на конец месяца: {balance}.',
     en: 'A copy of the monthly congregation accounts report for {month} will be posted on the information board. The congregation received a total of {income}. Congregation expenses for the month were {expense}. The balance at the end of the month was {balance}.',

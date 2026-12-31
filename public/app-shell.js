@@ -28,6 +28,7 @@
       </details>`;
 
   const navHtml = () => `
+      <p class="side-nav__cong" id="navCong"></p>
       <div class="side-nav__focus" id="focusNav" hidden></div>
       <ul class="side-nav__items side-nav__main">
         ${tab('dashboard', 'grid', 'დაფა', 'nav-dashboard', ' <span class="badge" id="badgeOverdue" hidden></span>')}
@@ -70,6 +71,10 @@
       <ul class="side-nav__items side-nav__bottom">
         ${tab('settings', 'settings', 'პარამეტრები')}
       </ul>
+      <div class="side-nav__prefs">
+        <button type="button" class="side-nav__link side-nav__lang" aria-haspopup="dialog">${i('language')}<span>ენა</span></button>
+        <button type="button" class="side-nav__link" data-theme-toggle data-theme-label></button>
+      </div>
       </div>`;
 
   // Hub-ივით: განიერი ნარინჯისფერი ბლოკი მთლიანად მენიუს ღილაკია (ლოგოც). ვიწრო ფილა, კლავიატურა და Cmd/Ctrl+დაჭერა ისევ საწყის გვერდზე მიდის.
@@ -96,7 +101,7 @@
       <button type="button" class="top-nav__icon-btn top-nav__bell" id="bellBtn" data-action="reminders" title="შეხსენებები" aria-label="შეხსენებები">${i('bell')}<span class="top-nav__count" id="bellCount" hidden></span></button>
       <a class="top-nav__icon-btn top-nav__about" href="${BASE}about.html" title="პროგრამის შესახებ" aria-label="პროგრამის შესახებ">${i('info')}</a>
       <button type="button" class="top-nav__icon-btn top-nav__lang" id="langBtn" aria-haspopup="dialog" title="აირჩიე ენა" aria-label="აირჩიე ენა">${i('language')}</button>
-      <button type="button" class="top-nav__icon-btn" data-theme-toggle title="მუქი/ნათელი თემა"></button>
+      <button type="button" class="top-nav__icon-btn top-nav__theme" data-theme-toggle title="მუქი/ნათელი თემა"></button>
     </div>`;
 
   /* ---------- რა უჩანს ამ ადამიანს ---------- */
@@ -155,6 +160,7 @@
 
   function buildNav(nav, me) {
     nav.innerHTML = navHtml();
+    nav.querySelector('#navCong').textContent = me.name || '';
     for (const el of items(nav)) if (me.hide.includes(idOf(el))) el.closest('li').hidden = true;
     // „ჩემი ჯგუფი“ თავიდან დამალულია: ძველ ჩანაწერში ეს პუნქტი არ არის
     const own = nav.querySelector('.nav-mygroup');
@@ -190,6 +196,12 @@
     };
     here();
     window.addEventListener('hashchange', here);
+    // ენა ტელეფონზე: მენიუს ღილაკს ჩვეულებრივი სია ადევს, როგორც ზედა ზოლის იკონას
+    const lang = document.createElement('span');
+    lang.className = 'side-nav__link side-nav__lang';
+    lang.innerHTML = `${i('language')}<span>ენა</span>${I18N.langSelect('navLang')}`;
+    nav.querySelector('.side-nav__lang').replaceWith(lang);
+    I18N.bindLangSelect(lang.querySelector('select'));
   }
 
   /** ჰამბურგერი: ≥900px მენიუს კეცავს, ვიწრო ეკრანზე (და ბარათის გვერდებზე ყოველთვის) უჯრად ხსნის. */

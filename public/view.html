@@ -29,6 +29,15 @@
     .view-table tr.t-row { cursor: pointer; }
     .view-table tr.hist td { background: var(--bg-subtle, transparent); font-size: .875rem; }
     .view-table tr.hist ul { margin: .25rem 0; padding-left: 1.25rem; }
+    /* ტელეფონი: თითო უბანი ბლოკად, გვერდზე გადახვევის გარეშე */
+    @media (max-width: 640px) {
+      .view-table, .view-table tbody, .view-table tr.hist, .view-table tr.hist td { display: block; }
+      .view-table thead, .view-table td.none, .view-table tr.hist td:first-child { display: none; }
+      .view-table tr.t-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .125rem .625rem; padding: .625rem .25rem; border-top: 1px solid var(--border-subtle); }
+      .view-table tr.t-row td { padding: 0; border: 0; white-space: normal; }
+      .view-table tr.t-row td:nth-child(n + 4) { grid-column: 1 / -1; font-size: .875rem; }
+      .view-table tr.t-row td[data-l]::before { content: attr(data-l) ': '; color: var(--text-subdued); }
+    }
     .view-msg { max-width: 560px; margin: 15vh auto; text-align: center; }
     .view-foot { color: var(--text-subdued); font-size: .8125rem; margin-top: 2rem; }
   </style>

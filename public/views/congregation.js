@@ -18,7 +18,7 @@ Views.congregation = {
   manager: (parts) => `<p class="hint">${_t('კრების საზღვარი ნაწილებისგან შედგება. ნაწილი შეგიძლიათ რუკაზე თავად დახაზოთ, გადაასწოროთ ან KML ფაილიდან ატვირთოთ.')}</p>
       ${
         parts.length
-          ? `<div class="table-wrap"><table class="table"><thead><tr><th>${_t('დასახელება')}</th><th>${_t('წყარო')}</th><th></th></tr></thead><tbody>${parts
+          ? `<div class="table-wrap"><table class="table cong-table"><thead><tr><th>${_t('დასახელება')}</th><th>${_t('წყარო')}</th><th></th></tr></thead><tbody>${parts
               .map(
                 (c) => `<tr>
           <td><b>${esc(c.name)}</b>${c.notes ? `<div class="small muted">${esc(c.notes)}</div>` : ''}${

@@ -103,14 +103,14 @@ function auditPage(opts) {
     return res;
   }
   const scrollable = (v) => v === 'auto' || v === 'scroll';
-  // „ფენა“ — უახლოესი ფიქსირებული წინაპარი (ფანჯარა, მენიუ…) ან გვერდი. სხვადასხვა ფენის ელემენტები
+  // „ფენა“ — უახლოესი ფიქსირებული ან მიმაგრებული (sticky) წინაპარი (ფანჯარა, მენიუ, ღილაკების ქვედა ზოლი…) ან გვერდი. სხვადასხვა ფენის ელემენტები
   // ერთმანეთს არ ედრება: ფანჯარა გვერდს განზრახ ფარავს (ეკრანს ქვემოთაც, სადაც elementFromPoint ვერ ხედავს)
   const layerCache = new Map();
   const layer = (el) => {
     if (layerCache.has(el)) return layerCache.get(el);
     let l = document.body;
     for (let e = el; e && e !== de; e = e.parentElement)
-      if (css(e).position === 'fixed') {
+      if (/^(fixed|sticky)$/.test(css(e).position)) {
         l = e;
         break;
       }
@@ -194,7 +194,8 @@ function auditPage(opts) {
       continue;
     }
     const hc = css(hit);
-    if (hc.position === 'fixed' || hc.position === 'sticky' || hit.closest('header, .top-nav')) {
+    const hl = layer(hit);
+    if (hc.position === 'fixed' || hc.position === 'sticky' || (hl !== layer(t.el) && css(hl).position === 'sticky')) {
       behind.add(t);
       continue; // ფიქსირებული სათაური გვერდის ზემოთ — გადახვევისას ნორმალურია
     }

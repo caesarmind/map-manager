@@ -118,7 +118,7 @@ describe('„უკან“ ღილაკი', { concurrency: 3 }, () => {
     const p = await phone('stay');
     await back(p);
     await hint(p);
-    await p.clickEl('#congName');
+    await p.clickEl('#view-dashboard .page-title');
     assert.deepEqual(await now(p), ['dashboard', false, 1]);
     await p.eval(`(document.querySelector('#toast').click(), true)`);
     await back(p);

@@ -45,6 +45,7 @@ function render() {
       ? ReportsStore.index.doc.congregationName || LocalStore.meta.reports.name
       : state.settings.congregationName;
   $('#congName').textContent = name ? name + (solo && view === 'stand' ? ` — ${_t('სტენდი')}` : repSolo && view === 'reports' ? ` — ${_t('ანგარიშები')}` : '') : _t('კრების მენეჯერი');
+  $('#navCong').textContent = name || '';
   document.title = name ? `${name} — ${_t('კრების მენეჯერი')}` : _t('კრების მენეჯერი');
   const foot = $('#footerText');
   if (foot) foot.innerHTML = Views.footerText({ name, app: APP, build: window.UBNEBI_VERSION });

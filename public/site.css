@@ -19,7 +19,7 @@ html:has(body.site-page) { scroll-padding-top: 64px; }
 
 /* ქვედა ზოლი (ზედა ზოლი და მენიუ — shell.css, app-shell.js) */
 .site-foot { background: var(--bg-footer); padding-block: 28px; font-size: .75rem; }
-.site .site-foot a { color: var(--link-nav); }
+.site .site-foot a, .site-foot .link-btn { color: var(--link-nav); }
 .site-foot .site-in { display: flex; flex-wrap: wrap; gap: 8px 24px; }
 .site-foot p { flex: 1 1 100%; color: var(--text-section); }
 

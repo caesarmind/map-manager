@@ -88,8 +88,17 @@ async function checkScreen(page, ctx, screen) {
   return { screen: screen.id, lang, theme, device: device.id, img: `shots/${name}`, w: device.width, h, docHeight: res.docHeight, issues };
 }
 
+/** დემოში სინქრონიზაციის ღილაკები და შეხსენებების მთვლელი არ ჩანს, ნამდვილ კრებაში კი ზედა ზოლში ყველაზე მეტ ადგილს იკავებს — ვამატებთ. */
 async function resetApp(page) {
   await page.eval(`(() => {
+    const bar = document.querySelector('#syncBar');
+    if (bar) {
+      bar.innerHTML = Views.syncBar({ mode: 'sync', dirty: true, pending: 12, images: null, base: null });
+      bar.hidden = false;
+      const n = document.querySelector('#bellCount');
+      n.textContent = '12';
+      n.hidden = false;
+    }
     try { while (document.querySelector('.modal')) { closeModal(false); if (document.querySelector('.modal')) document.querySelector('.modal').closest('.modal-backdrop, .modal-wrap, .modal').remove(); } } catch (e) {}
     document.body.classList.remove('nav-open');
     return true;

@@ -100,10 +100,10 @@
           (t) => `<tr class="t-row" data-id="${esc(t.id)}">
             <td><b>${esc(t.number)}</b></td><td>${esc(t.name || '')}</td>
             <td><span class="status-pill ${t.status}">${STATUS_LABEL[t.status]}</span></td>
-            <td>${holder(t)}</td>
-            <td>${t.current ? esc(fmtDate(t.current.assignedAt)) : '—'}</td>
-            <td>${t.current ? esc(fmtDate(t.current.dueAt)) : '—'}</td>
-            <td>${t.lastReturnedAt ? `${esc(fmtDate(t.lastReturnedAt))} · ${esc(t.lastMemberName || '')}` : '—'}</td>
+            <td${t.current ? '' : ' class="none"'} data-l="${_t('ვისთანაა')}">${holder(t)}</td>
+            <td${t.current ? '' : ' class="none"'} data-l="${_t('გაცემის თარიღი')}">${t.current ? esc(fmtDate(t.current.assignedAt)) : '—'}</td>
+            <td${t.current ? '' : ' class="none"'} data-l="${_t('ვადა')}">${t.current ? esc(fmtDate(t.current.dueAt)) : '—'}</td>
+            <td${t.lastReturnedAt ? '' : ' class="none"'} data-l="${_t('ბოლოს დაბრუნდა')}">${t.lastReturnedAt ? `${esc(fmtDate(t.lastReturnedAt))} · ${esc(t.lastMemberName || '')}` : '—'}</td>
           </tr>`
         )
         .join('');

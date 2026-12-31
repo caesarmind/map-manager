@@ -58,6 +58,27 @@
 .sheet .card .m3::before { left: -7mm; bottom: -7mm; border-right-width: 0.3mm; border-top-width: 0.3mm; }
 .sheet .card .m3::after { right: -7mm; bottom: -7mm; border-left-width: 0.3mm; border-top-width: 0.3mm; }
 
+/* ეკრანზე A4 ფურცელი (794px) მცირდება, რომ ადგილს დაეტიოს; ბეჭდვაზე ზომა ნამდვილია */
+@media screen and (max-width: 1179.98px) { .print-stage { min-width: 0; } .sheet { zoom: .66; } }
+@media screen and (max-width: 899.98px) { .sheet { zoom: .5; } }
+/* ტელეფონი: ღილაკები ზოლის მეორე რიგშია, სია და ფურცელი ერთმანეთის ქვეშ */
+@media screen and (max-width: 767px) {
+  .print-topbar { flex-wrap: wrap; height: auto; }
+  .print-topbar .top-nav__start { flex: 1 1 100%; }
+  .print-topbar .print-actions { flex: 1 1 100%; flex-wrap: wrap; padding: .5rem; }
+  .print-topbar .save-state { flex: 1 1 100%; white-space: normal; }
+  .print-topbar .save-state:empty { display: none; }
+  .print-topbar .inline-light { flex: 1 1 0; min-width: 0; gap: 0; font-size: 0; }
+  .print-topbar .inline-light select { width: 100%; min-width: 0; min-height: 36px; text-overflow: ellipsis; }
+  .print-topbar .btn.sm { flex: none; min-height: 36px; }
+  .print-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .print-panel { border-right: 0; border-bottom: 1px solid var(--border-subtle); padding-bottom: 1rem; }
+  .print-stage { padding: 1rem .75rem; }
+  .sheet { zoom: .42; }
+}
+@media screen and (max-width: 399px) { .print-topbar .btn.sm .ico { display: none; } }
+@media screen and (max-width: 359px) { .sheet { zoom: .35; } }
+
 @media print {
   @page { size: A4 portrait; margin: 0; }
   html, body { background: #fff; }

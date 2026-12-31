@@ -32,6 +32,7 @@
     const dark = isDark();
     btn.innerHTML = window.ico ? ico(dark ? 'sun' : 'moon') : dark ? '☀' : '☾';
     { const tr = window._t || String; btn.title = dark ? tr('ნათელი თემა') : tr('მუქი თემა'); }
+    if ('themeLabel' in btn.dataset) btn.insertAdjacentHTML('beforeend', `<span>${btn.title}</span>`); // მენიუში — წარწერითაც
     btn.setAttribute('aria-label', btn.title);
   }
   function init() {

@@ -46,8 +46,8 @@ svg.ico { width: 20px; height: 20px; flex: none; vertical-align: -.25em; pointer
 :focus-visible { outline: 1px solid var(--focus-ring); outline-offset: 1px; }
 
 /* სინქრონიზაციის ზოლი ზედა ზოლში: წერტილი + ტექსტი + ორი 48×48 ღილაკი */
-.sync-bar { display: inline-flex; align-items: stretch; }
-.sync-status { display: inline-flex; align-items: center; gap: .5rem; padding: 0 .5rem; font-size: .875rem; color: var(--text-on-top-nav); white-space: nowrap; max-width: 40vw; }
+.sync-bar { display: inline-flex; align-items: stretch; flex: 0 1 auto; min-width: 0; }
+.sync-status { display: inline-flex; align-items: center; gap: .5rem; padding: 0 .5rem; font-size: .875rem; color: var(--text-on-top-nav); white-space: nowrap; min-width: 0; max-width: 40vw; }
 .sync-text { overflow: hidden; text-overflow: ellipsis; }
 .sync-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--gray-500); flex: none; }
 .sync-dot.ok { background: var(--status-success); }
@@ -409,6 +409,15 @@ select { max-width: 100%; overflow: hidden; text-overflow: ellipsis; -webkit-app
 .table tr.inactive td { color: var(--text-subdued); }
 .table td.actions, .table td.nowrap { white-space: nowrap; }
 .table .icon-btn { width: 36px; height: 36px; }
+/* კრების ტერიტორიის ნაწილები ტელეფონზე: სახელი, წყარო და ღილაკები ერთმანეთის ქვეშ — ღილაკი აღარ იჭრება */
+@media (max-width: 640px) {
+  .cong-table, .cong-table tbody, .cong-table tr, .cong-table td { display: block; }
+  .cong-table thead { display: none; }
+  .cong-table tr { padding: .5rem 0; border-top: 1px solid var(--border-subtle); }
+  .cong-table td { padding: 0; border: 0; }
+  .cong-table .icon-btn { width: 44px; height: 44px; }
+  .cong-table td.nowrap { margin-left: -.75rem; }
+}
 :root[data-theme="dark"] .table th, :root[data-theme="dark"] .table td, :root[data-theme="dark"] .table thead th { border-color: var(--gray-300); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .table th, :root:not([data-theme="light"]) .table td, :root:not([data-theme="light"]) .table thead th { border-color: var(--gray-300); } }
 .empty {
@@ -696,10 +705,12 @@ body.viewer #settingsForm input, body.viewer #settingsForm textarea { pointer-ev
 .rem-row { display: flex; align-items: center; gap: .5rem .75rem; padding: .5rem .75rem; background: var(--bg-card); }
 .rem-row + .rem-row { border-top: 1px solid var(--border-subtle); }
 .rem-row__main { flex: 1; min-width: 0; }
-.rem-row__title { display: block; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rem-row__title { display: block; min-height: 24px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rem-row__meta { display: flex; align-items: center; gap: .5rem; font-size: .875rem; color: var(--text-subdued); min-width: 0; }
 .rem-row__meta .status-pill { flex: none; font-size: .75rem; padding: 0 .4rem; }
 .rem-row__who { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rem-row__meta a.rem-row__who { min-height: 24px; line-height: 24px; }
+@media (max-width: 640px) { .rem-row__meta { flex-wrap: wrap; gap: 0 .5rem; } .rem-row__who { white-space: normal; } .rem-row__title { white-space: normal; } }
 .rem-row__done { flex: none; display: inline-flex; align-items: center; gap: 2px; color: var(--st-available-text); }
 .rem-row__done .ico { width: 14px; height: 14px; }
 /* ტელეფონის საერთო წესი (.tool-group 100% სიგანით) აქ არ მოქმედებს — ღილაკები პატარაა, ტექსტს ადგილი რჩება */
@@ -934,6 +945,7 @@ button.sp-row { cursor: pointer; }
 .tp-text small.c-dueSoon, .tp-who .c-dueSoon { color: var(--st-dueSoon-text); font-weight: 500; }
 .tp-who { display: flex; align-items: center; padding: .5rem .25rem .5rem .75rem; border-left: 3px solid var(--c); border-radius: var(--radius-md); background: var(--bg-page); line-height: 1.45; }
 .tp-who > div { flex: 1; min-width: 0; }
+.tp-who b > a { display: inline-block; min-height: 24px; line-height: 24px; }
 .tp-thumb { display: block; width: 100%; height: 150px; margin: 0 0 .75rem; padding: 0; border: 1px solid var(--border-default); border-radius: var(--radius-lg); overflow: hidden; background: var(--bg-control); cursor: pointer; }
 .tp-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .tp-sheet > p { margin: .75rem 0 0; }
@@ -976,7 +988,7 @@ a.sp-row { text-decoration: none; }
 .tw-table small { display: block; font-size: .8125rem; }
 .tw-table .c-overdue { color: var(--st-overdue-text); font-weight: 500; } .tw-table .c-dueSoon { color: var(--st-dueSoon-text); font-weight: 500; } .tw-table .c-assigned { color: var(--text-subdued); }
 .tw-table td:last-child { width: 1%; padding-right: .5rem; }
-.tw-terr { display: flex; align-items: baseline; gap: .625rem; padding: 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; }
+.tw-terr { display: flex; align-items: baseline; min-height: 24px; gap: .625rem; padding: 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; }
 .tw-terr b { flex: none; min-width: 2.75rem; padding-left: .5rem; border-left: 3px solid var(--c); color: var(--text-heading); font-variant-numeric: tabular-nums; }
 .tw-terr > span { overflow-wrap: anywhere; }
 .tw-date { white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -1970,7 +1982,7 @@ button.mt-r { cursor: pointer; } button.mt-r:focus-visible, .mt-all button:focus
 .quick-pick .link-block__side { flex: none; width: auto; max-width: none; }
 .stats-fold > summary { display: flex; align-items: center; gap: .625rem; min-height: 1.75rem; list-style: none; cursor: pointer; color: var(--text-heading); }
 .stats-fold > summary::-webkit-details-marker { display: none; }
-.stats-fold > summary b { flex: 1; min-width: 0; }
+.stats-fold > summary b { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .stats-fold > summary .ico { flex: none; width: 1.25rem; height: 1.25rem; color: var(--text-subdued); }
 .stats-fold[open] > summary { margin-bottom: .75rem; }
 .stats-fold[open] > summary .ico:last-child { transform: rotate(180deg); }

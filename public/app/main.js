@@ -210,7 +210,9 @@ async function init() {
   const go = AppShell.takeGo();
   if (go && go.view && $(`#view-${go.view}`)) view = go.view;
   // ენის არჩევა — Hub-ის მსგავსად: იკონა ზედა ზოლში → ფანჯარა ენების ბარათებით
-  $('#langBtn')?.addEventListener('click', () => {
+  const pickLang = () => {
+    document.body.classList.remove('nav-open');
+    $('#navToggle').setAttribute('aria-expanded', 'false');
     const body = Views.langPicker({ langs: I18N.LANGS, current: I18N.lang });
     openModal({
       title: `${_t('აირჩიე ენა')} (${Object.keys(I18N.LANGS).length})`,
@@ -223,7 +225,8 @@ async function init() {
           else I18N.setLang(b.dataset.lang);
         }),
     });
-  });
+  };
+  $$('#langBtn, .side-nav__lang').forEach((b) => b.addEventListener('click', pickLang));
   renderDemoBar();
   // მენიუდან „პარამეტრები“ ყოველთვის მიმოხილვას ხსნის (ქვეგვერდიდანაც)
   $$('.tab').forEach((b) => b.addEventListener('click', () => (b.dataset.view === 'settings' ? openSettingsAt('') : b.dataset.view === 'reports' && navMyGroup() ? openReports('') : switchView(b.dataset.view))));
