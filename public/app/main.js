@@ -42,7 +42,7 @@ const actions = {
   ...pushActions,
   'rem-goto': (v) => {
     closeModal(true);
-    switchView(v);
+    gotoView(v);
   },
   'goto-terr': (tab) => {
     leaveMapThen(() => {
@@ -58,7 +58,7 @@ const actions = {
       render();
     });
   },
-  'goto-view': (v) => switchView(v),
+  'goto-view': (v) => gotoView(v),
   reminders: () => openReminders(),
   search: () => openSearch(),
   'devices-again': () => devActions.more(),

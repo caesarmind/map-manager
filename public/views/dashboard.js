@@ -95,7 +95,7 @@ function dashTodo(m) {
 
 /** რაც რიგზეა: სტრიქონი გასაშლელ სიაში. */
 const calmRow = (b) =>
-  `<li><a class="todo__row" href="#" data-action="goto-view" data-id="${b.view}"><span class="todo__main"><b>${esc(b.title)}</b><span class="todo__lead">${esc(b.lead)}</span></span>${b.tone === 'ok' ? ico('check') : ico('chevron-right')}</a></li>`;
+  `<li><a class="todo__row" href="#" data-action="goto-view" data-id="${esc(b.view)}"><span class="todo__main"><b>${esc(b.title)}</b><span class="todo__lead">${esc(b.lead)}</span></span>${b.tone === 'ok' ? ico('check') : ico('chevron-right')}</a></li>`;
 
 /** „ჩემი საქმე“. m = { cards: [ბლოკი (app/focus.js)], calm: [{ title, lead, view, tone }] }, counts — უბნების მთვლელები */
 function dashMine(m, counts) {
@@ -189,7 +189,7 @@ function focusBlock(b, counts) {
     ${b.lead ? `<p class="focus-block__lead">${esc(b.lead)}</p>` : ''}
     ${b.pct === undefined ? '' : `<div class="cover__bar" role="img" aria-label="${b.pct}%"><span style="width:${b.pct}%"></span></div>`}
     ${b.stats && counts ? terrStats(counts) : ''}
-    <a class="focus-block__go" href="#" data-action="goto-view" data-id="${b.view}">${esc(b.more)}${ico('chevron-right')}</a>
+    <a class="focus-block__go" href="#" data-action="goto-view" data-id="${esc(b.view)}">${esc(b.more)}${ico('chevron-right')}</a>
   </div>`;
 }
 

@@ -363,7 +363,7 @@ function focusStandBlock() {
 /** own — ჯგუფები, რომლებსაც თავისი ბლოკი აქვს: მდივანი თავის ჯგუფს აქ მეორედ არ ხედავს. */
 function focusReportsBlock(own = []) {
   const title = _t('ანგარიშები');
-  const base = { id: 'reports', title, icon: 'clock', view: 'reports', more: _t('ანგარიშების გახსნა'), tone: '', tasks: [] };
+  const base = { id: 'reports', title, icon: 'clock', view: 'reports:', more: _t('ანგარიშების გახსნა'), tone: '', tasks: [] };
   if (focusWarm.reports < 2) return { ...base, lead: _t('იტვირთება…') };
   const R = Ubnebi.reports;
   const today = focusToday();
@@ -422,7 +422,7 @@ function focusReportsBlock(own = []) {
 /** ჯგუფის ზედამხედველის ბლოკი: ჩემი ჯგუფიდან ვის არ ჩაუბარებია. */
 function focusMyGroupBlock(g) {
   const title = _t('ჩემი ჯგუფი: {name}', { name: g.name });
-  const base = { id: `group-${g.id}`, title, icon: 'users', view: 'reports', more: _t('ანგარიშების გახსნა'), tone: '', tasks: [] };
+  const base = { id: `group-${g.id}`, title, icon: 'users', view: `reports:${g.id}`, more: _t('ჩემი ჯგუფის გახსნა'), tone: '', tasks: [] };
   if (focusWarm.reports < 2) return { ...base, lead: _t('იტვირთება…') };
   const R = Ubnebi.reports;
   const today = focusToday();

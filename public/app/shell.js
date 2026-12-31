@@ -117,6 +117,17 @@ function switchView(v) {
   });
 }
 
+/** დაფისა და ზარის ბმული: გვერდის სახელი, ანგარიშებში ჯგუფიც — „reports:g1“ ამ ჯგუფს ხსნის, „reports:“ ჯგუფების სიას.
+ *  თვეც ის იხსნება, რომელსაც ბლოკი აჩვენებს. */
+function gotoView(target) {
+  const [v, gid] = String(target).split(':');
+  if (v === 'reports' && gid !== undefined) {
+    Object.assign(reportsView, { gid, month: Ubnebi.reports.defaultMonth(), left: null, back: 0 });
+    if (view === v) repShow();
+  }
+  switchView(v);
+}
+
 /** რუკიდან სხვა გვერდზე გადასვლა: დაუსრულებელ საზღვარზე ჯერ ვეკითხებით, რომ დახაზული ჩუმად არ დაიკარგოს. */
 function leaveMapThen(go) {
   if (view !== 'map' || typeof editing === 'undefined' || !editing) {

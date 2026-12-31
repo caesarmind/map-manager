@@ -285,6 +285,17 @@ describe('მსახურების ანგარიშები Google D
     await owner.eval(`(closeModal(true), true)`);
     await focus(['group:g2', 'secretary']);
     assert.equal((await page()).groups, all.groups, 'მდივანს ყველა');
+    // დაფაზე ორი ბლოკია: „ჩემი ჯგუფი“ პირდაპირ ამ ჯგუფს ხსნის, „ანგარიშები“ — სიას
+    const links = () => owner.eval(`(switchView('dashboard'), [...document.querySelectorAll('#view-dashboard [data-action="goto-view"][data-id^="reports"]')].map((a) => a.dataset.id))`);
+    const go = (id) => owner.eval(`(() => { switchView('dashboard'); reportsView.gid = 'g3'; document.querySelector('#view-dashboard [data-action="goto-view"][data-id="${id}"]').click(); const m = reportsModel(); return { view, gid: reportsView.gid, sel: m.sel && m.sel.id, groups: m.groups.length }; })()`);
+    const both = await links();
+    assert.ok(both.includes('reports:g2') && both.includes('reports:'), both.join());
+    assert.deepEqual(await go('reports:g2'), { view: 'reports', gid: 'g2', sel: 'g2', groups: all.groups });
+    assert.equal((await go('reports:')).gid, '');
+    await focus(['secretary']);
+    assert.deepEqual([...new Set(await links())], ['reports:'], 'მდივანს, რომელიც ზედამხედველი არ არის, მხოლოდ „ანგარიშები“');
+    await focus(['group:g2']);
+    assert.deepEqual([...new Set(await links())], ['reports:g2'], 'ზედამხედველს მხოლოდ თავისი ჯგუფი');
     await focus(['group:g2']);
     await owner.eval(`(setFocusMode('all'), true)`);
     assert.equal((await page()).groups, all.groups, 'მთელი კრება');
