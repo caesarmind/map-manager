@@ -11,19 +11,20 @@
 <style>
 /* JW Hub — ტოკენები. გენერირებულია tools/gen_tokens.js-ით; ხელით არ შეცვალო. */
 :root {
+  color-scheme: only light;
   --gray-0: #ffffff;
-  --gray-50: #f8f8f7;
-  --gray-100: #f0f0ef;
-  --gray-150: #e7e6e4;
-  --gray-200: #d5d4d2;
-  --gray-300: #bab7b5;
-  --gray-400: #a29d9a;
-  --gray-500: #8b8684;
-  --gray-600: #74706d;
-  --gray-700: #615d5c;
-  --gray-800: #4d4947;
-  --gray-900: #373433;
-  --gray-1000: #222020;
+  --gray-50: #f4f4f4;
+  --gray-100: #e8e8e8;
+  --gray-150: #e0e0e0;
+  --gray-200: #d1d1d1;
+  --gray-300: #b5b5b5;
+  --gray-400: #999999;
+  --gray-500: #8d8d8d;
+  --gray-600: #6f6f6f;
+  --gray-700: #5e5e5e;
+  --gray-800: #474747;
+  --gray-900: #333333;
+  --gray-1000: #262626;
   --blue-50: #f3f6fb;
   --blue-100: #e7edf6;
   --blue-150: #dbe5f1;
@@ -38,7 +39,6 @@
   --blue-1000: #18293f;
   --jw-blue-50: #dee7f1;
   --jw-blue-100: #8ba3cc;
-  --jw-blue-150: undefined;
   --jw-blue-200: #7f9ac6;
   --jw-blue-300: #7491c1;
   --jw-blue-400: #6888bc;
@@ -132,6 +132,9 @@
   --focus-ring: var(--blue-600);
   --status-success: var(--green-700);
   --status-warning: var(--orange-800);
+  --text-warning: var(--orange-1000);
+  --text-success: var(--green-800);
+  --text-error: var(--red-400);
   --status-error: var(--red-400);
   --status-info: var(--blue-600);
   --badge-default-bg: var(--gray-150);
@@ -184,19 +187,20 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
+    color-scheme: dark;
     --gray-0: #000000;
     --gray-50: #000000;
-    --gray-100: #222020;
-    --gray-150: #222020;
-    --gray-200: #373433;
-    --gray-300: #4d4947;
-    --gray-400: #615d5c;
-    --gray-500: #74706d;
-    --gray-600: #8b8684;
-    --gray-700: #a29d9a;
-    --gray-800: #bab7b5;
-    --gray-900: #d5d4d2;
-    --gray-1000: #e7e6e4;
+    --gray-100: #262626;
+    --gray-150: #262626;
+    --gray-200: #333333;
+    --gray-300: #474747;
+    --gray-400: #5e5e5e;
+    --gray-500: #6f6f6f;
+    --gray-600: #8d8d8d;
+    --gray-700: #999999;
+    --gray-800: #b5b5b5;
+    --gray-900: #d1d1d1;
+    --gray-1000: #e0e0e0;
     --blue-50: #18293f;
     --blue-100: #213957;
     --blue-150: #213957;
@@ -210,7 +214,6 @@
     --blue-1000: #e7edf6;
     --jw-blue-50: #103245;
     --jw-blue-100: #405e8f;
-    --jw-blue-150: #405e8f;
     --jw-blue-200: #45659b;
     --jw-blue-300: #4a6da7;
     --jw-blue-400: #5075b2;
@@ -274,12 +277,15 @@
     --text-on-top-nav: var(--gray-1000);
     --text-on-primary: var(--gray-1000);
     --button-primary: var(--blue-300);
-    --border-card: #4d4947;
+    --border-card: #474747;
     --border-subtle: var(--gray-300);
     --border-input: var(--gray-600);
     --border-selected: var(--blue-500);
     --status-success: var(--green-400);
     --status-warning: var(--orange-200);
+    --text-warning: var(--orange-600);
+    --text-success: var(--green-600);
+    --text-error: var(--red-900);
     --status-error: var(--red-600);
     --status-info: var(--blue-500);
     --badge-default-bg: var(--gray-200);
@@ -289,19 +295,20 @@
   }
 }
 :root[data-theme="dark"] {
+  color-scheme: dark;
   --gray-0: #000000;
   --gray-50: #000000;
-  --gray-100: #222020;
-  --gray-150: #222020;
-  --gray-200: #373433;
-  --gray-300: #4d4947;
-  --gray-400: #615d5c;
-  --gray-500: #74706d;
-  --gray-600: #8b8684;
-  --gray-700: #a29d9a;
-  --gray-800: #bab7b5;
-  --gray-900: #d5d4d2;
-  --gray-1000: #e7e6e4;
+  --gray-100: #262626;
+  --gray-150: #262626;
+  --gray-200: #333333;
+  --gray-300: #474747;
+  --gray-400: #5e5e5e;
+  --gray-500: #6f6f6f;
+  --gray-600: #8d8d8d;
+  --gray-700: #999999;
+  --gray-800: #b5b5b5;
+  --gray-900: #d1d1d1;
+  --gray-1000: #e0e0e0;
   --blue-50: #18293f;
   --blue-100: #213957;
   --blue-150: #213957;
@@ -315,7 +322,6 @@
   --blue-1000: #e7edf6;
   --jw-blue-50: #103245;
   --jw-blue-100: #405e8f;
-  --jw-blue-150: #405e8f;
   --jw-blue-200: #45659b;
   --jw-blue-300: #4a6da7;
   --jw-blue-400: #5075b2;
@@ -379,12 +385,15 @@
   --text-on-top-nav: var(--gray-1000);
   --text-on-primary: var(--gray-1000);
   --button-primary: var(--blue-300);
-  --border-card: #4d4947;
+  --border-card: #474747;
   --border-subtle: var(--gray-300);
   --border-input: var(--gray-600);
   --border-selected: var(--blue-500);
   --status-success: var(--green-400);
   --status-warning: var(--orange-200);
+  --text-warning: var(--orange-600);
+  --text-success: var(--green-600);
+  --text-error: var(--red-900);
   --status-error: var(--red-600);
   --status-info: var(--blue-500);
   --badge-default-bg: var(--gray-200);
@@ -396,7 +405,7 @@
 <style>
 /* ─────────────────────────────────────────────────────────────────────────────
    JW Hub — რეცეპტები: კომპონენტები მხოლოდ tokens.css-ის ცვლადებით.
-   v1 · 2026-09-16 · წყარო: hub.jw.org styles-KQD4MYGG.css („pattern“ ბიბლიოთეკა)
+   v2 · 2026-12-31 · წყარო: hub.jw.org styles-ND5WM2YB.css („pattern“ ბიბლიოთეკა)
 
    ეს საცნობარო იმპლემენტაციაა, არა ფრეიმვორკი: გადაიტანე საჭირო წესი შენს
    კომპონენტში ან მიაბი ფაილი სტატიკურ გვერდზე. ყველა კლასს hub- პრეფიქსი აქვს.
@@ -414,7 +423,10 @@
   .hub-h2 { font-size: 1.625rem; }
   .hub-h3 { font-size: 1.375rem; font-weight: 500; }
 }
-.hub-subheading { display: block; font-weight: 400; line-height: 1.25; color: var(--text-subdued); margin: 0 0 .625em; }
+.hub-subheading { display: block; font-size: 1.438rem; font-weight: 400; line-height: 1.25; color: var(--text-subdued); margin: 0 0 .625em; }
+@media (min-width: 768px) { .hub-subheading { font-size: 1.625rem; } }
+/* შესავალი წინადადება სათაურის ქვეშ (Hub: page__text-block): ჩვეულებრივი ტექსტი, არა ქვესათაური */
+.hub-text-block { margin: 1rem 0; font-size: 1rem; line-height: 1.45; color: var(--text-default); }
 .hub-prefix { display: block; font-size: .875rem; line-height: 1.25; text-transform: uppercase; letter-spacing: .025rem; color: var(--text-subdued); }
 .hub-section-heading { font-size: 1rem; font-weight: 700; color: var(--text-section); margin: 0 0 1rem; }
 .hub-small { font-size: .875rem; }
@@ -432,6 +444,10 @@
 .hub-top-nav__hamburger { display: flex; align-items: center; height: 100%; padding: 0 12px; color: var(--text-on-top-nav); background: none; border: 0; cursor: pointer; }
 .hub-top-nav__brand { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; margin-right: 1rem; background: var(--brand-orange); color: #fff; font-weight: 700; font-size: .75rem; line-height: 1; text-decoration: none; }
 .hub-top-nav__brand--trademarked { margin-right: 2rem; }
+/* გვერდითი ნავიგაციის მქონე გვერდი: ჰამბურგერი ფილის შიგნითაა, ≥900px ფილა ნავიგაციის სიგანისაა */
+.hub-top-nav__brand--side-nav { box-sizing: border-box; flex: none; justify-content: flex-start; width: auto; }
+.hub-top-nav__brand .hub-top-nav__hamburger { color: #fff; }
+@media (min-width: 900px) { .hub-top-nav__brand--side-nav { width: var(--size-side-nav); margin-right: 3rem; } }
 .hub-top-nav__brand--striped { background-image: repeating-linear-gradient(135deg, transparent, transparent .5rem, rgba(0, 0, 0, .1) .5rem, rgba(0, 0, 0, .1) 1rem); }
 .hub-top-nav__title { align-self: center; font-size: 1rem; font-weight: 400; color: var(--text-on-top-nav); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hub-top-nav__items { display: flex; align-self: flex-end; margin: 0 0 0 1rem; padding: 0; list-style: none; }
@@ -467,7 +483,7 @@
 .hub-side-nav__context-link:hover { background: var(--gray-150); }
 
 /* ── ფუტერი ─────────────────────────────────────────────────────────────── */
-.hub-footer { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; align-items: center; justify-content: space-between; padding: 1rem; background: var(--bg-footer); color: var(--text-heading); font-size: .875rem; }
+.hub-footer { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; align-items: center; justify-content: space-between; padding: 1rem; background: var(--bg-footer); color: var(--text-heading); font-size: .75rem; }
 :root[data-theme="dark"] .hub-footer { border-top: 1px solid var(--gray-200); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .hub-footer { border-top: 1px solid var(--gray-200); } }
 .hub-footer__link { color: var(--link-nav); text-decoration: none; }
@@ -501,6 +517,10 @@
 .hub-button--loading { display: inline-flex; align-items: center; gap: .3rem; opacity: .6; cursor: not-allowed; color: var(--text-section); background: var(--gray-100); border-color: var(--gray-200); }
 .hub-button--action { min-height: 40px; padding: .75rem .8125rem; border: 1px solid var(--border-subtle); border-radius: var(--radius-none); background: var(--bg-card); color: var(--link); font-size: .875rem; margin-right: -1px; }
 @media (hover: hover) { .hub-button--action:hover { background: var(--blue-100); color: var(--link-hover); border-color: var(--blue-200); box-shadow: none; } }
+:root[data-theme="dark"] .hub-button--action { border-color: var(--gray-200); background: var(--bg-card); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .hub-button--action { border-color: var(--gray-200); background: var(--bg-card); } }
+:root[data-theme="dark"] .hub-button--action:hover { border-color: var(--blue-200); background: var(--blue-100); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .hub-button--action:hover { border-color: var(--blue-200); background: var(--blue-100); } }
 .hub-button--action:active { background: var(--blue-150); }
 .hub-button--link { min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; background: none; color: var(--link); line-height: inherit; text-align: start; -webkit-font-smoothing: auto; }
 @media (hover: hover) { .hub-button--link:hover { background: none; color: var(--link-hover); text-decoration: underline; box-shadow: none; } }
@@ -651,6 +671,7 @@
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .hub-link-block__item:hover { background: var(--blue-100); border-color: var(--blue-300); } :root:not([data-theme="light"]) .hub-link-block__item:active { background: var(--blue-50); border-color: var(--blue-400); } }
 .hub-link-block__item--sidebar { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: .25rem; padding: .5rem 1rem; }
 .hub-link-block__item--disabled, .hub-link-block__item--disabled:hover { background: transparent; border: 1px solid var(--gray-100); border-radius: var(--radius-lg); color: var(--text-disabled); font-style: italic; cursor: default; }
+@media (min-width: 768px) { .hub-link-block__item--sidebar, .hub-link-block__item--sidebar:first-child, .hub-link-block__item--sidebar:only-child, .hub-link-block__item--sidebar.hub-link-block__item--disabled { border: 0; } }
 .hub-link-block__prefix { font-size: .875rem; color: var(--text-subdued); }
 .hub-link-block__item:hover .hub-link-block__prefix { color: var(--blue-500); }
 .hub-link-block__title { font-size: 1rem; font-weight: 400; }
@@ -662,28 +683,36 @@
 .hub-home-heading { margin: 0 0 1rem; padding: 0 .75rem; font-size: 1rem; font-weight: 700; color: var(--text-section); }
 .hub-home-heading--empty { font-weight: 400; }
 .hub-home-prefix { font-size: .875rem; color: var(--text-subdued); }
+:root[data-theme="dark"] .hub-home-prefix { color: var(--text-section); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .hub-home-prefix { color: var(--text-section); } }
 .hub-groups-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem .75rem; background: var(--gray-100); border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+@media (min-width: 768px) { .hub-groups-header { padding-left: 1rem; padding-right: 1rem; } }
+@media (min-width: 1200px) { .hub-groups-header { padding-left: 1.5rem; padding-right: 1.5rem; } }
 .hub-groups-header__heading { margin: 0; font-size: 1rem; font-weight: 700; color: var(--text-section); }
-.hub-groups-header__icon { width: 24px; height: 24px; color: var(--text-subdued); }
+.hub-groups-header__icon { width: 36px; height: 36px; color: var(--gray-500); }
+:root[data-theme="dark"] .hub-groups-header { background: none; padding-top: 1.5rem; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .hub-groups-header { background: none; padding-top: 1.5rem; } }
 
 /* ძიება მთავარ გვერდზე (goto) */
 .hub-goto { position: relative; max-width: var(--size-home); border-radius: var(--radius-lg); background: var(--bg-card); }
 :root[data-theme="dark"] .hub-goto { outline: 1px solid var(--gray-300); background: var(--gray-100); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .hub-goto { outline: 1px solid var(--gray-300); background: var(--gray-100); } }
 .hub-goto--raised { box-shadow: var(--shadow-search); }
-.hub-goto__icon { position: absolute; top: .875rem; left: .75rem; width: 24px; height: 24px; color: var(--gray-500); pointer-events: none; }
+.hub-goto__icon { position: absolute; top: .875rem; left: .75rem; width: 24px; height: 24px; color: var(--link-nav); pointer-events: none; }
 .hub-goto__input { box-sizing: border-box; width: 100%; padding: .75rem 1rem .75rem 2.25rem; border: 0; border-bottom: 1px solid var(--gray-100); border-radius: var(--radius-lg) var(--radius-lg) 0 0; background: transparent; color: var(--link-hover); font: 400 1.125rem / 1.45 var(--font-sans); outline: none; }
 @media (min-width: 768px) { .hub-goto__input { padding-left: 3rem; font-size: 1.25rem; } }
-:root[data-theme="dark"] .hub-goto__input { background: var(--gray-200); border-bottom-color: transparent; color: var(--text-default); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .hub-goto__input { background: var(--gray-200); border-bottom-color: transparent; color: var(--text-default); } }
+:root[data-theme="dark"] .hub-goto__input { background: var(--gray-200); border-bottom-color: transparent; color: var(--link-hover); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .hub-goto__input { background: var(--gray-200); border-bottom-color: transparent; color: var(--link-hover); } }
 .hub-goto__input::placeholder { color: var(--text-subdued); opacity: 1; }
+:root[data-theme="dark"] .hub-goto__input::placeholder { color: inherit; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .hub-goto__input::placeholder { color: inherit; } }
 .hub-goto__mic { position: absolute; top: .25rem; right: .25rem; padding: .5rem; border: 0; background: none; color: var(--link); cursor: pointer; }
 .hub-goto__mic svg { width: 24px; height: 24px; }
 .hub-goto__mic--active { color: var(--orange-500); }
 .hub-goto__quick { display: flex; flex-wrap: wrap; gap: 0 .25rem; padding: .25rem .5rem; border-radius: 0 0 var(--radius-lg) var(--radius-lg); background: linear-gradient(var(--bg-page), var(--bg-card) 50%); }
 :root[data-theme="dark"] .hub-goto__quick { background: var(--gray-100); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .hub-goto__quick { background: var(--gray-100); } }
-.hub-goto__quick a { padding: .35rem .5rem; border-radius: var(--radius-md); color: var(--text-default); font-size: .875rem; text-decoration: none; }
+.hub-goto__quick a { padding: .5rem .75rem; border-radius: var(--radius-md); color: var(--link-nav); font-size: .875rem; text-decoration: none; }
 .hub-goto__quick a:hover { background: var(--bg-hover); color: var(--link-nav); }
 .hub-goto__heading { padding: .5rem 0 0 .5rem; font-size: 12px; font-weight: 700; }
 .hub-goto__message { font-style: italic; color: var(--text-disabled); }
@@ -697,6 +726,7 @@
 .hub-badge--success { background: var(--badge-success-bg); color: var(--badge-success-text); }
 .hub-badge--warning { background: var(--badge-warning-bg); color: var(--badge-warning-text); }
 .hub-badge--large { font-size: 1.0625rem; }
+@media (min-width: 768px) { .hub-badge--large { font-size: 1.188rem; } }
 .hub-badges { display: flex; flex-wrap: wrap; gap: .25rem; }
 
 /* ── შეტყობინებები ──────────────────────────────────────────────────────── */
@@ -705,6 +735,7 @@
 .hub-notification__icon { flex: none; width: 24px; height: 24px; }
 .hub-notification__title { flex: 1; font-size: 1.0625rem; }
 .hub-notification__body { padding: 0 .5rem .5rem 2.5rem; }
+@media (min-width: 768px) { .hub-notification__header { padding: .75rem; } .hub-notification__title { font-size: 1.188rem; } .hub-notification__body { padding: 0 .75rem .75rem 2.75rem; } }
 .hub-notification__close { flex: none; padding: 0; border: 0; background: none; color: var(--link); cursor: pointer; }
 .hub-notification__close svg { width: 20px; height: 20px; }
 .hub-notification--error { border-color: var(--status-error); } .hub-notification--error .hub-notification__icon { color: var(--status-error); }
@@ -712,8 +743,11 @@
 .hub-notification--success { border-color: var(--status-success); } .hub-notification--success .hub-notification__icon { color: var(--status-success); }
 .hub-notification--info { border-color: var(--status-info); } .hub-notification--info .hub-notification__icon { color: var(--status-info); }
 .hub-notification--note { border-color: var(--gray-300); } .hub-notification--note .hub-notification__icon { color: var(--gray-400); }
+:root[data-theme="dark"] .hub-notification--note { border-color: var(--gray-500); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .hub-notification--note { border-color: var(--gray-500); } }
 
 .hub-toast { position: relative; display: flex; align-items: flex-start; gap: .5rem; box-sizing: border-box; width: calc(100vw - 2rem); max-width: 20rem; margin: 0 0 .5rem; padding: .5rem; border-radius: var(--radius-sm); color: #fff; }
+@media (min-width: 768px) { .hub-toast { padding: 1rem; } }
 .hub-toast svg { flex: none; width: 24px; height: 24px; }
 .hub-toast--error { background: var(--status-error); }
 .hub-toast--info { background: var(--status-info); }
@@ -731,7 +765,7 @@
   :root:not([data-theme="light"]) .hub-toast--success { border-color: var(--status-success); } :root:not([data-theme="light"]) .hub-toast--success svg { color: var(--status-success); }
   :root:not([data-theme="light"]) .hub-toast--warning { border-color: var(--status-warning); } :root:not([data-theme="light"]) .hub-toast--warning svg { color: var(--status-warning); }
 }
-.hub-toast--enter { animation: hub-toast-fly-in .3s ease-out; }
+.hub-toast--enter { animation: hub-toast-fly-in .25s ease-in; }
 @keyframes hub-toast-fly-in { from { opacity: 0; transform: translateX(100%); } to { opacity: 1; transform: none; } }
 @keyframes hub-toast-fly-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(100%); } }
 
@@ -912,6 +946,7 @@ svg { display: inline-block; vertical-align: middle; }
 .shell { border: 1px solid var(--border-card); border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-page); font-size: .75rem; }
 .shell .hub-top-nav { height: 36px; }
 .shell .hub-top-nav__brand { width: 36px; height: 36px; margin-right: .75rem; }
+.shell .hub-top-nav__brand--side-nav { width: 120px; }
 .shell .hub-top-nav__hamburger { padding: 0 9px; }
 .shell .hub-top-nav__icon-btn { min-width: 36px; height: 36px; }
 .shell .hub-top-nav__icon-btn svg { width: 20px; height: 20px; }
@@ -985,10 +1020,10 @@ svg { display: inline-block; vertical-align: middle; }
 @media (max-width: 767px) { .states { grid-template-columns: 1fr 1fr; } .states .hd, .states > b { grid-column: 1 / -1; } }
 .home-mock { display: grid; gap: 1.5rem; }
 @media (min-width: 900px) { .home-mock { grid-template-columns: 1fr 300px; } }
-.home-mock__side { padding: 1.5rem 1rem; background: var(--bg-card); }
+.home-mock__side { padding: 1.5rem 1rem; background: var(--gray-0); }
 .home-mock__groups { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
-.home-mock__group { padding-bottom: .5rem; border: 1px solid var(--border-card); border-radius: var(--radius-lg); background: var(--bg-card); }
-.home-mock__group .hub-home-link, .home-mock__group .hub-home-heading { margin: 0 .5rem; }
+.home-mock__group { padding-bottom: .5rem; border: 1px solid var(--gray-150); border-radius: var(--radius-lg); background: var(--bg-card); }
+.home-mock__group .hub-home-link, .home-mock__group .hub-home-heading { margin: 0 .5rem; padding-left: .5rem; padding-right: .5rem; }
 
 /* მოძრაობა, იკონები */
 .motion { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
@@ -1096,11 +1131,11 @@ svg { display: inline-block; vertical-align: middle; }
 <section class="cover">
   <div>
     <p class="hub-prefix">JW Hub · დიზაინის ენა · v1</p>
-    <h1>ერთი ნარინჯისფერი ფილა. <span class="dim">დანარჩენი — თბილი ნაცრისფერი და ლურჯი ინტერაქცია.</span></h1>
-    <p class="lead">hub.jw.org-ის ვიზუალური ენა, საიტის საკუთარი სტილებიდან ამოღებული: 134 ფერი · 21 სივრცე · 7 რადიუსი · 5 ჩრდილი, Noto Sans-ის სკალა, „pattern“ ბიბლიოთეკის კომპონენტები — ყველა ნიმუში ამ გვერდზე ცოცხალია და ზემოთ თემის გადართვისას იმავე ტოკენებით იცვლება.</p>
+    <h1>ერთი ნარინჯისფერი ფილა. <span class="dim">დანარჩენი — ნეიტრალური ნაცრისფერი და ლურჯი ინტერაქცია.</span></h1>
+    <p class="lead">hub.jw.org-ის ვიზუალური ენა, საიტის საკუთარი სტილებიდან ამოღებული: 136 ფერი · 21 სივრცე · 7 რადიუსი · 5 ჩრდილი, Noto Sans-ის სკალა, „pattern“ ბიბლიოთეკის კომპონენტები — ყველა ნიმუში ამ გვერდზე ცოცხალია და ზემოთ თემის გადართვისას იმავე ტოკენებით იცვლება.</p>
     <div class="meta">
-      <span class="hub-badge hub-badge--default">hub.jw.org · styles-KQD4MYGG.css</span>
-      <span>2026-09-17 · ubnebi/docs/jw-hub-brand-book</span>
+      <span class="hub-badge hub-badge--default">hub.jw.org · styles-ND5WM2YB.css</span>
+      <span>2026-12-31 · ubnebi/docs/jw-hub-brand-book</span>
     </div>
     <ul class="toc">
       <li><a href="#principles">პრინციპები</a></li><li><a href="#colour">ფერი</a></li><li><a href="#type">ტიპოგრაფია</a></li><li><a href="#space">სივრცე და ფორმა</a></li><li><a href="#recipes">კომპონენტები</a></li><li><a href="#home">მთავარი გვერდი</a></li><li><a href="#card">უბნის ბარათი</a></li><li><a href="#motion">მოძრაობა</a></li><li><a href="#icons">იკონები</a></li><li><a href="#voice">ტექსტი</a></li><li><a href="#rules">წესები</a></li><li><a href="#files">ფაილები</a></li>
@@ -1108,7 +1143,7 @@ svg { display: inline-block; vertical-align: middle; }
   </div>
   <div class="shell" aria-label="JW Hub-ის გარსი მინიატურაში">
     <div class="hub-top-nav">
-      <div class="hub-top-nav__start"><span class="hub-top-nav__hamburger"><svg width="18" height="18"><use href="#i-menu"/></svg></span><span class="hub-top-nav__brand"></span><span class="hub-top-nav__title">საწყისი გვერდი</span></div>
+      <div class="hub-top-nav__start"><span class="hub-top-nav__brand hub-top-nav__brand--side-nav"><span class="hub-top-nav__hamburger"><svg width="18" height="18"><use href="#i-menu"/></svg></span></span><span class="hub-top-nav__title">საწყისი გვერდი</span></div>
       <div class="hub-top-nav__end"><span class="hub-top-nav__icon-btn"><svg><use href="#i-language"/></svg></span><span class="hub-top-nav__icon-btn"><svg><use href="#i-user"/></svg></span></div>
     </div>
     <div class="shell__body">
@@ -1142,10 +1177,10 @@ svg { display: inline-block; vertical-align: middle; }
   <p class="hub-prefix">ხასიათი</p>
   <div class="sec-head"><h2 class="hub-h2">რვა პრინციპი. <span class="dim">ყოველი ქვემოთა არჩევანი ერთ-ერთს მიჰყვება.</span></h2></div>
   <div class="principles">
-    <div class="principle"><i>1</i><div><b>ფილა ერთია</b><p>ბრენდის ნარინჯისფერი (<code>brand-orange</code>) მხოლოდ ლოგოს 48×48 ფილაზეა ზედა ზოლში. ღილაკზე, ბმულზე, სათაურზე — არასდროს.</p></div></div>
+    <div class="principle"><i>1</i><div><b>ფილა ერთია</b><p>ბრენდის ნარინჯისფერი (<code>brand-orange</code>) მხოლოდ ლოგოს ფილაზეა ზედა ზოლში: 48×48, გვერდითი ნავიგაციით — 220px ბლოკი. ღილაკზე, ბმულზე, სათაურზე — არასდროს.</p></div></div>
     <div class="principle"><i>2</i><div><b>ინტერაქცია ლურჯია</b><p>ბმული <code>blue-600</code>, პირველადი ღილაკი <code>blue-700</code>, hover <code>blue-50</code>, არჩეული <code>blue-100</code>. რაც დაწკაპუნებადია, ლურჯ სკალაზეა.</p></div></div>
-    <div class="principle"><i>3</i><div><b>თბილი ნაცრისფერი</b><p>#f8f8f7-დან #373433-მდე — ყავისფერი ქვეტონით. ცივი ნეიტრალური (#f3f4f6, #6b7280) ამ სისტემაში არ არსებობს.</p></div></div>
-    <div class="principle"><i>4</i><div><b>მუქი თემა ამობრუნებული სკალაა</b><p>50 ↔ 1000, 100 ↔ 900… კომპონენტს ცალკე მუქი ვარიანტი არ სჭირდება — იგივე ტოკენი მუქში საპირისპირო საფეხურს იღებს. თეთრი ტექსტი მუქში არაა: <code>text-default</code> იქ #d5d4d2-ია.</p></div></div>
+    <div class="principle"><i>3</i><div><b>ნეიტრალური ნაცრისფერი</b><p>#f4f4f4-დან #333333-მდე — ქვეტონის გარეშე. ცისფერი ქვეტონის ნაცრისფერი (#f3f4f6, #6b7280) ამ სისტემაში არ არსებობს.</p></div></div>
+    <div class="principle"><i>4</i><div><b>მუქი თემა ამობრუნებული სკალაა</b><p>50 ↔ 1000, 100 ↔ 900… კომპონენტს ცალკე მუქი ვარიანტი არ სჭირდება — იგივე ტოკენი მუქში საპირისპირო საფეხურს იღებს. თეთრი ტექსტი მუქში არაა: <code>text-default</code> იქ #d1d1d1-ია.</p></div></div>
     <div class="principle"><i>5</i><div><b>ტონი ყოფს, ჩრდილი — არა</b><p>ბარათი ფონისგან ტონით განსხვავდება (<code>bg-card</code> <code>bg-page</code>-ზე) და 5%-იანი ჩარჩოთი. ერთადერთი ჩრდილი ღილაკის hover-ზეა და popper-ზე.</p></div></div>
     <div class="principle"><i>6</i><div><b>კუთხე თითქმის სწორია</b><p>ველი 0, ღილაკი 2px, ბარათი 3px, ფილტრი 4px. 8px მხოლოდ badge-სა და მთავარი გვერდის ბმულთა ბლოკს აქვს; წრე — ნაბიჯის ბეჯს.</p></div></div>
     <div class="principle"><i>7</i><div><b>სამუშაო ინსტრუმენტი</b><p>ტექსტი 16px/1.45, სათაურები 500 წონით, ბმულები ხაზგასმის გარეშე, ყველა ღილაკი ≥44px. მკვრივი 16-სვეტიანი ბადე 16px ღობით.</p></div></div>
@@ -1161,23 +1196,23 @@ svg { display: inline-block; vertical-align: middle; }
     <p class="lead">ბადე ცოცხალ ტოკენებს კითხულობს — თემა გადართე და ნახე, როგორ იცვლის ყოველი უჯრა საპირისპირო საფეხურის მნიშვნელობას. ჰექს-წყვილები: ნათელი / მუქი; ჩაატარე კურსორი უჯრაზე.</p>
   </div>
   <h3 class="sub">პალიტრა — <code>&lt;ტონი&gt;-&lt;N&gt;</code> (წყაროში <code>--color-&lt;ტონი&gt;-&lt;N&gt;</code>)</h3>
-  <div class="pal"><div class="pal__row pal__row--head"><span></span><span>0</span><span>50</span><span>100</span><span>150</span><span>200</span><span>300</span><span>400</span><span>500</span><span>600</span><span>700</span><span>800</span><span>900</span><span>1000</span></div><div class="pal__row"><span class="pal__hue">ნაცრისფერი<code>gray</code></span><span class="pal__cell" style="--c:var(--gray-0)" title="gray-0: #ffffff / #000000"></span><span class="pal__cell" style="--c:var(--gray-50)" title="gray-50: #f8f8f7 / #000000"></span><span class="pal__cell" style="--c:var(--gray-100)" title="gray-100: #f0f0ef / #222020"></span><span class="pal__cell" style="--c:var(--gray-150)" title="gray-150: #e7e6e4 / #222020"></span><span class="pal__cell" style="--c:var(--gray-200)" title="gray-200: #d5d4d2 / #373433"></span><span class="pal__cell" style="--c:var(--gray-300)" title="gray-300: #bab7b5 / #4d4947"></span><span class="pal__cell" style="--c:var(--gray-400)" title="gray-400: #a29d9a / #615d5c"></span><span class="pal__cell" style="--c:var(--gray-500)" title="gray-500: #8b8684 / #74706d"></span><span class="pal__cell" style="--c:var(--gray-600)" title="gray-600: #74706d / #8b8684"></span><span class="pal__cell" style="--c:var(--gray-700)" title="gray-700: #615d5c / #a29d9a"></span><span class="pal__cell" style="--c:var(--gray-800)" title="gray-800: #4d4947 / #bab7b5"></span><span class="pal__cell" style="--c:var(--gray-900)" title="gray-900: #373433 / #d5d4d2"></span><span class="pal__cell" style="--c:var(--gray-1000)" title="gray-1000: #222020 / #e7e6e4"></span></div><div class="pal__row"><span class="pal__hue">ლურჯი<code>blue</code></span><span class="pal__cell pal__cell--none"></span><span class="pal__cell" style="--c:var(--blue-50)" title="blue-50: #f3f6fb / #18293f"></span><span class="pal__cell" style="--c:var(--blue-100)" title="blue-100: #e7edf6 / #213957"></span><span class="pal__cell" style="--c:var(--blue-150)" title="blue-150: #dbe5f1 / #213957"></span><span class="pal__cell" style="--c:var(--blue-200)" title="blue-200: #cedced / #2a4970"></span><span class="pal__cell" style="--c:var(--blue-300)" title="blue-300: #a9c1df / #386195"></span><span class="pal__cell" style="--c:var(--blue-400)" title="blue-400: #84a6d1 / #4171ae"></span><span class="pal__cell" style="--c:var(--blue-500)" title="blue-500: #5f8bc3 / #5f8bc3"></span><span class="pal__cell" style="--c:var(--blue-600)" title="blue-600: #4171ae / #84a6d1"></span><span class="pal__cell" style="--c:var(--blue-700)" title="blue-700: #386195 / #a9c1df"></span><span class="pal__cell" style="--c:var(--blue-800)" title="blue-800: #2a4970 / #cedced"></span><span class="pal__cell" style="--c:var(--blue-900)" title="blue-900: #213957 / #dbe5f1"></span><span class="pal__cell" style="--c:var(--blue-1000)" title="blue-1000: #18293f / #e7edf6"></span></div><div class="pal__row"><span class="pal__hue">jw.org ლურჯი<code>jw-blue</code></span><span class="pal__cell pal__cell--none"></span><span class="pal__cell" style="--c:var(--jw-blue-50)" title="jw-blue-50: #dee7f1 / #103245"></span><span class="pal__cell" style="--c:var(--jw-blue-100)" title="jw-blue-100: #8ba3cc / #405e8f"></span><span class="pal__cell" style="--c:var(--jw-blue-150)" title="jw-blue-150: undefined / #405e8f"></span><span class="pal__cell" style="--c:var(--jw-blue-200)" title="jw-blue-200: #7f9ac6 / #45659b"></span><span class="pal__cell" style="--c:var(--jw-blue-300)" title="jw-blue-300: #7491c1 / #4a6da7"></span><span class="pal__cell" style="--c:var(--jw-blue-400)" title="jw-blue-400: #6888bc / #5075b2"></span><span class="pal__cell" style="--c:var(--jw-blue-500)" title="jw-blue-500: #5c7eb7 / #5c7eb7"></span><span class="pal__cell" style="--c:var(--jw-blue-600)" title="jw-blue-600: #5075b2 / #6888bc"></span><span class="pal__cell" style="--c:var(--jw-blue-700)" title="jw-blue-700: #4a6da7 / #7491c1"></span><span class="pal__cell" style="--c:var(--jw-blue-800)" title="jw-blue-800: #45659b / #7f9ac6"></span><span class="pal__cell" style="--c:var(--jw-blue-900)" title="jw-blue-900: #405e8f / #8ba3cc"></span><span class="pal__cell" style="--c:var(--jw-blue-1000)" title="jw-blue-1000: #103245 / #dee7f1"></span></div><div class="pal__row"><span class="pal__hue">მწვანე<code>green</code></span><span class="pal__cell pal__cell--none"></span><span class="pal__cell" style="--c:var(--green-50)" title="green-50: #dff8ef / #0f411b"></span><span class="pal__cell" style="--c:var(--green-100)" title="green-100: #c3f1cf / #155d27"></span><span class="pal__cell" style="--c:var(--green-150)" title="green-150: #8ce5a2 / #155d27"></span><span class="pal__cell" style="--c:var(--green-200)" title="green-200: #62db81 / #1b7933"></span><span class="pal__cell" style="--c:var(--green-300)" title="green-300: #39d25f / #1f8639"></span><span class="pal__cell" style="--c:var(--green-400)" title="green-400: #2bbe50 / #25a244"></span><span class="pal__cell" style="--c:var(--green-500)" title="green-500: #28b04a / #28b04a"></span><span class="pal__cell" style="--c:var(--green-600)" title="green-600: #25a244 / #2bbe50"></span><span class="pal__cell" style="--c:var(--green-700)" title="green-700: #1f8639 / #39d25f"></span><span class="pal__cell" style="--c:var(--green-800)" title="green-800: #1b7933 / #62db81"></span><span class="pal__cell" style="--c:var(--green-900)" title="green-900: #155d27 / #8ce5a2"></span><span class="pal__cell" style="--c:var(--green-1000)" title="green-1000: #0f411b / #c3f1cf"></span></div><div class="pal__row"><span class="pal__hue">ნარინჯისფერი<code>orange</code></span><span class="pal__cell pal__cell--none"></span><span class="pal__cell" style="--c:var(--orange-50)" title="orange-50: #ffefe3 / #9f4700"></span><span class="pal__cell" style="--c:var(--orange-100)" title="orange-100: #ffddc1 / #c15700"></span><span class="pal__cell" style="--c:var(--orange-150)" title="orange-150: #ffca9f / #c15700"></span><span class="pal__cell" style="--c:var(--orange-200)" title="orange-200: #ffb77d / #e36600"></span><span class="pal__cell" style="--c:var(--orange-300)" title="orange-300: #ffa55b / #f46e00"></span><span class="pal__cell" style="--c:var(--orange-400)" title="orange-400: #ff9239 / #ff7606"></span><span class="pal__cell" style="--c:var(--orange-500)" title="orange-500: #ff7f17 / #ff7f17"></span><span class="pal__cell" style="--c:var(--orange-600)" title="orange-600: #ff7606 / #ff9239"></span><span class="pal__cell" style="--c:var(--orange-700)" title="orange-700: #f46e00 / #ffa55b"></span><span class="pal__cell" style="--c:var(--orange-800)" title="orange-800: #e36600 / #ffb77d"></span><span class="pal__cell" style="--c:var(--orange-900)" title="orange-900: #c15700 / #ffca9f"></span><span class="pal__cell" style="--c:var(--orange-1000)" title="orange-1000: #9f4700 / #ffddc1"></span></div><div class="pal__row"><span class="pal__hue">წითელი<code>red</code></span><span class="pal__cell pal__cell--none"></span><span class="pal__cell" style="--c:var(--red-50)" title="red-50: #fce7e9 / #520a11"></span><span class="pal__cell" style="--c:var(--red-100)" title="red-100: #f8c9cd / #700e17"></span><span class="pal__cell" style="--c:var(--red-150)" title="red-150: #f29ca4 / #700e17"></span><span class="pal__cell" style="--c:var(--red-200)" title="red-200: #eb5f6c / #8e121e"></span><span class="pal__cell" style="--c:var(--red-300)" title="red-300: #e53243 / #9d1421"></span><span class="pal__cell" style="--c:var(--red-400)" title="red-400: #ca1a2a / #ac1624"></span><span class="pal__cell" style="--c:var(--red-500)" title="red-500: #bb1827 / #bb1827"></span><span class="pal__cell" style="--c:var(--red-600)" title="red-600: #ac1624 / #ca1a2a"></span><span class="pal__cell" style="--c:var(--red-700)" title="red-700: #9d1421 / #e53243"></span><span class="pal__cell" style="--c:var(--red-800)" title="red-800: #8e121e / #eb5f6c"></span><span class="pal__cell" style="--c:var(--red-900)" title="red-900: #700e17 / #f29ca4"></span><span class="pal__cell" style="--c:var(--red-1000)" title="red-1000: #520a11 / #f8c9cd"></span></div><div class="pal__row"><span class="pal__hue">ყვითელი<code>yellow</code></span><span class="pal__cell pal__cell--none"></span><span class="pal__cell" style="--c:var(--yellow-50)" title="yellow-50: #fff7da / #634f00"></span><span class="pal__cell" style="--c:var(--yellow-100)" title="yellow-100: #fff0b8 / #856a00"></span><span class="pal__cell" style="--c:var(--yellow-150)" title="yellow-150: #ffeda7 / #856a00"></span><span class="pal__cell" style="--c:var(--yellow-200)" title="yellow-200: #ffe685 / #a78400"></span><span class="pal__cell" style="--c:var(--yellow-300)" title="yellow-300: #ffdf63 / #c99f00"></span><span class="pal__cell" style="--c:var(--yellow-400)" title="yellow-400: #ffdb52 / #ebba00"></span><span class="pal__cell" style="--c:var(--yellow-500)" title="yellow-500: #ffd430 / #ffd430"></span><span class="pal__cell" style="--c:var(--yellow-600)" title="yellow-600: #ebba00 / #ffdb52"></span><span class="pal__cell" style="--c:var(--yellow-700)" title="yellow-700: #c99f00 / #ffdf63"></span><span class="pal__cell" style="--c:var(--yellow-800)" title="yellow-800: #a78400 / #ffe685"></span><span class="pal__cell" style="--c:var(--yellow-900)" title="yellow-900: #856a00 / #ffeda7"></span><span class="pal__cell" style="--c:var(--yellow-1000)" title="yellow-1000: #634f00 / #fff0b8"></span></div></div>
+  <div class="pal"><div class="pal__row pal__row--head"><span></span><span>0</span><span>50</span><span>100</span><span>150</span><span>200</span><span>300</span><span>400</span><span>500</span><span>600</span><span>700</span><span>800</span><span>900</span><span>1000</span></div><div class="pal__row"><span class="pal__hue">ნაცრისფერი<code>gray</code></span><span class="pal__cell" style="--c:var(--gray-0)" title="gray-0: #ffffff / #000000"></span><span class="pal__cell" style="--c:var(--gray-50)" title="gray-50: #f4f4f4 / #000000"></span><span class="pal__cell" style="--c:var(--gray-100)" title="gray-100: #e8e8e8 / #262626"></span><span class="pal__cell" style="--c:var(--gray-150)" title="gray-150: #e0e0e0 / #262626"></span><span class="pal__cell" style="--c:var(--gray-200)" title="gray-200: #d1d1d1 / #333333"></span><span class="pal__cell" style="--c:var(--gray-300)" title="gray-300: #b5b5b5 / #474747"></span><span class="pal__cell" style="--c:var(--gray-400)" title="gray-400: #999999 / #5e5e5e"></span><span class="pal__cell" style="--c:var(--gray-500)" title="gray-500: #8d8d8d / #6f6f6f"></span><span class="pal__cell" style="--c:var(--gray-600)" title="gray-600: #6f6f6f / #8d8d8d"></span><span class="pal__cell" style="--c:var(--gray-700)" title="gray-700: #5e5e5e / #999999"></span><span class="pal__cell" style="--c:var(--gray-800)" title="gray-800: #474747 / #b5b5b5"></span><span class="pal__cell" style="--c:var(--gray-900)" title="gray-900: #333333 / #d1d1d1"></span><span class="pal__cell" style="--c:var(--gray-1000)" title="gray-1000: #262626 / #e0e0e0"></span></div><div class="pal__row"><span class="pal__hue">ლურჯი<code>blue</code></span><span class="pal__cell pal__cell--none"></span><span class="pal__cell" style="--c:var(--blue-50)" title="blue-50: #f3f6fb / #18293f"></span><span class="pal__cell" style="--c:var(--blue-100)" title="blue-100: #e7edf6 / #213957"></span><span class="pal__cell" style="--c:var(--blue-150)" title="blue-150: #dbe5f1 / #213957"></span><span class="pal__cell" style="--c:var(--blue-200)" title="blue-200: #cedced / #2a4970"></span><span class="pal__cell" style="--c:var(--blue-300)" title="blue-300: #a9c1df / #386195"></span><span class="pal__cell" style="--c:var(--blue-400)" title="blue-400: #84a6d1 / #4171ae"></span><span class="pal__cell" style="--c:var(--blue-500)" title="blue-500: #5f8bc3 / #5f8bc3"></span><span class="pal__cell" style="--c:var(--blue-600)" title="blue-600: #4171ae / #84a6d1"></span><span class="pal__cell" style="--c:var(--blue-700)" title="blue-700: #386195 / #a9c1df"></span><span class="pal__cell" style="--c:var(--blue-800)" title="blue-800: #2a4970 / #cedced"></span><span class="pal__cell" style="--c:var(--blue-900)" title="blue-900: #213957 / #dbe5f1"></span><span class="pal__cell" style="--c:var(--blue-1000)" title="blue-1000: #18293f / #e7edf6"></span></div><div class="pal__row"><span class="pal__hue">jw.org ლურჯი<code>jw-blue</code></span><span class="pal__cell pal__cell--none"></span><span class="pal__cell" style="--c:var(--jw-blue-50)" title="jw-blue-50: #dee7f1 / #103245"></span><span class="pal__cell" style="--c:var(--jw-blue-100)" title="jw-blue-100: #8ba3cc / #405e8f"></span><span class="pal__cell pal__cell--none"></span><span class="pal__cell" style="--c:var(--jw-blue-200)" title="jw-blue-200: #7f9ac6 / #45659b"></span><span class="pal__cell" style="--c:var(--jw-blue-300)" title="jw-blue-300: #7491c1 / #4a6da7"></span><span class="pal__cell" style="--c:var(--jw-blue-400)" title="jw-blue-400: #6888bc / #5075b2"></span><span class="pal__cell" style="--c:var(--jw-blue-500)" title="jw-blue-500: #5c7eb7 / #5c7eb7"></span><span class="pal__cell" style="--c:var(--jw-blue-600)" title="jw-blue-600: #5075b2 / #6888bc"></span><span class="pal__cell" style="--c:var(--jw-blue-700)" title="jw-blue-700: #4a6da7 / #7491c1"></span><span class="pal__cell" style="--c:var(--jw-blue-800)" title="jw-blue-800: #45659b / #7f9ac6"></span><span class="pal__cell" style="--c:var(--jw-blue-900)" title="jw-blue-900: #405e8f / #8ba3cc"></span><span class="pal__cell" style="--c:var(--jw-blue-1000)" title="jw-blue-1000: #103245 / #dee7f1"></span></div><div class="pal__row"><span class="pal__hue">მწვანე<code>green</code></span><span class="pal__cell pal__cell--none"></span><span class="pal__cell" style="--c:var(--green-50)" title="green-50: #dff8ef / #0f411b"></span><span class="pal__cell" style="--c:var(--green-100)" title="green-100: #c3f1cf / #155d27"></span><span class="pal__cell" style="--c:var(--green-150)" title="green-150: #8ce5a2 / #155d27"></span><span class="pal__cell" style="--c:var(--green-200)" title="green-200: #62db81 / #1b7933"></span><span class="pal__cell" style="--c:var(--green-300)" title="green-300: #39d25f / #1f8639"></span><span class="pal__cell" style="--c:var(--green-400)" title="green-400: #2bbe50 / #25a244"></span><span class="pal__cell" style="--c:var(--green-500)" title="green-500: #28b04a / #28b04a"></span><span class="pal__cell" style="--c:var(--green-600)" title="green-600: #25a244 / #2bbe50"></span><span class="pal__cell" style="--c:var(--green-700)" title="green-700: #1f8639 / #39d25f"></span><span class="pal__cell" style="--c:var(--green-800)" title="green-800: #1b7933 / #62db81"></span><span class="pal__cell" style="--c:var(--green-900)" title="green-900: #155d27 / #8ce5a2"></span><span class="pal__cell" style="--c:var(--green-1000)" title="green-1000: #0f411b / #c3f1cf"></span></div><div class="pal__row"><span class="pal__hue">ნარინჯისფერი<code>orange</code></span><span class="pal__cell pal__cell--none"></span><span class="pal__cell" style="--c:var(--orange-50)" title="orange-50: #ffefe3 / #9f4700"></span><span class="pal__cell" style="--c:var(--orange-100)" title="orange-100: #ffddc1 / #c15700"></span><span class="pal__cell" style="--c:var(--orange-150)" title="orange-150: #ffca9f / #c15700"></span><span class="pal__cell" style="--c:var(--orange-200)" title="orange-200: #ffb77d / #e36600"></span><span class="pal__cell" style="--c:var(--orange-300)" title="orange-300: #ffa55b / #f46e00"></span><span class="pal__cell" style="--c:var(--orange-400)" title="orange-400: #ff9239 / #ff7606"></span><span class="pal__cell" style="--c:var(--orange-500)" title="orange-500: #ff7f17 / #ff7f17"></span><span class="pal__cell" style="--c:var(--orange-600)" title="orange-600: #ff7606 / #ff9239"></span><span class="pal__cell" style="--c:var(--orange-700)" title="orange-700: #f46e00 / #ffa55b"></span><span class="pal__cell" style="--c:var(--orange-800)" title="orange-800: #e36600 / #ffb77d"></span><span class="pal__cell" style="--c:var(--orange-900)" title="orange-900: #c15700 / #ffca9f"></span><span class="pal__cell" style="--c:var(--orange-1000)" title="orange-1000: #9f4700 / #ffddc1"></span></div><div class="pal__row"><span class="pal__hue">წითელი<code>red</code></span><span class="pal__cell pal__cell--none"></span><span class="pal__cell" style="--c:var(--red-50)" title="red-50: #fce7e9 / #520a11"></span><span class="pal__cell" style="--c:var(--red-100)" title="red-100: #f8c9cd / #700e17"></span><span class="pal__cell" style="--c:var(--red-150)" title="red-150: #f29ca4 / #700e17"></span><span class="pal__cell" style="--c:var(--red-200)" title="red-200: #eb5f6c / #8e121e"></span><span class="pal__cell" style="--c:var(--red-300)" title="red-300: #e53243 / #9d1421"></span><span class="pal__cell" style="--c:var(--red-400)" title="red-400: #ca1a2a / #ac1624"></span><span class="pal__cell" style="--c:var(--red-500)" title="red-500: #bb1827 / #bb1827"></span><span class="pal__cell" style="--c:var(--red-600)" title="red-600: #ac1624 / #ca1a2a"></span><span class="pal__cell" style="--c:var(--red-700)" title="red-700: #9d1421 / #e53243"></span><span class="pal__cell" style="--c:var(--red-800)" title="red-800: #8e121e / #eb5f6c"></span><span class="pal__cell" style="--c:var(--red-900)" title="red-900: #700e17 / #f29ca4"></span><span class="pal__cell" style="--c:var(--red-1000)" title="red-1000: #520a11 / #f8c9cd"></span></div><div class="pal__row"><span class="pal__hue">ყვითელი<code>yellow</code></span><span class="pal__cell pal__cell--none"></span><span class="pal__cell" style="--c:var(--yellow-50)" title="yellow-50: #fff7da / #634f00"></span><span class="pal__cell" style="--c:var(--yellow-100)" title="yellow-100: #fff0b8 / #856a00"></span><span class="pal__cell" style="--c:var(--yellow-150)" title="yellow-150: #ffeda7 / #856a00"></span><span class="pal__cell" style="--c:var(--yellow-200)" title="yellow-200: #ffe685 / #a78400"></span><span class="pal__cell" style="--c:var(--yellow-300)" title="yellow-300: #ffdf63 / #c99f00"></span><span class="pal__cell" style="--c:var(--yellow-400)" title="yellow-400: #ffdb52 / #ebba00"></span><span class="pal__cell" style="--c:var(--yellow-500)" title="yellow-500: #ffd430 / #ffd430"></span><span class="pal__cell" style="--c:var(--yellow-600)" title="yellow-600: #ebba00 / #ffdb52"></span><span class="pal__cell" style="--c:var(--yellow-700)" title="yellow-700: #c99f00 / #ffdf63"></span><span class="pal__cell" style="--c:var(--yellow-800)" title="yellow-800: #a78400 / #ffe685"></span><span class="pal__cell" style="--c:var(--yellow-900)" title="yellow-900: #856a00 / #ffeda7"></span><span class="pal__cell" style="--c:var(--yellow-1000)" title="yellow-1000: #634f00 / #fff0b8"></span></div></div>
   <p class="note" style="margin-top:.75rem">ნათელ თემაში 50 ყველაზე ღიაა, 1000 — ყველაზე მუქი; მუქში პირიქით, ხოლო 150 100-ის მნიშვნელობას იმეორებს (gray-0 და gray-50 ორივე შავია). <code>jw-blue</code> — jw.org-ის ლურჯის სკალა, Hub-ის UI-ში მხოლოდ 700 (#4a6da7) გამოიყენება.</p>
 
   <h3 class="sub">ბრენდი</h3>
   <div class="swatches"><div class="swatch"><i style="--c:var(--brand-orange)"></i><div><b>brand-orange</b><code>#e36600</code><small>JW Hub-ის ბრენდის ნარინჯისფერი (.jw-hub-orange, = orange-800 ნათელში)</small></div></div><div class="swatch"><i style="--c:var(--brand-jw-blue)"></i><div><b>brand-jw-blue</b><code>#4a6da7</code><small>jw.org-ის ლურჯი (.jw-org-blue)</small></div></div></div>
   <h3 class="sub">ფონები და ზედაპირები</h3>
-  <div class="swatches"><div class="swatch"><i style="--c:var(--bg-page)"></i><div><b>bg-page</b><code>#f8f8f7 / #000000</code><small>გვერდის ფონი (body, theme_color/background_color მანიფესტშიც)</small></div></div><div class="swatch"><i style="--c:var(--bg-card)"></i><div><b>bg-card</b><code>#ffffff / #222020 · gray-0 / gray-100</code><small>ბარათი, ბმულთა ბლოკი, ცხრილი, ველი, გვერდითი პანელი მთავარ გვერდზე</small></div></div><div class="swatch"><i style="--c:var(--bg-top-nav)"></i><div><b>bg-top-nav</b><code>#373433 / #222020 · gray-900 / gray-100</code><small>ზედა ნავიგაციის ზოლი (48px)</small></div></div><div class="swatch"><i style="--c:var(--bg-side-nav)"></i><div><b>bg-side-nav</b><code>#f0f0ef / #222020</code><small>გვერდითი ნავიგაცია (220px)</small></div></div><div class="swatch"><i style="--c:var(--bg-footer)"></i><div><b>bg-footer</b><code>#e7e6e4 / #222020</code><small>ფუტერი (layout__footer)</small></div></div><div class="swatch"><i style="--c:var(--bg-control)"></i><div><b>bg-control</b><code>#f0f0ef / #373433 · gray-100 / gray-200</code><small>ჩვეულებრივი ღილაკის ფონი</small></div></div><div class="swatch"><i style="--c:var(--bg-input)"></i><div><b>bg-input</b><code>#ffffff / #373433 · gray-0 / gray-200</code><small>ტექსტური ველი, ჩამრთველი, გასუფთავების ღილაკი</small></div></div><div class="swatch"><i style="--c:var(--bg-popover)"></i><div><b>bg-popover</b><code>#f8f8f7 / #222020 · gray-50 / gray-100</code><small>popper/მოდალის ფონი</small></div></div><div class="swatch"><i style="--c:var(--bg-input-error)"></i><div><b>bg-input-error</b><code>#fff7da / #373433 · yellow-50 / gray-200</code><small>შეცდომიანი ველის/ბარათის ფონი</small></div></div><div class="swatch"><i style="--c:var(--bg-scrim)"></i><div><b>bg-scrim</b><code>#f8f8f899 / #00000099</code><small>ფონის ჩაბნელება ღია ძიების მენიუს უკან</small></div></div></div>
+  <div class="swatches"><div class="swatch"><i style="--c:var(--bg-page)"></i><div><b>bg-page</b><code>#f4f4f4 / #000000</code><small>გვერდის ფონი (body)</small></div></div><div class="swatch"><i style="--c:var(--bg-card)"></i><div><b>bg-card</b><code>#ffffff / #262626 · gray-0 / gray-100</code><small>ბარათი, ბმულთა ბლოკი, ცხრილი, ველი, გვერდითი პანელი მთავარ გვერდზე</small></div></div><div class="swatch"><i style="--c:var(--bg-top-nav)"></i><div><b>bg-top-nav</b><code>#333333 / #262626 · gray-900 / gray-100</code><small>ზედა ნავიგაციის ზოლი (48px)</small></div></div><div class="swatch"><i style="--c:var(--bg-side-nav)"></i><div><b>bg-side-nav</b><code>#e8e8e8 / #262626</code><small>გვერდითი ნავიგაცია (220px)</small></div></div><div class="swatch"><i style="--c:var(--bg-footer)"></i><div><b>bg-footer</b><code>#e0e0e0 / #262626</code><small>ფუტერი (layout__footer)</small></div></div><div class="swatch"><i style="--c:var(--bg-control)"></i><div><b>bg-control</b><code>#e8e8e8 / #333333 · gray-100 / gray-200</code><small>ჩვეულებრივი ღილაკის ფონი</small></div></div><div class="swatch"><i style="--c:var(--bg-input)"></i><div><b>bg-input</b><code>#ffffff / #333333 · gray-0 / gray-200</code><small>ტექსტური ველი, ჩამრთველი, გასუფთავების ღილაკი</small></div></div><div class="swatch"><i style="--c:var(--bg-popover)"></i><div><b>bg-popover</b><code>#f4f4f4 / #262626 · gray-50 / gray-100</code><small>popper/მოდალის ფონი</small></div></div><div class="swatch"><i style="--c:var(--bg-input-error)"></i><div><b>bg-input-error</b><code>#fff7da / #333333 · yellow-50 / gray-200</code><small>შეცდომიანი ველის/ბარათის ფონი</small></div></div><div class="swatch"><i style="--c:var(--bg-scrim)"></i><div><b>bg-scrim</b><code>#f8f8f899 / #00000099</code><small>ფონის ჩაბნელება ღია ძიების მენიუს უკან</small></div></div></div>
   <h3 class="sub">ტექსტი</h3>
-  <div class="swatches"><div class="swatch"><i style="--c:var(--text-default)"></i><div><b>text-default</b><code>#373433 / #d5d4d2</code><small>ძირითადი ტექსტი (body, ღილაკი, ბარათის ტექსტი, შეტყობინება)</small></div></div><div class="swatch"><i style="--c:var(--text-heading)"></i><div><b>text-heading</b><code>#222020 / #e7e6e4</code><small>გვერდის სათაური (page__heading, 500), ფუტერის ტექსტი, პროფილის სახელი, ველის ლეიბლი ფოკუსზე</small></div></div><div class="swatch"><i style="--c:var(--text-subdued)"></i><div><b>text-subdued</b><code>#74706d / #a29d9a · gray-600 / gray-700</code><small>მეორეული ტექსტი</small></div></div><div class="swatch"><i style="--c:var(--text-label)"></i><div><b>text-label</b><code>#615d5c / #a29d9a</code><small>ველის ლეიბლი (.875rem 700), გვერდითი ნავიგაციის ჩვეულებრივი ტექსტი, breadcrumb-ის მიმდინარე პუნქტი, „არასავალდებულო“ წარწერა</small></div></div><div class="swatch"><i style="--c:var(--text-section)"></i><div><b>text-section</b><code>#4d4947 / #bab7b5</code><small>სექციის სათაური მთავარ გვერდზე (home-heading, 1rem 700) და ჯგუფის სათაური; პრეფიქსი მუქში</small></div></div><div class="swatch"><i style="--c:var(--text-disabled)"></i><div><b>text-disabled</b><code>#8b8684 / #74706d</code><small>გამორთული ბმულთა ბლოკის ტექსტი (italic), ძიების შეტყობინება, სწრაფი კლავიშის მინიშნება</small></div></div><div class="swatch"><i style="--c:var(--text-on-top-nav)"></i><div><b>text-on-top-nav</b><code>#f0f0ef / #e7e6e4 · gray-100 / gray-1000</code><small>ზედა ზოლის სათაური და იკონები</small></div></div><div class="swatch"><i style="--c:var(--text-on-primary)"></i><div><b>text-on-primary</b><code>#f8f8f7 / #e7e6e4 · gray-50 / gray-1000</code><small>ტექსტი პირველად/საშიშ ღილაკზე და pill--primary-ზე</small></div></div></div>
+  <div class="swatches"><div class="swatch"><i style="--c:var(--text-default)"></i><div><b>text-default</b><code>#333333 / #d1d1d1</code><small>ძირითადი ტექსტი (body, ღილაკი, ბარათის ტექსტი, შეტყობინება)</small></div></div><div class="swatch"><i style="--c:var(--text-heading)"></i><div><b>text-heading</b><code>#262626 / #e0e0e0</code><small>გვერდის სათაური (page__heading, 500), ფუტერის ტექსტი, პროფილის სახელი, ველის ლეიბლი ფოკუსზე</small></div></div><div class="swatch"><i style="--c:var(--text-subdued)"></i><div><b>text-subdued</b><code>#6f6f6f / #999999 · gray-600 / gray-700</code><small>მეორეული ტექსტი</small></div></div><div class="swatch"><i style="--c:var(--text-label)"></i><div><b>text-label</b><code>#5e5e5e / #999999</code><small>ველის ლეიბლი (.875rem 700), გვერდითი ნავიგაციის ჩვეულებრივი ტექსტი, breadcrumb-ის მიმდინარე პუნქტი, „არასავალდებულო“ წარწერა</small></div></div><div class="swatch"><i style="--c:var(--text-section)"></i><div><b>text-section</b><code>#474747 / #b5b5b5</code><small>სექციის სათაური მთავარ გვერდზე (home-heading, 1rem 700) და ჯგუფის სათაური; პრეფიქსი მუქში</small></div></div><div class="swatch"><i style="--c:var(--text-disabled)"></i><div><b>text-disabled</b><code>#8d8d8d / #6f6f6f</code><small>გამორთული ბმულთა ბლოკის ტექსტი (italic), ძიების შეტყობინება, სწრაფი კლავიშის მინიშნება</small></div></div><div class="swatch"><i style="--c:var(--text-on-top-nav)"></i><div><b>text-on-top-nav</b><code>#e8e8e8 / #e0e0e0 · gray-100 / gray-1000</code><small>ზედა ზოლის სათაური და იკონები</small></div></div><div class="swatch"><i style="--c:var(--text-on-primary)"></i><div><b>text-on-primary</b><code>#f4f4f4 / #e0e0e0 · gray-50 / gray-1000</code><small>ტექსტი პირველად/საშიშ ღილაკზე და pill--primary-ზე</small></div></div></div>
   <h3 class="sub">ინტერაქცია</h3>
-  <div class="swatches"><div class="swatch"><i style="--c:var(--link)"></i><div><b>link</b><code>#4171ae / #84a6d1</code><small>ბმული ტექსტში და ბარათში, button--link, ბარათის collapse-ღილაკი, ცარიელი ბარათის იკონა, სვეტის აქტიური დალაგება</small></div></div><div class="swatch"><i style="--c:var(--link-hover)"></i><div><b>link-hover</b><code>#2a4970 / #cedced</code><small>ბმულის hover/focus, ფილტრის და გადამრთველის ტექსტი, expander-ის თავი, სპინერი, ძიების ველის ტექსტი</small></div></div><div class="swatch"><i style="--c:var(--link-nav)"></i><div><b>link-nav</b><code>#386195 / #a9c1df</code><small>გვერდითი ნავიგაციისა და breadcrumb-ის ბმული, ფუტერის ბმული, ბმულთა ბლოკის hover-ტექსტი, ფილტრის მთვლელის ტექსტი</small></div></div><div class="swatch"><i style="--c:var(--button-primary)"></i><div><b>button-primary</b><code>#386195 · blue-700 / blue-300</code><small>პირველადი ღილაკის ფონი და ჩარჩო</small></div></div><div class="swatch"><i style="--c:var(--button-danger)"></i><div><b>button-danger</b><code>#bb1827</code><small>საშიში ღილაკი (წაშლა, გაუქმება შეუქცევადად)</small></div></div><div class="swatch"><i style="--c:var(--bg-hover)"></i><div><b>bg-hover</b><code>#f3f6fb / #18293f</code><small>hover-ფონი ინტერაქციულ ზედაპირებზე</small></div></div><div class="swatch"><i style="--c:var(--bg-selected)"></i><div><b>bg-selected</b><code>#e7edf6 / #213957</code><small>არჩეული/აქტიური მდგომარეობის ფონი</small></div></div><div class="swatch"><i style="--c:var(--bg-active)"></i><div><b>bg-active</b><code>#dbe5f1 / #213957</code><small>დაჭერილი (active) ფონი ბმულებზე, ბარათებზე, აქტიური ფილტრის hover</small></div></div><div class="swatch"><i style="--c:var(--focus-ring)"></i><div><b>focus-ring</b><code>#4171ae / #84a6d1</code><small>ფოკუსის კონტური</small></div></div><div class="swatch"><i style="--c:var(--border-selected)"></i><div><b>border-selected</b><code>#4171ae / #5f8bc3 · blue-600 / blue-500</code><small>არჩეული ბარათის .25rem ზოლი (ზემოთ ან მარცხნივ), ჩამრთველის ჩარჩო; მუქში blue-500</small></div></div><div class="swatch"><i style="--c:var(--switch-on)"></i><div><b>switch-on</b><code>#4171ae / #386195 · blue-600 / blue-300</code><small>ჩართული გადამრთველის ბილიკი; გამორთული</small></div></div><div class="swatch"><i style="--c:var(--step-badge)"></i><div><b>step-badge</b><code>#bab7b5 / #4d4947</code><small>ნაბიჯების ბეჯი (28px წრე)</small></div></div></div>
+  <div class="swatches"><div class="swatch"><i style="--c:var(--link)"></i><div><b>link</b><code>#4171ae / #84a6d1</code><small>ბმული ტექსტში და ბარათში, button--link, ბარათის collapse-ღილაკი, ცარიელი ბარათის იკონა, სვეტის აქტიური დალაგება</small></div></div><div class="swatch"><i style="--c:var(--link-hover)"></i><div><b>link-hover</b><code>#2a4970 / #cedced</code><small>ბმულის hover/focus, ფილტრის და გადამრთველის ტექსტი, expander-ის თავი, სპინერი, ძიების ველის ტექსტი</small></div></div><div class="swatch"><i style="--c:var(--link-nav)"></i><div><b>link-nav</b><code>#386195 / #a9c1df</code><small>გვერდითი ნავიგაციისა და breadcrumb-ის ბმული, ფუტერის ბმული, ბმულთა ბლოკის hover-ტექსტი, ფილტრის მთვლელის ტექსტი</small></div></div><div class="swatch"><i style="--c:var(--button-primary)"></i><div><b>button-primary</b><code>#386195 · blue-700 / blue-300</code><small>პირველადი ღილაკის ფონი და ჩარჩო</small></div></div><div class="swatch"><i style="--c:var(--button-danger)"></i><div><b>button-danger</b><code>#bb1827</code><small>საშიში ღილაკი (წაშლა, გაუქმება შეუქცევადად)</small></div></div><div class="swatch"><i style="--c:var(--bg-hover)"></i><div><b>bg-hover</b><code>#f3f6fb / #18293f</code><small>hover-ფონი ინტერაქციულ ზედაპირებზე</small></div></div><div class="swatch"><i style="--c:var(--bg-selected)"></i><div><b>bg-selected</b><code>#e7edf6 / #213957</code><small>არჩეული/აქტიური მდგომარეობის ფონი</small></div></div><div class="swatch"><i style="--c:var(--bg-active)"></i><div><b>bg-active</b><code>#dbe5f1 / #213957</code><small>დაჭერილი (active) ფონი ბმულებზე, ბარათებზე, აქტიური ფილტრის hover</small></div></div><div class="swatch"><i style="--c:var(--focus-ring)"></i><div><b>focus-ring</b><code>#4171ae / #84a6d1</code><small>ფოკუსის კონტური</small></div></div><div class="swatch"><i style="--c:var(--border-selected)"></i><div><b>border-selected</b><code>#4171ae / #5f8bc3 · blue-600 / blue-500</code><small>არჩეული ბარათის .25rem ზოლი (ზემოთ ან მარცხნივ), ჩამრთველის ჩარჩო; მუქში blue-500</small></div></div><div class="swatch"><i style="--c:var(--switch-on)"></i><div><b>switch-on</b><code>#4171ae / #386195 · blue-600 / blue-300</code><small>ჩართული გადამრთველის ბილიკი; გამორთული</small></div></div><div class="swatch"><i style="--c:var(--step-badge)"></i><div><b>step-badge</b><code>#b5b5b5 / #474747</code><small>ნაბიჯების ბეჯი (28px წრე)</small></div></div></div>
   <h3 class="sub">ჩარჩოები</h3>
-  <div class="swatches"><div class="swatch"><i style="--c:var(--border-card)"></i><div><b>border-card</b><code>#0000000d / #4d4947</code><small>ბარათის ჩარჩო</small></div></div><div class="swatch"><i style="--c:var(--border-default)"></i><div><b>border-default</b><code>#d5d4d2 / #373433</code><small>1px ჩარჩო ველზე, ჩვეულებრივ ღილაკზე, fieldset--bordered-ზე, popper-ზე; divider 2px 50%-ით</small></div></div><div class="swatch"><i style="--c:var(--border-subtle)"></i><div><b>border-subtle</b><code>#e7e6e4 / #4d4947 · gray-150 / gray-300</code><small>ბმულთა ბლოკის, action-ღილაკის, expander-ის, ფილტრ-pill-ის ჩარჩო; მუქში gray-300</small></div></div><div class="swatch"><i style="--c:var(--border-input)"></i><div><b>border-input</b><code>#d5d4d2 / #8b8684 · gray-200 / gray-600</code><small>ტექსტური ველის ჩარჩო</small></div></div></div>
+  <div class="swatches"><div class="swatch"><i style="--c:var(--border-card)"></i><div><b>border-card</b><code>#0000000d / #474747</code><small>ბარათის ჩარჩო</small></div></div><div class="swatch"><i style="--c:var(--border-default)"></i><div><b>border-default</b><code>#d1d1d1 / #333333</code><small>1px ჩარჩო ველზე, ჩვეულებრივ ღილაკზე, fieldset--bordered-ზე, popper-ზე; divider 2px 50%-ით</small></div></div><div class="swatch"><i style="--c:var(--border-subtle)"></i><div><b>border-subtle</b><code>#e0e0e0 / #474747 · gray-150 / gray-300</code><small>ბმულთა ბლოკის, action-ღილაკის, expander-ის, ფილტრ-pill-ის ჩარჩო; მუქში gray-300 (action-ღილაკზე gray-200)</small></div></div><div class="swatch"><i style="--c:var(--border-input)"></i><div><b>border-input</b><code>#d1d1d1 / #8d8d8d · gray-200 / gray-600</code><small>ტექსტური ველის ჩარჩო</small></div></div></div>
   <h3 class="sub">სტატუსი</h3>
   <div class="swatches"><div class="swatch"><i style="--c:var(--status-success)"></i><div><b>status-success</b><code>#1f8639 / #25a244 · green-700 / green-400</code><small>წარმატება</small></div></div><div class="swatch"><i style="--c:var(--status-warning)"></i><div><b>status-warning</b><code>#e36600 · orange-800 / orange-200</code><small>გაფრთხილება და შეხსენება</small></div></div><div class="swatch"><i style="--c:var(--status-error)"></i><div><b>status-error</b><code>#ca1a2a · red-400 / red-600</code><small>შეცდომა</small></div></div><div class="swatch"><i style="--c:var(--status-info)"></i><div><b>status-info</b><code>#4171ae / #5f8bc3 · blue-600 / blue-500</code><small>ინფორმაცია</small></div></div><div class="swatch"><i style="--c:var(--progress)"></i><div><b>progress</b><code>#2bbe50 / #1b7933 · green-400 / green-200</code><small>პროგრესის ზოლის შევსება (progress-bar)</small></div></div></div>
   <h3 class="sub">badge-ების წყვილები</h3>
-  <div class="swatches"><div class="swatch"><i style="--c:var(--badge-default-bg)"></i><div><b>badge-default-bg</b><code>#e7e6e4 / #373433 · gray-150 / gray-200</code><small>ნეიტრალური badge-ის ფონი (badge--default), ტექსტი text-default</small></div></div><div class="swatch"><i style="--c:var(--badge-neutral-bg)"></i><div><b>badge-neutral-bg</b><code>#74706d / #8b8684</code><small>უმოდიფიკატორო badge</small></div></div><div class="swatch"><i style="--c:var(--badge-error-bg)"></i><div><b>badge-error-bg</b><code>#f8c9cd / #700e17</code><small>badge--error (ვადაგადაცილებული, home-link-block__age--late)</small></div></div><div class="swatch"><i style="--c:var(--badge-error-text)"></i><div><b>badge-error-text</b><code>#700e17 / #f8c9cd · red-900 / red-1000</code><small>badge--error-ის ტექსტი</small></div></div><div class="swatch"><i style="--c:var(--badge-success-bg)"></i><div><b>badge-success-bg</b><code>#dff8ef / #0f411b</code><small>badge--success ფონი green-50</small></div></div><div class="swatch"><i style="--c:var(--badge-success-text)"></i><div><b>badge-success-text</b><code>#155d27 / #8ce5a2</code><small>badge--success ტექსტი green-900 ორივე თემაში</small></div></div><div class="swatch"><i style="--c:var(--badge-warning-bg)"></i><div><b>badge-warning-bg</b><code>#ffefe3 / #9f4700</code><small>badge--warning ფონი orange-50 (და გაფრთხილების სტატისტიკის ბარათი)</small></div></div><div class="swatch"><i style="--c:var(--badge-warning-text)"></i><div><b>badge-warning-text</b><code>#9f4700 / #ffddc1</code><small>badge--warning ტექსტი orange-1000; იგივე ფერით data__pair--warning მნიშვნელობა</small></div></div></div>
+  <div class="swatches"><div class="swatch"><i style="--c:var(--badge-default-bg)"></i><div><b>badge-default-bg</b><code>#e0e0e0 / #333333 · gray-150 / gray-200</code><small>ნეიტრალური badge-ის ფონი (badge--default), ტექსტი text-default</small></div></div><div class="swatch"><i style="--c:var(--badge-neutral-bg)"></i><div><b>badge-neutral-bg</b><code>#6f6f6f / #8d8d8d</code><small>უმოდიფიკატორო badge</small></div></div><div class="swatch"><i style="--c:var(--badge-error-bg)"></i><div><b>badge-error-bg</b><code>#f8c9cd / #700e17</code><small>badge--error (ვადაგადაცილებული, home-link-block__age--late)</small></div></div><div class="swatch"><i style="--c:var(--badge-error-text)"></i><div><b>badge-error-text</b><code>#700e17 / #f8c9cd · red-900 / red-1000</code><small>badge--error-ის ტექსტი</small></div></div><div class="swatch"><i style="--c:var(--badge-success-bg)"></i><div><b>badge-success-bg</b><code>#dff8ef / #0f411b</code><small>badge--success ფონი green-50</small></div></div><div class="swatch"><i style="--c:var(--badge-success-text)"></i><div><b>badge-success-text</b><code>#155d27 / #8ce5a2</code><small>badge--success ტექსტი green-900 ორივე თემაში</small></div></div><div class="swatch"><i style="--c:var(--badge-warning-bg)"></i><div><b>badge-warning-bg</b><code>#ffefe3 / #9f4700</code><small>badge--warning ფონი orange-50 (და გაფრთხილების სტატისტიკის ბარათი)</small></div></div><div class="swatch"><i style="--c:var(--badge-warning-text)"></i><div><b>badge-warning-text</b><code>#9f4700 / #ffddc1</code><small>badge--warning ტექსტი orange-1000; იგივე ფერით data__pair--warning მნიშვნელობა</small></div></div></div>
 
   <h3 class="sub">ნარინჯისფერის ბიუჯეტი</h3>
   <div class="demo demo--card">
@@ -1195,17 +1230,17 @@ svg { display: inline-block; vertical-align: middle; }
   <table class="ctable">
     <thead><tr><th>წყვილი</th><th>ნათელი</th><th>მუქი</th><th>შენიშვნა</th></tr></thead>
     <tbody>
-      <tr><td><code>text-default</code> / <code>bg-page</code></td><td class="ok">11.6:1</td><td class="ok">14.2:1</td><td></td></tr>
-      <tr><td><code>text-default</code> / <code>bg-card</code></td><td class="ok">12.3:1</td><td class="ok">10.9:1</td><td></td></tr>
-      <tr><td><code>text-subdued</code> / <code>bg-card</code></td><td class="ok">4.9:1</td><td class="ok">6.0:1</td><td>გვერდის ფონზე 4.6:1 — ზღვართან, 14px-ზე Bold-ის გარეშე ნუ დაპატარავებ</td></tr>
-      <tr><td><code>text-label</code> / <code>bg-card</code></td><td class="ok">6.5:1</td><td class="ok">6.0:1</td><td></td></tr>
-      <tr><td><code>link</code> / <code>bg-card</code></td><td class="ok">5.0:1</td><td class="ok">6.5:1</td><td>ხაზგასმის გარეშეა — ფერი ერთადერთი ნიშანია, ამიტომ 4.5:1 სავალდებულოა</td></tr>
-      <tr><td><code>link-nav</code> / <code>bg-side-nav</code></td><td class="ok">5.6:1</td><td class="ok">8.8:1</td><td></td></tr>
-      <tr><td><code>text-on-top-nav</code> / <code>bg-top-nav</code></td><td class="ok">10.8:1</td><td class="ok">13.0:1</td><td></td></tr>
-      <tr><td><code>text-on-primary</code> / <code>button-primary</code></td><td class="ok">6.0:1</td><td class="ok">5.1:1</td><td>საშიშ ღილაკზეც იგივე</td></tr>
+      <tr><td><code>text-default</code> / <code>bg-page</code></td><td class="ok">11.5:1</td><td class="ok">13.8:1</td><td></td></tr>
+      <tr><td><code>text-default</code> / <code>bg-card</code></td><td class="ok">12.6:1</td><td class="ok">9.9:1</td><td></td></tr>
+      <tr><td><code>text-subdued</code> / <code>bg-card</code></td><td class="ok">5.0:1</td><td class="ok">5.3:1</td><td>გვერდის ფონზე 4.6:1 — ზღვართან, 14px-ზე Bold-ის გარეშე ნუ დაპატარავებ</td></tr>
+      <tr><td><code>text-label</code> / <code>bg-card</code></td><td class="ok">6.5:1</td><td class="ok">5.3:1</td><td></td></tr>
+      <tr><td><code>link</code> / <code>bg-card</code></td><td class="ok">5.0:1</td><td class="ok">6.0:1</td><td>ხაზგასმის გარეშეა — ფერი ერთადერთი ნიშანია, ამიტომ 4.5:1 სავალდებულოა</td></tr>
+      <tr><td><code>link-nav</code> / <code>bg-side-nav</code></td><td class="ok">5.2:1</td><td class="ok">8.2:1</td><td></td></tr>
+      <tr><td><code>text-on-top-nav</code> / <code>bg-top-nav</code></td><td class="ok">10.3:1</td><td class="ok">11.5:1</td><td></td></tr>
+      <tr><td><code>text-on-primary</code> / <code>button-primary</code></td><td class="ok">5.8:1</td><td class="ok">4.8:1</td><td>საშიშ ღილაკზეც იგივე</td></tr>
       <tr><td><code>badge-error-text</code> / <code>badge-error-bg</code></td><td class="ok">8.1:1</td><td class="ok">8.1:1</td><td>success 7.2 / 7.7, warning 5.5 / 4.8</td></tr>
-      <tr><td><code>text-disabled</code> / <code>bg-card</code></td><td class="warn">3.6:1</td><td class="warn">3.3:1</td><td>წყაროს წყვილი (gray-500): მხოლოდ italic დამხმარე ტექსტისთვის — ინფორმაცია მასზე ნუ დააყრდნობ</td></tr>
-      <tr><td><code>border-input</code> / <code>bg-card</code></td><td class="warn">1.5:1</td><td class="ok">4.5:1</td><td>წყაროს წყვილი: ველის ჩარჩო ნათელში სუსტია; ველს ლეიბლი და ფონის ტონი გამოყოფს, ფოკუსზე 1px ლურჯი</td></tr>
+      <tr><td><code>text-disabled</code> / <code>bg-card</code></td><td class="warn">3.3:1</td><td class="warn">3.0:1</td><td>წყაროს წყვილი (gray-500): მხოლოდ italic დამხმარე ტექსტისთვის — ინფორმაცია მასზე ნუ დააყრდნობ</td></tr>
+      <tr><td><code>border-input</code> / <code>bg-card</code></td><td class="warn">1.5:1</td><td class="ok">4.6:1</td><td>წყაროს წყვილი: ველის ჩარჩო ნათელში სუსტია; ველს ლეიბლი და ფონის ტონი გამოყოფს, ფოკუსზე 1px ლურჯი</td></tr>
       <tr><td>თეთრი / <code>brand-orange</code></td><td class="warn">3.5:1</td><td>—</td><td>ლოგოს ფილაზე მხოლოდ დიდი Bold ასოებია; ნარინჯისფერზე წვრილ ტექსტს ნუ დადებ</td></tr>
     </tbody>
   </table>
@@ -1315,8 +1350,7 @@ svg { display: inline-block; vertical-align: middle; }
   <div class="frame">
     <div class="hub-top-nav">
       <div class="hub-top-nav__start">
-        <button type="button" class="hub-top-nav__hamburger" aria-label="მენიუ"><svg width="24" height="24"><use href="#i-menu"/></svg></button>
-        <span class="hub-top-nav__brand hub-top-nav__brand--trademarked" aria-label="ლოგოს ადგილი"></span>
+        <span class="hub-top-nav__brand hub-top-nav__brand--side-nav" aria-label="ლოგოს ადგილი"><button type="button" class="hub-top-nav__hamburger" aria-label="მენიუ"><svg width="24" height="24"><use href="#i-menu"/></svg></button></span>
         <span class="hub-top-nav__title">განცხადებები</span>
         <ul class="hub-top-nav__items"><li class="hub-top-nav__item hub-top-nav__item--active"><a class="hub-top-nav__link" href="#recipes">ჩემი</a></li><li class="hub-top-nav__item"><a class="hub-top-nav__link" href="#recipes">კრების</a></li></ul>
       </div>
@@ -1356,7 +1390,7 @@ svg { display: inline-block; vertical-align: middle; }
       <span><span class="hub-footer__jw">JW</span><a class="hub-footer__link" href="#recipes">JW.ORG</a> &nbsp; <a class="hub-footer__link" href="#recipes">კონფიდენციალურობა</a> &nbsp; <a class="hub-footer__link" href="#recipes">გამოყენების წესები</a></span>
     </div>
   </div>
-  <span class="cap">ზედა ზოლი 48px <code>bg-top-nav</code>-ზე — ნათელში ერთადერთი მუქი ზედაპირი. ლოგოს ფილა 48×48 <code>brand-orange</code> (ლოგო თავად სავაჭრო ნიშანია და აქ არ არის). გვერდითი ნავიგაცია 220px; არჩეული პუნქტი — 4px <code>link-nav</code> ზოლი და <code>gray-150</code> ფონი. ფუტერი <code>bg-footer</code>, 14px.</span>
+  <span class="cap">ზედა ზოლი 48px <code>bg-top-nav</code>-ზე — ნათელში ერთადერთი მუქი ზედაპირი. ლოგოს ფილა <code>brand-orange</code>: გვერდითი ნავიგაციით 220px, შიგნით ჰამბურგერი; მის გარეშე 48×48 (ლოგო თავად სავაჭრო ნიშანია და აქ არ არის). გვერდითი ნავიგაცია 220px; არჩეული პუნქტი — 4px <code>link-nav</code> ზოლი და <code>gray-150</code> ფონი. ფუტერი <code>bg-footer</code>, 12px.</span>
 
   <h3 class="sub">ღილაკები</h3>
   <div class="demo demo--card">
@@ -1538,7 +1572,7 @@ svg { display: inline-block; vertical-align: middle; }
   <p class="hub-prefix">მთავარი გვერდი</p>
   <div class="sec-head">
     <h2 class="hub-h2">ძიება ზემოთ, ჯგუფები ქვემოთ, <span class="dim">სიახლეები მარჯვნივ.</span></h2>
-    <p class="lead">hub.jw.org/home-ის კომპოზიცია: 1068px სვეტი ცენტრში — მისალმება, ძიების ველი (<code>goto</code>) სწრაფი ბმულებით, ბმულთა ბლოკები ჯგუფებად; 300px გვერდითი პანელი <code>bg-card</code>-ზე. სახელები აქ პირობითია.</p>
+    <p class="lead">hub.jw.org/home-ის კომპოზიცია: 1068px სვეტი ცენტრში — მისალმება, ძიების ველი (<code>goto</code>) სწრაფი ბმულებით, ბმულთა ბლოკები ჯგუფებად; 340px გვერდითი პანელი (≥1200px) <code>gray-0</code>-ზე (მუქში შავი). სახელები აქ პირობითია.</p>
   </div>
   <div class="demo demo--flush" style="padding:1.5rem 1rem">
     <div class="home-mock">
@@ -1581,7 +1615,7 @@ svg { display: inline-block; vertical-align: middle; }
       </aside>
     </div>
   </div>
-  <span class="cap">ძიების ველი: 52px, 20px ტექსტი <code>link-hover</code> ფერით, 8px რადიუსი, გახსნისას <code>shadow-search</code> და გვერდის სკრიმი <code>bg-scrim</code>. ბმულთა ბლოკი: 8px რადიუსი პირველ/ბოლო ელემენტზე, 1px <code>border-subtle</code>, hover <code>bg-hover</code>; გამორთული — italic <code>text-disabled</code>. სექციის სათაური 16px/700 <code>text-section</code> იკონით.</span>
+  <span class="cap">ძიების ველი: 52px, 20px ტექსტი <code>link-hover</code> ფერით, იკონა და სწრაფი ბმულები <code>link-nav</code>, 8px რადიუსი, გახსნისას <code>shadow-search</code> და გვერდის სკრიმი <code>bg-scrim</code>. ბმულთა ბლოკი: 8px რადიუსი პირველ/ბოლო ელემენტზე, 1px <code>border-subtle</code> (გვერდით პანელში ≥768px — უჩარჩოო), hover <code>bg-hover</code>; გამორთული — italic <code>text-disabled</code>. სექციის სათაური 16px/700 <code>text-section</code> იკონით.</span>
 </section>
 
 <!-- უბნის ბარათი -->
@@ -1601,33 +1635,33 @@ svg { display: inline-block; vertical-align: middle; }
 <path d="M1270.0 423.1 L1360.0 429.7 L1350.1 504.8 L1260.1 491.6 L1270.0 423.1 Z" fill="#ca1a2a" fill-opacity="0.06" fill-rule="evenodd" stroke="#ca1a2a" stroke-width="12" stroke-linejoin="round"/>
 <path d="M1215 585 L1268 522" fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M1268 522 L1263.2 545.5 L1245.6 530.7 Z" fill="#ffffff" stroke="#ffffff" stroke-width="6" stroke-linejoin="round"/>
-<path d="M1215 585 L1268 522" fill="none" stroke="#222020" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M1268 522 L1263.2 545.5 L1245.6 530.7 Z" fill="#222020"/>
+<path d="M1215 585 L1268 522" fill="none" stroke="#262626" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1268 522 L1263.2 545.5 L1245.6 530.7 Z" fill="#262626"/>
 <circle cx="1161.4" cy="623.4" r="12" fill="#ffffff"/><circle cx="1161.4" cy="623.4" r="9" fill="#ca1a2a"/>
-<text x="1174.4" y="623.4" font-family="var(--font-sans)" font-size="37" font-weight="700" fill="#222020" text-anchor="start" dominant-baseline="central" paint-order="stroke" stroke="#ffffff" stroke-width="6" stroke-linejoin="round">12</text>
+<text x="1174.4" y="623.4" font-family="var(--font-sans)" font-size="37" font-weight="700" fill="#262626" text-anchor="start" dominant-baseline="central" paint-order="stroke" stroke="#ffffff" stroke-width="6" stroke-linejoin="round">12</text>
 <circle cx="1189.9" cy="508.2" r="12" fill="#ffffff"/><circle cx="1189.9" cy="508.2" r="9" fill="#ca1a2a"/>
-<text x="1202.9" y="508.2" font-family="var(--font-sans)" font-size="37" font-weight="700" fill="#222020" text-anchor="start" dominant-baseline="central" paint-order="stroke" stroke="#ffffff" stroke-width="6" stroke-linejoin="round">14</text>
+<text x="1202.9" y="508.2" font-family="var(--font-sans)" font-size="37" font-weight="700" fill="#262626" text-anchor="start" dominant-baseline="central" paint-order="stroke" stroke="#ffffff" stroke-width="6" stroke-linejoin="round">14</text>
 </g></g>
 
-<rect x="0" y="0" width="1748" height="110" fill="#373433"/>
+<rect x="0" y="0" width="1748" height="110" fill="#333333"/>
 <rect x="0" y="0" width="110" height="110" fill="#e36600"/>
 <g transform="translate(23 23) scale(2.667)" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></g>
-<text x="146" y="55" font-family="var(--font-sans)" font-size="44" font-weight="400" fill="#f0f0ef" dominant-baseline="central">უბნის რუკა</text>
-<text x="1513" y="55" font-family="var(--font-sans)" font-size="44" font-weight="400" fill="#bab7b5" text-anchor="end" dominant-baseline="central">ზუგდიდი</text>
-<rect x="1541" y="19" width="183" height="72" rx="24" fill="#f0f0ef"/>
-<text x="1632.5" y="55" font-family="var(--font-sans)" font-size="52" font-weight="500" fill="#222020" text-anchor="middle" dominant-baseline="central">№ 21</text>
+<text x="146" y="55" font-family="var(--font-sans)" font-size="44" font-weight="400" fill="#e8e8e8" dominant-baseline="central">უბნის რუკა</text>
+<text x="1513" y="55" font-family="var(--font-sans)" font-size="44" font-weight="400" fill="#b5b5b5" text-anchor="end" dominant-baseline="central">ზუგდიდი</text>
+<rect x="1541" y="19" width="183" height="72" rx="24" fill="#e8e8e8"/>
+<text x="1632.5" y="55" font-family="var(--font-sans)" font-size="52" font-weight="500" fill="#262626" text-anchor="middle" dominant-baseline="central">№ 21</text>
 <g transform="translate(145 283)">
-<circle r="68" fill="#ffffff" stroke="#bab7b5" stroke-width="3"/>
-<text x="-81.1" y="-21.7" font-family="var(--font-sans)" font-size="22" font-weight="700" fill="#222020" text-anchor="middle" dominant-baseline="central">N</text>
+<circle r="68" fill="#ffffff" stroke="#b5b5b5" stroke-width="3"/>
+<text x="-81.1" y="-21.7" font-family="var(--font-sans)" font-size="22" font-weight="700" fill="#262626" text-anchor="middle" dominant-baseline="central">N</text>
 <g transform="rotate(244.9)">
 <path d="M0 -50 L-32 40 L0 22 Z" fill="#ffffff"/>
-<path d="M0 -50 L32 40 L0 22 Z" fill="#222020"/>
-<path d="M0 -50 L32 40 L0 22 L-32 40 Z" fill="none" stroke="#222020" stroke-width="3" stroke-linejoin="round"/>
+<path d="M0 -50 L32 40 L0 22 Z" fill="#262626"/>
+<path d="M0 -50 L32 40 L0 22 L-32 40 Z" fill="none" stroke="#262626" stroke-width="3" stroke-linejoin="round"/>
 </g></g>
-<rect x="1505" y="923" width="160" height="160" rx="9" fill="#ffffff" stroke="#bab7b5" stroke-width="3"/>
-<path d="M1513 931h4.7v4.7h-4.7zM1517.4 931h4.7v4.7h-4.7zM1521.7 931h4.7v4.7h-4.7zM1526.1 931h4.7v4.7h-4.7zM1530.5 931h4.7v4.7h-4.7zM1534.8 931h4.7v4.7h-4.7zM1539.2 931h4.7v4.7h-4.7zM1552.3 931h4.7v4.7h-4.7zM1569.7 931h4.7v4.7h-4.7zM1587.2 931h4.7v4.7h-4.7zM1591.5 931h4.7v4.7h-4.7zM1595.9 931h4.7v4.7h-4.7zM1600.3 931h4.7v4.7h-4.7zM1613.4 931h4.7v4.7h-4.7zM1626.5 931h4.7v4.7h-4.7zM1630.8 931h4.7v4.7h-4.7zM1635.2 931h4.7v4.7h-4.7zM1639.5 931h4.7v4.7h-4.7zM1643.9 931h4.7v4.7h-4.7zM1648.3 931h4.7v4.7h-4.7zM1652.6 931h4.7v4.7h-4.7zM1513 935.4h4.7v4.7h-4.7zM1539.2 935.4h4.7v4.7h-4.7zM1552.3 935.4h4.7v4.7h-4.7zM1561 935.4h4.7v4.7h-4.7zM1569.7 935.4h4.7v4.7h-4.7zM1574.1 935.4h4.7v4.7h-4.7zM1578.5 935.4h4.7v4.7h-4.7zM1587.2 935.4h4.7v4.7h-4.7zM1600.3 935.4h4.7v4.7h-4.7zM1609 935.4h4.7v4.7h-4.7zM1617.7 935.4h4.7v4.7h-4.7zM1626.5 935.4h4.7v4.7h-4.7zM1652.6 935.4h4.7v4.7h-4.7zM1513 939.7h4.7v4.7h-4.7zM1521.7 939.7h4.7v4.7h-4.7zM1526.1 939.7h4.7v4.7h-4.7zM1530.5 939.7h4.7v4.7h-4.7zM1539.2 939.7h4.7v4.7h-4.7zM1547.9 939.7h4.7v4.7h-4.7zM1552.3 939.7h4.7v4.7h-4.7zM1556.6 939.7h4.7v4.7h-4.7zM1565.4 939.7h4.7v4.7h-4.7zM1569.7 939.7h4.7v4.7h-4.7zM1587.2 939.7h4.7v4.7h-4.7zM1591.5 939.7h4.7v4.7h-4.7zM1595.9 939.7h4.7v4.7h-4.7zM1613.4 939.7h4.7v4.7h-4.7zM1626.5 939.7h4.7v4.7h-4.7zM1635.2 939.7h4.7v4.7h-4.7zM1639.5 939.7h4.7v4.7h-4.7zM1643.9 939.7h4.7v4.7h-4.7zM1652.6 939.7h4.7v4.7h-4.7zM1513 944.1h4.7v4.7h-4.7zM1521.7 944.1h4.7v4.7h-4.7zM1526.1 944.1h4.7v4.7h-4.7zM1530.5 944.1h4.7v4.7h-4.7zM1539.2 944.1h4.7v4.7h-4.7zM1547.9 944.1h4.7v4.7h-4.7zM1552.3 944.1h4.7v4.7h-4.7zM1556.6 944.1h4.7v4.7h-4.7zM1574.1 944.1h4.7v4.7h-4.7zM1578.5 944.1h4.7v4.7h-4.7zM1582.8 944.1h4.7v4.7h-4.7zM1600.3 944.1h4.7v4.7h-4.7zM1604.6 944.1h4.7v4.7h-4.7zM1609 944.1h4.7v4.7h-4.7zM1613.4 944.1h4.7v4.7h-4.7zM1617.7 944.1h4.7v4.7h-4.7zM1626.5 944.1h4.7v4.7h-4.7zM1635.2 944.1h4.7v4.7h-4.7zM1639.5 944.1h4.7v4.7h-4.7zM1643.9 944.1h4.7v4.7h-4.7zM1652.6 944.1h4.7v4.7h-4.7zM1513 948.5h4.7v4.7h-4.7zM1521.7 948.5h4.7v4.7h-4.7zM1526.1 948.5h4.7v4.7h-4.7zM1530.5 948.5h4.7v4.7h-4.7zM1539.2 948.5h4.7v4.7h-4.7zM1547.9 948.5h4.7v4.7h-4.7zM1552.3 948.5h4.7v4.7h-4.7zM1556.6 948.5h4.7v4.7h-4.7zM1569.7 948.5h4.7v4.7h-4.7zM1578.5 948.5h4.7v4.7h-4.7zM1587.2 948.5h4.7v4.7h-4.7zM1591.5 948.5h4.7v4.7h-4.7zM1604.6 948.5h4.7v4.7h-4.7zM1617.7 948.5h4.7v4.7h-4.7zM1626.5 948.5h4.7v4.7h-4.7zM1635.2 948.5h4.7v4.7h-4.7zM1639.5 948.5h4.7v4.7h-4.7zM1643.9 948.5h4.7v4.7h-4.7zM1652.6 948.5h4.7v4.7h-4.7zM1513 952.8h4.7v4.7h-4.7zM1539.2 952.8h4.7v4.7h-4.7zM1547.9 952.8h4.7v4.7h-4.7zM1552.3 952.8h4.7v4.7h-4.7zM1561 952.8h4.7v4.7h-4.7zM1569.7 952.8h4.7v4.7h-4.7zM1574.1 952.8h4.7v4.7h-4.7zM1578.5 952.8h4.7v4.7h-4.7zM1582.8 952.8h4.7v4.7h-4.7zM1587.2 952.8h4.7v4.7h-4.7zM1600.3 952.8h4.7v4.7h-4.7zM1609 952.8h4.7v4.7h-4.7zM1617.7 952.8h4.7v4.7h-4.7zM1626.5 952.8h4.7v4.7h-4.7zM1652.6 952.8h4.7v4.7h-4.7zM1513 957.2h4.7v4.7h-4.7zM1517.4 957.2h4.7v4.7h-4.7zM1521.7 957.2h4.7v4.7h-4.7zM1526.1 957.2h4.7v4.7h-4.7zM1530.5 957.2h4.7v4.7h-4.7zM1534.8 957.2h4.7v4.7h-4.7zM1539.2 957.2h4.7v4.7h-4.7zM1547.9 957.2h4.7v4.7h-4.7zM1556.6 957.2h4.7v4.7h-4.7zM1565.4 957.2h4.7v4.7h-4.7zM1574.1 957.2h4.7v4.7h-4.7zM1582.8 957.2h4.7v4.7h-4.7zM1591.5 957.2h4.7v4.7h-4.7zM1600.3 957.2h4.7v4.7h-4.7zM1609 957.2h4.7v4.7h-4.7zM1617.7 957.2h4.7v4.7h-4.7zM1626.5 957.2h4.7v4.7h-4.7zM1630.8 957.2h4.7v4.7h-4.7zM1635.2 957.2h4.7v4.7h-4.7zM1639.5 957.2h4.7v4.7h-4.7zM1643.9 957.2h4.7v4.7h-4.7zM1648.3 957.2h4.7v4.7h-4.7zM1652.6 957.2h4.7v4.7h-4.7zM1547.9 961.5h4.7v4.7h-4.7zM1552.3 961.5h4.7v4.7h-4.7zM1561 961.5h4.7v4.7h-4.7zM1578.5 961.5h4.7v4.7h-4.7zM1604.6 961.5h4.7v4.7h-4.7zM1609 961.5h4.7v4.7h-4.7zM1617.7 961.5h4.7v4.7h-4.7zM1513 965.9h4.7v4.7h-4.7zM1521.7 965.9h4.7v4.7h-4.7zM1526.1 965.9h4.7v4.7h-4.7zM1530.5 965.9h4.7v4.7h-4.7zM1534.8 965.9h4.7v4.7h-4.7zM1539.2 965.9h4.7v4.7h-4.7zM1556.6 965.9h4.7v4.7h-4.7zM1569.7 965.9h4.7v4.7h-4.7zM1578.5 965.9h4.7v4.7h-4.7zM1582.8 965.9h4.7v4.7h-4.7zM1587.2 965.9h4.7v4.7h-4.7zM1609 965.9h4.7v4.7h-4.7zM1613.4 965.9h4.7v4.7h-4.7zM1617.7 965.9h4.7v4.7h-4.7zM1626.5 965.9h4.7v4.7h-4.7zM1630.8 965.9h4.7v4.7h-4.7zM1635.2 965.9h4.7v4.7h-4.7zM1639.5 965.9h4.7v4.7h-4.7zM1643.9 965.9h4.7v4.7h-4.7zM1513 970.3h4.7v4.7h-4.7zM1517.4 970.3h4.7v4.7h-4.7zM1521.7 970.3h4.7v4.7h-4.7zM1526.1 970.3h4.7v4.7h-4.7zM1543.5 970.3h4.7v4.7h-4.7zM1565.4 970.3h4.7v4.7h-4.7zM1574.1 970.3h4.7v4.7h-4.7zM1591.5 970.3h4.7v4.7h-4.7zM1595.9 970.3h4.7v4.7h-4.7zM1600.3 970.3h4.7v4.7h-4.7zM1604.6 970.3h4.7v4.7h-4.7zM1613.4 970.3h4.7v4.7h-4.7zM1617.7 970.3h4.7v4.7h-4.7zM1626.5 970.3h4.7v4.7h-4.7zM1630.8 970.3h4.7v4.7h-4.7zM1639.5 970.3h4.7v4.7h-4.7zM1643.9 970.3h4.7v4.7h-4.7zM1648.3 970.3h4.7v4.7h-4.7zM1652.6 970.3h4.7v4.7h-4.7zM1513 974.6h4.7v4.7h-4.7zM1526.1 974.6h4.7v4.7h-4.7zM1530.5 974.6h4.7v4.7h-4.7zM1539.2 974.6h4.7v4.7h-4.7zM1543.5 974.6h4.7v4.7h-4.7zM1578.5 974.6h4.7v4.7h-4.7zM1591.5 974.6h4.7v4.7h-4.7zM1604.6 974.6h4.7v4.7h-4.7zM1622.1 974.6h4.7v4.7h-4.7zM1626.5 974.6h4.7v4.7h-4.7zM1635.2 974.6h4.7v4.7h-4.7zM1643.9 974.6h4.7v4.7h-4.7zM1513 979h4.7v4.7h-4.7zM1526.1 979h4.7v4.7h-4.7zM1530.5 979h4.7v4.7h-4.7zM1534.8 979h4.7v4.7h-4.7zM1547.9 979h4.7v4.7h-4.7zM1565.4 979h4.7v4.7h-4.7zM1574.1 979h4.7v4.7h-4.7zM1578.5 979h4.7v4.7h-4.7zM1582.8 979h4.7v4.7h-4.7zM1595.9 979h4.7v4.7h-4.7zM1600.3 979h4.7v4.7h-4.7zM1604.6 979h4.7v4.7h-4.7zM1609 979h4.7v4.7h-4.7zM1613.4 979h4.7v4.7h-4.7zM1617.7 979h4.7v4.7h-4.7zM1626.5 979h4.7v4.7h-4.7zM1635.2 979h4.7v4.7h-4.7zM1639.5 979h4.7v4.7h-4.7zM1643.9 979h4.7v4.7h-4.7zM1648.3 979h4.7v4.7h-4.7zM1517.4 983.4h4.7v4.7h-4.7zM1530.5 983.4h4.7v4.7h-4.7zM1534.8 983.4h4.7v4.7h-4.7zM1539.2 983.4h4.7v4.7h-4.7zM1543.5 983.4h4.7v4.7h-4.7zM1552.3 983.4h4.7v4.7h-4.7zM1561 983.4h4.7v4.7h-4.7zM1578.5 983.4h4.7v4.7h-4.7zM1591.5 983.4h4.7v4.7h-4.7zM1595.9 983.4h4.7v4.7h-4.7zM1604.6 983.4h4.7v4.7h-4.7zM1630.8 983.4h4.7v4.7h-4.7zM1635.2 983.4h4.7v4.7h-4.7zM1639.5 983.4h4.7v4.7h-4.7zM1652.6 983.4h4.7v4.7h-4.7zM1513 987.7h4.7v4.7h-4.7zM1521.7 987.7h4.7v4.7h-4.7zM1543.5 987.7h4.7v4.7h-4.7zM1552.3 987.7h4.7v4.7h-4.7zM1556.6 987.7h4.7v4.7h-4.7zM1565.4 987.7h4.7v4.7h-4.7zM1574.1 987.7h4.7v4.7h-4.7zM1578.5 987.7h4.7v4.7h-4.7zM1582.8 987.7h4.7v4.7h-4.7zM1587.2 987.7h4.7v4.7h-4.7zM1600.3 987.7h4.7v4.7h-4.7zM1609 987.7h4.7v4.7h-4.7zM1613.4 987.7h4.7v4.7h-4.7zM1617.7 987.7h4.7v4.7h-4.7zM1622.1 987.7h4.7v4.7h-4.7zM1626.5 987.7h4.7v4.7h-4.7zM1630.8 987.7h4.7v4.7h-4.7zM1643.9 987.7h4.7v4.7h-4.7zM1648.3 987.7h4.7v4.7h-4.7zM1652.6 987.7h4.7v4.7h-4.7zM1513 992.1h4.7v4.7h-4.7zM1521.7 992.1h4.7v4.7h-4.7zM1526.1 992.1h4.7v4.7h-4.7zM1530.5 992.1h4.7v4.7h-4.7zM1539.2 992.1h4.7v4.7h-4.7zM1547.9 992.1h4.7v4.7h-4.7zM1556.6 992.1h4.7v4.7h-4.7zM1561 992.1h4.7v4.7h-4.7zM1565.4 992.1h4.7v4.7h-4.7zM1595.9 992.1h4.7v4.7h-4.7zM1609 992.1h4.7v4.7h-4.7zM1617.7 992.1h4.7v4.7h-4.7zM1622.1 992.1h4.7v4.7h-4.7zM1626.5 992.1h4.7v4.7h-4.7zM1648.3 992.1h4.7v4.7h-4.7zM1521.7 996.5h4.7v4.7h-4.7zM1526.1 996.5h4.7v4.7h-4.7zM1534.8 996.5h4.7v4.7h-4.7zM1552.3 996.5h4.7v4.7h-4.7zM1569.7 996.5h4.7v4.7h-4.7zM1582.8 996.5h4.7v4.7h-4.7zM1595.9 996.5h4.7v4.7h-4.7zM1600.3 996.5h4.7v4.7h-4.7zM1604.6 996.5h4.7v4.7h-4.7zM1609 996.5h4.7v4.7h-4.7zM1613.4 996.5h4.7v4.7h-4.7zM1617.7 996.5h4.7v4.7h-4.7zM1622.1 996.5h4.7v4.7h-4.7zM1626.5 996.5h4.7v4.7h-4.7zM1630.8 996.5h4.7v4.7h-4.7zM1643.9 996.5h4.7v4.7h-4.7zM1513 1000.8h4.7v4.7h-4.7zM1517.4 1000.8h4.7v4.7h-4.7zM1526.1 1000.8h4.7v4.7h-4.7zM1539.2 1000.8h4.7v4.7h-4.7zM1543.5 1000.8h4.7v4.7h-4.7zM1547.9 1000.8h4.7v4.7h-4.7zM1552.3 1000.8h4.7v4.7h-4.7zM1561 1000.8h4.7v4.7h-4.7zM1582.8 1000.8h4.7v4.7h-4.7zM1587.2 1000.8h4.7v4.7h-4.7zM1591.5 1000.8h4.7v4.7h-4.7zM1595.9 1000.8h4.7v4.7h-4.7zM1609 1000.8h4.7v4.7h-4.7zM1622.1 1000.8h4.7v4.7h-4.7zM1630.8 1000.8h4.7v4.7h-4.7zM1635.2 1000.8h4.7v4.7h-4.7zM1639.5 1000.8h4.7v4.7h-4.7zM1652.6 1000.8h4.7v4.7h-4.7zM1513 1005.2h4.7v4.7h-4.7zM1530.5 1005.2h4.7v4.7h-4.7zM1543.5 1005.2h4.7v4.7h-4.7zM1547.9 1005.2h4.7v4.7h-4.7zM1569.7 1005.2h4.7v4.7h-4.7zM1587.2 1005.2h4.7v4.7h-4.7zM1591.5 1005.2h4.7v4.7h-4.7zM1595.9 1005.2h4.7v4.7h-4.7zM1613.4 1005.2h4.7v4.7h-4.7zM1626.5 1005.2h4.7v4.7h-4.7zM1630.8 1005.2h4.7v4.7h-4.7zM1639.5 1005.2h4.7v4.7h-4.7zM1643.9 1005.2h4.7v4.7h-4.7zM1648.3 1005.2h4.7v4.7h-4.7zM1652.6 1005.2h4.7v4.7h-4.7zM1517.4 1009.5h4.7v4.7h-4.7zM1521.7 1009.5h4.7v4.7h-4.7zM1539.2 1009.5h4.7v4.7h-4.7zM1561 1009.5h4.7v4.7h-4.7zM1569.7 1009.5h4.7v4.7h-4.7zM1574.1 1009.5h4.7v4.7h-4.7zM1578.5 1009.5h4.7v4.7h-4.7zM1582.8 1009.5h4.7v4.7h-4.7zM1587.2 1009.5h4.7v4.7h-4.7zM1600.3 1009.5h4.7v4.7h-4.7zM1609 1009.5h4.7v4.7h-4.7zM1617.7 1009.5h4.7v4.7h-4.7zM1626.5 1009.5h4.7v4.7h-4.7zM1630.8 1009.5h4.7v4.7h-4.7zM1635.2 1009.5h4.7v4.7h-4.7zM1643.9 1009.5h4.7v4.7h-4.7zM1513 1013.9h4.7v4.7h-4.7zM1517.4 1013.9h4.7v4.7h-4.7zM1530.5 1013.9h4.7v4.7h-4.7zM1534.8 1013.9h4.7v4.7h-4.7zM1543.5 1013.9h4.7v4.7h-4.7zM1565.4 1013.9h4.7v4.7h-4.7zM1569.7 1013.9h4.7v4.7h-4.7zM1578.5 1013.9h4.7v4.7h-4.7zM1582.8 1013.9h4.7v4.7h-4.7zM1587.2 1013.9h4.7v4.7h-4.7zM1591.5 1013.9h4.7v4.7h-4.7zM1600.3 1013.9h4.7v4.7h-4.7zM1617.7 1013.9h4.7v4.7h-4.7zM1630.8 1013.9h4.7v4.7h-4.7zM1635.2 1013.9h4.7v4.7h-4.7zM1639.5 1013.9h4.7v4.7h-4.7zM1643.9 1013.9h4.7v4.7h-4.7zM1648.3 1013.9h4.7v4.7h-4.7zM1513 1018.3h4.7v4.7h-4.7zM1517.4 1018.3h4.7v4.7h-4.7zM1521.7 1018.3h4.7v4.7h-4.7zM1526.1 1018.3h4.7v4.7h-4.7zM1539.2 1018.3h4.7v4.7h-4.7zM1547.9 1018.3h4.7v4.7h-4.7zM1552.3 1018.3h4.7v4.7h-4.7zM1574.1 1018.3h4.7v4.7h-4.7zM1582.8 1018.3h4.7v4.7h-4.7zM1600.3 1018.3h4.7v4.7h-4.7zM1604.6 1018.3h4.7v4.7h-4.7zM1609 1018.3h4.7v4.7h-4.7zM1635.2 1018.3h4.7v4.7h-4.7zM1639.5 1018.3h4.7v4.7h-4.7zM1652.6 1018.3h4.7v4.7h-4.7zM1513 1022.6h4.7v4.7h-4.7zM1517.4 1022.6h4.7v4.7h-4.7zM1534.8 1022.6h4.7v4.7h-4.7zM1547.9 1022.6h4.7v4.7h-4.7zM1552.3 1022.6h4.7v4.7h-4.7zM1565.4 1022.6h4.7v4.7h-4.7zM1569.7 1022.6h4.7v4.7h-4.7zM1578.5 1022.6h4.7v4.7h-4.7zM1587.2 1022.6h4.7v4.7h-4.7zM1591.5 1022.6h4.7v4.7h-4.7zM1613.4 1022.6h4.7v4.7h-4.7zM1617.7 1022.6h4.7v4.7h-4.7zM1622.1 1022.6h4.7v4.7h-4.7zM1626.5 1022.6h4.7v4.7h-4.7zM1630.8 1022.6h4.7v4.7h-4.7zM1639.5 1022.6h4.7v4.7h-4.7zM1643.9 1022.6h4.7v4.7h-4.7zM1652.6 1022.6h4.7v4.7h-4.7zM1513 1027h4.7v4.7h-4.7zM1526.1 1027h4.7v4.7h-4.7zM1539.2 1027h4.7v4.7h-4.7zM1547.9 1027h4.7v4.7h-4.7zM1552.3 1027h4.7v4.7h-4.7zM1556.6 1027h4.7v4.7h-4.7zM1561 1027h4.7v4.7h-4.7zM1569.7 1027h4.7v4.7h-4.7zM1574.1 1027h4.7v4.7h-4.7zM1578.5 1027h4.7v4.7h-4.7zM1582.8 1027h4.7v4.7h-4.7zM1587.2 1027h4.7v4.7h-4.7zM1600.3 1027h4.7v4.7h-4.7zM1609 1027h4.7v4.7h-4.7zM1617.7 1027h4.7v4.7h-4.7zM1622.1 1027h4.7v4.7h-4.7zM1626.5 1027h4.7v4.7h-4.7zM1630.8 1027h4.7v4.7h-4.7zM1639.5 1027h4.7v4.7h-4.7zM1643.9 1027h4.7v4.7h-4.7zM1648.3 1027h4.7v4.7h-4.7zM1513 1031.4h4.7v4.7h-4.7zM1521.7 1031.4h4.7v4.7h-4.7zM1530.5 1031.4h4.7v4.7h-4.7zM1534.8 1031.4h4.7v4.7h-4.7zM1547.9 1031.4h4.7v4.7h-4.7zM1561 1031.4h4.7v4.7h-4.7zM1578.5 1031.4h4.7v4.7h-4.7zM1604.6 1031.4h4.7v4.7h-4.7zM1609 1031.4h4.7v4.7h-4.7zM1613.4 1031.4h4.7v4.7h-4.7zM1617.7 1031.4h4.7v4.7h-4.7zM1622.1 1031.4h4.7v4.7h-4.7zM1643.9 1031.4h4.7v4.7h-4.7zM1513 1035.7h4.7v4.7h-4.7zM1530.5 1035.7h4.7v4.7h-4.7zM1534.8 1035.7h4.7v4.7h-4.7zM1539.2 1035.7h4.7v4.7h-4.7zM1543.5 1035.7h4.7v4.7h-4.7zM1547.9 1035.7h4.7v4.7h-4.7zM1552.3 1035.7h4.7v4.7h-4.7zM1561 1035.7h4.7v4.7h-4.7zM1565.4 1035.7h4.7v4.7h-4.7zM1569.7 1035.7h4.7v4.7h-4.7zM1578.5 1035.7h4.7v4.7h-4.7zM1582.8 1035.7h4.7v4.7h-4.7zM1587.2 1035.7h4.7v4.7h-4.7zM1591.5 1035.7h4.7v4.7h-4.7zM1609 1035.7h4.7v4.7h-4.7zM1617.7 1035.7h4.7v4.7h-4.7zM1622.1 1035.7h4.7v4.7h-4.7zM1626.5 1035.7h4.7v4.7h-4.7zM1630.8 1035.7h4.7v4.7h-4.7zM1635.2 1035.7h4.7v4.7h-4.7zM1648.3 1035.7h4.7v4.7h-4.7zM1652.6 1035.7h4.7v4.7h-4.7zM1547.9 1040.1h4.7v4.7h-4.7zM1556.6 1040.1h4.7v4.7h-4.7zM1561 1040.1h4.7v4.7h-4.7zM1569.7 1040.1h4.7v4.7h-4.7zM1595.9 1040.1h4.7v4.7h-4.7zM1600.3 1040.1h4.7v4.7h-4.7zM1604.6 1040.1h4.7v4.7h-4.7zM1613.4 1040.1h4.7v4.7h-4.7zM1617.7 1040.1h4.7v4.7h-4.7zM1635.2 1040.1h4.7v4.7h-4.7zM1643.9 1040.1h4.7v4.7h-4.7zM1648.3 1040.1h4.7v4.7h-4.7zM1652.6 1040.1h4.7v4.7h-4.7zM1513 1044.5h4.7v4.7h-4.7zM1517.4 1044.5h4.7v4.7h-4.7zM1521.7 1044.5h4.7v4.7h-4.7zM1526.1 1044.5h4.7v4.7h-4.7zM1530.5 1044.5h4.7v4.7h-4.7zM1534.8 1044.5h4.7v4.7h-4.7zM1539.2 1044.5h4.7v4.7h-4.7zM1552.3 1044.5h4.7v4.7h-4.7zM1578.5 1044.5h4.7v4.7h-4.7zM1582.8 1044.5h4.7v4.7h-4.7zM1591.5 1044.5h4.7v4.7h-4.7zM1604.6 1044.5h4.7v4.7h-4.7zM1613.4 1044.5h4.7v4.7h-4.7zM1617.7 1044.5h4.7v4.7h-4.7zM1626.5 1044.5h4.7v4.7h-4.7zM1635.2 1044.5h4.7v4.7h-4.7zM1643.9 1044.5h4.7v4.7h-4.7zM1513 1048.8h4.7v4.7h-4.7zM1539.2 1048.8h4.7v4.7h-4.7zM1547.9 1048.8h4.7v4.7h-4.7zM1561 1048.8h4.7v4.7h-4.7zM1569.7 1048.8h4.7v4.7h-4.7zM1574.1 1048.8h4.7v4.7h-4.7zM1578.5 1048.8h4.7v4.7h-4.7zM1600.3 1048.8h4.7v4.7h-4.7zM1604.6 1048.8h4.7v4.7h-4.7zM1609 1048.8h4.7v4.7h-4.7zM1613.4 1048.8h4.7v4.7h-4.7zM1617.7 1048.8h4.7v4.7h-4.7zM1635.2 1048.8h4.7v4.7h-4.7zM1639.5 1048.8h4.7v4.7h-4.7zM1643.9 1048.8h4.7v4.7h-4.7zM1513 1053.2h4.7v4.7h-4.7zM1521.7 1053.2h4.7v4.7h-4.7zM1526.1 1053.2h4.7v4.7h-4.7zM1530.5 1053.2h4.7v4.7h-4.7zM1539.2 1053.2h4.7v4.7h-4.7zM1547.9 1053.2h4.7v4.7h-4.7zM1556.6 1053.2h4.7v4.7h-4.7zM1578.5 1053.2h4.7v4.7h-4.7zM1591.5 1053.2h4.7v4.7h-4.7zM1595.9 1053.2h4.7v4.7h-4.7zM1604.6 1053.2h4.7v4.7h-4.7zM1617.7 1053.2h4.7v4.7h-4.7zM1622.1 1053.2h4.7v4.7h-4.7zM1626.5 1053.2h4.7v4.7h-4.7zM1630.8 1053.2h4.7v4.7h-4.7zM1635.2 1053.2h4.7v4.7h-4.7zM1639.5 1053.2h4.7v4.7h-4.7zM1648.3 1053.2h4.7v4.7h-4.7zM1513 1057.5h4.7v4.7h-4.7zM1521.7 1057.5h4.7v4.7h-4.7zM1526.1 1057.5h4.7v4.7h-4.7zM1530.5 1057.5h4.7v4.7h-4.7zM1539.2 1057.5h4.7v4.7h-4.7zM1547.9 1057.5h4.7v4.7h-4.7zM1552.3 1057.5h4.7v4.7h-4.7zM1569.7 1057.5h4.7v4.7h-4.7zM1578.5 1057.5h4.7v4.7h-4.7zM1582.8 1057.5h4.7v4.7h-4.7zM1587.2 1057.5h4.7v4.7h-4.7zM1600.3 1057.5h4.7v4.7h-4.7zM1604.6 1057.5h4.7v4.7h-4.7zM1609 1057.5h4.7v4.7h-4.7zM1613.4 1057.5h4.7v4.7h-4.7zM1617.7 1057.5h4.7v4.7h-4.7zM1622.1 1057.5h4.7v4.7h-4.7zM1635.2 1057.5h4.7v4.7h-4.7zM1639.5 1057.5h4.7v4.7h-4.7zM1652.6 1057.5h4.7v4.7h-4.7zM1513 1061.9h4.7v4.7h-4.7zM1521.7 1061.9h4.7v4.7h-4.7zM1526.1 1061.9h4.7v4.7h-4.7zM1530.5 1061.9h4.7v4.7h-4.7zM1539.2 1061.9h4.7v4.7h-4.7zM1547.9 1061.9h4.7v4.7h-4.7zM1565.4 1061.9h4.7v4.7h-4.7zM1569.7 1061.9h4.7v4.7h-4.7zM1587.2 1061.9h4.7v4.7h-4.7zM1595.9 1061.9h4.7v4.7h-4.7zM1609 1061.9h4.7v4.7h-4.7zM1617.7 1061.9h4.7v4.7h-4.7zM1626.5 1061.9h4.7v4.7h-4.7zM1630.8 1061.9h4.7v4.7h-4.7zM1643.9 1061.9h4.7v4.7h-4.7zM1513 1066.3h4.7v4.7h-4.7zM1539.2 1066.3h4.7v4.7h-4.7zM1556.6 1066.3h4.7v4.7h-4.7zM1569.7 1066.3h4.7v4.7h-4.7zM1582.8 1066.3h4.7v4.7h-4.7zM1595.9 1066.3h4.7v4.7h-4.7zM1600.3 1066.3h4.7v4.7h-4.7zM1604.6 1066.3h4.7v4.7h-4.7zM1609 1066.3h4.7v4.7h-4.7zM1613.4 1066.3h4.7v4.7h-4.7zM1626.5 1066.3h4.7v4.7h-4.7zM1635.2 1066.3h4.7v4.7h-4.7zM1643.9 1066.3h4.7v4.7h-4.7zM1513 1070.6h4.7v4.7h-4.7zM1517.4 1070.6h4.7v4.7h-4.7zM1521.7 1070.6h4.7v4.7h-4.7zM1526.1 1070.6h4.7v4.7h-4.7zM1530.5 1070.6h4.7v4.7h-4.7zM1534.8 1070.6h4.7v4.7h-4.7zM1539.2 1070.6h4.7v4.7h-4.7zM1547.9 1070.6h4.7v4.7h-4.7zM1556.6 1070.6h4.7v4.7h-4.7zM1565.4 1070.6h4.7v4.7h-4.7zM1582.8 1070.6h4.7v4.7h-4.7zM1587.2 1070.6h4.7v4.7h-4.7zM1595.9 1070.6h4.7v4.7h-4.7zM1609 1070.6h4.7v4.7h-4.7zM1617.7 1070.6h4.7v4.7h-4.7zM1630.8 1070.6h4.7v4.7h-4.7zM1639.5 1070.6h4.7v4.7h-4.7zM1648.3 1070.6h4.7v4.7h-4.7z" fill="#222020"/>
-<text x="12" y="1110" font-family="var(--font-sans)" font-size="16" font-weight="400" fill="#615d5c" text-anchor="start" dominant-baseline="alphabetic" paint-order="stroke" stroke="rgba(255,255,255,.9)" stroke-width="4" stroke-linejoin="round">© OpenStreetMap contributors</text>
-<rect x="1.5" y="1.5" width="1745" height="1119" fill="none" stroke="#a29d9a" stroke-width="3"/>
+<rect x="1505" y="923" width="160" height="160" rx="9" fill="#ffffff" stroke="#b5b5b5" stroke-width="3"/>
+<path d="M1513 931h4.7v4.7h-4.7zM1517.4 931h4.7v4.7h-4.7zM1521.7 931h4.7v4.7h-4.7zM1526.1 931h4.7v4.7h-4.7zM1530.5 931h4.7v4.7h-4.7zM1534.8 931h4.7v4.7h-4.7zM1539.2 931h4.7v4.7h-4.7zM1552.3 931h4.7v4.7h-4.7zM1569.7 931h4.7v4.7h-4.7zM1587.2 931h4.7v4.7h-4.7zM1591.5 931h4.7v4.7h-4.7zM1595.9 931h4.7v4.7h-4.7zM1600.3 931h4.7v4.7h-4.7zM1613.4 931h4.7v4.7h-4.7zM1626.5 931h4.7v4.7h-4.7zM1630.8 931h4.7v4.7h-4.7zM1635.2 931h4.7v4.7h-4.7zM1639.5 931h4.7v4.7h-4.7zM1643.9 931h4.7v4.7h-4.7zM1648.3 931h4.7v4.7h-4.7zM1652.6 931h4.7v4.7h-4.7zM1513 935.4h4.7v4.7h-4.7zM1539.2 935.4h4.7v4.7h-4.7zM1552.3 935.4h4.7v4.7h-4.7zM1561 935.4h4.7v4.7h-4.7zM1569.7 935.4h4.7v4.7h-4.7zM1574.1 935.4h4.7v4.7h-4.7zM1578.5 935.4h4.7v4.7h-4.7zM1587.2 935.4h4.7v4.7h-4.7zM1600.3 935.4h4.7v4.7h-4.7zM1609 935.4h4.7v4.7h-4.7zM1617.7 935.4h4.7v4.7h-4.7zM1626.5 935.4h4.7v4.7h-4.7zM1652.6 935.4h4.7v4.7h-4.7zM1513 939.7h4.7v4.7h-4.7zM1521.7 939.7h4.7v4.7h-4.7zM1526.1 939.7h4.7v4.7h-4.7zM1530.5 939.7h4.7v4.7h-4.7zM1539.2 939.7h4.7v4.7h-4.7zM1547.9 939.7h4.7v4.7h-4.7zM1552.3 939.7h4.7v4.7h-4.7zM1556.6 939.7h4.7v4.7h-4.7zM1565.4 939.7h4.7v4.7h-4.7zM1569.7 939.7h4.7v4.7h-4.7zM1587.2 939.7h4.7v4.7h-4.7zM1591.5 939.7h4.7v4.7h-4.7zM1595.9 939.7h4.7v4.7h-4.7zM1613.4 939.7h4.7v4.7h-4.7zM1626.5 939.7h4.7v4.7h-4.7zM1635.2 939.7h4.7v4.7h-4.7zM1639.5 939.7h4.7v4.7h-4.7zM1643.9 939.7h4.7v4.7h-4.7zM1652.6 939.7h4.7v4.7h-4.7zM1513 944.1h4.7v4.7h-4.7zM1521.7 944.1h4.7v4.7h-4.7zM1526.1 944.1h4.7v4.7h-4.7zM1530.5 944.1h4.7v4.7h-4.7zM1539.2 944.1h4.7v4.7h-4.7zM1547.9 944.1h4.7v4.7h-4.7zM1552.3 944.1h4.7v4.7h-4.7zM1556.6 944.1h4.7v4.7h-4.7zM1574.1 944.1h4.7v4.7h-4.7zM1578.5 944.1h4.7v4.7h-4.7zM1582.8 944.1h4.7v4.7h-4.7zM1600.3 944.1h4.7v4.7h-4.7zM1604.6 944.1h4.7v4.7h-4.7zM1609 944.1h4.7v4.7h-4.7zM1613.4 944.1h4.7v4.7h-4.7zM1617.7 944.1h4.7v4.7h-4.7zM1626.5 944.1h4.7v4.7h-4.7zM1635.2 944.1h4.7v4.7h-4.7zM1639.5 944.1h4.7v4.7h-4.7zM1643.9 944.1h4.7v4.7h-4.7zM1652.6 944.1h4.7v4.7h-4.7zM1513 948.5h4.7v4.7h-4.7zM1521.7 948.5h4.7v4.7h-4.7zM1526.1 948.5h4.7v4.7h-4.7zM1530.5 948.5h4.7v4.7h-4.7zM1539.2 948.5h4.7v4.7h-4.7zM1547.9 948.5h4.7v4.7h-4.7zM1552.3 948.5h4.7v4.7h-4.7zM1556.6 948.5h4.7v4.7h-4.7zM1569.7 948.5h4.7v4.7h-4.7zM1578.5 948.5h4.7v4.7h-4.7zM1587.2 948.5h4.7v4.7h-4.7zM1591.5 948.5h4.7v4.7h-4.7zM1604.6 948.5h4.7v4.7h-4.7zM1617.7 948.5h4.7v4.7h-4.7zM1626.5 948.5h4.7v4.7h-4.7zM1635.2 948.5h4.7v4.7h-4.7zM1639.5 948.5h4.7v4.7h-4.7zM1643.9 948.5h4.7v4.7h-4.7zM1652.6 948.5h4.7v4.7h-4.7zM1513 952.8h4.7v4.7h-4.7zM1539.2 952.8h4.7v4.7h-4.7zM1547.9 952.8h4.7v4.7h-4.7zM1552.3 952.8h4.7v4.7h-4.7zM1561 952.8h4.7v4.7h-4.7zM1569.7 952.8h4.7v4.7h-4.7zM1574.1 952.8h4.7v4.7h-4.7zM1578.5 952.8h4.7v4.7h-4.7zM1582.8 952.8h4.7v4.7h-4.7zM1587.2 952.8h4.7v4.7h-4.7zM1600.3 952.8h4.7v4.7h-4.7zM1609 952.8h4.7v4.7h-4.7zM1617.7 952.8h4.7v4.7h-4.7zM1626.5 952.8h4.7v4.7h-4.7zM1652.6 952.8h4.7v4.7h-4.7zM1513 957.2h4.7v4.7h-4.7zM1517.4 957.2h4.7v4.7h-4.7zM1521.7 957.2h4.7v4.7h-4.7zM1526.1 957.2h4.7v4.7h-4.7zM1530.5 957.2h4.7v4.7h-4.7zM1534.8 957.2h4.7v4.7h-4.7zM1539.2 957.2h4.7v4.7h-4.7zM1547.9 957.2h4.7v4.7h-4.7zM1556.6 957.2h4.7v4.7h-4.7zM1565.4 957.2h4.7v4.7h-4.7zM1574.1 957.2h4.7v4.7h-4.7zM1582.8 957.2h4.7v4.7h-4.7zM1591.5 957.2h4.7v4.7h-4.7zM1600.3 957.2h4.7v4.7h-4.7zM1609 957.2h4.7v4.7h-4.7zM1617.7 957.2h4.7v4.7h-4.7zM1626.5 957.2h4.7v4.7h-4.7zM1630.8 957.2h4.7v4.7h-4.7zM1635.2 957.2h4.7v4.7h-4.7zM1639.5 957.2h4.7v4.7h-4.7zM1643.9 957.2h4.7v4.7h-4.7zM1648.3 957.2h4.7v4.7h-4.7zM1652.6 957.2h4.7v4.7h-4.7zM1547.9 961.5h4.7v4.7h-4.7zM1552.3 961.5h4.7v4.7h-4.7zM1561 961.5h4.7v4.7h-4.7zM1578.5 961.5h4.7v4.7h-4.7zM1604.6 961.5h4.7v4.7h-4.7zM1609 961.5h4.7v4.7h-4.7zM1617.7 961.5h4.7v4.7h-4.7zM1513 965.9h4.7v4.7h-4.7zM1521.7 965.9h4.7v4.7h-4.7zM1526.1 965.9h4.7v4.7h-4.7zM1530.5 965.9h4.7v4.7h-4.7zM1534.8 965.9h4.7v4.7h-4.7zM1539.2 965.9h4.7v4.7h-4.7zM1556.6 965.9h4.7v4.7h-4.7zM1569.7 965.9h4.7v4.7h-4.7zM1578.5 965.9h4.7v4.7h-4.7zM1582.8 965.9h4.7v4.7h-4.7zM1587.2 965.9h4.7v4.7h-4.7zM1609 965.9h4.7v4.7h-4.7zM1613.4 965.9h4.7v4.7h-4.7zM1617.7 965.9h4.7v4.7h-4.7zM1626.5 965.9h4.7v4.7h-4.7zM1630.8 965.9h4.7v4.7h-4.7zM1635.2 965.9h4.7v4.7h-4.7zM1639.5 965.9h4.7v4.7h-4.7zM1643.9 965.9h4.7v4.7h-4.7zM1513 970.3h4.7v4.7h-4.7zM1517.4 970.3h4.7v4.7h-4.7zM1521.7 970.3h4.7v4.7h-4.7zM1526.1 970.3h4.7v4.7h-4.7zM1543.5 970.3h4.7v4.7h-4.7zM1565.4 970.3h4.7v4.7h-4.7zM1574.1 970.3h4.7v4.7h-4.7zM1591.5 970.3h4.7v4.7h-4.7zM1595.9 970.3h4.7v4.7h-4.7zM1600.3 970.3h4.7v4.7h-4.7zM1604.6 970.3h4.7v4.7h-4.7zM1613.4 970.3h4.7v4.7h-4.7zM1617.7 970.3h4.7v4.7h-4.7zM1626.5 970.3h4.7v4.7h-4.7zM1630.8 970.3h4.7v4.7h-4.7zM1639.5 970.3h4.7v4.7h-4.7zM1643.9 970.3h4.7v4.7h-4.7zM1648.3 970.3h4.7v4.7h-4.7zM1652.6 970.3h4.7v4.7h-4.7zM1513 974.6h4.7v4.7h-4.7zM1526.1 974.6h4.7v4.7h-4.7zM1530.5 974.6h4.7v4.7h-4.7zM1539.2 974.6h4.7v4.7h-4.7zM1543.5 974.6h4.7v4.7h-4.7zM1578.5 974.6h4.7v4.7h-4.7zM1591.5 974.6h4.7v4.7h-4.7zM1604.6 974.6h4.7v4.7h-4.7zM1622.1 974.6h4.7v4.7h-4.7zM1626.5 974.6h4.7v4.7h-4.7zM1635.2 974.6h4.7v4.7h-4.7zM1643.9 974.6h4.7v4.7h-4.7zM1513 979h4.7v4.7h-4.7zM1526.1 979h4.7v4.7h-4.7zM1530.5 979h4.7v4.7h-4.7zM1534.8 979h4.7v4.7h-4.7zM1547.9 979h4.7v4.7h-4.7zM1565.4 979h4.7v4.7h-4.7zM1574.1 979h4.7v4.7h-4.7zM1578.5 979h4.7v4.7h-4.7zM1582.8 979h4.7v4.7h-4.7zM1595.9 979h4.7v4.7h-4.7zM1600.3 979h4.7v4.7h-4.7zM1604.6 979h4.7v4.7h-4.7zM1609 979h4.7v4.7h-4.7zM1613.4 979h4.7v4.7h-4.7zM1617.7 979h4.7v4.7h-4.7zM1626.5 979h4.7v4.7h-4.7zM1635.2 979h4.7v4.7h-4.7zM1639.5 979h4.7v4.7h-4.7zM1643.9 979h4.7v4.7h-4.7zM1648.3 979h4.7v4.7h-4.7zM1517.4 983.4h4.7v4.7h-4.7zM1530.5 983.4h4.7v4.7h-4.7zM1534.8 983.4h4.7v4.7h-4.7zM1539.2 983.4h4.7v4.7h-4.7zM1543.5 983.4h4.7v4.7h-4.7zM1552.3 983.4h4.7v4.7h-4.7zM1561 983.4h4.7v4.7h-4.7zM1578.5 983.4h4.7v4.7h-4.7zM1591.5 983.4h4.7v4.7h-4.7zM1595.9 983.4h4.7v4.7h-4.7zM1604.6 983.4h4.7v4.7h-4.7zM1630.8 983.4h4.7v4.7h-4.7zM1635.2 983.4h4.7v4.7h-4.7zM1639.5 983.4h4.7v4.7h-4.7zM1652.6 983.4h4.7v4.7h-4.7zM1513 987.7h4.7v4.7h-4.7zM1521.7 987.7h4.7v4.7h-4.7zM1543.5 987.7h4.7v4.7h-4.7zM1552.3 987.7h4.7v4.7h-4.7zM1556.6 987.7h4.7v4.7h-4.7zM1565.4 987.7h4.7v4.7h-4.7zM1574.1 987.7h4.7v4.7h-4.7zM1578.5 987.7h4.7v4.7h-4.7zM1582.8 987.7h4.7v4.7h-4.7zM1587.2 987.7h4.7v4.7h-4.7zM1600.3 987.7h4.7v4.7h-4.7zM1609 987.7h4.7v4.7h-4.7zM1613.4 987.7h4.7v4.7h-4.7zM1617.7 987.7h4.7v4.7h-4.7zM1622.1 987.7h4.7v4.7h-4.7zM1626.5 987.7h4.7v4.7h-4.7zM1630.8 987.7h4.7v4.7h-4.7zM1643.9 987.7h4.7v4.7h-4.7zM1648.3 987.7h4.7v4.7h-4.7zM1652.6 987.7h4.7v4.7h-4.7zM1513 992.1h4.7v4.7h-4.7zM1521.7 992.1h4.7v4.7h-4.7zM1526.1 992.1h4.7v4.7h-4.7zM1530.5 992.1h4.7v4.7h-4.7zM1539.2 992.1h4.7v4.7h-4.7zM1547.9 992.1h4.7v4.7h-4.7zM1556.6 992.1h4.7v4.7h-4.7zM1561 992.1h4.7v4.7h-4.7zM1565.4 992.1h4.7v4.7h-4.7zM1595.9 992.1h4.7v4.7h-4.7zM1609 992.1h4.7v4.7h-4.7zM1617.7 992.1h4.7v4.7h-4.7zM1622.1 992.1h4.7v4.7h-4.7zM1626.5 992.1h4.7v4.7h-4.7zM1648.3 992.1h4.7v4.7h-4.7zM1521.7 996.5h4.7v4.7h-4.7zM1526.1 996.5h4.7v4.7h-4.7zM1534.8 996.5h4.7v4.7h-4.7zM1552.3 996.5h4.7v4.7h-4.7zM1569.7 996.5h4.7v4.7h-4.7zM1582.8 996.5h4.7v4.7h-4.7zM1595.9 996.5h4.7v4.7h-4.7zM1600.3 996.5h4.7v4.7h-4.7zM1604.6 996.5h4.7v4.7h-4.7zM1609 996.5h4.7v4.7h-4.7zM1613.4 996.5h4.7v4.7h-4.7zM1617.7 996.5h4.7v4.7h-4.7zM1622.1 996.5h4.7v4.7h-4.7zM1626.5 996.5h4.7v4.7h-4.7zM1630.8 996.5h4.7v4.7h-4.7zM1643.9 996.5h4.7v4.7h-4.7zM1513 1000.8h4.7v4.7h-4.7zM1517.4 1000.8h4.7v4.7h-4.7zM1526.1 1000.8h4.7v4.7h-4.7zM1539.2 1000.8h4.7v4.7h-4.7zM1543.5 1000.8h4.7v4.7h-4.7zM1547.9 1000.8h4.7v4.7h-4.7zM1552.3 1000.8h4.7v4.7h-4.7zM1561 1000.8h4.7v4.7h-4.7zM1582.8 1000.8h4.7v4.7h-4.7zM1587.2 1000.8h4.7v4.7h-4.7zM1591.5 1000.8h4.7v4.7h-4.7zM1595.9 1000.8h4.7v4.7h-4.7zM1609 1000.8h4.7v4.7h-4.7zM1622.1 1000.8h4.7v4.7h-4.7zM1630.8 1000.8h4.7v4.7h-4.7zM1635.2 1000.8h4.7v4.7h-4.7zM1639.5 1000.8h4.7v4.7h-4.7zM1652.6 1000.8h4.7v4.7h-4.7zM1513 1005.2h4.7v4.7h-4.7zM1530.5 1005.2h4.7v4.7h-4.7zM1543.5 1005.2h4.7v4.7h-4.7zM1547.9 1005.2h4.7v4.7h-4.7zM1569.7 1005.2h4.7v4.7h-4.7zM1587.2 1005.2h4.7v4.7h-4.7zM1591.5 1005.2h4.7v4.7h-4.7zM1595.9 1005.2h4.7v4.7h-4.7zM1613.4 1005.2h4.7v4.7h-4.7zM1626.5 1005.2h4.7v4.7h-4.7zM1630.8 1005.2h4.7v4.7h-4.7zM1639.5 1005.2h4.7v4.7h-4.7zM1643.9 1005.2h4.7v4.7h-4.7zM1648.3 1005.2h4.7v4.7h-4.7zM1652.6 1005.2h4.7v4.7h-4.7zM1517.4 1009.5h4.7v4.7h-4.7zM1521.7 1009.5h4.7v4.7h-4.7zM1539.2 1009.5h4.7v4.7h-4.7zM1561 1009.5h4.7v4.7h-4.7zM1569.7 1009.5h4.7v4.7h-4.7zM1574.1 1009.5h4.7v4.7h-4.7zM1578.5 1009.5h4.7v4.7h-4.7zM1582.8 1009.5h4.7v4.7h-4.7zM1587.2 1009.5h4.7v4.7h-4.7zM1600.3 1009.5h4.7v4.7h-4.7zM1609 1009.5h4.7v4.7h-4.7zM1617.7 1009.5h4.7v4.7h-4.7zM1626.5 1009.5h4.7v4.7h-4.7zM1630.8 1009.5h4.7v4.7h-4.7zM1635.2 1009.5h4.7v4.7h-4.7zM1643.9 1009.5h4.7v4.7h-4.7zM1513 1013.9h4.7v4.7h-4.7zM1517.4 1013.9h4.7v4.7h-4.7zM1530.5 1013.9h4.7v4.7h-4.7zM1534.8 1013.9h4.7v4.7h-4.7zM1543.5 1013.9h4.7v4.7h-4.7zM1565.4 1013.9h4.7v4.7h-4.7zM1569.7 1013.9h4.7v4.7h-4.7zM1578.5 1013.9h4.7v4.7h-4.7zM1582.8 1013.9h4.7v4.7h-4.7zM1587.2 1013.9h4.7v4.7h-4.7zM1591.5 1013.9h4.7v4.7h-4.7zM1600.3 1013.9h4.7v4.7h-4.7zM1617.7 1013.9h4.7v4.7h-4.7zM1630.8 1013.9h4.7v4.7h-4.7zM1635.2 1013.9h4.7v4.7h-4.7zM1639.5 1013.9h4.7v4.7h-4.7zM1643.9 1013.9h4.7v4.7h-4.7zM1648.3 1013.9h4.7v4.7h-4.7zM1513 1018.3h4.7v4.7h-4.7zM1517.4 1018.3h4.7v4.7h-4.7zM1521.7 1018.3h4.7v4.7h-4.7zM1526.1 1018.3h4.7v4.7h-4.7zM1539.2 1018.3h4.7v4.7h-4.7zM1547.9 1018.3h4.7v4.7h-4.7zM1552.3 1018.3h4.7v4.7h-4.7zM1574.1 1018.3h4.7v4.7h-4.7zM1582.8 1018.3h4.7v4.7h-4.7zM1600.3 1018.3h4.7v4.7h-4.7zM1604.6 1018.3h4.7v4.7h-4.7zM1609 1018.3h4.7v4.7h-4.7zM1635.2 1018.3h4.7v4.7h-4.7zM1639.5 1018.3h4.7v4.7h-4.7zM1652.6 1018.3h4.7v4.7h-4.7zM1513 1022.6h4.7v4.7h-4.7zM1517.4 1022.6h4.7v4.7h-4.7zM1534.8 1022.6h4.7v4.7h-4.7zM1547.9 1022.6h4.7v4.7h-4.7zM1552.3 1022.6h4.7v4.7h-4.7zM1565.4 1022.6h4.7v4.7h-4.7zM1569.7 1022.6h4.7v4.7h-4.7zM1578.5 1022.6h4.7v4.7h-4.7zM1587.2 1022.6h4.7v4.7h-4.7zM1591.5 1022.6h4.7v4.7h-4.7zM1613.4 1022.6h4.7v4.7h-4.7zM1617.7 1022.6h4.7v4.7h-4.7zM1622.1 1022.6h4.7v4.7h-4.7zM1626.5 1022.6h4.7v4.7h-4.7zM1630.8 1022.6h4.7v4.7h-4.7zM1639.5 1022.6h4.7v4.7h-4.7zM1643.9 1022.6h4.7v4.7h-4.7zM1652.6 1022.6h4.7v4.7h-4.7zM1513 1027h4.7v4.7h-4.7zM1526.1 1027h4.7v4.7h-4.7zM1539.2 1027h4.7v4.7h-4.7zM1547.9 1027h4.7v4.7h-4.7zM1552.3 1027h4.7v4.7h-4.7zM1556.6 1027h4.7v4.7h-4.7zM1561 1027h4.7v4.7h-4.7zM1569.7 1027h4.7v4.7h-4.7zM1574.1 1027h4.7v4.7h-4.7zM1578.5 1027h4.7v4.7h-4.7zM1582.8 1027h4.7v4.7h-4.7zM1587.2 1027h4.7v4.7h-4.7zM1600.3 1027h4.7v4.7h-4.7zM1609 1027h4.7v4.7h-4.7zM1617.7 1027h4.7v4.7h-4.7zM1622.1 1027h4.7v4.7h-4.7zM1626.5 1027h4.7v4.7h-4.7zM1630.8 1027h4.7v4.7h-4.7zM1639.5 1027h4.7v4.7h-4.7zM1643.9 1027h4.7v4.7h-4.7zM1648.3 1027h4.7v4.7h-4.7zM1513 1031.4h4.7v4.7h-4.7zM1521.7 1031.4h4.7v4.7h-4.7zM1530.5 1031.4h4.7v4.7h-4.7zM1534.8 1031.4h4.7v4.7h-4.7zM1547.9 1031.4h4.7v4.7h-4.7zM1561 1031.4h4.7v4.7h-4.7zM1578.5 1031.4h4.7v4.7h-4.7zM1604.6 1031.4h4.7v4.7h-4.7zM1609 1031.4h4.7v4.7h-4.7zM1613.4 1031.4h4.7v4.7h-4.7zM1617.7 1031.4h4.7v4.7h-4.7zM1622.1 1031.4h4.7v4.7h-4.7zM1643.9 1031.4h4.7v4.7h-4.7zM1513 1035.7h4.7v4.7h-4.7zM1530.5 1035.7h4.7v4.7h-4.7zM1534.8 1035.7h4.7v4.7h-4.7zM1539.2 1035.7h4.7v4.7h-4.7zM1543.5 1035.7h4.7v4.7h-4.7zM1547.9 1035.7h4.7v4.7h-4.7zM1552.3 1035.7h4.7v4.7h-4.7zM1561 1035.7h4.7v4.7h-4.7zM1565.4 1035.7h4.7v4.7h-4.7zM1569.7 1035.7h4.7v4.7h-4.7zM1578.5 1035.7h4.7v4.7h-4.7zM1582.8 1035.7h4.7v4.7h-4.7zM1587.2 1035.7h4.7v4.7h-4.7zM1591.5 1035.7h4.7v4.7h-4.7zM1609 1035.7h4.7v4.7h-4.7zM1617.7 1035.7h4.7v4.7h-4.7zM1622.1 1035.7h4.7v4.7h-4.7zM1626.5 1035.7h4.7v4.7h-4.7zM1630.8 1035.7h4.7v4.7h-4.7zM1635.2 1035.7h4.7v4.7h-4.7zM1648.3 1035.7h4.7v4.7h-4.7zM1652.6 1035.7h4.7v4.7h-4.7zM1547.9 1040.1h4.7v4.7h-4.7zM1556.6 1040.1h4.7v4.7h-4.7zM1561 1040.1h4.7v4.7h-4.7zM1569.7 1040.1h4.7v4.7h-4.7zM1595.9 1040.1h4.7v4.7h-4.7zM1600.3 1040.1h4.7v4.7h-4.7zM1604.6 1040.1h4.7v4.7h-4.7zM1613.4 1040.1h4.7v4.7h-4.7zM1617.7 1040.1h4.7v4.7h-4.7zM1635.2 1040.1h4.7v4.7h-4.7zM1643.9 1040.1h4.7v4.7h-4.7zM1648.3 1040.1h4.7v4.7h-4.7zM1652.6 1040.1h4.7v4.7h-4.7zM1513 1044.5h4.7v4.7h-4.7zM1517.4 1044.5h4.7v4.7h-4.7zM1521.7 1044.5h4.7v4.7h-4.7zM1526.1 1044.5h4.7v4.7h-4.7zM1530.5 1044.5h4.7v4.7h-4.7zM1534.8 1044.5h4.7v4.7h-4.7zM1539.2 1044.5h4.7v4.7h-4.7zM1552.3 1044.5h4.7v4.7h-4.7zM1578.5 1044.5h4.7v4.7h-4.7zM1582.8 1044.5h4.7v4.7h-4.7zM1591.5 1044.5h4.7v4.7h-4.7zM1604.6 1044.5h4.7v4.7h-4.7zM1613.4 1044.5h4.7v4.7h-4.7zM1617.7 1044.5h4.7v4.7h-4.7zM1626.5 1044.5h4.7v4.7h-4.7zM1635.2 1044.5h4.7v4.7h-4.7zM1643.9 1044.5h4.7v4.7h-4.7zM1513 1048.8h4.7v4.7h-4.7zM1539.2 1048.8h4.7v4.7h-4.7zM1547.9 1048.8h4.7v4.7h-4.7zM1561 1048.8h4.7v4.7h-4.7zM1569.7 1048.8h4.7v4.7h-4.7zM1574.1 1048.8h4.7v4.7h-4.7zM1578.5 1048.8h4.7v4.7h-4.7zM1600.3 1048.8h4.7v4.7h-4.7zM1604.6 1048.8h4.7v4.7h-4.7zM1609 1048.8h4.7v4.7h-4.7zM1613.4 1048.8h4.7v4.7h-4.7zM1617.7 1048.8h4.7v4.7h-4.7zM1635.2 1048.8h4.7v4.7h-4.7zM1639.5 1048.8h4.7v4.7h-4.7zM1643.9 1048.8h4.7v4.7h-4.7zM1513 1053.2h4.7v4.7h-4.7zM1521.7 1053.2h4.7v4.7h-4.7zM1526.1 1053.2h4.7v4.7h-4.7zM1530.5 1053.2h4.7v4.7h-4.7zM1539.2 1053.2h4.7v4.7h-4.7zM1547.9 1053.2h4.7v4.7h-4.7zM1556.6 1053.2h4.7v4.7h-4.7zM1578.5 1053.2h4.7v4.7h-4.7zM1591.5 1053.2h4.7v4.7h-4.7zM1595.9 1053.2h4.7v4.7h-4.7zM1604.6 1053.2h4.7v4.7h-4.7zM1617.7 1053.2h4.7v4.7h-4.7zM1622.1 1053.2h4.7v4.7h-4.7zM1626.5 1053.2h4.7v4.7h-4.7zM1630.8 1053.2h4.7v4.7h-4.7zM1635.2 1053.2h4.7v4.7h-4.7zM1639.5 1053.2h4.7v4.7h-4.7zM1648.3 1053.2h4.7v4.7h-4.7zM1513 1057.5h4.7v4.7h-4.7zM1521.7 1057.5h4.7v4.7h-4.7zM1526.1 1057.5h4.7v4.7h-4.7zM1530.5 1057.5h4.7v4.7h-4.7zM1539.2 1057.5h4.7v4.7h-4.7zM1547.9 1057.5h4.7v4.7h-4.7zM1552.3 1057.5h4.7v4.7h-4.7zM1569.7 1057.5h4.7v4.7h-4.7zM1578.5 1057.5h4.7v4.7h-4.7zM1582.8 1057.5h4.7v4.7h-4.7zM1587.2 1057.5h4.7v4.7h-4.7zM1600.3 1057.5h4.7v4.7h-4.7zM1604.6 1057.5h4.7v4.7h-4.7zM1609 1057.5h4.7v4.7h-4.7zM1613.4 1057.5h4.7v4.7h-4.7zM1617.7 1057.5h4.7v4.7h-4.7zM1622.1 1057.5h4.7v4.7h-4.7zM1635.2 1057.5h4.7v4.7h-4.7zM1639.5 1057.5h4.7v4.7h-4.7zM1652.6 1057.5h4.7v4.7h-4.7zM1513 1061.9h4.7v4.7h-4.7zM1521.7 1061.9h4.7v4.7h-4.7zM1526.1 1061.9h4.7v4.7h-4.7zM1530.5 1061.9h4.7v4.7h-4.7zM1539.2 1061.9h4.7v4.7h-4.7zM1547.9 1061.9h4.7v4.7h-4.7zM1565.4 1061.9h4.7v4.7h-4.7zM1569.7 1061.9h4.7v4.7h-4.7zM1587.2 1061.9h4.7v4.7h-4.7zM1595.9 1061.9h4.7v4.7h-4.7zM1609 1061.9h4.7v4.7h-4.7zM1617.7 1061.9h4.7v4.7h-4.7zM1626.5 1061.9h4.7v4.7h-4.7zM1630.8 1061.9h4.7v4.7h-4.7zM1643.9 1061.9h4.7v4.7h-4.7zM1513 1066.3h4.7v4.7h-4.7zM1539.2 1066.3h4.7v4.7h-4.7zM1556.6 1066.3h4.7v4.7h-4.7zM1569.7 1066.3h4.7v4.7h-4.7zM1582.8 1066.3h4.7v4.7h-4.7zM1595.9 1066.3h4.7v4.7h-4.7zM1600.3 1066.3h4.7v4.7h-4.7zM1604.6 1066.3h4.7v4.7h-4.7zM1609 1066.3h4.7v4.7h-4.7zM1613.4 1066.3h4.7v4.7h-4.7zM1626.5 1066.3h4.7v4.7h-4.7zM1635.2 1066.3h4.7v4.7h-4.7zM1643.9 1066.3h4.7v4.7h-4.7zM1513 1070.6h4.7v4.7h-4.7zM1517.4 1070.6h4.7v4.7h-4.7zM1521.7 1070.6h4.7v4.7h-4.7zM1526.1 1070.6h4.7v4.7h-4.7zM1530.5 1070.6h4.7v4.7h-4.7zM1534.8 1070.6h4.7v4.7h-4.7zM1539.2 1070.6h4.7v4.7h-4.7zM1547.9 1070.6h4.7v4.7h-4.7zM1556.6 1070.6h4.7v4.7h-4.7zM1565.4 1070.6h4.7v4.7h-4.7zM1582.8 1070.6h4.7v4.7h-4.7zM1587.2 1070.6h4.7v4.7h-4.7zM1595.9 1070.6h4.7v4.7h-4.7zM1609 1070.6h4.7v4.7h-4.7zM1617.7 1070.6h4.7v4.7h-4.7zM1630.8 1070.6h4.7v4.7h-4.7zM1639.5 1070.6h4.7v4.7h-4.7zM1648.3 1070.6h4.7v4.7h-4.7z" fill="#262626"/>
+<text x="12" y="1110" font-family="var(--font-sans)" font-size="16" font-weight="400" fill="#5e5e5e" text-anchor="start" dominant-baseline="alphabetic" paint-order="stroke" stroke="rgba(255,255,255,.9)" stroke-width="4" stroke-linejoin="round">© OpenStreetMap contributors</text>
+<rect x="1.5" y="1.5" width="1745" height="1119" fill="none" stroke="#999999" stroke-width="3"/>
 </symbol>
 <symbol id="pc-101" viewBox="0 0 1748 1122"><defs><clipPath id="pc-101-clip"><rect x="0" y="110" width="874" height="1012"/></clipPath></defs>
 <rect width="1748" height="1122" fill="#ffffff"/>
@@ -1637,248 +1671,248 @@ svg { display: inline-block; vertical-align: middle; }
 <path d="M516.2 364.7 L425.0 364.4 L424.7 418.6 L358.7 418.2 L358.3 551.0 L376.6 551.1 L376.3 643.3 L507.8 647.3 L516.2 364.7 Z" fill="#ca1a2a" fill-opacity="0.12" fill-rule="evenodd" stroke="#ca1a2a" stroke-width="6" stroke-linejoin="round"/>
 </g></g>
 <rect x="874" y="110" width="874" height="1012" fill="#ffffff"/>
-<path d="M874 110 V1122" stroke="#d5d4d2" stroke-width="3"/>
-<path d="M972 235 H1266 L1252 172 H986 Z" fill="#bab7b5"/>
-<rect x="994" y="240" width="250" height="700" fill="#e7e6e4"/>
-<rect x="982" y="940" width="274" height="8" fill="#bab7b5"/>
-<text x="972" y="845" font-family="var(--font-sans)" font-size="38" font-weight="400" fill="#373433" text-anchor="end" dominant-baseline="central">1</text>
+<path d="M874 110 V1122" stroke="#d1d1d1" stroke-width="3"/>
+<path d="M972 235 H1266 L1252 172 H986 Z" fill="#b5b5b5"/>
+<rect x="994" y="240" width="250" height="700" fill="#e0e0e0"/>
+<rect x="982" y="940" width="274" height="8" fill="#b5b5b5"/>
+<text x="972" y="845" font-family="var(--font-sans)" font-size="38" font-weight="400" fill="#333333" text-anchor="end" dominant-baseline="central">1</text>
 <rect x="1046.5" y="831" width="40" height="28" fill="#ca1a2a"/>
-<rect x="1151.5" y="831" width="40" height="28" fill="#a29d9a"/>
-<text x="972" y="794" font-family="var(--font-sans)" font-size="38" font-weight="400" fill="#373433" text-anchor="end" dominant-baseline="central">2</text>
+<rect x="1151.5" y="831" width="40" height="28" fill="#999999"/>
+<text x="972" y="794" font-family="var(--font-sans)" font-size="38" font-weight="400" fill="#333333" text-anchor="end" dominant-baseline="central">2</text>
 <rect x="1046.5" y="780" width="40" height="28" fill="#ca1a2a"/>
-<rect x="1151.5" y="780" width="40" height="28" fill="#a29d9a"/>
-<text x="972" y="743" font-family="var(--font-sans)" font-size="38" font-weight="400" fill="#373433" text-anchor="end" dominant-baseline="central">3</text>
+<rect x="1151.5" y="780" width="40" height="28" fill="#999999"/>
+<text x="972" y="743" font-family="var(--font-sans)" font-size="38" font-weight="400" fill="#333333" text-anchor="end" dominant-baseline="central">3</text>
 <rect x="1046.5" y="729" width="40" height="28" fill="#ca1a2a"/>
-<rect x="1151.5" y="729" width="40" height="28" fill="#a29d9a"/>
-<text x="972" y="692" font-family="var(--font-sans)" font-size="38" font-weight="400" fill="#373433" text-anchor="end" dominant-baseline="central">4</text>
+<rect x="1151.5" y="729" width="40" height="28" fill="#999999"/>
+<text x="972" y="692" font-family="var(--font-sans)" font-size="38" font-weight="400" fill="#333333" text-anchor="end" dominant-baseline="central">4</text>
 <rect x="1046.5" y="678" width="40" height="28" fill="#ca1a2a"/>
-<rect x="1151.5" y="678" width="40" height="28" fill="#a29d9a"/>
-<text x="972" y="641" font-family="var(--font-sans)" font-size="38" font-weight="400" fill="#373433" text-anchor="end" dominant-baseline="central">5</text>
+<rect x="1151.5" y="678" width="40" height="28" fill="#999999"/>
+<text x="972" y="641" font-family="var(--font-sans)" font-size="38" font-weight="400" fill="#333333" text-anchor="end" dominant-baseline="central">5</text>
 <rect x="1046.5" y="627" width="40" height="28" fill="#ca1a2a"/>
-<rect x="1151.5" y="627" width="40" height="28" fill="#a29d9a"/>
-<text x="972" y="590" font-family="var(--font-sans)" font-size="38" font-weight="400" fill="#373433" text-anchor="end" dominant-baseline="central">6</text>
+<rect x="1151.5" y="627" width="40" height="28" fill="#999999"/>
+<text x="972" y="590" font-family="var(--font-sans)" font-size="38" font-weight="400" fill="#333333" text-anchor="end" dominant-baseline="central">6</text>
 <rect x="1046.5" y="576" width="40" height="28" fill="#ca1a2a"/>
-<rect x="1151.5" y="576" width="40" height="28" fill="#a29d9a"/>
-<text x="972" y="539" font-family="var(--font-sans)" font-size="38" font-weight="400" fill="#373433" text-anchor="end" dominant-baseline="central">7</text>
-<rect x="1046.5" y="525" width="40" height="28" fill="#a29d9a"/>
-<rect x="1151.5" y="525" width="40" height="28" fill="#a29d9a"/>
-<text x="972" y="488" font-family="var(--font-sans)" font-size="38" font-weight="400" fill="#373433" text-anchor="end" dominant-baseline="central">8</text>
-<rect x="1046.5" y="474" width="40" height="28" fill="#a29d9a"/>
-<rect x="1151.5" y="474" width="40" height="28" fill="#a29d9a"/>
-<text x="972" y="437" font-family="var(--font-sans)" font-size="38" font-weight="400" fill="#373433" text-anchor="end" dominant-baseline="central">9</text>
-<rect x="1046.5" y="423" width="40" height="28" fill="#a29d9a"/>
-<rect x="1151.5" y="423" width="40" height="28" fill="#a29d9a"/>
-<text x="972" y="386" font-family="var(--font-sans)" font-size="38" font-weight="400" fill="#373433" text-anchor="end" dominant-baseline="central">10</text>
-<rect x="1046.5" y="372" width="40" height="28" fill="#a29d9a"/>
-<rect x="1151.5" y="372" width="40" height="28" fill="#a29d9a"/>
-<text x="972" y="335" font-family="var(--font-sans)" font-size="38" font-weight="400" fill="#373433" text-anchor="end" dominant-baseline="central">11</text>
-<rect x="1046.5" y="321" width="40" height="28" fill="#a29d9a"/>
-<rect x="1151.5" y="321" width="40" height="28" fill="#a29d9a"/>
-<text x="972" y="284" font-family="var(--font-sans)" font-size="38" font-weight="400" fill="#373433" text-anchor="end" dominant-baseline="central">12</text>
-<rect x="1046.5" y="270" width="40" height="28" fill="#a29d9a"/>
-<rect x="1151.5" y="270" width="40" height="28" fill="#a29d9a"/>
+<rect x="1151.5" y="576" width="40" height="28" fill="#999999"/>
+<text x="972" y="539" font-family="var(--font-sans)" font-size="38" font-weight="400" fill="#333333" text-anchor="end" dominant-baseline="central">7</text>
+<rect x="1046.5" y="525" width="40" height="28" fill="#999999"/>
+<rect x="1151.5" y="525" width="40" height="28" fill="#999999"/>
+<text x="972" y="488" font-family="var(--font-sans)" font-size="38" font-weight="400" fill="#333333" text-anchor="end" dominant-baseline="central">8</text>
+<rect x="1046.5" y="474" width="40" height="28" fill="#999999"/>
+<rect x="1151.5" y="474" width="40" height="28" fill="#999999"/>
+<text x="972" y="437" font-family="var(--font-sans)" font-size="38" font-weight="400" fill="#333333" text-anchor="end" dominant-baseline="central">9</text>
+<rect x="1046.5" y="423" width="40" height="28" fill="#999999"/>
+<rect x="1151.5" y="423" width="40" height="28" fill="#999999"/>
+<text x="972" y="386" font-family="var(--font-sans)" font-size="38" font-weight="400" fill="#333333" text-anchor="end" dominant-baseline="central">10</text>
+<rect x="1046.5" y="372" width="40" height="28" fill="#999999"/>
+<rect x="1151.5" y="372" width="40" height="28" fill="#999999"/>
+<text x="972" y="335" font-family="var(--font-sans)" font-size="38" font-weight="400" fill="#333333" text-anchor="end" dominant-baseline="central">11</text>
+<rect x="1046.5" y="321" width="40" height="28" fill="#999999"/>
+<rect x="1151.5" y="321" width="40" height="28" fill="#999999"/>
+<text x="972" y="284" font-family="var(--font-sans)" font-size="38" font-weight="400" fill="#333333" text-anchor="end" dominant-baseline="central">12</text>
+<rect x="1046.5" y="270" width="40" height="28" fill="#999999"/>
+<rect x="1151.5" y="270" width="40" height="28" fill="#999999"/>
 <rect x="1051.5" y="878" width="30" height="62" fill="#ca1a2a"/>
-<rect x="1156.5" y="878" width="30" height="62" fill="#74706d"/>
-<text x="1379" y="275" font-family="var(--font-sans)" font-size="32" font-weight="400" fill="#74706d">კორპუსი</text>
-<rect x="1379" y="315" width="215" height="215" rx="9" fill="#f0f0ef" stroke="#bab7b5" stroke-width="3"/>
-<text x="1486.5" y="423" font-family="var(--font-sans)" font-size="140" font-weight="500" fill="#222020" text-anchor="middle" dominant-baseline="central">1</text>
-<text x="1379" y="600" font-family="var(--font-sans)" font-size="40" font-weight="500" fill="#222020">1-ლი სადარბაზო</text>
-<text x="1379" y="660" font-family="var(--font-sans)" font-size="34" font-weight="400" fill="#74706d">1–6 სართული</text>
-<rect x="0" y="0" width="1748" height="110" fill="#373433"/>
+<rect x="1156.5" y="878" width="30" height="62" fill="#6f6f6f"/>
+<text x="1379" y="275" font-family="var(--font-sans)" font-size="32" font-weight="400" fill="#6f6f6f">კორპუსი</text>
+<rect x="1379" y="315" width="215" height="215" rx="9" fill="#e8e8e8" stroke="#b5b5b5" stroke-width="3"/>
+<text x="1486.5" y="423" font-family="var(--font-sans)" font-size="140" font-weight="500" fill="#262626" text-anchor="middle" dominant-baseline="central">1</text>
+<text x="1379" y="600" font-family="var(--font-sans)" font-size="40" font-weight="500" fill="#262626">1-ლი სადარბაზო</text>
+<text x="1379" y="660" font-family="var(--font-sans)" font-size="34" font-weight="400" fill="#6f6f6f">1–6 სართული</text>
+<rect x="0" y="0" width="1748" height="110" fill="#333333"/>
 <rect x="0" y="0" width="110" height="110" fill="#e36600"/>
 <g transform="translate(23 23) scale(2.667)" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></g>
-<text x="146" y="55" font-family="var(--font-sans)" font-size="44" font-weight="400" fill="#f0f0ef" dominant-baseline="central">უბნის რუკა</text>
-<text x="1483" y="55" font-family="var(--font-sans)" font-size="44" font-weight="400" fill="#bab7b5" text-anchor="end" dominant-baseline="central">ზუგდიდი</text>
-<rect x="1511" y="19" width="213" height="72" rx="24" fill="#f0f0ef"/>
-<text x="1617.5" y="55" font-family="var(--font-sans)" font-size="52" font-weight="500" fill="#222020" text-anchor="middle" dominant-baseline="central">№ 101</text>
+<text x="146" y="55" font-family="var(--font-sans)" font-size="44" font-weight="400" fill="#e8e8e8" dominant-baseline="central">უბნის რუკა</text>
+<text x="1483" y="55" font-family="var(--font-sans)" font-size="44" font-weight="400" fill="#b5b5b5" text-anchor="end" dominant-baseline="central">ზუგდიდი</text>
+<rect x="1511" y="19" width="213" height="72" rx="24" fill="#e8e8e8"/>
+<text x="1617.5" y="55" font-family="var(--font-sans)" font-size="52" font-weight="500" fill="#262626" text-anchor="middle" dominant-baseline="central">№ 101</text>
 <g transform="translate(145 283)">
-<circle r="68" fill="#ffffff" stroke="#bab7b5" stroke-width="3"/>
-<text x="-76.1" y="-35.5" font-family="var(--font-sans)" font-size="22" font-weight="700" fill="#222020" text-anchor="middle" dominant-baseline="central">N</text>
+<circle r="68" fill="#ffffff" stroke="#b5b5b5" stroke-width="3"/>
+<text x="-76.1" y="-35.5" font-family="var(--font-sans)" font-size="22" font-weight="700" fill="#262626" text-anchor="middle" dominant-baseline="central">N</text>
 <g transform="rotate(311)">
 <path d="M0 -50 L-32 40 L0 22 Z" fill="#ffffff"/>
-<path d="M0 -50 L32 40 L0 22 Z" fill="#222020"/>
-<path d="M0 -50 L32 40 L0 22 L-32 40 Z" fill="none" stroke="#222020" stroke-width="3" stroke-linejoin="round"/>
+<path d="M0 -50 L32 40 L0 22 Z" fill="#262626"/>
+<path d="M0 -50 L32 40 L0 22 L-32 40 Z" fill="none" stroke="#262626" stroke-width="3" stroke-linejoin="round"/>
 </g></g>
-<rect x="1505" y="923" width="160" height="160" rx="9" fill="#ffffff" stroke="#bab7b5" stroke-width="3"/>
-<path d="M1513 931h4.7v4.7h-4.7zM1517.4 931h4.7v4.7h-4.7zM1521.7 931h4.7v4.7h-4.7zM1526.1 931h4.7v4.7h-4.7zM1530.5 931h4.7v4.7h-4.7zM1534.8 931h4.7v4.7h-4.7zM1539.2 931h4.7v4.7h-4.7zM1569.7 931h4.7v4.7h-4.7zM1587.2 931h4.7v4.7h-4.7zM1591.5 931h4.7v4.7h-4.7zM1595.9 931h4.7v4.7h-4.7zM1600.3 931h4.7v4.7h-4.7zM1613.4 931h4.7v4.7h-4.7zM1626.5 931h4.7v4.7h-4.7zM1630.8 931h4.7v4.7h-4.7zM1635.2 931h4.7v4.7h-4.7zM1639.5 931h4.7v4.7h-4.7zM1643.9 931h4.7v4.7h-4.7zM1648.3 931h4.7v4.7h-4.7zM1652.6 931h4.7v4.7h-4.7zM1513 935.4h4.7v4.7h-4.7zM1539.2 935.4h4.7v4.7h-4.7zM1552.3 935.4h4.7v4.7h-4.7zM1556.6 935.4h4.7v4.7h-4.7zM1561 935.4h4.7v4.7h-4.7zM1569.7 935.4h4.7v4.7h-4.7zM1574.1 935.4h4.7v4.7h-4.7zM1578.5 935.4h4.7v4.7h-4.7zM1587.2 935.4h4.7v4.7h-4.7zM1600.3 935.4h4.7v4.7h-4.7zM1609 935.4h4.7v4.7h-4.7zM1617.7 935.4h4.7v4.7h-4.7zM1626.5 935.4h4.7v4.7h-4.7zM1652.6 935.4h4.7v4.7h-4.7zM1513 939.7h4.7v4.7h-4.7zM1521.7 939.7h4.7v4.7h-4.7zM1526.1 939.7h4.7v4.7h-4.7zM1530.5 939.7h4.7v4.7h-4.7zM1539.2 939.7h4.7v4.7h-4.7zM1547.9 939.7h4.7v4.7h-4.7zM1556.6 939.7h4.7v4.7h-4.7zM1565.4 939.7h4.7v4.7h-4.7zM1569.7 939.7h4.7v4.7h-4.7zM1587.2 939.7h4.7v4.7h-4.7zM1591.5 939.7h4.7v4.7h-4.7zM1595.9 939.7h4.7v4.7h-4.7zM1613.4 939.7h4.7v4.7h-4.7zM1626.5 939.7h4.7v4.7h-4.7zM1635.2 939.7h4.7v4.7h-4.7zM1639.5 939.7h4.7v4.7h-4.7zM1643.9 939.7h4.7v4.7h-4.7zM1652.6 939.7h4.7v4.7h-4.7zM1513 944.1h4.7v4.7h-4.7zM1521.7 944.1h4.7v4.7h-4.7zM1526.1 944.1h4.7v4.7h-4.7zM1530.5 944.1h4.7v4.7h-4.7zM1539.2 944.1h4.7v4.7h-4.7zM1547.9 944.1h4.7v4.7h-4.7zM1556.6 944.1h4.7v4.7h-4.7zM1565.4 944.1h4.7v4.7h-4.7zM1574.1 944.1h4.7v4.7h-4.7zM1578.5 944.1h4.7v4.7h-4.7zM1582.8 944.1h4.7v4.7h-4.7zM1600.3 944.1h4.7v4.7h-4.7zM1604.6 944.1h4.7v4.7h-4.7zM1609 944.1h4.7v4.7h-4.7zM1613.4 944.1h4.7v4.7h-4.7zM1617.7 944.1h4.7v4.7h-4.7zM1626.5 944.1h4.7v4.7h-4.7zM1635.2 944.1h4.7v4.7h-4.7zM1639.5 944.1h4.7v4.7h-4.7zM1643.9 944.1h4.7v4.7h-4.7zM1652.6 944.1h4.7v4.7h-4.7zM1513 948.5h4.7v4.7h-4.7zM1521.7 948.5h4.7v4.7h-4.7zM1526.1 948.5h4.7v4.7h-4.7zM1530.5 948.5h4.7v4.7h-4.7zM1539.2 948.5h4.7v4.7h-4.7zM1547.9 948.5h4.7v4.7h-4.7zM1552.3 948.5h4.7v4.7h-4.7zM1556.6 948.5h4.7v4.7h-4.7zM1561 948.5h4.7v4.7h-4.7zM1565.4 948.5h4.7v4.7h-4.7zM1569.7 948.5h4.7v4.7h-4.7zM1578.5 948.5h4.7v4.7h-4.7zM1587.2 948.5h4.7v4.7h-4.7zM1591.5 948.5h4.7v4.7h-4.7zM1604.6 948.5h4.7v4.7h-4.7zM1617.7 948.5h4.7v4.7h-4.7zM1626.5 948.5h4.7v4.7h-4.7zM1635.2 948.5h4.7v4.7h-4.7zM1639.5 948.5h4.7v4.7h-4.7zM1643.9 948.5h4.7v4.7h-4.7zM1652.6 948.5h4.7v4.7h-4.7zM1513 952.8h4.7v4.7h-4.7zM1539.2 952.8h4.7v4.7h-4.7zM1547.9 952.8h4.7v4.7h-4.7zM1552.3 952.8h4.7v4.7h-4.7zM1569.7 952.8h4.7v4.7h-4.7zM1574.1 952.8h4.7v4.7h-4.7zM1578.5 952.8h4.7v4.7h-4.7zM1582.8 952.8h4.7v4.7h-4.7zM1587.2 952.8h4.7v4.7h-4.7zM1600.3 952.8h4.7v4.7h-4.7zM1609 952.8h4.7v4.7h-4.7zM1617.7 952.8h4.7v4.7h-4.7zM1626.5 952.8h4.7v4.7h-4.7zM1652.6 952.8h4.7v4.7h-4.7zM1513 957.2h4.7v4.7h-4.7zM1517.4 957.2h4.7v4.7h-4.7zM1521.7 957.2h4.7v4.7h-4.7zM1526.1 957.2h4.7v4.7h-4.7zM1530.5 957.2h4.7v4.7h-4.7zM1534.8 957.2h4.7v4.7h-4.7zM1539.2 957.2h4.7v4.7h-4.7zM1547.9 957.2h4.7v4.7h-4.7zM1556.6 957.2h4.7v4.7h-4.7zM1565.4 957.2h4.7v4.7h-4.7zM1574.1 957.2h4.7v4.7h-4.7zM1582.8 957.2h4.7v4.7h-4.7zM1591.5 957.2h4.7v4.7h-4.7zM1600.3 957.2h4.7v4.7h-4.7zM1609 957.2h4.7v4.7h-4.7zM1617.7 957.2h4.7v4.7h-4.7zM1626.5 957.2h4.7v4.7h-4.7zM1630.8 957.2h4.7v4.7h-4.7zM1635.2 957.2h4.7v4.7h-4.7zM1639.5 957.2h4.7v4.7h-4.7zM1643.9 957.2h4.7v4.7h-4.7zM1648.3 957.2h4.7v4.7h-4.7zM1652.6 957.2h4.7v4.7h-4.7zM1547.9 961.5h4.7v4.7h-4.7zM1552.3 961.5h4.7v4.7h-4.7zM1565.4 961.5h4.7v4.7h-4.7zM1578.5 961.5h4.7v4.7h-4.7zM1604.6 961.5h4.7v4.7h-4.7zM1609 961.5h4.7v4.7h-4.7zM1613.4 961.5h4.7v4.7h-4.7zM1617.7 961.5h4.7v4.7h-4.7zM1513 965.9h4.7v4.7h-4.7zM1521.7 965.9h4.7v4.7h-4.7zM1526.1 965.9h4.7v4.7h-4.7zM1530.5 965.9h4.7v4.7h-4.7zM1534.8 965.9h4.7v4.7h-4.7zM1539.2 965.9h4.7v4.7h-4.7zM1556.6 965.9h4.7v4.7h-4.7zM1561 965.9h4.7v4.7h-4.7zM1569.7 965.9h4.7v4.7h-4.7zM1578.5 965.9h4.7v4.7h-4.7zM1582.8 965.9h4.7v4.7h-4.7zM1587.2 965.9h4.7v4.7h-4.7zM1609 965.9h4.7v4.7h-4.7zM1617.7 965.9h4.7v4.7h-4.7zM1626.5 965.9h4.7v4.7h-4.7zM1630.8 965.9h4.7v4.7h-4.7zM1635.2 965.9h4.7v4.7h-4.7zM1639.5 965.9h4.7v4.7h-4.7zM1643.9 965.9h4.7v4.7h-4.7zM1513 970.3h4.7v4.7h-4.7zM1517.4 970.3h4.7v4.7h-4.7zM1521.7 970.3h4.7v4.7h-4.7zM1526.1 970.3h4.7v4.7h-4.7zM1530.5 970.3h4.7v4.7h-4.7zM1543.5 970.3h4.7v4.7h-4.7zM1552.3 970.3h4.7v4.7h-4.7zM1565.4 970.3h4.7v4.7h-4.7zM1574.1 970.3h4.7v4.7h-4.7zM1591.5 970.3h4.7v4.7h-4.7zM1595.9 970.3h4.7v4.7h-4.7zM1600.3 970.3h4.7v4.7h-4.7zM1604.6 970.3h4.7v4.7h-4.7zM1613.4 970.3h4.7v4.7h-4.7zM1617.7 970.3h4.7v4.7h-4.7zM1626.5 970.3h4.7v4.7h-4.7zM1630.8 970.3h4.7v4.7h-4.7zM1639.5 970.3h4.7v4.7h-4.7zM1643.9 970.3h4.7v4.7h-4.7zM1648.3 970.3h4.7v4.7h-4.7zM1652.6 970.3h4.7v4.7h-4.7zM1517.4 974.6h4.7v4.7h-4.7zM1526.1 974.6h4.7v4.7h-4.7zM1530.5 974.6h4.7v4.7h-4.7zM1534.8 974.6h4.7v4.7h-4.7zM1539.2 974.6h4.7v4.7h-4.7zM1543.5 974.6h4.7v4.7h-4.7zM1552.3 974.6h4.7v4.7h-4.7zM1578.5 974.6h4.7v4.7h-4.7zM1591.5 974.6h4.7v4.7h-4.7zM1604.6 974.6h4.7v4.7h-4.7zM1622.1 974.6h4.7v4.7h-4.7zM1626.5 974.6h4.7v4.7h-4.7zM1635.2 974.6h4.7v4.7h-4.7zM1643.9 974.6h4.7v4.7h-4.7zM1513 979h4.7v4.7h-4.7zM1526.1 979h4.7v4.7h-4.7zM1547.9 979h4.7v4.7h-4.7zM1565.4 979h4.7v4.7h-4.7zM1574.1 979h4.7v4.7h-4.7zM1578.5 979h4.7v4.7h-4.7zM1582.8 979h4.7v4.7h-4.7zM1595.9 979h4.7v4.7h-4.7zM1600.3 979h4.7v4.7h-4.7zM1604.6 979h4.7v4.7h-4.7zM1609 979h4.7v4.7h-4.7zM1613.4 979h4.7v4.7h-4.7zM1617.7 979h4.7v4.7h-4.7zM1626.5 979h4.7v4.7h-4.7zM1635.2 979h4.7v4.7h-4.7zM1639.5 979h4.7v4.7h-4.7zM1643.9 979h4.7v4.7h-4.7zM1513 983.4h4.7v4.7h-4.7zM1526.1 983.4h4.7v4.7h-4.7zM1530.5 983.4h4.7v4.7h-4.7zM1534.8 983.4h4.7v4.7h-4.7zM1539.2 983.4h4.7v4.7h-4.7zM1543.5 983.4h4.7v4.7h-4.7zM1552.3 983.4h4.7v4.7h-4.7zM1561 983.4h4.7v4.7h-4.7zM1578.5 983.4h4.7v4.7h-4.7zM1591.5 983.4h4.7v4.7h-4.7zM1595.9 983.4h4.7v4.7h-4.7zM1604.6 983.4h4.7v4.7h-4.7zM1630.8 983.4h4.7v4.7h-4.7zM1635.2 983.4h4.7v4.7h-4.7zM1639.5 983.4h4.7v4.7h-4.7zM1648.3 983.4h4.7v4.7h-4.7zM1513 987.7h4.7v4.7h-4.7zM1517.4 987.7h4.7v4.7h-4.7zM1521.7 987.7h4.7v4.7h-4.7zM1547.9 987.7h4.7v4.7h-4.7zM1552.3 987.7h4.7v4.7h-4.7zM1561 987.7h4.7v4.7h-4.7zM1574.1 987.7h4.7v4.7h-4.7zM1578.5 987.7h4.7v4.7h-4.7zM1582.8 987.7h4.7v4.7h-4.7zM1587.2 987.7h4.7v4.7h-4.7zM1600.3 987.7h4.7v4.7h-4.7zM1609 987.7h4.7v4.7h-4.7zM1613.4 987.7h4.7v4.7h-4.7zM1617.7 987.7h4.7v4.7h-4.7zM1622.1 987.7h4.7v4.7h-4.7zM1626.5 987.7h4.7v4.7h-4.7zM1630.8 987.7h4.7v4.7h-4.7zM1639.5 987.7h4.7v4.7h-4.7zM1643.9 987.7h4.7v4.7h-4.7zM1648.3 987.7h4.7v4.7h-4.7zM1652.6 987.7h4.7v4.7h-4.7zM1513 992.1h4.7v4.7h-4.7zM1530.5 992.1h4.7v4.7h-4.7zM1539.2 992.1h4.7v4.7h-4.7zM1547.9 992.1h4.7v4.7h-4.7zM1556.6 992.1h4.7v4.7h-4.7zM1565.4 992.1h4.7v4.7h-4.7zM1595.9 992.1h4.7v4.7h-4.7zM1609 992.1h4.7v4.7h-4.7zM1622.1 992.1h4.7v4.7h-4.7zM1626.5 992.1h4.7v4.7h-4.7zM1643.9 992.1h4.7v4.7h-4.7zM1648.3 992.1h4.7v4.7h-4.7zM1521.7 996.5h4.7v4.7h-4.7zM1526.1 996.5h4.7v4.7h-4.7zM1534.8 996.5h4.7v4.7h-4.7zM1552.3 996.5h4.7v4.7h-4.7zM1561 996.5h4.7v4.7h-4.7zM1565.4 996.5h4.7v4.7h-4.7zM1569.7 996.5h4.7v4.7h-4.7zM1582.8 996.5h4.7v4.7h-4.7zM1595.9 996.5h4.7v4.7h-4.7zM1600.3 996.5h4.7v4.7h-4.7zM1604.6 996.5h4.7v4.7h-4.7zM1609 996.5h4.7v4.7h-4.7zM1613.4 996.5h4.7v4.7h-4.7zM1617.7 996.5h4.7v4.7h-4.7zM1622.1 996.5h4.7v4.7h-4.7zM1626.5 996.5h4.7v4.7h-4.7zM1630.8 996.5h4.7v4.7h-4.7zM1643.9 996.5h4.7v4.7h-4.7zM1513 1000.8h4.7v4.7h-4.7zM1517.4 1000.8h4.7v4.7h-4.7zM1526.1 1000.8h4.7v4.7h-4.7zM1539.2 1000.8h4.7v4.7h-4.7zM1543.5 1000.8h4.7v4.7h-4.7zM1547.9 1000.8h4.7v4.7h-4.7zM1552.3 1000.8h4.7v4.7h-4.7zM1561 1000.8h4.7v4.7h-4.7zM1582.8 1000.8h4.7v4.7h-4.7zM1587.2 1000.8h4.7v4.7h-4.7zM1591.5 1000.8h4.7v4.7h-4.7zM1595.9 1000.8h4.7v4.7h-4.7zM1609 1000.8h4.7v4.7h-4.7zM1622.1 1000.8h4.7v4.7h-4.7zM1630.8 1000.8h4.7v4.7h-4.7zM1635.2 1000.8h4.7v4.7h-4.7zM1639.5 1000.8h4.7v4.7h-4.7zM1652.6 1000.8h4.7v4.7h-4.7zM1513 1005.2h4.7v4.7h-4.7zM1543.5 1005.2h4.7v4.7h-4.7zM1547.9 1005.2h4.7v4.7h-4.7zM1587.2 1005.2h4.7v4.7h-4.7zM1591.5 1005.2h4.7v4.7h-4.7zM1595.9 1005.2h4.7v4.7h-4.7zM1613.4 1005.2h4.7v4.7h-4.7zM1626.5 1005.2h4.7v4.7h-4.7zM1630.8 1005.2h4.7v4.7h-4.7zM1639.5 1005.2h4.7v4.7h-4.7zM1643.9 1005.2h4.7v4.7h-4.7zM1648.3 1005.2h4.7v4.7h-4.7zM1652.6 1005.2h4.7v4.7h-4.7zM1513 1009.5h4.7v4.7h-4.7zM1521.7 1009.5h4.7v4.7h-4.7zM1530.5 1009.5h4.7v4.7h-4.7zM1539.2 1009.5h4.7v4.7h-4.7zM1561 1009.5h4.7v4.7h-4.7zM1578.5 1009.5h4.7v4.7h-4.7zM1582.8 1009.5h4.7v4.7h-4.7zM1587.2 1009.5h4.7v4.7h-4.7zM1600.3 1009.5h4.7v4.7h-4.7zM1609 1009.5h4.7v4.7h-4.7zM1617.7 1009.5h4.7v4.7h-4.7zM1626.5 1009.5h4.7v4.7h-4.7zM1630.8 1009.5h4.7v4.7h-4.7zM1635.2 1009.5h4.7v4.7h-4.7zM1643.9 1009.5h4.7v4.7h-4.7zM1513 1013.9h4.7v4.7h-4.7zM1517.4 1013.9h4.7v4.7h-4.7zM1543.5 1013.9h4.7v4.7h-4.7zM1565.4 1013.9h4.7v4.7h-4.7zM1569.7 1013.9h4.7v4.7h-4.7zM1574.1 1013.9h4.7v4.7h-4.7zM1578.5 1013.9h4.7v4.7h-4.7zM1582.8 1013.9h4.7v4.7h-4.7zM1587.2 1013.9h4.7v4.7h-4.7zM1591.5 1013.9h4.7v4.7h-4.7zM1600.3 1013.9h4.7v4.7h-4.7zM1617.7 1013.9h4.7v4.7h-4.7zM1630.8 1013.9h4.7v4.7h-4.7zM1635.2 1013.9h4.7v4.7h-4.7zM1639.5 1013.9h4.7v4.7h-4.7zM1643.9 1013.9h4.7v4.7h-4.7zM1513 1018.3h4.7v4.7h-4.7zM1517.4 1018.3h4.7v4.7h-4.7zM1521.7 1018.3h4.7v4.7h-4.7zM1526.1 1018.3h4.7v4.7h-4.7zM1530.5 1018.3h4.7v4.7h-4.7zM1539.2 1018.3h4.7v4.7h-4.7zM1552.3 1018.3h4.7v4.7h-4.7zM1556.6 1018.3h4.7v4.7h-4.7zM1569.7 1018.3h4.7v4.7h-4.7zM1582.8 1018.3h4.7v4.7h-4.7zM1600.3 1018.3h4.7v4.7h-4.7zM1604.6 1018.3h4.7v4.7h-4.7zM1609 1018.3h4.7v4.7h-4.7zM1635.2 1018.3h4.7v4.7h-4.7zM1639.5 1018.3h4.7v4.7h-4.7zM1652.6 1018.3h4.7v4.7h-4.7zM1513 1022.6h4.7v4.7h-4.7zM1517.4 1022.6h4.7v4.7h-4.7zM1521.7 1022.6h4.7v4.7h-4.7zM1534.8 1022.6h4.7v4.7h-4.7zM1543.5 1022.6h4.7v4.7h-4.7zM1552.3 1022.6h4.7v4.7h-4.7zM1561 1022.6h4.7v4.7h-4.7zM1565.4 1022.6h4.7v4.7h-4.7zM1569.7 1022.6h4.7v4.7h-4.7zM1574.1 1022.6h4.7v4.7h-4.7zM1578.5 1022.6h4.7v4.7h-4.7zM1587.2 1022.6h4.7v4.7h-4.7zM1591.5 1022.6h4.7v4.7h-4.7zM1613.4 1022.6h4.7v4.7h-4.7zM1617.7 1022.6h4.7v4.7h-4.7zM1622.1 1022.6h4.7v4.7h-4.7zM1626.5 1022.6h4.7v4.7h-4.7zM1630.8 1022.6h4.7v4.7h-4.7zM1652.6 1022.6h4.7v4.7h-4.7zM1513 1027h4.7v4.7h-4.7zM1521.7 1027h4.7v4.7h-4.7zM1526.1 1027h4.7v4.7h-4.7zM1539.2 1027h4.7v4.7h-4.7zM1543.5 1027h4.7v4.7h-4.7zM1547.9 1027h4.7v4.7h-4.7zM1552.3 1027h4.7v4.7h-4.7zM1556.6 1027h4.7v4.7h-4.7zM1561 1027h4.7v4.7h-4.7zM1565.4 1027h4.7v4.7h-4.7zM1569.7 1027h4.7v4.7h-4.7zM1574.1 1027h4.7v4.7h-4.7zM1578.5 1027h4.7v4.7h-4.7zM1582.8 1027h4.7v4.7h-4.7zM1587.2 1027h4.7v4.7h-4.7zM1600.3 1027h4.7v4.7h-4.7zM1609 1027h4.7v4.7h-4.7zM1622.1 1027h4.7v4.7h-4.7zM1626.5 1027h4.7v4.7h-4.7zM1630.8 1027h4.7v4.7h-4.7zM1643.9 1027h4.7v4.7h-4.7zM1648.3 1027h4.7v4.7h-4.7zM1513 1031.4h4.7v4.7h-4.7zM1521.7 1031.4h4.7v4.7h-4.7zM1530.5 1031.4h4.7v4.7h-4.7zM1534.8 1031.4h4.7v4.7h-4.7zM1543.5 1031.4h4.7v4.7h-4.7zM1561 1031.4h4.7v4.7h-4.7zM1578.5 1031.4h4.7v4.7h-4.7zM1604.6 1031.4h4.7v4.7h-4.7zM1609 1031.4h4.7v4.7h-4.7zM1617.7 1031.4h4.7v4.7h-4.7zM1622.1 1031.4h4.7v4.7h-4.7zM1643.9 1031.4h4.7v4.7h-4.7zM1513 1035.7h4.7v4.7h-4.7zM1530.5 1035.7h4.7v4.7h-4.7zM1534.8 1035.7h4.7v4.7h-4.7zM1539.2 1035.7h4.7v4.7h-4.7zM1543.5 1035.7h4.7v4.7h-4.7zM1547.9 1035.7h4.7v4.7h-4.7zM1552.3 1035.7h4.7v4.7h-4.7zM1565.4 1035.7h4.7v4.7h-4.7zM1569.7 1035.7h4.7v4.7h-4.7zM1578.5 1035.7h4.7v4.7h-4.7zM1582.8 1035.7h4.7v4.7h-4.7zM1587.2 1035.7h4.7v4.7h-4.7zM1591.5 1035.7h4.7v4.7h-4.7zM1609 1035.7h4.7v4.7h-4.7zM1617.7 1035.7h4.7v4.7h-4.7zM1622.1 1035.7h4.7v4.7h-4.7zM1626.5 1035.7h4.7v4.7h-4.7zM1630.8 1035.7h4.7v4.7h-4.7zM1635.2 1035.7h4.7v4.7h-4.7zM1648.3 1035.7h4.7v4.7h-4.7zM1652.6 1035.7h4.7v4.7h-4.7zM1547.9 1040.1h4.7v4.7h-4.7zM1552.3 1040.1h4.7v4.7h-4.7zM1556.6 1040.1h4.7v4.7h-4.7zM1561 1040.1h4.7v4.7h-4.7zM1595.9 1040.1h4.7v4.7h-4.7zM1600.3 1040.1h4.7v4.7h-4.7zM1604.6 1040.1h4.7v4.7h-4.7zM1613.4 1040.1h4.7v4.7h-4.7zM1617.7 1040.1h4.7v4.7h-4.7zM1635.2 1040.1h4.7v4.7h-4.7zM1643.9 1040.1h4.7v4.7h-4.7zM1648.3 1040.1h4.7v4.7h-4.7zM1652.6 1040.1h4.7v4.7h-4.7zM1513 1044.5h4.7v4.7h-4.7zM1517.4 1044.5h4.7v4.7h-4.7zM1521.7 1044.5h4.7v4.7h-4.7zM1526.1 1044.5h4.7v4.7h-4.7zM1530.5 1044.5h4.7v4.7h-4.7zM1534.8 1044.5h4.7v4.7h-4.7zM1539.2 1044.5h4.7v4.7h-4.7zM1569.7 1044.5h4.7v4.7h-4.7zM1578.5 1044.5h4.7v4.7h-4.7zM1582.8 1044.5h4.7v4.7h-4.7zM1591.5 1044.5h4.7v4.7h-4.7zM1604.6 1044.5h4.7v4.7h-4.7zM1613.4 1044.5h4.7v4.7h-4.7zM1617.7 1044.5h4.7v4.7h-4.7zM1626.5 1044.5h4.7v4.7h-4.7zM1635.2 1044.5h4.7v4.7h-4.7zM1643.9 1044.5h4.7v4.7h-4.7zM1513 1048.8h4.7v4.7h-4.7zM1539.2 1048.8h4.7v4.7h-4.7zM1547.9 1048.8h4.7v4.7h-4.7zM1552.3 1048.8h4.7v4.7h-4.7zM1556.6 1048.8h4.7v4.7h-4.7zM1561 1048.8h4.7v4.7h-4.7zM1578.5 1048.8h4.7v4.7h-4.7zM1600.3 1048.8h4.7v4.7h-4.7zM1604.6 1048.8h4.7v4.7h-4.7zM1609 1048.8h4.7v4.7h-4.7zM1613.4 1048.8h4.7v4.7h-4.7zM1617.7 1048.8h4.7v4.7h-4.7zM1635.2 1048.8h4.7v4.7h-4.7zM1639.5 1048.8h4.7v4.7h-4.7zM1643.9 1048.8h4.7v4.7h-4.7zM1513 1053.2h4.7v4.7h-4.7zM1521.7 1053.2h4.7v4.7h-4.7zM1526.1 1053.2h4.7v4.7h-4.7zM1530.5 1053.2h4.7v4.7h-4.7zM1539.2 1053.2h4.7v4.7h-4.7zM1547.9 1053.2h4.7v4.7h-4.7zM1552.3 1053.2h4.7v4.7h-4.7zM1556.6 1053.2h4.7v4.7h-4.7zM1578.5 1053.2h4.7v4.7h-4.7zM1591.5 1053.2h4.7v4.7h-4.7zM1595.9 1053.2h4.7v4.7h-4.7zM1604.6 1053.2h4.7v4.7h-4.7zM1617.7 1053.2h4.7v4.7h-4.7zM1622.1 1053.2h4.7v4.7h-4.7zM1626.5 1053.2h4.7v4.7h-4.7zM1630.8 1053.2h4.7v4.7h-4.7zM1635.2 1053.2h4.7v4.7h-4.7zM1639.5 1053.2h4.7v4.7h-4.7zM1648.3 1053.2h4.7v4.7h-4.7zM1513 1057.5h4.7v4.7h-4.7zM1521.7 1057.5h4.7v4.7h-4.7zM1526.1 1057.5h4.7v4.7h-4.7zM1530.5 1057.5h4.7v4.7h-4.7zM1539.2 1057.5h4.7v4.7h-4.7zM1547.9 1057.5h4.7v4.7h-4.7zM1552.3 1057.5h4.7v4.7h-4.7zM1556.6 1057.5h4.7v4.7h-4.7zM1561 1057.5h4.7v4.7h-4.7zM1565.4 1057.5h4.7v4.7h-4.7zM1569.7 1057.5h4.7v4.7h-4.7zM1574.1 1057.5h4.7v4.7h-4.7zM1578.5 1057.5h4.7v4.7h-4.7zM1582.8 1057.5h4.7v4.7h-4.7zM1587.2 1057.5h4.7v4.7h-4.7zM1600.3 1057.5h4.7v4.7h-4.7zM1604.6 1057.5h4.7v4.7h-4.7zM1609 1057.5h4.7v4.7h-4.7zM1613.4 1057.5h4.7v4.7h-4.7zM1617.7 1057.5h4.7v4.7h-4.7zM1622.1 1057.5h4.7v4.7h-4.7zM1635.2 1057.5h4.7v4.7h-4.7zM1639.5 1057.5h4.7v4.7h-4.7zM1652.6 1057.5h4.7v4.7h-4.7zM1513 1061.9h4.7v4.7h-4.7zM1521.7 1061.9h4.7v4.7h-4.7zM1526.1 1061.9h4.7v4.7h-4.7zM1530.5 1061.9h4.7v4.7h-4.7zM1539.2 1061.9h4.7v4.7h-4.7zM1547.9 1061.9h4.7v4.7h-4.7zM1565.4 1061.9h4.7v4.7h-4.7zM1569.7 1061.9h4.7v4.7h-4.7zM1587.2 1061.9h4.7v4.7h-4.7zM1595.9 1061.9h4.7v4.7h-4.7zM1609 1061.9h4.7v4.7h-4.7zM1617.7 1061.9h4.7v4.7h-4.7zM1626.5 1061.9h4.7v4.7h-4.7zM1630.8 1061.9h4.7v4.7h-4.7zM1643.9 1061.9h4.7v4.7h-4.7zM1513 1066.3h4.7v4.7h-4.7zM1539.2 1066.3h4.7v4.7h-4.7zM1556.6 1066.3h4.7v4.7h-4.7zM1569.7 1066.3h4.7v4.7h-4.7zM1582.8 1066.3h4.7v4.7h-4.7zM1595.9 1066.3h4.7v4.7h-4.7zM1600.3 1066.3h4.7v4.7h-4.7zM1604.6 1066.3h4.7v4.7h-4.7zM1609 1066.3h4.7v4.7h-4.7zM1613.4 1066.3h4.7v4.7h-4.7zM1622.1 1066.3h4.7v4.7h-4.7zM1635.2 1066.3h4.7v4.7h-4.7zM1643.9 1066.3h4.7v4.7h-4.7zM1513 1070.6h4.7v4.7h-4.7zM1517.4 1070.6h4.7v4.7h-4.7zM1521.7 1070.6h4.7v4.7h-4.7zM1526.1 1070.6h4.7v4.7h-4.7zM1530.5 1070.6h4.7v4.7h-4.7zM1534.8 1070.6h4.7v4.7h-4.7zM1539.2 1070.6h4.7v4.7h-4.7zM1547.9 1070.6h4.7v4.7h-4.7zM1556.6 1070.6h4.7v4.7h-4.7zM1561 1070.6h4.7v4.7h-4.7zM1565.4 1070.6h4.7v4.7h-4.7zM1582.8 1070.6h4.7v4.7h-4.7zM1587.2 1070.6h4.7v4.7h-4.7zM1595.9 1070.6h4.7v4.7h-4.7zM1609 1070.6h4.7v4.7h-4.7zM1617.7 1070.6h4.7v4.7h-4.7zM1626.5 1070.6h4.7v4.7h-4.7zM1630.8 1070.6h4.7v4.7h-4.7zM1639.5 1070.6h4.7v4.7h-4.7zM1648.3 1070.6h4.7v4.7h-4.7z" fill="#222020"/>
-<text x="12" y="1110" font-family="var(--font-sans)" font-size="16" font-weight="400" fill="#615d5c" text-anchor="start" dominant-baseline="alphabetic" paint-order="stroke" stroke="rgba(255,255,255,.9)" stroke-width="4" stroke-linejoin="round">© OpenStreetMap contributors</text>
-<rect x="1.5" y="1.5" width="1745" height="1119" fill="none" stroke="#a29d9a" stroke-width="3"/>
+<rect x="1505" y="923" width="160" height="160" rx="9" fill="#ffffff" stroke="#b5b5b5" stroke-width="3"/>
+<path d="M1513 931h4.7v4.7h-4.7zM1517.4 931h4.7v4.7h-4.7zM1521.7 931h4.7v4.7h-4.7zM1526.1 931h4.7v4.7h-4.7zM1530.5 931h4.7v4.7h-4.7zM1534.8 931h4.7v4.7h-4.7zM1539.2 931h4.7v4.7h-4.7zM1569.7 931h4.7v4.7h-4.7zM1587.2 931h4.7v4.7h-4.7zM1591.5 931h4.7v4.7h-4.7zM1595.9 931h4.7v4.7h-4.7zM1600.3 931h4.7v4.7h-4.7zM1613.4 931h4.7v4.7h-4.7zM1626.5 931h4.7v4.7h-4.7zM1630.8 931h4.7v4.7h-4.7zM1635.2 931h4.7v4.7h-4.7zM1639.5 931h4.7v4.7h-4.7zM1643.9 931h4.7v4.7h-4.7zM1648.3 931h4.7v4.7h-4.7zM1652.6 931h4.7v4.7h-4.7zM1513 935.4h4.7v4.7h-4.7zM1539.2 935.4h4.7v4.7h-4.7zM1552.3 935.4h4.7v4.7h-4.7zM1556.6 935.4h4.7v4.7h-4.7zM1561 935.4h4.7v4.7h-4.7zM1569.7 935.4h4.7v4.7h-4.7zM1574.1 935.4h4.7v4.7h-4.7zM1578.5 935.4h4.7v4.7h-4.7zM1587.2 935.4h4.7v4.7h-4.7zM1600.3 935.4h4.7v4.7h-4.7zM1609 935.4h4.7v4.7h-4.7zM1617.7 935.4h4.7v4.7h-4.7zM1626.5 935.4h4.7v4.7h-4.7zM1652.6 935.4h4.7v4.7h-4.7zM1513 939.7h4.7v4.7h-4.7zM1521.7 939.7h4.7v4.7h-4.7zM1526.1 939.7h4.7v4.7h-4.7zM1530.5 939.7h4.7v4.7h-4.7zM1539.2 939.7h4.7v4.7h-4.7zM1547.9 939.7h4.7v4.7h-4.7zM1556.6 939.7h4.7v4.7h-4.7zM1565.4 939.7h4.7v4.7h-4.7zM1569.7 939.7h4.7v4.7h-4.7zM1587.2 939.7h4.7v4.7h-4.7zM1591.5 939.7h4.7v4.7h-4.7zM1595.9 939.7h4.7v4.7h-4.7zM1613.4 939.7h4.7v4.7h-4.7zM1626.5 939.7h4.7v4.7h-4.7zM1635.2 939.7h4.7v4.7h-4.7zM1639.5 939.7h4.7v4.7h-4.7zM1643.9 939.7h4.7v4.7h-4.7zM1652.6 939.7h4.7v4.7h-4.7zM1513 944.1h4.7v4.7h-4.7zM1521.7 944.1h4.7v4.7h-4.7zM1526.1 944.1h4.7v4.7h-4.7zM1530.5 944.1h4.7v4.7h-4.7zM1539.2 944.1h4.7v4.7h-4.7zM1547.9 944.1h4.7v4.7h-4.7zM1556.6 944.1h4.7v4.7h-4.7zM1565.4 944.1h4.7v4.7h-4.7zM1574.1 944.1h4.7v4.7h-4.7zM1578.5 944.1h4.7v4.7h-4.7zM1582.8 944.1h4.7v4.7h-4.7zM1600.3 944.1h4.7v4.7h-4.7zM1604.6 944.1h4.7v4.7h-4.7zM1609 944.1h4.7v4.7h-4.7zM1613.4 944.1h4.7v4.7h-4.7zM1617.7 944.1h4.7v4.7h-4.7zM1626.5 944.1h4.7v4.7h-4.7zM1635.2 944.1h4.7v4.7h-4.7zM1639.5 944.1h4.7v4.7h-4.7zM1643.9 944.1h4.7v4.7h-4.7zM1652.6 944.1h4.7v4.7h-4.7zM1513 948.5h4.7v4.7h-4.7zM1521.7 948.5h4.7v4.7h-4.7zM1526.1 948.5h4.7v4.7h-4.7zM1530.5 948.5h4.7v4.7h-4.7zM1539.2 948.5h4.7v4.7h-4.7zM1547.9 948.5h4.7v4.7h-4.7zM1552.3 948.5h4.7v4.7h-4.7zM1556.6 948.5h4.7v4.7h-4.7zM1561 948.5h4.7v4.7h-4.7zM1565.4 948.5h4.7v4.7h-4.7zM1569.7 948.5h4.7v4.7h-4.7zM1578.5 948.5h4.7v4.7h-4.7zM1587.2 948.5h4.7v4.7h-4.7zM1591.5 948.5h4.7v4.7h-4.7zM1604.6 948.5h4.7v4.7h-4.7zM1617.7 948.5h4.7v4.7h-4.7zM1626.5 948.5h4.7v4.7h-4.7zM1635.2 948.5h4.7v4.7h-4.7zM1639.5 948.5h4.7v4.7h-4.7zM1643.9 948.5h4.7v4.7h-4.7zM1652.6 948.5h4.7v4.7h-4.7zM1513 952.8h4.7v4.7h-4.7zM1539.2 952.8h4.7v4.7h-4.7zM1547.9 952.8h4.7v4.7h-4.7zM1552.3 952.8h4.7v4.7h-4.7zM1569.7 952.8h4.7v4.7h-4.7zM1574.1 952.8h4.7v4.7h-4.7zM1578.5 952.8h4.7v4.7h-4.7zM1582.8 952.8h4.7v4.7h-4.7zM1587.2 952.8h4.7v4.7h-4.7zM1600.3 952.8h4.7v4.7h-4.7zM1609 952.8h4.7v4.7h-4.7zM1617.7 952.8h4.7v4.7h-4.7zM1626.5 952.8h4.7v4.7h-4.7zM1652.6 952.8h4.7v4.7h-4.7zM1513 957.2h4.7v4.7h-4.7zM1517.4 957.2h4.7v4.7h-4.7zM1521.7 957.2h4.7v4.7h-4.7zM1526.1 957.2h4.7v4.7h-4.7zM1530.5 957.2h4.7v4.7h-4.7zM1534.8 957.2h4.7v4.7h-4.7zM1539.2 957.2h4.7v4.7h-4.7zM1547.9 957.2h4.7v4.7h-4.7zM1556.6 957.2h4.7v4.7h-4.7zM1565.4 957.2h4.7v4.7h-4.7zM1574.1 957.2h4.7v4.7h-4.7zM1582.8 957.2h4.7v4.7h-4.7zM1591.5 957.2h4.7v4.7h-4.7zM1600.3 957.2h4.7v4.7h-4.7zM1609 957.2h4.7v4.7h-4.7zM1617.7 957.2h4.7v4.7h-4.7zM1626.5 957.2h4.7v4.7h-4.7zM1630.8 957.2h4.7v4.7h-4.7zM1635.2 957.2h4.7v4.7h-4.7zM1639.5 957.2h4.7v4.7h-4.7zM1643.9 957.2h4.7v4.7h-4.7zM1648.3 957.2h4.7v4.7h-4.7zM1652.6 957.2h4.7v4.7h-4.7zM1547.9 961.5h4.7v4.7h-4.7zM1552.3 961.5h4.7v4.7h-4.7zM1565.4 961.5h4.7v4.7h-4.7zM1578.5 961.5h4.7v4.7h-4.7zM1604.6 961.5h4.7v4.7h-4.7zM1609 961.5h4.7v4.7h-4.7zM1613.4 961.5h4.7v4.7h-4.7zM1617.7 961.5h4.7v4.7h-4.7zM1513 965.9h4.7v4.7h-4.7zM1521.7 965.9h4.7v4.7h-4.7zM1526.1 965.9h4.7v4.7h-4.7zM1530.5 965.9h4.7v4.7h-4.7zM1534.8 965.9h4.7v4.7h-4.7zM1539.2 965.9h4.7v4.7h-4.7zM1556.6 965.9h4.7v4.7h-4.7zM1561 965.9h4.7v4.7h-4.7zM1569.7 965.9h4.7v4.7h-4.7zM1578.5 965.9h4.7v4.7h-4.7zM1582.8 965.9h4.7v4.7h-4.7zM1587.2 965.9h4.7v4.7h-4.7zM1609 965.9h4.7v4.7h-4.7zM1617.7 965.9h4.7v4.7h-4.7zM1626.5 965.9h4.7v4.7h-4.7zM1630.8 965.9h4.7v4.7h-4.7zM1635.2 965.9h4.7v4.7h-4.7zM1639.5 965.9h4.7v4.7h-4.7zM1643.9 965.9h4.7v4.7h-4.7zM1513 970.3h4.7v4.7h-4.7zM1517.4 970.3h4.7v4.7h-4.7zM1521.7 970.3h4.7v4.7h-4.7zM1526.1 970.3h4.7v4.7h-4.7zM1530.5 970.3h4.7v4.7h-4.7zM1543.5 970.3h4.7v4.7h-4.7zM1552.3 970.3h4.7v4.7h-4.7zM1565.4 970.3h4.7v4.7h-4.7zM1574.1 970.3h4.7v4.7h-4.7zM1591.5 970.3h4.7v4.7h-4.7zM1595.9 970.3h4.7v4.7h-4.7zM1600.3 970.3h4.7v4.7h-4.7zM1604.6 970.3h4.7v4.7h-4.7zM1613.4 970.3h4.7v4.7h-4.7zM1617.7 970.3h4.7v4.7h-4.7zM1626.5 970.3h4.7v4.7h-4.7zM1630.8 970.3h4.7v4.7h-4.7zM1639.5 970.3h4.7v4.7h-4.7zM1643.9 970.3h4.7v4.7h-4.7zM1648.3 970.3h4.7v4.7h-4.7zM1652.6 970.3h4.7v4.7h-4.7zM1517.4 974.6h4.7v4.7h-4.7zM1526.1 974.6h4.7v4.7h-4.7zM1530.5 974.6h4.7v4.7h-4.7zM1534.8 974.6h4.7v4.7h-4.7zM1539.2 974.6h4.7v4.7h-4.7zM1543.5 974.6h4.7v4.7h-4.7zM1552.3 974.6h4.7v4.7h-4.7zM1578.5 974.6h4.7v4.7h-4.7zM1591.5 974.6h4.7v4.7h-4.7zM1604.6 974.6h4.7v4.7h-4.7zM1622.1 974.6h4.7v4.7h-4.7zM1626.5 974.6h4.7v4.7h-4.7zM1635.2 974.6h4.7v4.7h-4.7zM1643.9 974.6h4.7v4.7h-4.7zM1513 979h4.7v4.7h-4.7zM1526.1 979h4.7v4.7h-4.7zM1547.9 979h4.7v4.7h-4.7zM1565.4 979h4.7v4.7h-4.7zM1574.1 979h4.7v4.7h-4.7zM1578.5 979h4.7v4.7h-4.7zM1582.8 979h4.7v4.7h-4.7zM1595.9 979h4.7v4.7h-4.7zM1600.3 979h4.7v4.7h-4.7zM1604.6 979h4.7v4.7h-4.7zM1609 979h4.7v4.7h-4.7zM1613.4 979h4.7v4.7h-4.7zM1617.7 979h4.7v4.7h-4.7zM1626.5 979h4.7v4.7h-4.7zM1635.2 979h4.7v4.7h-4.7zM1639.5 979h4.7v4.7h-4.7zM1643.9 979h4.7v4.7h-4.7zM1513 983.4h4.7v4.7h-4.7zM1526.1 983.4h4.7v4.7h-4.7zM1530.5 983.4h4.7v4.7h-4.7zM1534.8 983.4h4.7v4.7h-4.7zM1539.2 983.4h4.7v4.7h-4.7zM1543.5 983.4h4.7v4.7h-4.7zM1552.3 983.4h4.7v4.7h-4.7zM1561 983.4h4.7v4.7h-4.7zM1578.5 983.4h4.7v4.7h-4.7zM1591.5 983.4h4.7v4.7h-4.7zM1595.9 983.4h4.7v4.7h-4.7zM1604.6 983.4h4.7v4.7h-4.7zM1630.8 983.4h4.7v4.7h-4.7zM1635.2 983.4h4.7v4.7h-4.7zM1639.5 983.4h4.7v4.7h-4.7zM1648.3 983.4h4.7v4.7h-4.7zM1513 987.7h4.7v4.7h-4.7zM1517.4 987.7h4.7v4.7h-4.7zM1521.7 987.7h4.7v4.7h-4.7zM1547.9 987.7h4.7v4.7h-4.7zM1552.3 987.7h4.7v4.7h-4.7zM1561 987.7h4.7v4.7h-4.7zM1574.1 987.7h4.7v4.7h-4.7zM1578.5 987.7h4.7v4.7h-4.7zM1582.8 987.7h4.7v4.7h-4.7zM1587.2 987.7h4.7v4.7h-4.7zM1600.3 987.7h4.7v4.7h-4.7zM1609 987.7h4.7v4.7h-4.7zM1613.4 987.7h4.7v4.7h-4.7zM1617.7 987.7h4.7v4.7h-4.7zM1622.1 987.7h4.7v4.7h-4.7zM1626.5 987.7h4.7v4.7h-4.7zM1630.8 987.7h4.7v4.7h-4.7zM1639.5 987.7h4.7v4.7h-4.7zM1643.9 987.7h4.7v4.7h-4.7zM1648.3 987.7h4.7v4.7h-4.7zM1652.6 987.7h4.7v4.7h-4.7zM1513 992.1h4.7v4.7h-4.7zM1530.5 992.1h4.7v4.7h-4.7zM1539.2 992.1h4.7v4.7h-4.7zM1547.9 992.1h4.7v4.7h-4.7zM1556.6 992.1h4.7v4.7h-4.7zM1565.4 992.1h4.7v4.7h-4.7zM1595.9 992.1h4.7v4.7h-4.7zM1609 992.1h4.7v4.7h-4.7zM1622.1 992.1h4.7v4.7h-4.7zM1626.5 992.1h4.7v4.7h-4.7zM1643.9 992.1h4.7v4.7h-4.7zM1648.3 992.1h4.7v4.7h-4.7zM1521.7 996.5h4.7v4.7h-4.7zM1526.1 996.5h4.7v4.7h-4.7zM1534.8 996.5h4.7v4.7h-4.7zM1552.3 996.5h4.7v4.7h-4.7zM1561 996.5h4.7v4.7h-4.7zM1565.4 996.5h4.7v4.7h-4.7zM1569.7 996.5h4.7v4.7h-4.7zM1582.8 996.5h4.7v4.7h-4.7zM1595.9 996.5h4.7v4.7h-4.7zM1600.3 996.5h4.7v4.7h-4.7zM1604.6 996.5h4.7v4.7h-4.7zM1609 996.5h4.7v4.7h-4.7zM1613.4 996.5h4.7v4.7h-4.7zM1617.7 996.5h4.7v4.7h-4.7zM1622.1 996.5h4.7v4.7h-4.7zM1626.5 996.5h4.7v4.7h-4.7zM1630.8 996.5h4.7v4.7h-4.7zM1643.9 996.5h4.7v4.7h-4.7zM1513 1000.8h4.7v4.7h-4.7zM1517.4 1000.8h4.7v4.7h-4.7zM1526.1 1000.8h4.7v4.7h-4.7zM1539.2 1000.8h4.7v4.7h-4.7zM1543.5 1000.8h4.7v4.7h-4.7zM1547.9 1000.8h4.7v4.7h-4.7zM1552.3 1000.8h4.7v4.7h-4.7zM1561 1000.8h4.7v4.7h-4.7zM1582.8 1000.8h4.7v4.7h-4.7zM1587.2 1000.8h4.7v4.7h-4.7zM1591.5 1000.8h4.7v4.7h-4.7zM1595.9 1000.8h4.7v4.7h-4.7zM1609 1000.8h4.7v4.7h-4.7zM1622.1 1000.8h4.7v4.7h-4.7zM1630.8 1000.8h4.7v4.7h-4.7zM1635.2 1000.8h4.7v4.7h-4.7zM1639.5 1000.8h4.7v4.7h-4.7zM1652.6 1000.8h4.7v4.7h-4.7zM1513 1005.2h4.7v4.7h-4.7zM1543.5 1005.2h4.7v4.7h-4.7zM1547.9 1005.2h4.7v4.7h-4.7zM1587.2 1005.2h4.7v4.7h-4.7zM1591.5 1005.2h4.7v4.7h-4.7zM1595.9 1005.2h4.7v4.7h-4.7zM1613.4 1005.2h4.7v4.7h-4.7zM1626.5 1005.2h4.7v4.7h-4.7zM1630.8 1005.2h4.7v4.7h-4.7zM1639.5 1005.2h4.7v4.7h-4.7zM1643.9 1005.2h4.7v4.7h-4.7zM1648.3 1005.2h4.7v4.7h-4.7zM1652.6 1005.2h4.7v4.7h-4.7zM1513 1009.5h4.7v4.7h-4.7zM1521.7 1009.5h4.7v4.7h-4.7zM1530.5 1009.5h4.7v4.7h-4.7zM1539.2 1009.5h4.7v4.7h-4.7zM1561 1009.5h4.7v4.7h-4.7zM1578.5 1009.5h4.7v4.7h-4.7zM1582.8 1009.5h4.7v4.7h-4.7zM1587.2 1009.5h4.7v4.7h-4.7zM1600.3 1009.5h4.7v4.7h-4.7zM1609 1009.5h4.7v4.7h-4.7zM1617.7 1009.5h4.7v4.7h-4.7zM1626.5 1009.5h4.7v4.7h-4.7zM1630.8 1009.5h4.7v4.7h-4.7zM1635.2 1009.5h4.7v4.7h-4.7zM1643.9 1009.5h4.7v4.7h-4.7zM1513 1013.9h4.7v4.7h-4.7zM1517.4 1013.9h4.7v4.7h-4.7zM1543.5 1013.9h4.7v4.7h-4.7zM1565.4 1013.9h4.7v4.7h-4.7zM1569.7 1013.9h4.7v4.7h-4.7zM1574.1 1013.9h4.7v4.7h-4.7zM1578.5 1013.9h4.7v4.7h-4.7zM1582.8 1013.9h4.7v4.7h-4.7zM1587.2 1013.9h4.7v4.7h-4.7zM1591.5 1013.9h4.7v4.7h-4.7zM1600.3 1013.9h4.7v4.7h-4.7zM1617.7 1013.9h4.7v4.7h-4.7zM1630.8 1013.9h4.7v4.7h-4.7zM1635.2 1013.9h4.7v4.7h-4.7zM1639.5 1013.9h4.7v4.7h-4.7zM1643.9 1013.9h4.7v4.7h-4.7zM1513 1018.3h4.7v4.7h-4.7zM1517.4 1018.3h4.7v4.7h-4.7zM1521.7 1018.3h4.7v4.7h-4.7zM1526.1 1018.3h4.7v4.7h-4.7zM1530.5 1018.3h4.7v4.7h-4.7zM1539.2 1018.3h4.7v4.7h-4.7zM1552.3 1018.3h4.7v4.7h-4.7zM1556.6 1018.3h4.7v4.7h-4.7zM1569.7 1018.3h4.7v4.7h-4.7zM1582.8 1018.3h4.7v4.7h-4.7zM1600.3 1018.3h4.7v4.7h-4.7zM1604.6 1018.3h4.7v4.7h-4.7zM1609 1018.3h4.7v4.7h-4.7zM1635.2 1018.3h4.7v4.7h-4.7zM1639.5 1018.3h4.7v4.7h-4.7zM1652.6 1018.3h4.7v4.7h-4.7zM1513 1022.6h4.7v4.7h-4.7zM1517.4 1022.6h4.7v4.7h-4.7zM1521.7 1022.6h4.7v4.7h-4.7zM1534.8 1022.6h4.7v4.7h-4.7zM1543.5 1022.6h4.7v4.7h-4.7zM1552.3 1022.6h4.7v4.7h-4.7zM1561 1022.6h4.7v4.7h-4.7zM1565.4 1022.6h4.7v4.7h-4.7zM1569.7 1022.6h4.7v4.7h-4.7zM1574.1 1022.6h4.7v4.7h-4.7zM1578.5 1022.6h4.7v4.7h-4.7zM1587.2 1022.6h4.7v4.7h-4.7zM1591.5 1022.6h4.7v4.7h-4.7zM1613.4 1022.6h4.7v4.7h-4.7zM1617.7 1022.6h4.7v4.7h-4.7zM1622.1 1022.6h4.7v4.7h-4.7zM1626.5 1022.6h4.7v4.7h-4.7zM1630.8 1022.6h4.7v4.7h-4.7zM1652.6 1022.6h4.7v4.7h-4.7zM1513 1027h4.7v4.7h-4.7zM1521.7 1027h4.7v4.7h-4.7zM1526.1 1027h4.7v4.7h-4.7zM1539.2 1027h4.7v4.7h-4.7zM1543.5 1027h4.7v4.7h-4.7zM1547.9 1027h4.7v4.7h-4.7zM1552.3 1027h4.7v4.7h-4.7zM1556.6 1027h4.7v4.7h-4.7zM1561 1027h4.7v4.7h-4.7zM1565.4 1027h4.7v4.7h-4.7zM1569.7 1027h4.7v4.7h-4.7zM1574.1 1027h4.7v4.7h-4.7zM1578.5 1027h4.7v4.7h-4.7zM1582.8 1027h4.7v4.7h-4.7zM1587.2 1027h4.7v4.7h-4.7zM1600.3 1027h4.7v4.7h-4.7zM1609 1027h4.7v4.7h-4.7zM1622.1 1027h4.7v4.7h-4.7zM1626.5 1027h4.7v4.7h-4.7zM1630.8 1027h4.7v4.7h-4.7zM1643.9 1027h4.7v4.7h-4.7zM1648.3 1027h4.7v4.7h-4.7zM1513 1031.4h4.7v4.7h-4.7zM1521.7 1031.4h4.7v4.7h-4.7zM1530.5 1031.4h4.7v4.7h-4.7zM1534.8 1031.4h4.7v4.7h-4.7zM1543.5 1031.4h4.7v4.7h-4.7zM1561 1031.4h4.7v4.7h-4.7zM1578.5 1031.4h4.7v4.7h-4.7zM1604.6 1031.4h4.7v4.7h-4.7zM1609 1031.4h4.7v4.7h-4.7zM1617.7 1031.4h4.7v4.7h-4.7zM1622.1 1031.4h4.7v4.7h-4.7zM1643.9 1031.4h4.7v4.7h-4.7zM1513 1035.7h4.7v4.7h-4.7zM1530.5 1035.7h4.7v4.7h-4.7zM1534.8 1035.7h4.7v4.7h-4.7zM1539.2 1035.7h4.7v4.7h-4.7zM1543.5 1035.7h4.7v4.7h-4.7zM1547.9 1035.7h4.7v4.7h-4.7zM1552.3 1035.7h4.7v4.7h-4.7zM1565.4 1035.7h4.7v4.7h-4.7zM1569.7 1035.7h4.7v4.7h-4.7zM1578.5 1035.7h4.7v4.7h-4.7zM1582.8 1035.7h4.7v4.7h-4.7zM1587.2 1035.7h4.7v4.7h-4.7zM1591.5 1035.7h4.7v4.7h-4.7zM1609 1035.7h4.7v4.7h-4.7zM1617.7 1035.7h4.7v4.7h-4.7zM1622.1 1035.7h4.7v4.7h-4.7zM1626.5 1035.7h4.7v4.7h-4.7zM1630.8 1035.7h4.7v4.7h-4.7zM1635.2 1035.7h4.7v4.7h-4.7zM1648.3 1035.7h4.7v4.7h-4.7zM1652.6 1035.7h4.7v4.7h-4.7zM1547.9 1040.1h4.7v4.7h-4.7zM1552.3 1040.1h4.7v4.7h-4.7zM1556.6 1040.1h4.7v4.7h-4.7zM1561 1040.1h4.7v4.7h-4.7zM1595.9 1040.1h4.7v4.7h-4.7zM1600.3 1040.1h4.7v4.7h-4.7zM1604.6 1040.1h4.7v4.7h-4.7zM1613.4 1040.1h4.7v4.7h-4.7zM1617.7 1040.1h4.7v4.7h-4.7zM1635.2 1040.1h4.7v4.7h-4.7zM1643.9 1040.1h4.7v4.7h-4.7zM1648.3 1040.1h4.7v4.7h-4.7zM1652.6 1040.1h4.7v4.7h-4.7zM1513 1044.5h4.7v4.7h-4.7zM1517.4 1044.5h4.7v4.7h-4.7zM1521.7 1044.5h4.7v4.7h-4.7zM1526.1 1044.5h4.7v4.7h-4.7zM1530.5 1044.5h4.7v4.7h-4.7zM1534.8 1044.5h4.7v4.7h-4.7zM1539.2 1044.5h4.7v4.7h-4.7zM1569.7 1044.5h4.7v4.7h-4.7zM1578.5 1044.5h4.7v4.7h-4.7zM1582.8 1044.5h4.7v4.7h-4.7zM1591.5 1044.5h4.7v4.7h-4.7zM1604.6 1044.5h4.7v4.7h-4.7zM1613.4 1044.5h4.7v4.7h-4.7zM1617.7 1044.5h4.7v4.7h-4.7zM1626.5 1044.5h4.7v4.7h-4.7zM1635.2 1044.5h4.7v4.7h-4.7zM1643.9 1044.5h4.7v4.7h-4.7zM1513 1048.8h4.7v4.7h-4.7zM1539.2 1048.8h4.7v4.7h-4.7zM1547.9 1048.8h4.7v4.7h-4.7zM1552.3 1048.8h4.7v4.7h-4.7zM1556.6 1048.8h4.7v4.7h-4.7zM1561 1048.8h4.7v4.7h-4.7zM1578.5 1048.8h4.7v4.7h-4.7zM1600.3 1048.8h4.7v4.7h-4.7zM1604.6 1048.8h4.7v4.7h-4.7zM1609 1048.8h4.7v4.7h-4.7zM1613.4 1048.8h4.7v4.7h-4.7zM1617.7 1048.8h4.7v4.7h-4.7zM1635.2 1048.8h4.7v4.7h-4.7zM1639.5 1048.8h4.7v4.7h-4.7zM1643.9 1048.8h4.7v4.7h-4.7zM1513 1053.2h4.7v4.7h-4.7zM1521.7 1053.2h4.7v4.7h-4.7zM1526.1 1053.2h4.7v4.7h-4.7zM1530.5 1053.2h4.7v4.7h-4.7zM1539.2 1053.2h4.7v4.7h-4.7zM1547.9 1053.2h4.7v4.7h-4.7zM1552.3 1053.2h4.7v4.7h-4.7zM1556.6 1053.2h4.7v4.7h-4.7zM1578.5 1053.2h4.7v4.7h-4.7zM1591.5 1053.2h4.7v4.7h-4.7zM1595.9 1053.2h4.7v4.7h-4.7zM1604.6 1053.2h4.7v4.7h-4.7zM1617.7 1053.2h4.7v4.7h-4.7zM1622.1 1053.2h4.7v4.7h-4.7zM1626.5 1053.2h4.7v4.7h-4.7zM1630.8 1053.2h4.7v4.7h-4.7zM1635.2 1053.2h4.7v4.7h-4.7zM1639.5 1053.2h4.7v4.7h-4.7zM1648.3 1053.2h4.7v4.7h-4.7zM1513 1057.5h4.7v4.7h-4.7zM1521.7 1057.5h4.7v4.7h-4.7zM1526.1 1057.5h4.7v4.7h-4.7zM1530.5 1057.5h4.7v4.7h-4.7zM1539.2 1057.5h4.7v4.7h-4.7zM1547.9 1057.5h4.7v4.7h-4.7zM1552.3 1057.5h4.7v4.7h-4.7zM1556.6 1057.5h4.7v4.7h-4.7zM1561 1057.5h4.7v4.7h-4.7zM1565.4 1057.5h4.7v4.7h-4.7zM1569.7 1057.5h4.7v4.7h-4.7zM1574.1 1057.5h4.7v4.7h-4.7zM1578.5 1057.5h4.7v4.7h-4.7zM1582.8 1057.5h4.7v4.7h-4.7zM1587.2 1057.5h4.7v4.7h-4.7zM1600.3 1057.5h4.7v4.7h-4.7zM1604.6 1057.5h4.7v4.7h-4.7zM1609 1057.5h4.7v4.7h-4.7zM1613.4 1057.5h4.7v4.7h-4.7zM1617.7 1057.5h4.7v4.7h-4.7zM1622.1 1057.5h4.7v4.7h-4.7zM1635.2 1057.5h4.7v4.7h-4.7zM1639.5 1057.5h4.7v4.7h-4.7zM1652.6 1057.5h4.7v4.7h-4.7zM1513 1061.9h4.7v4.7h-4.7zM1521.7 1061.9h4.7v4.7h-4.7zM1526.1 1061.9h4.7v4.7h-4.7zM1530.5 1061.9h4.7v4.7h-4.7zM1539.2 1061.9h4.7v4.7h-4.7zM1547.9 1061.9h4.7v4.7h-4.7zM1565.4 1061.9h4.7v4.7h-4.7zM1569.7 1061.9h4.7v4.7h-4.7zM1587.2 1061.9h4.7v4.7h-4.7zM1595.9 1061.9h4.7v4.7h-4.7zM1609 1061.9h4.7v4.7h-4.7zM1617.7 1061.9h4.7v4.7h-4.7zM1626.5 1061.9h4.7v4.7h-4.7zM1630.8 1061.9h4.7v4.7h-4.7zM1643.9 1061.9h4.7v4.7h-4.7zM1513 1066.3h4.7v4.7h-4.7zM1539.2 1066.3h4.7v4.7h-4.7zM1556.6 1066.3h4.7v4.7h-4.7zM1569.7 1066.3h4.7v4.7h-4.7zM1582.8 1066.3h4.7v4.7h-4.7zM1595.9 1066.3h4.7v4.7h-4.7zM1600.3 1066.3h4.7v4.7h-4.7zM1604.6 1066.3h4.7v4.7h-4.7zM1609 1066.3h4.7v4.7h-4.7zM1613.4 1066.3h4.7v4.7h-4.7zM1622.1 1066.3h4.7v4.7h-4.7zM1635.2 1066.3h4.7v4.7h-4.7zM1643.9 1066.3h4.7v4.7h-4.7zM1513 1070.6h4.7v4.7h-4.7zM1517.4 1070.6h4.7v4.7h-4.7zM1521.7 1070.6h4.7v4.7h-4.7zM1526.1 1070.6h4.7v4.7h-4.7zM1530.5 1070.6h4.7v4.7h-4.7zM1534.8 1070.6h4.7v4.7h-4.7zM1539.2 1070.6h4.7v4.7h-4.7zM1547.9 1070.6h4.7v4.7h-4.7zM1556.6 1070.6h4.7v4.7h-4.7zM1561 1070.6h4.7v4.7h-4.7zM1565.4 1070.6h4.7v4.7h-4.7zM1582.8 1070.6h4.7v4.7h-4.7zM1587.2 1070.6h4.7v4.7h-4.7zM1595.9 1070.6h4.7v4.7h-4.7zM1609 1070.6h4.7v4.7h-4.7zM1617.7 1070.6h4.7v4.7h-4.7zM1626.5 1070.6h4.7v4.7h-4.7zM1630.8 1070.6h4.7v4.7h-4.7zM1639.5 1070.6h4.7v4.7h-4.7zM1648.3 1070.6h4.7v4.7h-4.7z" fill="#262626"/>
+<text x="12" y="1110" font-family="var(--font-sans)" font-size="16" font-weight="400" fill="#5e5e5e" text-anchor="start" dominant-baseline="alphabetic" paint-order="stroke" stroke="rgba(255,255,255,.9)" stroke-width="4" stroke-linejoin="round">© OpenStreetMap contributors</text>
+<rect x="1.5" y="1.5" width="1745" height="1119" fill="none" stroke="#999999" stroke-width="3"/>
 </symbol>
 <symbol id="pc-tool-boundary" viewBox="0 0 400 250">
-<rect width="400" height="250" fill="#f8f8f7"/>
-<rect x="0" y="0" width="330" height="205" fill="#f0f0ef"/>
-<rect x="30" y="25" width="55" height="40" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="105" y="30" width="45" height="35" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="175" y="22" width="60" height="45" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="255" y="30" width="50" height="40" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="35" y="95" width="50" height="45" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="110" y="100" width="55" height="40" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="190" y="95" width="45" height="50" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="260" y="105" width="50" height="40" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="40" y="160" width="60" height="35" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="120" y="165" width="45" height="30" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="195" y="160" width="55" height="35" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<path d="M0 225 H400" stroke="#bab7b5" stroke-width="28"/><path d="M0 225 H400" stroke="#ffffff" stroke-width="24"/>
-<path d="M350 0 V250" stroke="#bab7b5" stroke-width="28"/><path d="M350 0 V250" stroke="#ffffff" stroke-width="24"/>
+<rect width="400" height="250" fill="#f4f4f4"/>
+<rect x="0" y="0" width="330" height="205" fill="#e8e8e8"/>
+<rect x="30" y="25" width="55" height="40" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="105" y="30" width="45" height="35" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="175" y="22" width="60" height="45" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="255" y="30" width="50" height="40" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="35" y="95" width="50" height="45" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="110" y="100" width="55" height="40" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="190" y="95" width="45" height="50" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="260" y="105" width="50" height="40" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="40" y="160" width="60" height="35" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="120" y="165" width="45" height="30" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="195" y="160" width="55" height="35" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<path d="M0 225 H400" stroke="#b5b5b5" stroke-width="28"/><path d="M0 225 H400" stroke="#ffffff" stroke-width="24"/>
+<path d="M350 0 V250" stroke="#b5b5b5" stroke-width="28"/><path d="M350 0 V250" stroke="#ffffff" stroke-width="24"/>
 <path d="M18 12 L318 14 L312 196 L24 190 Z" fill="#ca1a2a" fill-opacity="0.12" fill-rule="evenodd" stroke="#ca1a2a" stroke-width="6" stroke-linejoin="round"/>
 </symbol>
 <symbol id="pc-tool-house" viewBox="0 0 400 250">
-<rect width="400" height="250" fill="#f8f8f7"/>
-<rect x="0" y="0" width="330" height="205" fill="#f0f0ef"/>
-<rect x="30" y="25" width="55" height="40" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="105" y="30" width="45" height="35" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="175" y="22" width="60" height="45" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="255" y="30" width="50" height="40" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="35" y="95" width="50" height="45" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="110" y="100" width="55" height="40" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="190" y="95" width="45" height="50" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="260" y="105" width="50" height="40" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="40" y="160" width="60" height="35" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="120" y="165" width="45" height="30" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="195" y="160" width="55" height="35" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<path d="M0 225 H400" stroke="#bab7b5" stroke-width="28"/><path d="M0 225 H400" stroke="#ffffff" stroke-width="24"/>
-<path d="M350 0 V250" stroke="#bab7b5" stroke-width="28"/><path d="M350 0 V250" stroke="#ffffff" stroke-width="24"/>
+<rect width="400" height="250" fill="#f4f4f4"/>
+<rect x="0" y="0" width="330" height="205" fill="#e8e8e8"/>
+<rect x="30" y="25" width="55" height="40" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="105" y="30" width="45" height="35" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="175" y="22" width="60" height="45" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="255" y="30" width="50" height="40" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="35" y="95" width="50" height="45" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="110" y="100" width="55" height="40" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="190" y="95" width="45" height="50" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="260" y="105" width="50" height="40" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="40" y="160" width="60" height="35" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="120" y="165" width="45" height="30" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="195" y="160" width="55" height="35" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<path d="M0 225 H400" stroke="#b5b5b5" stroke-width="28"/><path d="M0 225 H400" stroke="#ffffff" stroke-width="24"/>
+<path d="M350 0 V250" stroke="#b5b5b5" stroke-width="28"/><path d="M350 0 V250" stroke="#ffffff" stroke-width="24"/>
 <circle cx="122" cy="120" r="12" fill="#ffffff"/><circle cx="122" cy="120" r="9" fill="#ca1a2a"/>
-<text x="135" y="120" font-family="var(--font-sans)" font-size="37" font-weight="700" fill="#222020" text-anchor="start" dominant-baseline="central" paint-order="stroke" stroke="#ffffff" stroke-width="6" stroke-linejoin="round">12</text>
+<text x="135" y="120" font-family="var(--font-sans)" font-size="37" font-weight="700" fill="#262626" text-anchor="start" dominant-baseline="central" paint-order="stroke" stroke="#ffffff" stroke-width="6" stroke-linejoin="round">12</text>
 <circle cx="212" cy="120" r="12" fill="#ffffff"/><circle cx="212" cy="120" r="9" fill="#ca1a2a"/>
-<text x="225" y="120" font-family="var(--font-sans)" font-size="37" font-weight="700" fill="#222020" text-anchor="start" dominant-baseline="central" paint-order="stroke" stroke="#ffffff" stroke-width="6" stroke-linejoin="round">14</text>
+<text x="225" y="120" font-family="var(--font-sans)" font-size="37" font-weight="700" fill="#262626" text-anchor="start" dominant-baseline="central" paint-order="stroke" stroke="#ffffff" stroke-width="6" stroke-linejoin="round">14</text>
 <circle cx="300" cy="125" r="12" fill="#ffffff"/><circle cx="300" cy="125" r="9" fill="#ca1a2a"/>
 </symbol>
 <symbol id="pc-tool-building" viewBox="0 0 400 250">
-<rect width="400" height="250" fill="#f8f8f7"/>
-<rect x="0" y="0" width="330" height="205" fill="#f0f0ef"/>
-<rect x="30" y="25" width="55" height="40" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="105" y="30" width="45" height="35" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="175" y="22" width="60" height="45" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="255" y="30" width="50" height="40" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="35" y="95" width="50" height="45" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="110" y="100" width="55" height="40" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="190" y="95" width="45" height="50" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="260" y="105" width="50" height="40" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="40" y="160" width="60" height="35" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="120" y="165" width="45" height="30" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="195" y="160" width="55" height="35" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<path d="M0 225 H400" stroke="#bab7b5" stroke-width="28"/><path d="M0 225 H400" stroke="#ffffff" stroke-width="24"/>
-<path d="M350 0 V250" stroke="#bab7b5" stroke-width="28"/><path d="M350 0 V250" stroke="#ffffff" stroke-width="24"/>
+<rect width="400" height="250" fill="#f4f4f4"/>
+<rect x="0" y="0" width="330" height="205" fill="#e8e8e8"/>
+<rect x="30" y="25" width="55" height="40" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="105" y="30" width="45" height="35" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="175" y="22" width="60" height="45" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="255" y="30" width="50" height="40" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="35" y="95" width="50" height="45" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="110" y="100" width="55" height="40" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="190" y="95" width="45" height="50" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="260" y="105" width="50" height="40" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="40" y="160" width="60" height="35" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="120" y="165" width="45" height="30" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="195" y="160" width="55" height="35" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<path d="M0 225 H400" stroke="#b5b5b5" stroke-width="28"/><path d="M0 225 H400" stroke="#ffffff" stroke-width="24"/>
+<path d="M350 0 V250" stroke="#b5b5b5" stroke-width="28"/><path d="M350 0 V250" stroke="#ffffff" stroke-width="24"/>
 <path d="M108 96 L167 100 L166 142 L110 140 Z" fill="#ca1a2a" fill-opacity="0.06" fill-rule="evenodd" stroke="#ca1a2a" stroke-width="12" stroke-linejoin="round"/>
 </symbol>
 <symbol id="pc-tool-area" viewBox="0 0 400 250">
-<rect width="400" height="250" fill="#f8f8f7"/>
-<rect x="0" y="0" width="330" height="205" fill="#f0f0ef"/>
-<rect x="30" y="25" width="55" height="40" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="105" y="30" width="45" height="35" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="175" y="22" width="60" height="45" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="255" y="30" width="50" height="40" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="35" y="95" width="50" height="45" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="110" y="100" width="55" height="40" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="190" y="95" width="45" height="50" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="260" y="105" width="50" height="40" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="40" y="160" width="60" height="35" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="120" y="165" width="45" height="30" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="195" y="160" width="55" height="35" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<path d="M0 225 H400" stroke="#bab7b5" stroke-width="28"/><path d="M0 225 H400" stroke="#ffffff" stroke-width="24"/>
-<path d="M350 0 V250" stroke="#bab7b5" stroke-width="28"/><path d="M350 0 V250" stroke="#ffffff" stroke-width="24"/>
+<rect width="400" height="250" fill="#f4f4f4"/>
+<rect x="0" y="0" width="330" height="205" fill="#e8e8e8"/>
+<rect x="30" y="25" width="55" height="40" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="105" y="30" width="45" height="35" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="175" y="22" width="60" height="45" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="255" y="30" width="50" height="40" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="35" y="95" width="50" height="45" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="110" y="100" width="55" height="40" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="190" y="95" width="45" height="50" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="260" y="105" width="50" height="40" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="40" y="160" width="60" height="35" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="120" y="165" width="45" height="30" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="195" y="160" width="55" height="35" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<path d="M0 225 H400" stroke="#b5b5b5" stroke-width="28"/><path d="M0 225 H400" stroke="#ffffff" stroke-width="24"/>
+<path d="M350 0 V250" stroke="#b5b5b5" stroke-width="28"/><path d="M350 0 V250" stroke="#ffffff" stroke-width="24"/>
 <path d="M20 85 L318 88 L320 200 L24 195 Z" fill="#ca1a2a" fill-opacity="0.12" fill-rule="evenodd" stroke="#ca1a2a" stroke-width="6" stroke-linejoin="round"/>
 </symbol>
 <symbol id="pc-tool-road" viewBox="0 0 400 250">
-<rect width="400" height="250" fill="#f8f8f7"/>
-<rect x="0" y="0" width="330" height="205" fill="#f0f0ef"/>
-<rect x="30" y="25" width="55" height="40" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="105" y="30" width="45" height="35" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="175" y="22" width="60" height="45" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="255" y="30" width="50" height="40" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="35" y="95" width="50" height="45" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="110" y="100" width="55" height="40" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="190" y="95" width="45" height="50" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="260" y="105" width="50" height="40" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="40" y="160" width="60" height="35" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="120" y="165" width="45" height="30" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="195" y="160" width="55" height="35" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<path d="M0 225 H400" stroke="#bab7b5" stroke-width="28"/><path d="M0 225 H400" stroke="#ffffff" stroke-width="24"/>
-<path d="M350 0 V250" stroke="#bab7b5" stroke-width="28"/><path d="M350 0 V250" stroke="#ffffff" stroke-width="24"/>
-<path d="M20 205 L150 150 L260 160 L340 80" fill="none" stroke="#8b8684" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<rect width="400" height="250" fill="#f4f4f4"/>
+<rect x="0" y="0" width="330" height="205" fill="#e8e8e8"/>
+<rect x="30" y="25" width="55" height="40" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="105" y="30" width="45" height="35" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="175" y="22" width="60" height="45" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="255" y="30" width="50" height="40" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="35" y="95" width="50" height="45" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="110" y="100" width="55" height="40" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="190" y="95" width="45" height="50" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="260" y="105" width="50" height="40" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="40" y="160" width="60" height="35" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="120" y="165" width="45" height="30" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="195" y="160" width="55" height="35" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<path d="M0 225 H400" stroke="#b5b5b5" stroke-width="28"/><path d="M0 225 H400" stroke="#ffffff" stroke-width="24"/>
+<path d="M350 0 V250" stroke="#b5b5b5" stroke-width="28"/><path d="M350 0 V250" stroke="#ffffff" stroke-width="24"/>
+<path d="M20 205 L150 150 L260 160 L340 80" fill="none" stroke="#8d8d8d" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M20 205 L150 150 L260 160 L340 80" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
 </symbol>
 <symbol id="pc-tool-path" viewBox="0 0 400 250">
-<rect width="400" height="250" fill="#f8f8f7"/>
-<rect x="0" y="0" width="330" height="205" fill="#f0f0ef"/>
-<rect x="30" y="25" width="55" height="40" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="105" y="30" width="45" height="35" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="175" y="22" width="60" height="45" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="255" y="30" width="50" height="40" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="35" y="95" width="50" height="45" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="110" y="100" width="55" height="40" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="190" y="95" width="45" height="50" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="260" y="105" width="50" height="40" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="40" y="160" width="60" height="35" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="120" y="165" width="45" height="30" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="195" y="160" width="55" height="35" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<path d="M0 225 H400" stroke="#bab7b5" stroke-width="28"/><path d="M0 225 H400" stroke="#ffffff" stroke-width="24"/>
-<path d="M350 0 V250" stroke="#bab7b5" stroke-width="28"/><path d="M350 0 V250" stroke="#ffffff" stroke-width="24"/>
-<path d="M20 60 L130 150 L250 130 L340 190" fill="none" stroke="#8b8684" stroke-width="6" stroke-dasharray="12 9" stroke-linecap="round"/>
+<rect width="400" height="250" fill="#f4f4f4"/>
+<rect x="0" y="0" width="330" height="205" fill="#e8e8e8"/>
+<rect x="30" y="25" width="55" height="40" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="105" y="30" width="45" height="35" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="175" y="22" width="60" height="45" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="255" y="30" width="50" height="40" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="35" y="95" width="50" height="45" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="110" y="100" width="55" height="40" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="190" y="95" width="45" height="50" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="260" y="105" width="50" height="40" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="40" y="160" width="60" height="35" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="120" y="165" width="45" height="30" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="195" y="160" width="55" height="35" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<path d="M0 225 H400" stroke="#b5b5b5" stroke-width="28"/><path d="M0 225 H400" stroke="#ffffff" stroke-width="24"/>
+<path d="M350 0 V250" stroke="#b5b5b5" stroke-width="28"/><path d="M350 0 V250" stroke="#ffffff" stroke-width="24"/>
+<path d="M20 60 L130 150 L250 130 L340 190" fill="none" stroke="#8d8d8d" stroke-width="6" stroke-dasharray="12 9" stroke-linecap="round"/>
 </symbol>
 <symbol id="pc-tool-river" viewBox="0 0 400 250">
-<rect width="400" height="250" fill="#f8f8f7"/>
-<rect x="0" y="0" width="330" height="205" fill="#f0f0ef"/>
-<rect x="30" y="25" width="55" height="40" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="105" y="30" width="45" height="35" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="175" y="22" width="60" height="45" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="255" y="30" width="50" height="40" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="35" y="95" width="50" height="45" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="110" y="100" width="55" height="40" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="190" y="95" width="45" height="50" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="260" y="105" width="50" height="40" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="40" y="160" width="60" height="35" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="120" y="165" width="45" height="30" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="195" y="160" width="55" height="35" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<path d="M0 225 H400" stroke="#bab7b5" stroke-width="28"/><path d="M0 225 H400" stroke="#ffffff" stroke-width="24"/>
-<path d="M350 0 V250" stroke="#bab7b5" stroke-width="28"/><path d="M350 0 V250" stroke="#ffffff" stroke-width="24"/>
+<rect width="400" height="250" fill="#f4f4f4"/>
+<rect x="0" y="0" width="330" height="205" fill="#e8e8e8"/>
+<rect x="30" y="25" width="55" height="40" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="105" y="30" width="45" height="35" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="175" y="22" width="60" height="45" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="255" y="30" width="50" height="40" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="35" y="95" width="50" height="45" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="110" y="100" width="55" height="40" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="190" y="95" width="45" height="50" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="260" y="105" width="50" height="40" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="40" y="160" width="60" height="35" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="120" y="165" width="45" height="30" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="195" y="160" width="55" height="35" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<path d="M0 225 H400" stroke="#b5b5b5" stroke-width="28"/><path d="M0 225 H400" stroke="#ffffff" stroke-width="24"/>
+<path d="M350 0 V250" stroke="#b5b5b5" stroke-width="28"/><path d="M350 0 V250" stroke="#ffffff" stroke-width="24"/>
 <path d="M0 150 L90 120 L200 170 L300 130 L400 145" fill="none" stroke="#a9c1df" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
 </symbol>
 <symbol id="pc-tool-label" viewBox="0 0 400 250">
-<rect width="400" height="250" fill="#f8f8f7"/>
-<rect x="0" y="0" width="330" height="205" fill="#f0f0ef"/>
-<rect x="30" y="25" width="55" height="40" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="105" y="30" width="45" height="35" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="175" y="22" width="60" height="45" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="255" y="30" width="50" height="40" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="35" y="95" width="50" height="45" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="110" y="100" width="55" height="40" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="190" y="95" width="45" height="50" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="260" y="105" width="50" height="40" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="40" y="160" width="60" height="35" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="120" y="165" width="45" height="30" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="195" y="160" width="55" height="35" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<path d="M0 225 H400" stroke="#bab7b5" stroke-width="28"/><path d="M0 225 H400" stroke="#ffffff" stroke-width="24"/>
-<path d="M350 0 V250" stroke="#bab7b5" stroke-width="28"/><path d="M350 0 V250" stroke="#ffffff" stroke-width="24"/>
-<text x="110" y="60" font-family="var(--font-sans)" font-size="37" font-weight="700" fill="#222020" text-anchor="middle" dominant-baseline="central" paint-order="stroke" stroke="#ffffff" stroke-width="6" stroke-linejoin="round">წარწერა S</text>
-<text x="175" y="128" font-family="var(--font-sans)" font-size="44" font-weight="700" fill="#222020" text-anchor="middle" dominant-baseline="central" paint-order="stroke" stroke="#ffffff" stroke-width="6" stroke-linejoin="round">წარწერა M</text>
-<text x="205" y="188" font-family="var(--font-sans)" font-size="53" font-weight="700" fill="#222020" text-anchor="middle" dominant-baseline="central" paint-order="stroke" stroke="#ffffff" stroke-width="6" stroke-linejoin="round" transform="rotate(-12 205 188)">წარწერა L</text>
+<rect width="400" height="250" fill="#f4f4f4"/>
+<rect x="0" y="0" width="330" height="205" fill="#e8e8e8"/>
+<rect x="30" y="25" width="55" height="40" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="105" y="30" width="45" height="35" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="175" y="22" width="60" height="45" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="255" y="30" width="50" height="40" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="35" y="95" width="50" height="45" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="110" y="100" width="55" height="40" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="190" y="95" width="45" height="50" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="260" y="105" width="50" height="40" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="40" y="160" width="60" height="35" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="120" y="165" width="45" height="30" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="195" y="160" width="55" height="35" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<path d="M0 225 H400" stroke="#b5b5b5" stroke-width="28"/><path d="M0 225 H400" stroke="#ffffff" stroke-width="24"/>
+<path d="M350 0 V250" stroke="#b5b5b5" stroke-width="28"/><path d="M350 0 V250" stroke="#ffffff" stroke-width="24"/>
+<text x="110" y="60" font-family="var(--font-sans)" font-size="37" font-weight="700" fill="#262626" text-anchor="middle" dominant-baseline="central" paint-order="stroke" stroke="#ffffff" stroke-width="6" stroke-linejoin="round">წარწერა S</text>
+<text x="175" y="128" font-family="var(--font-sans)" font-size="44" font-weight="700" fill="#262626" text-anchor="middle" dominant-baseline="central" paint-order="stroke" stroke="#ffffff" stroke-width="6" stroke-linejoin="round">წარწერა M</text>
+<text x="205" y="188" font-family="var(--font-sans)" font-size="53" font-weight="700" fill="#262626" text-anchor="middle" dominant-baseline="central" paint-order="stroke" stroke="#ffffff" stroke-width="6" stroke-linejoin="round" transform="rotate(-12 205 188)">წარწერა L</text>
 </symbol>
 <symbol id="pc-tool-arrow" viewBox="0 0 400 250">
-<rect width="400" height="250" fill="#f8f8f7"/>
-<rect x="0" y="0" width="330" height="205" fill="#f0f0ef"/>
-<rect x="30" y="25" width="55" height="40" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="105" y="30" width="45" height="35" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="175" y="22" width="60" height="45" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="255" y="30" width="50" height="40" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="35" y="95" width="50" height="45" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="110" y="100" width="55" height="40" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="190" y="95" width="45" height="50" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="260" y="105" width="50" height="40" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="40" y="160" width="60" height="35" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="120" y="165" width="45" height="30" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<rect x="195" y="160" width="55" height="35" fill="#d5d4d2" stroke="#bab7b5" stroke-width="1"/>
-<path d="M0 225 H400" stroke="#bab7b5" stroke-width="28"/><path d="M0 225 H400" stroke="#ffffff" stroke-width="24"/>
-<path d="M350 0 V250" stroke="#bab7b5" stroke-width="28"/><path d="M350 0 V250" stroke="#ffffff" stroke-width="24"/>
+<rect width="400" height="250" fill="#f4f4f4"/>
+<rect x="0" y="0" width="330" height="205" fill="#e8e8e8"/>
+<rect x="30" y="25" width="55" height="40" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="105" y="30" width="45" height="35" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="175" y="22" width="60" height="45" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="255" y="30" width="50" height="40" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="35" y="95" width="50" height="45" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="110" y="100" width="55" height="40" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="190" y="95" width="45" height="50" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="260" y="105" width="50" height="40" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="40" y="160" width="60" height="35" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="120" y="165" width="45" height="30" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="195" y="160" width="55" height="35" fill="#d1d1d1" stroke="#b5b5b5" stroke-width="1"/>
+<path d="M0 225 H400" stroke="#b5b5b5" stroke-width="28"/><path d="M0 225 H400" stroke="#ffffff" stroke-width="24"/>
+<path d="M350 0 V250" stroke="#b5b5b5" stroke-width="28"/><path d="M350 0 V250" stroke="#ffffff" stroke-width="24"/>
 <path d="M40 200 L170 130 L300 95" fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M300 95 L282.7 111.6 L276.7 89.4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="6" stroke-linejoin="round"/>
-<path d="M40 200 L170 130 L300 95" fill="none" stroke="#222020" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M300 95 L282.7 111.6 L276.7 89.4 Z" fill="#222020"/>
+<path d="M40 200 L170 130 L300 95" fill="none" stroke="#262626" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M300 95 L282.7 111.6 L276.7 89.4 Z" fill="#262626"/>
 <path d="M250 205 L305 160" fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M305 160 L296 182.2 L281.4 164.4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="6" stroke-linejoin="round"/>
-<path d="M250 205 L305 160" fill="none" stroke="#222020" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M305 160 L296 182.2 L281.4 164.4 Z" fill="#222020"/>
+<path d="M250 205 L305 160" fill="none" stroke="#262626" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M305 160 L296 182.2 L281.4 164.4 Z" fill="#262626"/>
 </symbol></svg>
 
   <div class="demo demo--card pcard-demo">
@@ -2052,12 +2086,12 @@ svg { display: inline-block; vertical-align: middle; }
   <table class="ctable pc-table">
     <thead><tr><th>ელემენტი</th><th>ტოკენი · მნიშვნელობა</th><th>ზომა (px, 300 dpi)</th></tr></thead>
     <tbody>
-      <tr><td>ბარათი</td><td><code>bg-card</code> gray-0 #ffffff; ჩარჩო <code>gray-400</code> #a29d9a (ახალი როლი: საჭრელი ხაზი)</td><td>1748×1122 (148×95 მმ); ჩარჩო 3, რადიუსი 0</td></tr>
-      <tr><td>ზედა ზოლი</td><td><code>bg-top-nav</code> gray-900 #373433</td><td>1748×110</td></tr>
+      <tr><td>ბარათი</td><td><code>bg-card</code> gray-0 #ffffff; ჩარჩო <code>gray-400</code> #999999 (ახალი როლი: საჭრელი ხაზი)</td><td>1748×1122 (148×95 მმ); ჩარჩო 3, რადიუსი 0</td></tr>
+      <tr><td>ზედა ზოლი</td><td><code>bg-top-nav</code> gray-900 #333333</td><td>1748×110</td></tr>
       <tr><td>ფილა</td><td><code>brand-orange</code> #e36600; გლიფი #fff (<code>top-nav__brand</code>), 2 px stroke</td><td>110×110; გლიფი 64 (24-ბადე × 2,67)</td></tr>
-      <tr><td>სათაური „უბნის რუკა“</td><td><code>text-on-top-nav</code> gray-100 #f0f0ef (<code>top-nav__title</code>)</td><td>44/400; x 146, ვერტიკალურად ცენტრში</td></tr>
-      <tr><td>დასახლება</td><td><code>gray-300</code> #bab7b5 (ახალი როლი: მეორეული ტექსტი მუქ ზოლზე, 6:1)</td><td>44/400; badge-ის წინ 28</td></tr>
-      <tr><td>ნომრის badge</td><td><code>badge--large</code>: ფონი <code>text-on-top-nav</code> gray-100; ტექსტი <code>text-heading</code> gray-1000 #222020</td><td>72 სიმაღლე, ველი 28, rx 24; ტექსტი 52/500; მარჯვნიდან 24</td></tr>
+      <tr><td>სათაური „უბნის რუკა“</td><td><code>text-on-top-nav</code> gray-100 #e8e8e8 (<code>top-nav__title</code>)</td><td>44/400; x 146, ვერტიკალურად ცენტრში</td></tr>
+      <tr><td>დასახლება</td><td><code>gray-300</code> #b5b5b5 (ახალი როლი: მეორეული ტექსტი მუქ ზოლზე, 6:1)</td><td>44/400; badge-ის წინ 28</td></tr>
+      <tr><td>ნომრის badge</td><td><code>badge--large</code>: ფონი <code>text-on-top-nav</code> gray-100; ტექსტი <code>text-heading</code> gray-1000 #262626</td><td>72 სიმაღლე, ველი 28, rx 24; ტექსტი 52/500; მარჯვნიდან 24</td></tr>
       <tr><td>საზღვარი · არე · შენობა</td><td><code>status-error</code> red-400 #ca1a2a</td><td>6 + 12 % · 6 + 12 % · 12 + 6 %</td></tr>
       <tr><td>სახლი</td><td><code>status-error</code> წრე, <code>bg-card</code> რგოლი; ნომერი <code>text-heading</code></td><td>r 9 + 3; ნომერი 37/700 (= S), ჰალო 6</td></tr>
       <tr><td>წარწერა</td><td><code>text-heading</code>; ჰალო <code>bg-card</code></td><td>S 37 / M 44 / L 53 (12 / 14 / 17 px), 700; ჰალო 6</td></tr>
@@ -2065,14 +2099,14 @@ svg { display: inline-block; vertical-align: middle; }
       <tr><td>ისარი</td><td><code>text-heading</code>; ჰალო <code>bg-card</code></td><td>6 + 12; წვერი 24</td></tr>
       <tr><td>კომპასი</td><td>წრე <code>bg-card</code> / <code>gray-300</code>; ისარი <code>text-heading</code> / <code>bg-card</code>; N <code>text-heading</code></td><td>ცენტრი (145, 283), r 68, 3; N 22/700 r + 16-ზე</td></tr>
       <tr><td>QR</td><td><code>bg-card</code> / <code>gray-300</code>; მოდულები <code>text-heading</code> gray-1000</td><td>160×160, 3, rx 9, ველი 8; მარჯვნიდან 83, ქვემოდან 39</td></tr>
-      <tr><td>ატრიბუცია</td><td><code>text-label</code> gray-700 #615d5c; ჰალო <code>bg-card</code> 90 %</td><td>16/400; (12, H − 12)</td></tr>
+      <tr><td>ატრიბუცია</td><td><code>text-label</code> gray-700 #5e5e5e; ჰალო <code>bg-card</code> 90 %</td><td>16/400; (12, H − 12)</td></tr>
       <tr><td>კორპუსის სქემა</td><td>კედელი <code>gray-150</code>, სახურავი <code>gray-300</code>, ფანჯარა <code>gray-400</code> / <code>status-error</code>, კარი <code>gray-600</code> / <code>status-error</code>; ნომრის ყუთი <code>bg-control</code> gray-100 / <code>gray-300</code>; გამყოფი <code>border-default</code></td><td>კორპუსი 250×700 (x +120, y 240–940); ფანჯარა 40×28, რიგი 51; „კორპუსი“ 32, ნომერი 140/500, სადარბაზო 40/500, სართული 34; გამყოფი 3</td></tr>
     </tbody>
   </table>
 
   <h3 class="sub">რაც ბარათზე არ იცვლება</h3>
   <ol class="rules">
-    <li><span>ორი ფერი: ნარინჯისფერი მხოლოდ ფილაზე, წითელი (<code>status-error</code>) მხოლოდ საზღვარსა და სახლებზე. დანარჩენი — თბილი ნაცრისფერი სკალა; ინტერაქციული ლურჯი ბარათზე არ არის, რადგან დაწკაპუნებადი არაფერია (მდინარის <code>blue-300</code> წყლის როლია).</span></li>
+    <li><span>ორი ფერი: ნარინჯისფერი მხოლოდ ფილაზე, წითელი (<code>status-error</code>) მხოლოდ საზღვარსა და სახლებზე. დანარჩენი — ნეიტრალური ნაცრისფერი სკალა; ინტერაქციული ლურჯი ბარათზე არ არის, რადგან დაწკაპუნებადი არაფერია (მდინარის <code>blue-300</code> წყლის როლია).</span></li>
     <li><span>მთავრული არ გამოიყენება — „უბნის რუკა“, „ზუგდიდი“, „კორპუსი“ მხედრულით; სათაურები 400/500 წონით, 700 მხოლოდ რუკის წარწერებზე (label-წონა).</span></li>
     <li><span>რუკა კონტენტია, არა გარსი: ფონი მომწოდებლის სტილით, გადაღებვის გარეშე; ატრიბუცია ყოველთვის იწერება.</span></li>
     <li><span>ზომები 300 dpi-ის პიქსელებშია (CSS px × 3,125); რადიუსი მხოლოდ 0 (ბარათი), 9 (ყუთები) და 24 (badge); ხაზები 3 / 6 / 12; წარწერები 37 / 44 / 53. ჩრდილი არ არის — ტონი და 3 px ხაზი ყოფს.</span></li>
@@ -2087,11 +2121,11 @@ svg { display: inline-block; vertical-align: middle; }
   <div class="sec-head"><h2 class="hub-h2">ფონი იცვლება, ზედაპირი — არა. <span class="dim">სამი მოძრაობა: შემოსვლა გვერდიდან, ბრუნვა, პულსი.</span></h2></div>
   <div class="motion">
     <div class="demo demo--card"><span class="demo-label">hover — ფონის ფერი .2–.25s ease-out</span><a class="hub-home-link" href="#motion" style="display:inline-block">ჩაატარე კურსორი</a></div>
-    <div class="demo demo--card"><span class="demo-label">toast — შემოფრენა მარჯვნიდან .3s</span><div class="hub-toast hub-toast--info hub-toast--enter" id="toastDemo"><svg><use href="#i-info"/></svg><span>translateX(100%) → 0, opacity 0 → 1</span></div><button class="hub-button hub-button--link" type="button" id="toastReplay">თავიდან</button></div>
+    <div class="demo demo--card"><span class="demo-label">toast — შემოფრენა მარჯვნიდან .25s</span><div class="hub-toast hub-toast--info hub-toast--enter" id="toastDemo"><svg><use href="#i-info"/></svg><span>translateX(100%) → 0, opacity 0 → 1</span></div><button class="hub-button hub-button--link" type="button" id="toastReplay">თავიდან</button></div>
     <div class="demo demo--card"><span class="demo-label">expander — ისარი 180° .5s; გვერდითი ნავიგაცია .3s ease</span><details class="hub-expander" style="border:1px solid var(--border-subtle);border-radius:4px"><summary class="hub-expander__header"><span>დააწკაპუნე</span><svg><use href="#i-chevron"/></svg></summary><div class="hub-expander__body note">გახსნისას თავი <code>bg-selected</code>-ს იღებს.</div></details></div>
     <div class="demo demo--card"><span class="demo-label">სპინერი .75s linear · skeleton 1.5s · ხაზგასმა (emphasis) ერთი ციკლი</span><div class="demo-row"><span class="hub-spinner hub-spinner--small"></span><div class="hub-skeleton__text" style="flex:1;margin:0"></div><span id="emph" style="padding:0 .25rem">ხაზგასმული ტექსტი</span></div></div>
   </div>
-  <p class="note" style="margin-top:1rem">ჩამოსაშლელი/მოდალი — იგივე სლაიდი მარჯვნიდან (<code>ptrn-modal-slide-in</code>); „ზემოთ“ ღილაკი — fade .3s. <code>prefers-reduced-motion</code>-ზე წყარო არაფერს თიშავს — recipes.css თიშავს.</p>
+  <p class="note" style="margin-top:1rem">ჩამოსაშლელი/მოდალი — იგივე სლაიდი მარჯვნიდან (<code>ptrn-modal-slide-in</code>); „ზემოთ“ ღილაკი — fade .3s. <code>prefers-reduced-motion</code>-ზე წყარო მხოლოდ toast-ს ამოკლებს (1ms) — recipes.css დანარჩენსაც თიშავს.</p>
 </section>
 
 <!-- იკონები -->
@@ -2105,7 +2139,7 @@ svg { display: inline-block; vertical-align: middle; }
     <div class="icons">
       <div><svg><use href="#i-search"/></svg>search</div><div><svg><use href="#i-close"/></svg>close</div><div><svg><use href="#i-info"/></svg>info-outline</div><div><svg><use href="#i-check-circle"/></svg>check-circle</div><div><svg><use href="#i-alert"/></svg>warning</div><div><svg><use href="#i-error"/></svg>error</div><div><svg><use href="#i-language"/></svg>language</div><div><svg><use href="#i-user"/></svg>profile</div><div><svg><use href="#i-help"/></svg>help</div><div><svg><use href="#i-doc"/></svg>document-alt</div><div><svg><use href="#i-external"/></svg>open-new</div><div><svg><use href="#i-mic"/></svg>mic</div><div><svg><use href="#i-grid"/></svg>home</div><div><svg><use href="#i-people"/></svg>congregation</div><div><svg><use href="#i-lock"/></svg>security</div><div><svg><use href="#i-calendar"/></svg>calendar</div><div><svg><use href="#i-chevron"/></svg>chevron-down</div><div><svg><use href="#i-menu"/></svg>menu</div>
     </div>
-    <span class="cap">ზომები: 14 (badge, სორტი), 16–18 (ტექსტში, ბმულის გვერდით), 24 (ნაგულისხმევი, ღილაკში), 28 (ზედა ზოლი), 36 (ბარათის სათაური). ფერი: ზოლში <code>text-on-top-nav</code>, ბარათის სათაურში <code>text-subdued</code>, სტატუსში <code>status-*</code>, ბმულის გვერდით <code>gray-500</code>. იკონა წარწერის გარეშე მხოლოდ 48×48 ღილაკებში ზედა ზოლში — <code>aria-label</code>-ით.</span>
+    <span class="cap">ზომები: 14 (badge, სორტი), 16–18 (ტექსტში, ბმულის გვერდით), 24 (ნაგულისხმევი, ღილაკში), 28 (ზედა ზოლი), 36 (ბარათისა და ჯგუფის სათაური). ფერი: ზოლში <code>text-on-top-nav</code>, ბარათის სათაურში <code>text-subdued</code>, სტატუსში <code>status-*</code>, ბმულის გვერდით <code>gray-500</code>. იკონა წარწერის გარეშე მხოლოდ 48×48 ღილაკებში ზედა ზოლში — <code>aria-label</code>-ით.</span>
   </div>
 </section>
 
@@ -2153,7 +2187,7 @@ svg { display: inline-block; vertical-align: middle; }
 </main>
 
 <footer class="hub-footer">
-  <span>JW Hub ბრენდ-ბუქი · 2026-09-17 · მნიშვნელობები hub.jw.org-ის საჯარო სტილებიდან; ლოგო, იკონები და საკუთრებული შრიფტები შეგნებულად არ არის</span>
+  <span>JW Hub ბრენდ-ბუქი · 2026-12-31 · მნიშვნელობები hub.jw.org-ის საჯარო სტილებიდან; ლოგო, იკონები და საკუთრებული შრიფტები შეგნებულად არ არის</span>
   <span><a class="hub-footer__link" href="#top">ზემოთ</a></span>
 </footer>
 

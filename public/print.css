@@ -69,3 +69,5 @@
 }
 
 body.viewer #btnBatch, body.viewer #btnSaveAll { display: none; }
+
+#emptyHint { color: var(--gray-1000); }

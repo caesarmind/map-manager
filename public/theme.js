@@ -18,7 +18,7 @@
       else delete document.documentElement.dataset.theme;
       const dark = t === 'dark' || (t !== 'light' && mq.matches);
       const m = document.querySelector('meta[name=theme-color]');
-      if (m) m.content = dark ? '#222020' : '#373433';
+      if (m) m.content = dark ? '#262626' : '#333333';
       document.dispatchEvent(new CustomEvent('themechange', { detail: { dark } }));
     };
     mq.addEventListener('change', () => applyTheme(get()));

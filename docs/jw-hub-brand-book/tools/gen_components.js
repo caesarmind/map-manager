@@ -66,16 +66,15 @@ ${FONT}
     <rect class="blue" x="832" y="216" width="96" height="44" rx="2"/>
   </svg>
   <h1 class="name">JW Hub</h1>
-  <p class="tag">ერთი ნარინჯისფერი ფილა, თბილი ნაცრისფრები, ლურჯი ინტერაქცია.</p>
+  <p class="tag">ერთი ნარინჯისფერი ფილა, ნეიტრალური ნაცრისფრები, ლურჯი ინტერაქცია.</p>
 </div>
 `);
 
 // ---------- TopNav ----------
-write('TopNav', doc('<!-- @dsCard group="გარსი" height=150 subtitle="48px ზოლი bg-top-nav-ზე: ჰამბურგერი, 48×48 brand-orange ფილა, სათაური 16px, uppercase ბმულები, 48×48 იკონ-ღილაკები" -->', '.wrap { display: grid; gap: 1rem; padding: 1rem; }', `<div class="wrap">
+write('TopNav', doc('<!-- @dsCard group="გარსი" height=150 subtitle="48px ზოლი bg-top-nav-ზე: brand-orange ფილა (220px ჰამბურგერით ან 48×48), სათაური 16px, uppercase ბმულები, 48×48 იკონ-ღილაკები" -->', '.wrap { display: grid; gap: 1rem; padding: 1rem; }', `<div class="wrap">
 <div class="hub-top-nav">
   <div class="hub-top-nav__start">
-    <button type="button" class="hub-top-nav__hamburger" aria-label="მენიუ"><svg width="24" height="24"><use href="#i-menu"/></svg></button>
-    <span class="hub-top-nav__brand hub-top-nav__brand--trademarked" aria-label="ლოგოს ადგილი"></span>
+    <span class="hub-top-nav__brand hub-top-nav__brand--side-nav" aria-label="ლოგოს ადგილი"><button type="button" class="hub-top-nav__hamburger" aria-label="მენიუ"><svg width="24" height="24"><use href="#i-menu"/></svg></button></span>
     <span class="hub-top-nav__title">განცხადებები</span>
     <ul class="hub-top-nav__items"><li class="hub-top-nav__item hub-top-nav__item--active"><a class="hub-top-nav__link" href="#">ჩემი</a></li><li class="hub-top-nav__item"><a class="hub-top-nav__link" href="#">კრების</a></li></ul>
   </div>
@@ -89,9 +88,9 @@ write('TopNav', doc('<!-- @dsCard group="გარსი" height=150 subtitle="4
   <div class="hub-top-nav__start"><span class="hub-top-nav__brand hub-top-nav__brand--striped" aria-label="ლოგოს ადგილი (არაპროდუქციული)"></span><span class="hub-top-nav__title">საწყისი გვერდი · სატესტო გარემო</span></div>
   <div class="hub-top-nav__end"><button type="button" class="hub-top-nav__icon-btn" aria-label="პროფილი"><svg><use href="#i-user"/></svg></button></div>
 </div>
-</div>`), `ზედა ნავიგაცია — 48px ზოლი \`bg-top-nav\`-ზე (ნათელში gray-900, ერთადერთი მუქი ზედაპირი; მუქში gray-100), მარცხნივ ჰამბურგერი და 48×48 \`brand-orange\` ფილა, სათაური 16px/400, მარჯვნივ 48×48 იკონ-ღილაკები.
+</div>`), `ზედა ნავიგაცია — 48px ზოლი \`bg-top-nav\`-ზე (ნათელში gray-900, ერთადერთი მუქი ზედაპირი; მუქში gray-100), მარცხნივ \`brand-orange\` ფილა (48×48, გვერდითი ნავიგაციით 220px ჰამბურგერითურთ), სათაური 16px/400, მარჯვნივ 48×48 იკონ-ღილაკები.
 
-- **ფილა**: 48×48 \`brand-orange\`, მარჯვნივ 16px (® ნიშნიანზე 32px) ველი. ლოგო თავად სავაჭრო ნიშანია და სისტემას არ ახლავს — ფილა ცარიელია, სახელი \`hub-top-nav__title\`-ში. არაპროდუქციულ გარემოში \`--striped\` (135° 10%-იანი დაშტრიხვა).
+- **ფილა**: 48×48 \`brand-orange\`, მარჯვნივ 16px (® ნიშნიანზე 32px) ველი. გვერდითი ნავიგაციის მქონე გვერდზე \`--side-nav\`: ≥900px 220px სიგანე, მარჯვნივ 48px, ჰამბურგერი ფილის შიგნით; უფრო ვიწროზე სიგანე შიგთავსისაა. ლოგო თავად სავაჭრო ნიშანია და სისტემას არ ახლავს — ფილა ცარიელია, სახელი \`hub-top-nav__title\`-ში. არაპროდუქციულ გარემოში \`--striped\` (135° 10%-იანი დაშტრიხვა).
 - **ბმულები ზოლში** (\`__items\`): .875rem uppercase, ველი .5rem 1rem, ფერი gray-50; hover — gray-1000 ფონი; აქტიური — gray-700. მუქში ფერები ბრუნდება (bundle.css-ში).
 - **იკონ-ღილაკები**: 48×48, 28px იკონა, \`text-on-top-nav\`; hover/focus — gray-1000 ფონი gray-50 იკონით. ყოველთვის \`aria-label\`-ით.
 - **სათაური** არასოდეს იჭრება ორ ხაზად — \`text-overflow: ellipsis\`.
@@ -125,7 +124,7 @@ write('SideNav', doc('<!-- @dsCard group="გარსი" height=330 subtitle="
 - **თავი** (\`__header\`): .875rem/700 uppercase, letter-spacing .025rem, \`text-default\`, მარცხნივ 1rem.
 - **ბმული** (\`__link\`): \`link-nav\` (blue-700), ველი .4rem .4rem .4rem .75rem, მარცხნივ 4px გამჭვირვალე ჩარჩო; hover/focus — gray-150 ფონი (მუქში gray-200), ფერი უცვლელი, ხაზგასმის გარეშე.
 - **არჩეული** (\`__item--active\`): 4px \`link-nav\` ზოლი მარცხნივ, gray-150 ფონი, ტექსტი \`text-default\` — ერთი პუნქტი ერთდროულად.
-- **გვერდის სათაური** სვეტის გვერდით: \`hub-page-title\` 26→31px/500, ქვესათაური 400 \`text-subdued\`; breadcrumb ზემოთ \`bg-footer\` ზოლზე.
+- **გვერდის სათაური** სვეტის გვერდით: \`hub-page-title\` 26→31px/500, ქვესათაური 23→26px/400 \`text-subdued\`; breadcrumb ზემოთ \`bg-footer\` ზოლზე.
 - **ჩაკეცვა**: სიგანე 220 → 0, .3s ease; ჰამბურგერი ზედა ზოლში.
 - **მომხმარებელი აწვდის**: სექციებს (თავი + 1–8 ბმული), აქტიურ პუნქტს, კონტექსტურ ბმულს.
 - **ნუ გააკეთებ**: ნუ დაამატებ იკონებს პუნქტებზე (მხოლოდ კონტექსტურ ბმულს აქვს); ნუ გამოიყენებ \`link\`-ს (blue-600) — აქ \`link-nav\`-ია; ნუ დაამრგვალებ.`);
@@ -248,9 +247,9 @@ write('Feedback', doc('<!-- @dsCard group="უკუკავშირი" heigh
 </div>
 </div>`), `უკუკავშირი — badge (სტატუსის ჩიპი), notification (ბარათი 4px ზოლით), toast (მოკლე შეტყობინება კუთხეში) და inline message (ველის ქვეშ). ხუთი სახეობა: info, success, warning, error, reminder (+ note).
 
-- **badge**: 14px/500, ველი 4px 8px, 8px რადიუსი, nowrap. წყვილები: \`--default\` \`badge-default-bg\`/\`text-default\`; \`--success\` green-50/green-900; \`--warning\` orange-50/orange-1000; \`--error\` red-100/red-900 (მუქში red-1000); უმოდიფიკატორო — gray-600 ფონი. ტექსტის გარეშე არ არსებობს. \`--large\` 17px.
-- **notification**: \`bg-card\`, 1px ჩარჩო + 4px მარცხენა ზოლი სტატუსის ფერით; თავი 8px ველით — 24px იკონა (სტატუსის ფერი), სათაური 17px, დახურვა \`link\` ფერით; სხეული იკონის ქვეშ. \`--note\` — gray-300 ჩარჩო, gray-400 იკონა; \`--reminder\` — გაფრთხილების ფერით.
-- **toast**: max 20rem, 8px ველი, 3px რადიუსი, 24px იკონა; ნათელში სტატუსის ფერი ფონია თეთრი ტექსტით, მუქში gray-200 ფონი და სტატუსის ჩარჩო/იკონა. შემოდის მარჯვნიდან .3s (\`--enter\`), ერთმანეთს ქვეშ 8px.
+- **badge**: 14px/500, ველი 4px 8px, 8px რადიუსი, nowrap. წყვილები: \`--default\` \`badge-default-bg\`/\`text-default\`; \`--success\` green-50/green-900; \`--warning\` orange-50/orange-1000; \`--error\` red-100/red-900 (მუქში red-1000); უმოდიფიკატორო — gray-600 ფონი. ტექსტის გარეშე არ არსებობს. \`--large\` 17→19px.
+- **notification**: \`bg-card\`, 1px ჩარჩო + 4px მარცხენა ზოლი სტატუსის ფერით; თავი 8px (≥768px 12px) ველით — 24px იკონა (სტატუსის ფერი), სათაური 17→19px, დახურვა \`link\` ფერით; სხეული იკონის ქვეშ. \`--note\` — gray-300 ჩარჩო, gray-400 იკონა; \`--reminder\` — გაფრთხილების ფერით.
+- **toast**: max 20rem, 8px (≥768px 16px) ველი, 3px რადიუსი, 24px იკონა; ნათელში სტატუსის ფერი ფონია თეთრი ტექსტით, მუქში gray-200 ფონი და სტატუსის ჩარჩო/იკონა. შემოდის მარჯვნიდან .25s ease-in (\`--enter\`), ერთმანეთს ქვეშ 8px.
 - **message**: 14px, იკონა 16px სტატუსის ფერით; უსტატუსო — \`text-label\`; შეცდომა/გაფრთხილება ველის ქვეშ 4px.
 - **ფერი**: ყოველთვის \`status-*\` ტოკენიდან, არა პალიტრიდან — მუქში ისინი თავად იცვლება (success green-400, warning orange-200, error red-600, info blue-500).
 - **მომხმარებელი აწვდის**: სახეობას, სათაურს, ტექსტს, დახურვადობას.
@@ -278,7 +277,7 @@ write('Table', doc('<!-- @dsCard group="ზედაპირები" height=2
 - **ნუ გააკეთებ**: ნუ დაამრგვალებ; ნუ დადებ ჩრდილს; ნუ გამოიყენებ ფერს რიგის მდგომარეობისთვის — badge-ს სვეტში.`);
 
 // ---------- HomeLinks ----------
-write('HomeLinks', doc('<!-- @dsCard group="მთავარი გვერდი" height=420 subtitle="goto ძიება (52px, 20px ტექსტი, 8px, shadow-search); ბმულთა ბლოკი 8px რადიუსით; ჯგუფის ბარათი home-link-ებით" -->', '.wrap { padding: 1.5rem; display: grid; gap: 1.5rem; grid-template-columns: 1fr 260px; } .group { padding-bottom: .5rem; border: 1px solid var(--border-card); border-radius: var(--radius-lg); background: var(--bg-card); } .group .hub-home-link, .group .hub-home-heading { margin: 0 .5rem; }', `<div class="wrap">
+write('HomeLinks', doc('<!-- @dsCard group="მთავარი გვერდი" height=420 subtitle="goto ძიება (52px, 20px ტექსტი, 8px, shadow-search); ბმულთა ბლოკი 8px რადიუსით; ჯგუფის ბარათი home-link-ებით" -->', '.wrap { padding: 1.5rem; display: grid; gap: 1.5rem; grid-template-columns: 1fr 260px; } .group { padding-bottom: .5rem; border: 1px solid var(--gray-150); border-radius: var(--radius-lg); background: var(--bg-card); } .group .hub-home-link, .group .hub-home-heading { margin: 0 .5rem; padding-left: .5rem; padding-right: .5rem; }', `<div class="wrap">
 <div>
   <div class="hub-goto hub-goto--raised" style="margin-bottom:1.5rem">
     <svg class="hub-goto__icon"><use href="#i-search"/></svg>
@@ -302,9 +301,9 @@ write('HomeLinks', doc('<!-- @dsCard group="მთავარი გვერ�
 </div>
 </div>`), `მთავარი გვერდის ელემენტები — ძიების ველი (\`goto\`), ჯგუფის ბარათი ბმულების სიით და ბმულთა ბლოკი (სიახლეები, დოკუმენტები, კალენდარი) გვერდით პანელში.
 
-- **ძიება**: max 1068px (\`size-home\`), 8px რადიუსი; ველი 52px — 20px ტექსტი \`link-hover\` ფერით (მუქში \`text-default\` gray-200 ფონზე), 48px მარცხნივ 24px იკონისთვის (gray-500), მიკროფონი მარჯვნივ \`link\`; გახსნისას \`shadow-search\` და გვერდის სკრიმი \`bg-scrim\`. ქვეშ სწრაფი ბმულები 14px, hover \`bg-hover\`; სიის სათაური 12px/700.
-- **ჯგუფის ბარათი**: \`bg-card\`, 8px რადიუსი, თავი gray-100 ფონზე (პრეფიქსი 14px + სათაური 16px/700 \`text-section\` + 24px იკონა), ქვეშ \`hub-home-link\`-ები — 16px \`link\`, 8px 12px ველი, hover \`bg-hover\` + \`link-nav\`, active \`bg-active\`.
-- **ბმულთა ბლოკი**: ელემენტები 1px \`border-subtle\` ჩარჩოთი ერთმანეთს ეკვრის, პირველი/ბოლო 8px რადიუსით; პრეფიქსი 14px \`text-subdued\`, სათაური 16px; მარჯვნივ badge ან ვადა 14px; hover \`bg-hover\` + \`link-nav\` (მუქში blue-100/blue-300), active \`bg-active\`. \`--sidebar\` — სვეტად. \`--disabled\` — გამჭვირვალე, italic \`text-disabled\`.
+- **ძიება**: max 1068px (\`size-home\`), 8px რადიუსი; ველი 52px — 20px ტექსტი \`link-hover\` ფერით (მუქში \`text-default\` gray-200 ფონზე), 48px მარცხნივ 24px იკონისთვის (\`link-nav\`), მიკროფონი მარჯვნივ \`link\`; გახსნისას \`shadow-search\` და გვერდის სკრიმი \`bg-scrim\`. ქვეშ სწრაფი ბმულები 14px \`link-nav\`, hover \`bg-hover\`; სიის სათაური 12px/700.
+- **ჯგუფის ბარათი**: \`bg-card\`, 8px რადიუსი, 1px gray-150 ჩარჩო, თავი gray-100 ფონზე, მუქში უფონო (პრეფიქსი 14px, მუქში \`text-section\` + სათაური 16px/700 \`text-section\` + 36px იკონა), ქვეშ \`hub-home-link\`-ები — 16px \`link\`, 8px ველი და 8px გვერდითი დაშორება, hover \`bg-hover\` + \`link-nav\`, active \`bg-active\`.
+- **ბმულთა ბლოკი**: ელემენტები 1px \`border-subtle\` ჩარჩოთი ერთმანეთს ეკვრის, პირველი/ბოლო 8px რადიუსით; პრეფიქსი 14px \`text-subdued\`, სათაური 16px; მარჯვნივ badge ან ვადა 14px; hover \`bg-hover\` + \`link-nav\` (მუქში blue-100/blue-300), active \`bg-active\`. \`--sidebar\` — სვეტად, ≥768px უჩარჩოო. \`--disabled\` — გამჭვირვალე, italic \`text-disabled\`.
 - **სექციის სათაური**: 16px/700 \`text-section\`, 16px იკონით, ქვეშ 16px.
 - **მომხმარებელი აწვდის**: ჯგუფებს (სახელი, პრეფიქსი, იკონა, 2–8 ბმული), ბლოკის ელემენტებს (პრეფიქსი, სათაური, badge/ვადა).
 - **ნუ გააკეთებ**: ნუ დაამრგვალებ ბლოკის შუა ელემენტებს; ნუ დადებ ბლოკს ჩრდილს; ნუ გახდი სექციის სათაურს ბმულად — „მეტის ნახვა“ ცალკე.`);

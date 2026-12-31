@@ -71,6 +71,16 @@
       </ul>
       </div>`;
 
+  // Hub-ივით: განიერი ნარინჯისფერი ბლოკი მთლიანად მენიუს ღილაკია (ლოგოც). ვიწრო ფილა, კლავიატურა და Cmd/Ctrl+დაჭერა ისევ საწყის გვერდზე მიდის.
+  document.addEventListener('click', (e) => {
+    const brand = e.target.closest && e.target.closest('.top-nav__hamburger + .top-nav__brand');
+    const toggle = brand && document.getElementById('navToggle');
+    if (!toggle || !e.detail || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || brand.offsetWidth <= 60) return;
+    e.preventDefault();
+    e.stopPropagation();
+    toggle.click();
+  }, true);
+
   const burger = `<button type="button" class="top-nav__hamburger" id="navToggle" aria-label="მენიუ" aria-expanded="false" aria-controls="sideNav">${i('menu')}</button>`;
   const headerHtml = () => `
     <div class="top-nav__start">

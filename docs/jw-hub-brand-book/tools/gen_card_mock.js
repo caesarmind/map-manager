@@ -15,29 +15,29 @@ const QR_BOX = 160;
 // დიზაინის ტოკენები ბარათზე (ნათელი მნიშვნელობები)
 const T = {
   paper: '#ffffff', // gray-0 · bg-card
-  bar: '#373433', // gray-900 · bg-top-nav
+  bar: '#333333', // gray-900 · bg-top-nav
   tile: '#e36600', // brand-orange
-  onBar: '#f0f0ef', // gray-100 · text-on-top-nav — ზოლის ყველა ღია ელემენტი (სათაური, badge-ის ფონი)
+  onBar: '#e8e8e8', // gray-100 · text-on-top-nav — ზოლის ყველა ღია ელემენტი (სათაური, badge-ის ფონი)
   tileInk: '#ffffff', // ფილის გლიფი — როგორც .hub-top-nav__brand { color: #fff }
-  onBarDim: '#bab7b5', // gray-300 — დასახლება ზოლში (ახალი როლი: მეორეული ტექსტი მუქ ზოლზე, 6:1)
-  badgeBg: '#f0f0ef', // gray-100 · text-on-top-nav — ნომრის badge (badge--large: 17 px × 3 ≈ 52)
-  badgeText: '#222020', // gray-1000 · text-heading
-  frame: '#a29d9a', // gray-400 — ბარათის ჩარჩო (საჭრელი ხაზი)
-  line: '#bab7b5', // gray-300 — კომპასის/QR-ის ჩარჩო
-  ink: '#222020', // gray-1000 — წარწერები, ისრები, კომპასის ისარი
-  inkSoft: '#615d5c', // gray-700 — ატრიბუცია
-  subdued: '#74706d', // gray-600 · text-subdued
+  onBarDim: '#b5b5b5', // gray-300 — დასახლება ზოლში (ახალი როლი: მეორეული ტექსტი მუქ ზოლზე, 6:1)
+  badgeBg: '#e8e8e8', // gray-100 · text-on-top-nav — ნომრის badge (badge--large: 17 px × 3 ≈ 52)
+  badgeText: '#262626', // gray-1000 · text-heading
+  frame: '#999999', // gray-400 — ბარათის ჩარჩო (საჭრელი ხაზი)
+  line: '#b5b5b5', // gray-300 — კომპასის/QR-ის ჩარჩო
+  ink: '#262626', // gray-1000 — წარწერები, ისრები, კომპასის ისარი
+  inkSoft: '#5e5e5e', // gray-700 — ატრიბუცია
+  subdued: '#6f6f6f', // gray-600 · text-subdued
   red: '#ca1a2a', // red-400 · status-error — საზღვარი, სახლები
   halo: '#ffffff',
   water: '#a9c1df', // blue-300
-  roadCasing: '#8b8684', // gray-500 — ახალი როლი „ქუჩა“ (კიდე)
-  pathLine: '#8b8684', // gray-500 — Hub-ის წყვეტილი ხაზი (empty-card)
-  wall: '#e7e6e4', // gray-150
-  roof: '#bab7b5', // gray-300
-  winOff: '#a29d9a', // gray-400
-  doorOff: '#74706d', // gray-600
-  box: '#f0f0ef', // gray-100
-  divider: '#d5d4d2', // gray-200
+  roadCasing: '#8d8d8d', // gray-500 — ახალი როლი „ქუჩა“ (კიდე)
+  pathLine: '#8d8d8d', // gray-500 — Hub-ის წყვეტილი ხაზი (empty-card)
+  wall: '#e0e0e0', // gray-150
+  roof: '#b5b5b5', // gray-300
+  winOff: '#999999', // gray-400
+  doorOff: '#6f6f6f', // gray-600
+  box: '#e8e8e8', // gray-100
+  divider: '#d1d1d1', // gray-200
 };
 
 // ნახაზების სტილი — Hub-ის ბადეზე: ხაზები ჩარჩოების 1 / 2 / 4 px × 3 = 3 / 6 / 12; ტექსტი სკალის სამი
@@ -251,7 +251,7 @@ function cardSymbol(info, opts) {
    იგივე overlays()-ით იხატება, რაც ბარათი — ნიმუში სტილს ვერ ასცდება. ფონი სქემატურია და ტოკენებზე დგას
    (მიწა gray-50, კვარტალი gray-100, შენობა gray-200 / gray-300, ქუჩა gray-0 gray-300 კიდით); ნამდვილ ბარათზე OSM-ია. */
 const TILE = { W: 400, H: 250 };
-const MAP = { land: '#f8f8f7', block: '#f0f0ef', bld: '#d5d4d2', bldEdge: '#bab7b5', street: '#ffffff', streetEdge: '#bab7b5' };
+const MAP = { land: '#f4f4f4', block: '#e8e8e8', bld: '#d1d1d1', bldEdge: '#b5b5b5', street: '#ffffff', streetEdge: '#b5b5b5' };
 
 function tileBackground() {
   const bld = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${MAP.bld}" stroke="${MAP.bldEdge}" stroke-width="1"/>`;

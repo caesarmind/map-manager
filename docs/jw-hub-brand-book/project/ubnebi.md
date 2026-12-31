@@ -4,16 +4,16 @@
 
 | ubnebi ცვლადი | დღეს | Hub ტოკენი (ნათელი / მუქი) |
 | --- | --- | --- |
-| `--bg` | #f3f4f6 | `bg-page` #f8f8f7 / #000000 |
-| `--panel` | #ffffff | `bg-card` #ffffff / #222020 |
-| `--text` | #111827 | `text-default` #373433 / #d5d4d2 |
-| `--muted` | #6b7280 | `text-subdued` #74706d / #a29d9a |
-| `--border` | #e5e7eb | `border-subtle` #e7e6e4 / #4d4947 (ველებზე `border-input`) |
+| `--bg` | #f3f4f6 | `bg-page` #f4f4f4 / #000000 |
+| `--panel` | #ffffff | `bg-card` #ffffff / #262626 |
+| `--text` | #111827 | `text-default` #333333 / #d1d1d1 |
+| `--muted` | #6b7280 | `text-subdued` #6f6f6f / #999999 |
+| `--border` | #e5e7eb | `border-subtle` #e0e0e0 / #474747 (ველებზე `border-input`) |
 | `--primary` | #2563eb | `button-primary` #386195 / #386195 (ბმულებზე `link` #4171ae / #84a6d1) |
 | `--primary-d` | #1e40af | `blue-900` #213957 / `blue-200` #2a4970 (პირველადი ღილაკის hover) |
 | `--radius` | 10px | `radius-sm` 3px ბარათებზე, `radius-xs` 2px ღილაკებზე, `radius-none` ველებზე |
 | `--shadow` | 0 1px 3px … | არა — 1px `border-card`; ღილაკის hover-ზე `shadow-control` |
-| `.topbar` | #1f2937, 56px, ჩრდილით | `bg-top-nav` #373433 / #222020, 48px, ჩრდილის გარეშე; ტექსტი `text-on-top-nav` |
+| `.topbar` | #1f2937, 56px, ჩრდილით | `bg-top-nav` #333333 / #262626, 48px, ჩრდილის გარეშე; ტექსტი `text-on-top-nav` |
 | სხეულის შრიფტი | system-ui, 15px / 1.45 | `sans` (Noto Sans Georgian), 16px / 1.45 |
 
 უბნების სტატუსები JW Hub-ის სემანტიკაზე პირდაპირ ჯდება — Hub-ს აქვს badge-ების ოთხი წყვილი და სტატუსის ოთხი ფერი:

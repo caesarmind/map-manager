@@ -3,14 +3,14 @@
 `project/tokens.json` და `project/tokens.css` ხელით არ იწერება: ორივეს `gen_tokens.js` აწყობს. წყარო — hub.jw.org-ის საჯარო სტატიკური ფაილები (გვერდის ჩონჩხი ავტორიზაციის გარეშეც იტვირთება; მხოლოდ მონაცემები მოითხოვს შესვლას):
 
 1. ჩონჩხი და სტილები:
-   `curl -sL https://hub.jw.org/home/ka -o index.html` → `<link rel="stylesheet" href="styles-XXXX.css">` და `site.webmanifest` (theme_color #373433, background_color #f8f8f7).
+   `curl -sL https://hub.jw.org/home/ka -o index.html` → `<link rel="stylesheet" href="styles-XXXX.css">` და `site.webmanifest` (theme_color #373433, background_color #f8f8f7 — მანიფესტში ძველი თბილი ფერები დარჩა, პალიტრა უკვე ნეიტრალურია).
    `curl -sL https://hub.jw.org/home/styles-XXXX.css -o styles.css` (~270 KB; `:root` პალიტრა ნათელ თემაში და `@media (prefers-color-scheme: dark)` გადაფარვა).
 2. შრიფტები: `https://cdh.azureedge.net/assets/pattern/fonts/v2/vernacular.<hash>.css` — `@font-face`-ები b.jw-cdn.org-იდან (NotoSans, NotoSansGeorgian, WTClearText…), `.lang-ka { font-family: NotoSansGeorgian, NotoSans, sans-serif }`.
 3. `node parse_css.js styles.css rules.json` — CSS-ის გაბრტყელება `{media, sel, decl}` სიად (ჩადგმული @media და @keyframes-ის გათვალისწინებით), რომ კომპონენტის წესები ორივე თემისთვის ერთად ამოიკითხო:
    `node -e "require('./rules.json').filter(r=>/^\.button/.test(r.sel)).forEach(r=>console.log(r.media,r.sel,r.decl))"`.
 4. `node gen_tokens.js --css styles.css --contrast` — პალიტრას ჩაშენებულ ასლს ადარებს (განსხვავებას ბეჭდავს), კონტრასტის ცხრილს README-სთვის აგენერირებს და `../project/tokens.json` + `tokens.css`-ს წერს. სემანტიკური როლები (რომელი საფეხური რას აკეთებს) სკრიპტშია ჩაწერილი კომპონენტების წესებიდან — ახალ ვერსიაზე ჯერ `.button`, `.card`, `.top-nav`, `.side-nav`, `.badge`, `.notification`, `.field` წესები შეადარე.
 
-ეკრანზე გაზომილი მნიშვნელობები (ზედა ზოლი 48px, გვერდითი ნავიგაცია 220px, არჩეული პუნქტის 4px ზოლი, გვერდის სათაური 31px/500, ძიების ველი 52px, ბარათი #222020 მუქში) Chrome-ის ავტორიზებული სესიიდანაა, მუქი თემა, 100% მასშტაბი, 2026-09-16. ნათელი თემა ეკრანზე არ გადამოწმებულა — მხოლოდ CSS-იდან.
+ეკრანზე გაზომილი მნიშვნელობები (ზედა ზოლი 48px, გვერდითი ნავიგაცია 220px, არჩეული პუნქტის 4px ზოლი, გვერდის სათაური 31px/500, ძიების ველი 52px, ბარათი #262626 მუქში) Chrome-ის ავტორიზებული სესიიდანაა, მუქი თემა, 100% მასშტაბი, 2026-12-30. ნათელი თემა ეკრანზე არ გადამოწმებულა — მხოლოდ CSS-იდან.
 
 მთავარი გვერდის საკუთარი კომპონენტები (`home-link-block`, `goto` ძიება, `home-sidebar`) იმავე გლობალურ CSS-შია; Angular-ის ჩადგმული სტილები (`styles:[...]` JS-ჩანქებში) მხოლოდ დამხმარე კლასებს შეიცავს (`extract_styles.js`-ით ამოსაღები, თუ დაგჭირდა).
 

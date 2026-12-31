@@ -62,6 +62,7 @@ svg { display: inline-block; vertical-align: middle; }
 .shell { border: 1px solid var(--border-card); border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-page); font-size: .75rem; }
 .shell .hub-top-nav { height: 36px; }
 .shell .hub-top-nav__brand { width: 36px; height: 36px; margin-right: .75rem; }
+.shell .hub-top-nav__brand--side-nav { width: 120px; }
 .shell .hub-top-nav__hamburger { padding: 0 9px; }
 .shell .hub-top-nav__icon-btn { min-width: 36px; height: 36px; }
 .shell .hub-top-nav__icon-btn svg { width: 20px; height: 20px; }
@@ -135,10 +136,10 @@ svg { display: inline-block; vertical-align: middle; }
 @media (max-width: 767px) { .states { grid-template-columns: 1fr 1fr; } .states .hd, .states > b { grid-column: 1 / -1; } }
 .home-mock { display: grid; gap: 1.5rem; }
 @media (min-width: 900px) { .home-mock { grid-template-columns: 1fr 300px; } }
-.home-mock__side { padding: 1.5rem 1rem; background: var(--bg-card); }
+.home-mock__side { padding: 1.5rem 1rem; background: var(--gray-0); }
 .home-mock__groups { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
-.home-mock__group { padding-bottom: .5rem; border: 1px solid var(--border-card); border-radius: var(--radius-lg); background: var(--bg-card); }
-.home-mock__group .hub-home-link, .home-mock__group .hub-home-heading { margin: 0 .5rem; }
+.home-mock__group { padding-bottom: .5rem; border: 1px solid var(--gray-150); border-radius: var(--radius-lg); background: var(--bg-card); }
+.home-mock__group .hub-home-link, .home-mock__group .hub-home-heading { margin: 0 .5rem; padding-left: .5rem; padding-right: .5rem; }
 
 /* მოძრაობა, იკონები */
 .motion { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
@@ -246,10 +247,10 @@ svg { display: inline-block; vertical-align: middle; }
 <section class="cover">
   <div>
     <p class="hub-prefix">JW Hub · დიზაინის ენა · v1</p>
-    <h1>ერთი ნარინჯისფერი ფილა. <span class="dim">დანარჩენი — თბილი ნაცრისფერი და ლურჯი ინტერაქცია.</span></h1>
+    <h1>ერთი ნარინჯისფერი ფილა. <span class="dim">დანარჩენი — ნეიტრალური ნაცრისფერი და ლურჯი ინტერაქცია.</span></h1>
     <p class="lead">hub.jw.org-ის ვიზუალური ენა, საიტის საკუთარი სტილებიდან ამოღებული: <!-- @count -->, Noto Sans-ის სკალა, „pattern“ ბიბლიოთეკის კომპონენტები — ყველა ნიმუში ამ გვერდზე ცოცხალია და ზემოთ თემის გადართვისას იმავე ტოკენებით იცვლება.</p>
     <div class="meta">
-      <span class="hub-badge hub-badge--default">hub.jw.org · styles-KQD4MYGG.css</span>
+      <span class="hub-badge hub-badge--default">hub.jw.org · styles-ND5WM2YB.css</span>
       <span><!-- @date --> · ubnebi/docs/jw-hub-brand-book</span>
     </div>
     <ul class="toc">
@@ -258,7 +259,7 @@ svg { display: inline-block; vertical-align: middle; }
   </div>
   <div class="shell" aria-label="JW Hub-ის გარსი მინიატურაში">
     <div class="hub-top-nav">
-      <div class="hub-top-nav__start"><span class="hub-top-nav__hamburger"><svg width="18" height="18"><use href="#i-menu"/></svg></span><span class="hub-top-nav__brand"></span><span class="hub-top-nav__title">საწყისი გვერდი</span></div>
+      <div class="hub-top-nav__start"><span class="hub-top-nav__brand hub-top-nav__brand--side-nav"><span class="hub-top-nav__hamburger"><svg width="18" height="18"><use href="#i-menu"/></svg></span></span><span class="hub-top-nav__title">საწყისი გვერდი</span></div>
       <div class="hub-top-nav__end"><span class="hub-top-nav__icon-btn"><svg><use href="#i-language"/></svg></span><span class="hub-top-nav__icon-btn"><svg><use href="#i-user"/></svg></span></div>
     </div>
     <div class="shell__body">
@@ -292,10 +293,10 @@ svg { display: inline-block; vertical-align: middle; }
   <p class="hub-prefix">ხასიათი</p>
   <div class="sec-head"><h2 class="hub-h2">რვა პრინციპი. <span class="dim">ყოველი ქვემოთა არჩევანი ერთ-ერთს მიჰყვება.</span></h2></div>
   <div class="principles">
-    <div class="principle"><i>1</i><div><b>ფილა ერთია</b><p>ბრენდის ნარინჯისფერი (<code>brand-orange</code>) მხოლოდ ლოგოს 48×48 ფილაზეა ზედა ზოლში. ღილაკზე, ბმულზე, სათაურზე — არასდროს.</p></div></div>
+    <div class="principle"><i>1</i><div><b>ფილა ერთია</b><p>ბრენდის ნარინჯისფერი (<code>brand-orange</code>) მხოლოდ ლოგოს ფილაზეა ზედა ზოლში: 48×48, გვერდითი ნავიგაციით — 220px ბლოკი. ღილაკზე, ბმულზე, სათაურზე — არასდროს.</p></div></div>
     <div class="principle"><i>2</i><div><b>ინტერაქცია ლურჯია</b><p>ბმული <code>blue-600</code>, პირველადი ღილაკი <code>blue-700</code>, hover <code>blue-50</code>, არჩეული <code>blue-100</code>. რაც დაწკაპუნებადია, ლურჯ სკალაზეა.</p></div></div>
-    <div class="principle"><i>3</i><div><b>თბილი ნაცრისფერი</b><p>#f8f8f7-დან #373433-მდე — ყავისფერი ქვეტონით. ცივი ნეიტრალური (#f3f4f6, #6b7280) ამ სისტემაში არ არსებობს.</p></div></div>
-    <div class="principle"><i>4</i><div><b>მუქი თემა ამობრუნებული სკალაა</b><p>50 ↔ 1000, 100 ↔ 900… კომპონენტს ცალკე მუქი ვარიანტი არ სჭირდება — იგივე ტოკენი მუქში საპირისპირო საფეხურს იღებს. თეთრი ტექსტი მუქში არაა: <code>text-default</code> იქ #d5d4d2-ია.</p></div></div>
+    <div class="principle"><i>3</i><div><b>ნეიტრალური ნაცრისფერი</b><p>#f4f4f4-დან #333333-მდე — ქვეტონის გარეშე. ცისფერი ქვეტონის ნაცრისფერი (#f3f4f6, #6b7280) ამ სისტემაში არ არსებობს.</p></div></div>
+    <div class="principle"><i>4</i><div><b>მუქი თემა ამობრუნებული სკალაა</b><p>50 ↔ 1000, 100 ↔ 900… კომპონენტს ცალკე მუქი ვარიანტი არ სჭირდება — იგივე ტოკენი მუქში საპირისპირო საფეხურს იღებს. თეთრი ტექსტი მუქში არაა: <code>text-default</code> იქ #d1d1d1-ია.</p></div></div>
     <div class="principle"><i>5</i><div><b>ტონი ყოფს, ჩრდილი — არა</b><p>ბარათი ფონისგან ტონით განსხვავდება (<code>bg-card</code> <code>bg-page</code>-ზე) და 5%-იანი ჩარჩოთი. ერთადერთი ჩრდილი ღილაკის hover-ზეა და popper-ზე.</p></div></div>
     <div class="principle"><i>6</i><div><b>კუთხე თითქმის სწორია</b><p>ველი 0, ღილაკი 2px, ბარათი 3px, ფილტრი 4px. 8px მხოლოდ badge-სა და მთავარი გვერდის ბმულთა ბლოკს აქვს; წრე — ნაბიჯის ბეჯს.</p></div></div>
     <div class="principle"><i>7</i><div><b>სამუშაო ინსტრუმენტი</b><p>ტექსტი 16px/1.45, სათაურები 500 წონით, ბმულები ხაზგასმის გარეშე, ყველა ღილაკი ≥44px. მკვრივი 16-სვეტიანი ბადე 16px ღობით.</p></div></div>
@@ -345,17 +346,17 @@ svg { display: inline-block; vertical-align: middle; }
   <table class="ctable">
     <thead><tr><th>წყვილი</th><th>ნათელი</th><th>მუქი</th><th>შენიშვნა</th></tr></thead>
     <tbody>
-      <tr><td><code>text-default</code> / <code>bg-page</code></td><td class="ok">11.6:1</td><td class="ok">14.2:1</td><td></td></tr>
-      <tr><td><code>text-default</code> / <code>bg-card</code></td><td class="ok">12.3:1</td><td class="ok">10.9:1</td><td></td></tr>
-      <tr><td><code>text-subdued</code> / <code>bg-card</code></td><td class="ok">4.9:1</td><td class="ok">6.0:1</td><td>გვერდის ფონზე 4.6:1 — ზღვართან, 14px-ზე Bold-ის გარეშე ნუ დაპატარავებ</td></tr>
-      <tr><td><code>text-label</code> / <code>bg-card</code></td><td class="ok">6.5:1</td><td class="ok">6.0:1</td><td></td></tr>
-      <tr><td><code>link</code> / <code>bg-card</code></td><td class="ok">5.0:1</td><td class="ok">6.5:1</td><td>ხაზგასმის გარეშეა — ფერი ერთადერთი ნიშანია, ამიტომ 4.5:1 სავალდებულოა</td></tr>
-      <tr><td><code>link-nav</code> / <code>bg-side-nav</code></td><td class="ok">5.6:1</td><td class="ok">8.8:1</td><td></td></tr>
-      <tr><td><code>text-on-top-nav</code> / <code>bg-top-nav</code></td><td class="ok">10.8:1</td><td class="ok">13.0:1</td><td></td></tr>
-      <tr><td><code>text-on-primary</code> / <code>button-primary</code></td><td class="ok">6.0:1</td><td class="ok">5.1:1</td><td>საშიშ ღილაკზეც იგივე</td></tr>
+      <tr><td><code>text-default</code> / <code>bg-page</code></td><td class="ok">11.5:1</td><td class="ok">13.8:1</td><td></td></tr>
+      <tr><td><code>text-default</code> / <code>bg-card</code></td><td class="ok">12.6:1</td><td class="ok">9.9:1</td><td></td></tr>
+      <tr><td><code>text-subdued</code> / <code>bg-card</code></td><td class="ok">5.0:1</td><td class="ok">5.3:1</td><td>გვერდის ფონზე 4.6:1 — ზღვართან, 14px-ზე Bold-ის გარეშე ნუ დაპატარავებ</td></tr>
+      <tr><td><code>text-label</code> / <code>bg-card</code></td><td class="ok">6.5:1</td><td class="ok">5.3:1</td><td></td></tr>
+      <tr><td><code>link</code> / <code>bg-card</code></td><td class="ok">5.0:1</td><td class="ok">6.0:1</td><td>ხაზგასმის გარეშეა — ფერი ერთადერთი ნიშანია, ამიტომ 4.5:1 სავალდებულოა</td></tr>
+      <tr><td><code>link-nav</code> / <code>bg-side-nav</code></td><td class="ok">5.2:1</td><td class="ok">8.2:1</td><td></td></tr>
+      <tr><td><code>text-on-top-nav</code> / <code>bg-top-nav</code></td><td class="ok">10.3:1</td><td class="ok">11.5:1</td><td></td></tr>
+      <tr><td><code>text-on-primary</code> / <code>button-primary</code></td><td class="ok">5.8:1</td><td class="ok">4.8:1</td><td>საშიშ ღილაკზეც იგივე</td></tr>
       <tr><td><code>badge-error-text</code> / <code>badge-error-bg</code></td><td class="ok">8.1:1</td><td class="ok">8.1:1</td><td>success 7.2 / 7.7, warning 5.5 / 4.8</td></tr>
-      <tr><td><code>text-disabled</code> / <code>bg-card</code></td><td class="warn">3.6:1</td><td class="warn">3.3:1</td><td>წყაროს წყვილი (gray-500): მხოლოდ italic დამხმარე ტექსტისთვის — ინფორმაცია მასზე ნუ დააყრდნობ</td></tr>
-      <tr><td><code>border-input</code> / <code>bg-card</code></td><td class="warn">1.5:1</td><td class="ok">4.5:1</td><td>წყაროს წყვილი: ველის ჩარჩო ნათელში სუსტია; ველს ლეიბლი და ფონის ტონი გამოყოფს, ფოკუსზე 1px ლურჯი</td></tr>
+      <tr><td><code>text-disabled</code> / <code>bg-card</code></td><td class="warn">3.3:1</td><td class="warn">3.0:1</td><td>წყაროს წყვილი (gray-500): მხოლოდ italic დამხმარე ტექსტისთვის — ინფორმაცია მასზე ნუ დააყრდნობ</td></tr>
+      <tr><td><code>border-input</code> / <code>bg-card</code></td><td class="warn">1.5:1</td><td class="ok">4.6:1</td><td>წყაროს წყვილი: ველის ჩარჩო ნათელში სუსტია; ველს ლეიბლი და ფონის ტონი გამოყოფს, ფოკუსზე 1px ლურჯი</td></tr>
       <tr><td>თეთრი / <code>brand-orange</code></td><td class="warn">3.5:1</td><td>—</td><td>ლოგოს ფილაზე მხოლოდ დიდი Bold ასოებია; ნარინჯისფერზე წვრილ ტექსტს ნუ დადებ</td></tr>
     </tbody>
   </table>
@@ -465,8 +466,7 @@ svg { display: inline-block; vertical-align: middle; }
   <div class="frame">
     <div class="hub-top-nav">
       <div class="hub-top-nav__start">
-        <button type="button" class="hub-top-nav__hamburger" aria-label="მენიუ"><svg width="24" height="24"><use href="#i-menu"/></svg></button>
-        <span class="hub-top-nav__brand hub-top-nav__brand--trademarked" aria-label="ლოგოს ადგილი"></span>
+        <span class="hub-top-nav__brand hub-top-nav__brand--side-nav" aria-label="ლოგოს ადგილი"><button type="button" class="hub-top-nav__hamburger" aria-label="მენიუ"><svg width="24" height="24"><use href="#i-menu"/></svg></button></span>
         <span class="hub-top-nav__title">განცხადებები</span>
         <ul class="hub-top-nav__items"><li class="hub-top-nav__item hub-top-nav__item--active"><a class="hub-top-nav__link" href="#recipes">ჩემი</a></li><li class="hub-top-nav__item"><a class="hub-top-nav__link" href="#recipes">კრების</a></li></ul>
       </div>
@@ -506,7 +506,7 @@ svg { display: inline-block; vertical-align: middle; }
       <span><span class="hub-footer__jw">JW</span><a class="hub-footer__link" href="#recipes">JW.ORG</a> &nbsp; <a class="hub-footer__link" href="#recipes">კონფიდენციალურობა</a> &nbsp; <a class="hub-footer__link" href="#recipes">გამოყენების წესები</a></span>
     </div>
   </div>
-  <span class="cap">ზედა ზოლი 48px <code>bg-top-nav</code>-ზე — ნათელში ერთადერთი მუქი ზედაპირი. ლოგოს ფილა 48×48 <code>brand-orange</code> (ლოგო თავად სავაჭრო ნიშანია და აქ არ არის). გვერდითი ნავიგაცია 220px; არჩეული პუნქტი — 4px <code>link-nav</code> ზოლი და <code>gray-150</code> ფონი. ფუტერი <code>bg-footer</code>, 14px.</span>
+  <span class="cap">ზედა ზოლი 48px <code>bg-top-nav</code>-ზე — ნათელში ერთადერთი მუქი ზედაპირი. ლოგოს ფილა <code>brand-orange</code>: გვერდითი ნავიგაციით 220px, შიგნით ჰამბურგერი; მის გარეშე 48×48 (ლოგო თავად სავაჭრო ნიშანია და აქ არ არის). გვერდითი ნავიგაცია 220px; არჩეული პუნქტი — 4px <code>link-nav</code> ზოლი და <code>gray-150</code> ფონი. ფუტერი <code>bg-footer</code>, 12px.</span>
 
   <h3 class="sub">ღილაკები</h3>
   <div class="demo demo--card">
@@ -688,7 +688,7 @@ svg { display: inline-block; vertical-align: middle; }
   <p class="hub-prefix">მთავარი გვერდი</p>
   <div class="sec-head">
     <h2 class="hub-h2">ძიება ზემოთ, ჯგუფები ქვემოთ, <span class="dim">სიახლეები მარჯვნივ.</span></h2>
-    <p class="lead">hub.jw.org/home-ის კომპოზიცია: 1068px სვეტი ცენტრში — მისალმება, ძიების ველი (<code>goto</code>) სწრაფი ბმულებით, ბმულთა ბლოკები ჯგუფებად; 300px გვერდითი პანელი <code>bg-card</code>-ზე. სახელები აქ პირობითია.</p>
+    <p class="lead">hub.jw.org/home-ის კომპოზიცია: 1068px სვეტი ცენტრში — მისალმება, ძიების ველი (<code>goto</code>) სწრაფი ბმულებით, ბმულთა ბლოკები ჯგუფებად; 340px გვერდითი პანელი (≥1200px) <code>gray-0</code>-ზე (მუქში შავი). სახელები აქ პირობითია.</p>
   </div>
   <div class="demo demo--flush" style="padding:1.5rem 1rem">
     <div class="home-mock">
@@ -731,7 +731,7 @@ svg { display: inline-block; vertical-align: middle; }
       </aside>
     </div>
   </div>
-  <span class="cap">ძიების ველი: 52px, 20px ტექსტი <code>link-hover</code> ფერით, 8px რადიუსი, გახსნისას <code>shadow-search</code> და გვერდის სკრიმი <code>bg-scrim</code>. ბმულთა ბლოკი: 8px რადიუსი პირველ/ბოლო ელემენტზე, 1px <code>border-subtle</code>, hover <code>bg-hover</code>; გამორთული — italic <code>text-disabled</code>. სექციის სათაური 16px/700 <code>text-section</code> იკონით.</span>
+  <span class="cap">ძიების ველი: 52px, 20px ტექსტი <code>link-hover</code> ფერით, იკონა და სწრაფი ბმულები <code>link-nav</code>, 8px რადიუსი, გახსნისას <code>shadow-search</code> და გვერდის სკრიმი <code>bg-scrim</code>. ბმულთა ბლოკი: 8px რადიუსი პირველ/ბოლო ელემენტზე, 1px <code>border-subtle</code> (გვერდით პანელში ≥768px — უჩარჩოო), hover <code>bg-hover</code>; გამორთული — italic <code>text-disabled</code>. სექციის სათაური 16px/700 <code>text-section</code> იკონით.</span>
 </section>
 
 <!-- უბნის ბარათი -->
@@ -915,12 +915,12 @@ svg { display: inline-block; vertical-align: middle; }
   <table class="ctable pc-table">
     <thead><tr><th>ელემენტი</th><th>ტოკენი · მნიშვნელობა</th><th>ზომა (px, 300 dpi)</th></tr></thead>
     <tbody>
-      <tr><td>ბარათი</td><td><code>bg-card</code> gray-0 #ffffff; ჩარჩო <code>gray-400</code> #a29d9a (ახალი როლი: საჭრელი ხაზი)</td><td>1748×1122 (148×95 მმ); ჩარჩო 3, რადიუსი 0</td></tr>
-      <tr><td>ზედა ზოლი</td><td><code>bg-top-nav</code> gray-900 #373433</td><td>1748×110</td></tr>
+      <tr><td>ბარათი</td><td><code>bg-card</code> gray-0 #ffffff; ჩარჩო <code>gray-400</code> #999999 (ახალი როლი: საჭრელი ხაზი)</td><td>1748×1122 (148×95 მმ); ჩარჩო 3, რადიუსი 0</td></tr>
+      <tr><td>ზედა ზოლი</td><td><code>bg-top-nav</code> gray-900 #333333</td><td>1748×110</td></tr>
       <tr><td>ფილა</td><td><code>brand-orange</code> #e36600; გლიფი #fff (<code>top-nav__brand</code>), 2 px stroke</td><td>110×110; გლიფი 64 (24-ბადე × 2,67)</td></tr>
-      <tr><td>სათაური „უბნის რუკა“</td><td><code>text-on-top-nav</code> gray-100 #f0f0ef (<code>top-nav__title</code>)</td><td>44/400; x 146, ვერტიკალურად ცენტრში</td></tr>
-      <tr><td>დასახლება</td><td><code>gray-300</code> #bab7b5 (ახალი როლი: მეორეული ტექსტი მუქ ზოლზე, 6:1)</td><td>44/400; badge-ის წინ 28</td></tr>
-      <tr><td>ნომრის badge</td><td><code>badge--large</code>: ფონი <code>text-on-top-nav</code> gray-100; ტექსტი <code>text-heading</code> gray-1000 #222020</td><td>72 სიმაღლე, ველი 28, rx 24; ტექსტი 52/500; მარჯვნიდან 24</td></tr>
+      <tr><td>სათაური „უბნის რუკა“</td><td><code>text-on-top-nav</code> gray-100 #e8e8e8 (<code>top-nav__title</code>)</td><td>44/400; x 146, ვერტიკალურად ცენტრში</td></tr>
+      <tr><td>დასახლება</td><td><code>gray-300</code> #b5b5b5 (ახალი როლი: მეორეული ტექსტი მუქ ზოლზე, 6:1)</td><td>44/400; badge-ის წინ 28</td></tr>
+      <tr><td>ნომრის badge</td><td><code>badge--large</code>: ფონი <code>text-on-top-nav</code> gray-100; ტექსტი <code>text-heading</code> gray-1000 #262626</td><td>72 სიმაღლე, ველი 28, rx 24; ტექსტი 52/500; მარჯვნიდან 24</td></tr>
       <tr><td>საზღვარი · არე · შენობა</td><td><code>status-error</code> red-400 #ca1a2a</td><td>6 + 12 % · 6 + 12 % · 12 + 6 %</td></tr>
       <tr><td>სახლი</td><td><code>status-error</code> წრე, <code>bg-card</code> რგოლი; ნომერი <code>text-heading</code></td><td>r 9 + 3; ნომერი 37/700 (= S), ჰალო 6</td></tr>
       <tr><td>წარწერა</td><td><code>text-heading</code>; ჰალო <code>bg-card</code></td><td>S 37 / M 44 / L 53 (12 / 14 / 17 px), 700; ჰალო 6</td></tr>
@@ -928,14 +928,14 @@ svg { display: inline-block; vertical-align: middle; }
       <tr><td>ისარი</td><td><code>text-heading</code>; ჰალო <code>bg-card</code></td><td>6 + 12; წვერი 24</td></tr>
       <tr><td>კომპასი</td><td>წრე <code>bg-card</code> / <code>gray-300</code>; ისარი <code>text-heading</code> / <code>bg-card</code>; N <code>text-heading</code></td><td>ცენტრი (145, 283), r 68, 3; N 22/700 r + 16-ზე</td></tr>
       <tr><td>QR</td><td><code>bg-card</code> / <code>gray-300</code>; მოდულები <code>text-heading</code> gray-1000</td><td>160×160, 3, rx 9, ველი 8; მარჯვნიდან 83, ქვემოდან 39</td></tr>
-      <tr><td>ატრიბუცია</td><td><code>text-label</code> gray-700 #615d5c; ჰალო <code>bg-card</code> 90 %</td><td>16/400; (12, H − 12)</td></tr>
+      <tr><td>ატრიბუცია</td><td><code>text-label</code> gray-700 #5e5e5e; ჰალო <code>bg-card</code> 90 %</td><td>16/400; (12, H − 12)</td></tr>
       <tr><td>კორპუსის სქემა</td><td>კედელი <code>gray-150</code>, სახურავი <code>gray-300</code>, ფანჯარა <code>gray-400</code> / <code>status-error</code>, კარი <code>gray-600</code> / <code>status-error</code>; ნომრის ყუთი <code>bg-control</code> gray-100 / <code>gray-300</code>; გამყოფი <code>border-default</code></td><td>კორპუსი 250×700 (x +120, y 240–940); ფანჯარა 40×28, რიგი 51; „კორპუსი“ 32, ნომერი 140/500, სადარბაზო 40/500, სართული 34; გამყოფი 3</td></tr>
     </tbody>
   </table>
 
   <h3 class="sub">რაც ბარათზე არ იცვლება</h3>
   <ol class="rules">
-    <li><span>ორი ფერი: ნარინჯისფერი მხოლოდ ფილაზე, წითელი (<code>status-error</code>) მხოლოდ საზღვარსა და სახლებზე. დანარჩენი — თბილი ნაცრისფერი სკალა; ინტერაქციული ლურჯი ბარათზე არ არის, რადგან დაწკაპუნებადი არაფერია (მდინარის <code>blue-300</code> წყლის როლია).</span></li>
+    <li><span>ორი ფერი: ნარინჯისფერი მხოლოდ ფილაზე, წითელი (<code>status-error</code>) მხოლოდ საზღვარსა და სახლებზე. დანარჩენი — ნეიტრალური ნაცრისფერი სკალა; ინტერაქციული ლურჯი ბარათზე არ არის, რადგან დაწკაპუნებადი არაფერია (მდინარის <code>blue-300</code> წყლის როლია).</span></li>
     <li><span>მთავრული არ გამოიყენება — „უბნის რუკა“, „ზუგდიდი“, „კორპუსი“ მხედრულით; სათაურები 400/500 წონით, 700 მხოლოდ რუკის წარწერებზე (label-წონა).</span></li>
     <li><span>რუკა კონტენტია, არა გარსი: ფონი მომწოდებლის სტილით, გადაღებვის გარეშე; ატრიბუცია ყოველთვის იწერება.</span></li>
     <li><span>ზომები 300 dpi-ის პიქსელებშია (CSS px × 3,125); რადიუსი მხოლოდ 0 (ბარათი), 9 (ყუთები) და 24 (badge); ხაზები 3 / 6 / 12; წარწერები 37 / 44 / 53. ჩრდილი არ არის — ტონი და 3 px ხაზი ყოფს.</span></li>
@@ -950,11 +950,11 @@ svg { display: inline-block; vertical-align: middle; }
   <div class="sec-head"><h2 class="hub-h2">ფონი იცვლება, ზედაპირი — არა. <span class="dim">სამი მოძრაობა: შემოსვლა გვერდიდან, ბრუნვა, პულსი.</span></h2></div>
   <div class="motion">
     <div class="demo demo--card"><span class="demo-label">hover — ფონის ფერი .2–.25s ease-out</span><a class="hub-home-link" href="#motion" style="display:inline-block">ჩაატარე კურსორი</a></div>
-    <div class="demo demo--card"><span class="demo-label">toast — შემოფრენა მარჯვნიდან .3s</span><div class="hub-toast hub-toast--info hub-toast--enter" id="toastDemo"><svg><use href="#i-info"/></svg><span>translateX(100%) → 0, opacity 0 → 1</span></div><button class="hub-button hub-button--link" type="button" id="toastReplay">თავიდან</button></div>
+    <div class="demo demo--card"><span class="demo-label">toast — შემოფრენა მარჯვნიდან .25s</span><div class="hub-toast hub-toast--info hub-toast--enter" id="toastDemo"><svg><use href="#i-info"/></svg><span>translateX(100%) → 0, opacity 0 → 1</span></div><button class="hub-button hub-button--link" type="button" id="toastReplay">თავიდან</button></div>
     <div class="demo demo--card"><span class="demo-label">expander — ისარი 180° .5s; გვერდითი ნავიგაცია .3s ease</span><details class="hub-expander" style="border:1px solid var(--border-subtle);border-radius:4px"><summary class="hub-expander__header"><span>დააწკაპუნე</span><svg><use href="#i-chevron"/></svg></summary><div class="hub-expander__body note">გახსნისას თავი <code>bg-selected</code>-ს იღებს.</div></details></div>
     <div class="demo demo--card"><span class="demo-label">სპინერი .75s linear · skeleton 1.5s · ხაზგასმა (emphasis) ერთი ციკლი</span><div class="demo-row"><span class="hub-spinner hub-spinner--small"></span><div class="hub-skeleton__text" style="flex:1;margin:0"></div><span id="emph" style="padding:0 .25rem">ხაზგასმული ტექსტი</span></div></div>
   </div>
-  <p class="note" style="margin-top:1rem">ჩამოსაშლელი/მოდალი — იგივე სლაიდი მარჯვნიდან (<code>ptrn-modal-slide-in</code>); „ზემოთ“ ღილაკი — fade .3s. <code>prefers-reduced-motion</code>-ზე წყარო არაფერს თიშავს — recipes.css თიშავს.</p>
+  <p class="note" style="margin-top:1rem">ჩამოსაშლელი/მოდალი — იგივე სლაიდი მარჯვნიდან (<code>ptrn-modal-slide-in</code>); „ზემოთ“ ღილაკი — fade .3s. <code>prefers-reduced-motion</code>-ზე წყარო მხოლოდ toast-ს ამოკლებს (1ms) — recipes.css დანარჩენსაც თიშავს.</p>
 </section>
 
 <!-- იკონები -->
@@ -968,7 +968,7 @@ svg { display: inline-block; vertical-align: middle; }
     <div class="icons">
       <div><svg><use href="#i-search"/></svg>search</div><div><svg><use href="#i-close"/></svg>close</div><div><svg><use href="#i-info"/></svg>info-outline</div><div><svg><use href="#i-check-circle"/></svg>check-circle</div><div><svg><use href="#i-alert"/></svg>warning</div><div><svg><use href="#i-error"/></svg>error</div><div><svg><use href="#i-language"/></svg>language</div><div><svg><use href="#i-user"/></svg>profile</div><div><svg><use href="#i-help"/></svg>help</div><div><svg><use href="#i-doc"/></svg>document-alt</div><div><svg><use href="#i-external"/></svg>open-new</div><div><svg><use href="#i-mic"/></svg>mic</div><div><svg><use href="#i-grid"/></svg>home</div><div><svg><use href="#i-people"/></svg>congregation</div><div><svg><use href="#i-lock"/></svg>security</div><div><svg><use href="#i-calendar"/></svg>calendar</div><div><svg><use href="#i-chevron"/></svg>chevron-down</div><div><svg><use href="#i-menu"/></svg>menu</div>
     </div>
-    <span class="cap">ზომები: 14 (badge, სორტი), 16–18 (ტექსტში, ბმულის გვერდით), 24 (ნაგულისხმევი, ღილაკში), 28 (ზედა ზოლი), 36 (ბარათის სათაური). ფერი: ზოლში <code>text-on-top-nav</code>, ბარათის სათაურში <code>text-subdued</code>, სტატუსში <code>status-*</code>, ბმულის გვერდით <code>gray-500</code>. იკონა წარწერის გარეშე მხოლოდ 48×48 ღილაკებში ზედა ზოლში — <code>aria-label</code>-ით.</span>
+    <span class="cap">ზომები: 14 (badge, სორტი), 16–18 (ტექსტში, ბმულის გვერდით), 24 (ნაგულისხმევი, ღილაკში), 28 (ზედა ზოლი), 36 (ბარათისა და ჯგუფის სათაური). ფერი: ზოლში <code>text-on-top-nav</code>, ბარათის სათაურში <code>text-subdued</code>, სტატუსში <code>status-*</code>, ბმულის გვერდით <code>gray-500</code>. იკონა წარწერის გარეშე მხოლოდ 48×48 ღილაკებში ზედა ზოლში — <code>aria-label</code>-ით.</span>
   </div>
 </section>
 

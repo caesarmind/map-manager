@@ -31,7 +31,12 @@ body.welcome-mode .top-nav__bell, body.welcome-mode #searchBtn { display: none; 
 }
 .top-nav__brand .ico { width: 42px; height: 42px; }
 @media (max-width: 767px) { .top-nav__brand { margin-right: .5rem; } }
-.top-nav__brand:hover, .top-nav__brand:focus-visible { text-decoration: none; color: #fff; outline-offset: -4px; }
+/* გვერდითი მენიუს მქონე გვერდი: ჰამბურგერი და ლოგო ერთ ნარინჯისფერ ბლოკშია, ≥900px მენიუს სიგანის (220px) */
+.top-nav .top-nav__hamburger, .top-nav .top-nav__hamburger:hover { background: var(--brand-orange) !important; color: #fff !important; }
+.top-nav__hamburger:focus-visible { outline-offset: -4px; }
+.top-nav__hamburger + .top-nav__brand { box-shadow: -1px 0 0 var(--brand-orange); }
+@media (min-width: 900px) { body:not(.nav-drawer):not(.welcome-mode):not(.signed-out) .top-nav__hamburger + .top-nav__brand { justify-content: flex-start; width: calc(var(--size-side-nav) - 48px); margin-right: 3rem; } }
+.top-nav__brand:hover, .top-nav__brand:focus, .top-nav__brand:focus-visible { text-decoration: none; color: #fff; outline-offset: -4px; }
 .top-nav__title {
   font-size: 1rem; font-weight: 400; color: var(--text-on-top-nav);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
@@ -117,7 +122,7 @@ body.stand-mode .side-nav__bottom, body.stand-mode .layout__footer-links .tab-li
 .focus-switch__btn { display: inline-flex; align-items: center; gap: .35rem; padding: .4rem .75rem; border: 0; background: transparent; color: var(--text-default); font: inherit; font-size: .875rem; cursor: pointer; white-space: nowrap; }
 .focus-switch__btn + .focus-switch__btn { border-left: 1px solid var(--border-default, var(--border-subtle)); }
 .focus-switch__btn .ico { width: 1rem; height: 1rem; }
-.focus-switch__btn.is-on { background: var(--btn-primary-bg, var(--link)); color: var(--btn-primary-text, #fff); font-weight: 700; }
+.focus-switch__btn.is-on { background: var(--button-primary); color: var(--text-on-primary); font-weight: 700; }
 .focus-mine { display: inline-flex; align-items: center; gap: .35rem; border: 0; background: none; padding: .25rem 0; color: var(--text-muted, inherit); font: inherit; font-size: .875rem; cursor: pointer; text-align: left; }
 .focus-mine:hover { color: var(--link-hover); }
 .focus-mine .ico { width: .9rem; height: .9rem; flex: none; }

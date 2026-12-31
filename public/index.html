@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="კრება">
-  <meta name="theme-color" content="#373433">
+  <meta name="theme-color" content="#333333">
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="vendor/geoman/leaflet-geoman.css">
   <link rel="stylesheet" href="fonts.css">
@@ -32,7 +32,7 @@
           else delete document.documentElement.dataset.theme;
           var dark = t === 'dark' || (t !== 'light' && mq.matches);
           var m = document.querySelector('meta[name=theme-color]');
-          if (m) m.content = dark ? '#222020' : '#373433';
+          if (m) m.content = dark ? '#262626' : '#333333';
           document.dispatchEvent(new CustomEvent('themechange', { detail: { dark: dark } }));
         };
         applyTheme(localStorage.getItem('theme') || 'auto');

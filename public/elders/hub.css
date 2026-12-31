@@ -2,18 +2,18 @@
 /* JW Hub — ტოკენები. გენერირებულია tools/gen_tokens.js-ით; ხელით არ შეცვალო. */
 :root {
   --gray-0: #ffffff;
-  --gray-50: #f8f8f7;
-  --gray-100: #f0f0ef;
-  --gray-150: #e7e6e4;
-  --gray-200: #d5d4d2;
-  --gray-300: #bab7b5;
-  --gray-400: #a29d9a;
-  --gray-500: #8b8684;
-  --gray-600: #74706d;
-  --gray-700: #615d5c;
-  --gray-800: #4d4947;
-  --gray-900: #373433;
-  --gray-1000: #222020;
+  --gray-50: #f4f4f4;
+  --gray-100: #e8e8e8;
+  --gray-150: #e0e0e0;
+  --gray-200: #d1d1d1;
+  --gray-300: #b5b5b5;
+  --gray-400: #999999;
+  --gray-500: #8d8d8d;
+  --gray-600: #6f6f6f;
+  --gray-700: #5e5e5e;
+  --gray-800: #474747;
+  --gray-900: #333333;
+  --gray-1000: #262626;
   --blue-50: #f3f6fb;
   --blue-100: #e7edf6;
   --blue-150: #dbe5f1;
@@ -175,17 +175,17 @@
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
     --gray-0: #000000;
     --gray-50: #000000;
-    --gray-100: #222020;
-    --gray-150: #222020;
-    --gray-200: #373433;
-    --gray-300: #4d4947;
-    --gray-400: #615d5c;
-    --gray-500: #74706d;
-    --gray-600: #8b8684;
-    --gray-700: #a29d9a;
-    --gray-800: #bab7b5;
-    --gray-900: #d5d4d2;
-    --gray-1000: #e7e6e4;
+    --gray-100: #262626;
+    --gray-150: #262626;
+    --gray-200: #333333;
+    --gray-300: #474747;
+    --gray-400: #5e5e5e;
+    --gray-500: #6f6f6f;
+    --gray-600: #8d8d8d;
+    --gray-700: #999999;
+    --gray-800: #b5b5b5;
+    --gray-900: #d1d1d1;
+    --gray-1000: #e0e0e0;
     --blue-50: #18293f;
     --blue-100: #213957;
     --blue-150: #213957;
@@ -263,7 +263,7 @@
     --text-on-top-nav: var(--gray-1000);
     --text-on-primary: var(--gray-1000);
     --button-primary: var(--blue-300);
-    --border-card: #4d4947;
+    --border-card: #474747;
     --border-subtle: var(--gray-300);
     --border-input: var(--gray-600);
     --border-selected: var(--blue-500);
@@ -278,17 +278,17 @@
 :root[data-theme="dark"]{
     --gray-0: #000000;
     --gray-50: #000000;
-    --gray-100: #222020;
-    --gray-150: #222020;
-    --gray-200: #373433;
-    --gray-300: #4d4947;
-    --gray-400: #615d5c;
-    --gray-500: #74706d;
-    --gray-600: #8b8684;
-    --gray-700: #a29d9a;
-    --gray-800: #bab7b5;
-    --gray-900: #d5d4d2;
-    --gray-1000: #e7e6e4;
+    --gray-100: #262626;
+    --gray-150: #262626;
+    --gray-200: #333333;
+    --gray-300: #474747;
+    --gray-400: #5e5e5e;
+    --gray-500: #6f6f6f;
+    --gray-600: #8d8d8d;
+    --gray-700: #999999;
+    --gray-800: #b5b5b5;
+    --gray-900: #d1d1d1;
+    --gray-1000: #e0e0e0;
     --blue-50: #18293f;
     --blue-100: #213957;
     --blue-150: #213957;
@@ -366,7 +366,7 @@
     --text-on-top-nav: var(--gray-1000);
     --text-on-primary: var(--gray-1000);
     --button-primary: var(--blue-300);
-    --border-card: #4d4947;
+    --border-card: #474747;
     --border-subtle: var(--gray-300);
     --border-input: var(--gray-600);
     --border-selected: var(--blue-500);
@@ -423,8 +423,8 @@ header.band p{color:var(--text-default)}
 .hero .grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,4vw,48px);align-items:center}
 @media(max-width:860px){.hero .grid{grid-template-columns:minmax(0,1fr)}}
 .tag{display:block;font-size:14px;color:var(--text-subdued);margin-bottom:10px}
-.hero figure{background:#373433;border-radius:var(--radius-sm);padding:18px 18px 14px}
-.hero figcaption{color:#bab7b5}
+.hero figure{background:#333333;border-radius:var(--radius-sm);padding:18px 18px 14px}
+.hero figcaption{color:#b5b5b5}
 
 /* სექციების ბმულები — action ღილაკების ჯგუფი */
 nav.scroll{display:flex;overflow-x:auto;padding:12px max(4vw,16px);background:var(--bg-page);border-bottom:1px solid var(--border-subtle)}
@@ -505,7 +505,7 @@ footer p{max-width:none}
 .shots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin-top:20px}
 @media(max-width:900px){.shots{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .shot{margin:0;display:flex;flex-direction:column;gap:10px}
-.shot img{display:block;width:100%;height:auto;border-radius:22px;border:8px solid #222020;background:#222020;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.shot img{display:block;width:100%;height:auto;border-radius:22px;border:8px solid #262626;background:#262626;box-shadow:0 6px 18px rgba(0,0,0,.18)}
 .shot figcaption{font-size:15px;color:var(--soft)}
 .shot figcaption b{display:block;color:var(--text-default);font-size:16px;margin-bottom:2px}
 .shots-cta{margin-top:24px}
