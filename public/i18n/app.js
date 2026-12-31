@@ -203,6 +203,7 @@ I18N.add({
   'სცადეთ ანგარიშის გარეშე': { ru: 'Попробовать без аккаунта', en: 'Try without an account' },
   'მონაცემები მხოლოდ ამ მოწყობილობაზე': { ru: 'данные только на этом устройстве', en: 'data stays on this device only' },
   'მოწვევა კრებაში': { ru: 'Приглашение в собрание', en: 'Invitation to a congregation' },
+  'ტელეფონზე შეიძლება ერთ ჯერზე მხოლოდ ერთი მოინიშნოს. მაშინ სათითაოდ აირჩიეთ: ფანჯარა თავისით გაიხსნება, სანამ ყველას არ აირჩევთ.': { ru: 'На телефоне за один раз может отмечаться только один файл. Тогда выбирайте по одному: окно будет открываться само, пока вы не выберете все.', en: 'On a phone you may only be able to select one at a time. If so, choose them one by one: the window reopens by itself until you have chosen them all.' },
   'გაიხსნება Google-ის ფანჯარა კრების საქაღალდითა და ფაილებით. <b>მონიშნეთ ყველა</b> და დააჭირეთ „Select“. მერე კრების მონაცემები თავისით ჩამოვა.': { ru: 'Откроется окно Google с папкой и файлами собрания. <b>Отметьте всё</b> и нажмите «Select». Затем данные собрания загрузятся сами.', en: 'A Google window will open with the congregation’s folder and files. <b>Select everything</b> and click “Select”. The congregation’s data then downloads by itself.' },
   'მოწვევის მიღება': { ru: 'Принять приглашение', en: 'Accept invitation' },
   'ეს მოწვევა არ მინდა': { ru: 'Отклонить это приглашение', en: 'I don’t want this invitation' },

@@ -430,6 +430,8 @@ I18N.add({
     en: 'The Picker needs an API key and Project number (settings)',
   },
   'აირჩიეთ კრების საქაღალდე („უბნები — …“)': { ru: 'Выберите папку собрания («უბნები — …»)', en: 'Choose the congregation folder (“უბნები — …”)' },
+  'აირჩიეთ შემდეგი (დარჩა {n}) და დააჭირეთ „Select“': { ru: 'Выберите следующий (осталось {n}) и нажмите «Select»', en: 'Choose the next one ({n} left) and press “Select”' },
+  'აირჩიეთ ფაილი {name} და დააჭირეთ „Select“': { ru: 'Выберите файл {name} и нажмите «Select»', en: 'Choose the file {name} and press “Select”' },
   'მონიშნეთ ორივე ფაილი: db.json და images.pack': { ru: 'Отметьте оба файла: db.json и images.pack', en: 'Select both files: db.json and images.pack' },
   'აირჩიეთ საქაღალდე, არა ფაილი': { ru: 'Выберите папку, а не файл', en: 'Choose a folder, not a file' },
   'კრების მოწვევა: მონიშნეთ ყველა (საქაღალდე და ფაილები) და დააჭირეთ „Select“': {

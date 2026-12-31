@@ -53,6 +53,7 @@ Views.welcome = (m) => {
       <section class="welcome__card welcome__invite">
         <h2>${ico('clock')}${_t('მსახურების ანგარიშები')}${inv.name ? `: ${esc(inv.name)}` : ''}</h2>
         <p>${_t('თუ Google-ის ფანჯარა გაიხსნა, <b>მონიშნეთ ყველა ფაილი reports…</b> და დააჭირეთ „Select“. ამ მოწყობილობაზე მხოლოდ ანგარიშები გამოჩნდება: ჯგუფები, მაუწყებლების სახელები და თვიური ანგარიშები.')}</p>
+        <p class="hint">${_t('ტელეფონზე შეიძლება ერთ ჯერზე მხოლოდ ერთი მოინიშნოს. მაშინ სათითაოდ აირჩიეთ: ფანჯარა თავისით გაიხსნება, სანამ ყველას არ აირჩევთ.')}</p>
         <button class="btn primary lg" id="wcAccept">${ico('check')}${_t('ანგარიშების გახსნა')}</button>
         <button class="link-btn" id="wcIgnore">${_t('ეს მოწვევა არ მინდა')}</button>
       </section>
@@ -94,6 +95,7 @@ Views.welcome = (m) => {
       <section class="welcome__card welcome__invite">
         <h2>${ico('mail')}${_t('მოწვევა კრებაში')}${inv.name ? `: ${esc(inv.name)}` : ''}</h2>
         <p>${_t('გაიხსნება Google-ის ფანჯარა კრების საქაღალდითა და ფაილებით. <b>მონიშნეთ ყველა</b> და დააჭირეთ „Select“. მერე კრების მონაცემები თავისით ჩამოვა.')}</p>
+        <p class="hint">${_t('ტელეფონზე შეიძლება ერთ ჯერზე მხოლოდ ერთი მოინიშნოს. მაშინ სათითაოდ აირჩიეთ: ფანჯარა თავისით გაიხსნება, სანამ ყველას არ აირჩევთ.')}</p>
         <button class="btn primary lg" id="wcAccept">${ico('check')}${_t('მოწვევის მიღება')}</button>
         <button class="link-btn" id="wcIgnore">${_t('ეს მოწვევა არ მინდა')}</button>
       </section>

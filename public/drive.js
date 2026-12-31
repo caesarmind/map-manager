@@ -191,6 +191,7 @@
     state.token = null;
     state.tokenExp = 0;
     localStorage.removeItem(TOKEN_KEY);
+    picked.clear();
     notify();
   }
 
@@ -202,6 +203,7 @@
     state.error = null;
     state.needConsent = false;
     packHeader = null;
+    picked.clear();
     notify();
   }
 
@@ -555,44 +557,88 @@
   /**
    * მოწვევის პირადი ბმულით შეერთება (?join=<საქაღალდე>&f=<db>,<pack>,<stand>).
    * თუ ეს საქაღალდე აპს უკვე ხელმისაწვდომია (მაგ. სხვა მოწყობილობაზე არჩეული) — პირდაპირ;
-   * თუ არა — Picker მხოლოდ ამ ელემენტებს აჩვენებს, ადამიანი ყველას ნიშნავს და „Select“.
+   * თუ არა — Picker მხოლოდ ამ ელემენტებს აჩვენებს, ადამიანი ყველას ნიშნავს და „Select“ (ტელეფონზე — სათითაოდ).
    */
   async function joinByLink(folderId, fileIds) {
     try {
       await connect(folderId);
       if (!filesMissing()) return state.folder;
+      picked.set(folderId, '');
+      if (state.folder.dbId) picked.set(state.folder.dbId, DB_NAME);
+      if (state.folder.packId) picked.set(state.folder.packId, PACK_NAME);
     } catch (e) {
       /* ჯერ არ ჩანს — Picker-ით */
     }
-    const ids = [folderId, ...(fileIds || [])].filter(Boolean);
-    const docs = await pick('ids', { ids, multi: true, title: _t('კრების მოწვევა: მონიშნეთ ყველა (საქაღალდე და ფაილები) და დააჭირეთ „Select“') });
-    if (!docs) return null;
-    await connect(folderId);
+    const files = (fileIds || []).filter(Boolean);
+    const ids = [folderId, ...files].filter((id) => !picked.has(id));
+    const left = await pickAll(ids, [folderId, ...files.slice(0, 2)], _t('კრების მოწვევა: მონიშნეთ ყველა (საქაღალდე და ფაილები) და დააჭირეთ „Select“'));
+    if (left.includes(folderId)) return null;
+    try {
+      await connect(folderId);
+    } catch (e) {
+      picked.clear(); // წვდომა მოხსნილია: შემდეგ ცდაზე ყველაფერი თავიდან აირჩევა
+      throw e;
+    }
     const next = { ...state.folder };
-    for (const d of docs) {
-      if (d.name === DB_NAME) next.dbId = d.id;
-      else if (d.name === PACK_NAME) next.packId = d.id;
+    for (const id of files) {
+      if (picked.get(id) === DB_NAME) next.dbId = id;
+      else if (picked.get(id) === PACK_NAME) next.packId = id;
     }
     await saveFolder(next);
-    if (filesMissing()) await pickFiles();
+    // ძველ ბმულში ფაილები არ წერია — მაშინ საქაღალდის შიგნიდან
+    if (filesMissing() && files.length < 2) await pickFiles();
+    if (!state.folder.dbId) {
+      // ფანჯარა შუა გზაზე დახურა: ნახევრად გახსნილი კრება არ რჩება, არჩეული კი შემდეგ ცდაზე აღარ მოეთხოვება
+      await disconnect();
+      return null;
+    }
     return state.folder;
   }
 
-  /** db.json და images.pack-ის არჩევა საქაღალდის შიგნიდან (Picker პირდაპირ იქ იხსნება). */
+  /** ამ გვერდზე უკვე არჩეული ფაილები (id → სახელი): შუა გზაზე დახურული შეერთება იქიდან გრძელდება. */
+  const picked = new Map();
+
+  /**
+   * ყველა ფაილის არჩევა. ტელეფონზე Google-ის ფანჯარა ერთ ჯერზე მხოლოდ ერთს ნიშნავს,
+   * ამიტომ დარჩენილებზე ის თავიდან იხსნება. need — აუცილებლები: როცა რამდენიმე ერთად მოინიშნა და
+   * ესენი უკვე არის, დანარჩენს აღარ ვთხოვთ. აბრუნებს აურჩეველ id-ებს (ფანჯარა დახურა).
+   */
+  async function pickAll(ids, need, title) {
+    let left = [...ids];
+    while (left.length) {
+      const first = left.length === ids.length;
+      const docs = await pick('ids', { ids: left, multi: left.length > 1, title: first ? title : _t('აირჩიეთ შემდეგი (დარჩა {n}) და დააჭირეთ „Select“', { n: left.length }) });
+      if (!docs) break;
+      for (const d of docs) picked.set(d.id, d.name);
+      const rest = left.filter((id) => !docs.some((d) => d.id === id));
+      if (rest.length === left.length) break;
+      left = rest;
+      if (docs.length > 1 && !left.some((id) => need.includes(id))) break;
+    }
+    return left;
+  }
+
+  /** db.json და images.pack-ის არჩევა საქაღალდის შიგნიდან (Picker პირდაპირ იქ იხსნება), ერთად ან სათითაოდ. */
   async function pickFiles() {
     if (!state.folder) throw new Error(_t('ჯერ კრება აირჩიეთ'));
-    const docs = await pick('files', { parent: state.folder.id, multi: true });
-    if (!docs) return false;
-    const next = { ...state.folder };
-    for (const d of docs) {
-      if (d.name === DB_NAME) next.dbId = d.id;
-      else if (d.name === PACK_NAME) next.packId = d.id;
-    }
-    if (next.dbId === state.folder.dbId && next.packId === state.folder.packId) {
-      throw new Error(_t('აირჩიეთ ფაილები სახელით db.json და images.pack'));
-    }
-    packHeader = null;
-    await saveFolder(next);
+    let done = false;
+    do {
+      const { dbId, packId } = state.folder;
+      const name = dbId && !packId ? PACK_NAME : packId && !dbId ? DB_NAME : '';
+      const docs = await pick('files', { parent: state.folder.id, multi: true, title: name ? _t('აირჩიეთ ფაილი {name} და დააჭირეთ „Select“', { name }) : '' });
+      if (!docs) return done;
+      const next = { ...state.folder };
+      for (const d of docs) {
+        if (d.name === DB_NAME) next.dbId = d.id;
+        else if (d.name === PACK_NAME) next.packId = d.id;
+      }
+      if (next.dbId === dbId && next.packId === packId) {
+        throw new Error(_t('აირჩიეთ ფაილები სახელით db.json და images.pack'));
+      }
+      packHeader = null;
+      await saveFolder(next);
+      done = true;
+    } while (filesMissing());
     return true;
   }
 
@@ -1560,8 +1606,8 @@
       const missing = [];
       for (const id of ids) if (!(await fileMeta(id))) missing.push(id);
       if (!missing.length) return true;
-      const docs = await pick('ids', { ids: missing, multi: missing.length > 1, title: _t('ანგარიშები: მონიშნეთ ყველა ფაილი (reports…) და დააჭირეთ „Select“') });
-      if (!docs) return false;
+      const left = await pickAll(missing, missing, _t('ანგარიშები: მონიშნეთ ყველა ფაილი (reports…) და დააჭირეთ „Select“'));
+      if (left.length === missing.length) return false;
       for (const id of missing) if (!(await fileMeta(id))) return false;
       return true;
     },

@@ -798,6 +798,39 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     assert.deepEqual(terrNumbers(await dataOf(g)), terrNumbers(await dataOf(owner)));
   });
 
+  it('UC21ბ ტელეფონი: Google-ის ფანჯარა თითოს ნიშნავს — სათითაოდ არჩევით უერთდება, დახურვის მერე კი იქიდან აგრძელებს', async (t) => {
+    if (skip) return t.skip(skip);
+    const PHONE = 'onebyone@e2e.test';
+    const link = await owner.eval(`(async () => { await Drive.invite('${PHONE}', 'writer', ''); return inviteLink(Drive.state.folder, '/'); })()`);
+    const [db, pack] = filePicks();
+    const stand = env.doc(env.byName('stand.json')[0]);
+    const g = await env.person(PHONE);
+    await g.goto(`${env.base}${link}`);
+    await g.waitFor(`window.LocalStore && document.querySelector('#wcLogin')`);
+    // ნამდვილ Drive-ზე საქაღალდე არჩევამდე 404-ია (ყალბი მას ისედაც აჩვენებს)
+    const isFolder = (i) => i.who === PHONE && i.method === 'GET' && i.url.includes(`/files/${env.folder().id}?`);
+    t.after(() => (env.hooks.fail = null));
+    env.hooks.fail = (i) => isFolder(i) && 404;
+    // ჯერ stand.json, მერე db.json და ფანჯარა დახურა: კრება არ იხსნება
+    await g.eval(`(window.__picks = ${JSON.stringify([stand, db])}, true)`);
+    await g.clickEl('#wcLogin');
+    await g.waitFor(`document.querySelector('#wcAccept')`);
+    await g.clickEl('#wcAccept');
+    await g.waitFor(`document.querySelector('#wcRetry')`, { message: 'ახსნა ეკრანზე' });
+    assert.equal(await g.eval('window.__pickerOpened'), 3);
+    assert.equal(await g.eval('Drive.state.folder'), null);
+    // მეორე ცდა: მხოლოდ დარჩენილი ორი; საქაღალდე პირველ შემოწმებაზე ჯერ არ ჩანს, არჩევის მერე კი ჩანს
+    let checks = 0;
+    env.hooks.fail = (i) => isFolder(i) && ++checks === 1 && 404;
+    await g.eval(`(window.__pickerOpened = 0, window.__picks = ${JSON.stringify([env.doc(env.folder()), pack])}, true)`);
+    await g.clickEl('#wcRetry');
+    await g.waitFor(`document.querySelector('#wcAccept')`);
+    await g.clickEl('#wcAccept');
+    await g.waitFor(joined, { message: 'სათითაოდ შეუერთდა' });
+    assert.equal(await g.eval('window.__pickerOpened'), 2);
+    assert.deepEqual(terrNumbers(await dataOf(g)), terrNumbers(await dataOf(owner)));
+  });
+
   it('UC22 ერთი მოწყობილობა, ორი ჩანართი: ძველი ასლი ახალს არ ფარავს, მეორე ჩანართის ეკრანი თავად ახლდება', async (t) => {
     if (skip) return t.skip(skip);
     const tab2 = await env.tab(owner);

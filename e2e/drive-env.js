@@ -169,7 +169,8 @@ async function startDrive() {
     const auth = header(req.headers, 'Authorization') || '';
     const who = (/^Bearer fake-(.+)-\d+$/.exec(auth) || [])[1] || null;
     const info = { url, method: req.method, who, range: header(req.headers, 'Range') };
-    if (hooks.fail && hooks.fail(info)) return { status: 500, headers: { 'Content-Type': 'application/json' }, body: Buffer.from('{"error":{"message":"e2e: ხელოვნური შეცდომა"}}').toString('base64') };
+    const failed = hooks.fail && hooks.fail(info); // true → 500, რიცხვი → ეს სტატუსი
+    if (failed) return { status: typeof failed === 'number' ? failed : 500, headers: { 'Content-Type': 'application/json' }, body: Buffer.from('{"error":{"message":"e2e: ხელოვნური შეცდომა"}}').toString('base64') };
     if (hooks.gate) await hooks.gate(info);
 
     let body;
