@@ -8,6 +8,7 @@ const SCHED = {
   meetings: { title: () => _t('საგუშაგო განრიგი'), icon: 'calendar', canEdit: () => mtCanEdit() },
   cleaning: { title: () => _t('დარბაზის დალაგება'), icon: 'sparkles', canEdit: () => cleanCanEdit() },
   stand: { title: () => _t('სტენდი'), icon: 'stand', canEdit: () => standCanEdit() },
+  finance: { title: () => _t('ფინანსები'), icon: 'wallet', canEdit: () => finCanEdit() },
   groups: { title: () => _t('ჯგუფები'), icon: 'users', canEdit: () => false },
 };
 const schedView = { kind: '', key: '', html: '', fit: null };
@@ -37,6 +38,7 @@ function schedItems(kind) {
 function schedLabel(kind, x) {
   if (kind === 'stand') return Ubnebi.stand.rangeTitle({ from: x.from, to: x.to });
   if (kind === 'cleaning') return `${fmtDate(x.start)} – ${fmtDate(x.end)}`;
+  if (kind === 'finance') return Ubnebi.finance.label(x.start);
   return kind === 'groups' ? '' : Ubnebi[kind].rangeLabel(x, true);
 }
 /** ასლი იმ ფორმით, რომელსაც stand.js-ის ფუნქციები კითხულობს. */
@@ -47,6 +49,7 @@ function schedPaper(kind, x) {
   if (kind === 'midweek') return Views.midweek.paper({ ...mwPaperModel(x), congregationName });
   if (kind === 'meetings') return Views.meetings.paper({ ...mtPaperModel(x), congregationName });
   if (kind === 'cleaning') return Views.cleaning.paper({ ...cleanPaperModel(x, x), congregationName });
+  if (kind === 'finance') return finPaper(x, congregationName);
   if (kind === 'groups') return groupsPaperBest(schedGroupsTitle(), x.groups.map((g) => ({ id: g.id, head: Ubnebi.stand.groupHead(g), people: g.people.map((name) => ({ id: '', name })) })));
   const S = Ubnebi.stand;
   const doc = schedStandDoc(x);
@@ -103,7 +106,7 @@ function renderSchedules() {
   el.innerHTML = page;
   schedChips(x);
   if (!cur) return;
-  if (schedView.html !== html) Object.assign(schedView, { html, fit: fitPaper(html) });
+  if (schedView.html !== html) Object.assign(schedView, { html, fit: cur.kind === 'finance' ? FIN_FIT : fitPaper(html) });
   schedFit();
   const sel = $('#schedPeriod', el);
   if (sel)
@@ -126,7 +129,7 @@ weekNarrow.addEventListener('change', () => view === 'schedules' && renderSchedu
 function schedFit() {
   const box = $('#schedPaper');
   if (!box || !schedView.fit) return;
-  paperPreview(box, schedView.html, null, schedView.fit);
+  paperPreview(box, schedView.html, null, schedView.fit, schedView.kind === 'finance'); // განცხადება მოკლეა: ცარიელი ფურცელი არ ჩანს
   schedView.width = innerWidth;
 }
 // ტელეფონზე მისამართის ზოლის დამალვაც resize-ია: სიგანე თუ იგივეა, გადიდებული ადგილი არ იკარგება
@@ -157,7 +160,7 @@ const schedDay = (iso) => ({ day: Number(iso.slice(8)), dow: `${WEEKDAYS_SHORT()
 function schedDashboard() {
   const today = Ubnebi.dates.localDate();
   const out = [];
-  for (const kind of Object.keys(SCHED).filter((k) => k !== 'groups')) {
+  for (const kind of Object.keys(SCHED).filter((k) => k !== 'groups' && k !== 'finance')) {
     const x = Ubnebi.schedules.current(schedItems(kind), today);
     if (!x || x.end < today) continue;
     let next = '';
@@ -181,6 +184,9 @@ function schedDashboard() {
     out.push({ id: `${kind}|${x.key}`, title: SCHED[kind].title(), next, meta });
   }
   out.sort((a, b) => a.next.localeCompare(b.next));
+  // ფინანსები: ბოლო დამტკიცებული თვე, მომდევნო თვის ბოლომდე (მერე ახალი განცხადებაა)
+  const fin = schedItems('finance').pop();
+  if (fin && today < Ubnebi.finance.shift(fin.start, 2)) out.push({ id: `finance|${fin.key}`, title: _t('ფინანსები'), next: '', meta: `${Ubnebi.finance.label(fin.start)} · ${_t('დარჩა')} ${Ubnebi.finance.money(fin.balance)}` });
   const n = schedGroups().length;
   if (n) out.push({ id: 'groups|all', title: _t('სამქადაგებლო ჯგუფები'), next: '', meta: _t('{n} ჯგუფის სია', { n }) });
   return out.map((r) => ({ ...r, ...(r.next ? schedDay(r.next) : {}) }));
@@ -194,6 +200,7 @@ function schedDraft(kind) {
     if (Ubnebi.cleaning.missing(cleanCfg(), cleanGroups())) return null;
     return Ubnebi.schedules.ofCleaning(cleanPlan(), cleanCfg(), cleanLabel);
   }
+  if (kind === 'finance') return Ubnebi.schedules.ofFinance(finMonth());
   const p = kind === 'midweek' ? mwPeriod() : mtPeriod();
   return p && p.weeks.some((w) => Ubnebi[kind].filled(w)) ? Ubnebi.schedules.ofPeriod(Ubnebi[kind], p) : null;
 }
@@ -226,6 +233,7 @@ async function schedApprove(kind) {
   // ღილაკზე დაჭერამდე აკრეფილი ველი ჯერ უნდა შეინახოს, თორემ ასლში არ მოხვდება
   if (kind === 'midweek') return mwQueued(save);
   if (kind === 'meetings') return mtQueued(save);
+  if (kind === 'finance') return save();
   return cleanQueued(save);
 }
 
@@ -257,7 +265,7 @@ async function schedImage(share) {
   }
   schedBusy = true;
   try {
-    const { blob } = await paperImage(schedView.html, schedView.fit);
+    const { blob } = await paperImage(schedView.html, schedView.fit, cur.kind === 'finance');
     const name = `${schedFileName(cur)}.png`;
     if (share) await shareImage(blob, name, `${SCHED[cur.kind].title()} · ${schedLabel(cur.kind, cur.item)}`);
     else saveFile(blob, name, 'image/png');

@@ -4,7 +4,7 @@
  * სტენდის პასუხისმგებელი მხოლოდ stand.json-ს კითხულობს, ჯგუფის ზედამხედველი — მხოლოდ reports.json-სა და თავის ჯგუფს.
  * ამიტომ დამტკიცებული ცხრილები და ჯგუფების სია ამ ორ ფაილშიც იწერება: ახალი ფაილის მონიშვნა არავის უწევს.
  *
- *   board: { rev, midweek, meetings, cleaning: { items } (როგორც settings.approved*),
+ *   board: { rev, midweek, meetings, cleaning, finance: { items } (როგორც settings.approved*),
  *            groups: [{ id, name, times: [{ weekday, time }], overseer, people: [სახელი] }],
  *            standRev, stand: [stand.json → approved] (მხოლოდ reports.json-ში) }
  *
@@ -17,8 +17,8 @@
   else (root.Ubnebi = root.Ubnebi || {}).board = factory(root.Ubnebi.domain);
 })(typeof self !== 'undefined' ? self : this, function (domain) {
   'use strict';
-  const KINDS = ['midweek', 'meetings', 'cleaning'];
-  const KEY = { midweek: 'approvedMidweek', meetings: 'approvedMeetings', cleaning: 'approvedCleaning' };
+  const KINDS = ['midweek', 'meetings', 'cleaning', 'finance'];
+  const KEY = { midweek: 'approvedMidweek', meetings: 'approvedMeetings', cleaning: 'approvedCleaning', finance: 'approvedFinance' };
   const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
   const str = (v, max) => (v == null ? '' : String(v).trim().slice(0, max));
   const rev = (v) => (Number.isInteger(v) && v > 0 ? v : 0);
@@ -64,7 +64,7 @@
   /** სტენდის დამტკიცებული ცხრილები reports.json-ისთვის. name(ელფოსტა) → სახელი */
   const fromStand = (approved, standRev, name) => clean({ standRev, stand: approved.map((x) => ({ ...x, by: name(x.by) || '' })) });
 
-  const main = ({ midweek, meetings, cleaning, groups }) => ({ midweek, meetings, cleaning, groups });
+  const main = ({ midweek, meetings, cleaning, finance, groups }) => ({ midweek, meetings, cleaning, finance, groups });
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   /** თითო ნაწილი უფრო ახალი ვერსიიდან. იგივე შიგთავსი ახალ ვერსიად არ ითვლება, თორემ ფაილი ყოველ ჯერზე თავიდან ჩაიწერებოდა. */
   function later(a, b) {

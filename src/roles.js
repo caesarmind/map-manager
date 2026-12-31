@@ -31,6 +31,7 @@
     midweek: _t('შუა კვირის შეხვედრა'),
     meetings: _t('საგუშაგო განრიგი'),
     cleaning: _t('დარბაზის დალაგება'),
+    finance: _t('ფინანსების განცხადება'),
     reports: _t('მსახურების ანგარიშები'),
   };
   const ALL_CAPS = Object.keys(CAPS);
@@ -69,6 +70,7 @@
     { id: 'p-weekend', name: _t('საგუშაგო განრიგის პასუხისმგებელი'), caps: ['meetings'], focus: 'meetings' },
     { id: 'p-meetings', name: _t('შეხვედრების განრიგის პასუხისმგებელი'), caps: ['meetings', 'midweek'], legacy: true },
     { id: 'p-cleaning', name: _t('დარბაზის დალაგების პასუხისმგებელი'), caps: ['cleaning'], focus: 'cleaning' },
+    { id: 'p-finance', name: _t('ფინანსების პასუხისმგებელი'), caps: ['finance'], focus: 'finance' },
   ];
   /* რამდენიმე პასუხისმგებლობა ერთ ადამიანზე (მაგ. უბნების მომსახურე + დარბაზის დალაგება): მზა როლების კომბინაცია
      ჩვეულებრივ როლად ინახება (settings.roles), roleOf-ში ისევ ერთი id წერია — მონაცემების ფორმა არ იცვლება და ძველი
@@ -134,6 +136,7 @@
     { id: 'midweek', name: _t('შუა კვირის შეხვედრა'), caps: ['midweek'] },
     { id: 'meetings', name: _t('საგუშაგო განრიგი'), caps: ['meetings'] },
     { id: 'cleaning', name: _t('დარბაზის დალაგება'), caps: ['cleaning'] },
+    { id: 'finance', name: _t('ფინანსები'), caps: ['finance'] },
     { id: 'groups', name: _t('სამქადაგებლო ჯგუფები'), caps: ['groups'] },
   ];
   /** ამ მოწყობილობის მომხმარებლის გასაღები focus-ში: ელფოსტა, ან „_“ (ანგარიშის გარეშე — ლოკალური კრება, დემო). */

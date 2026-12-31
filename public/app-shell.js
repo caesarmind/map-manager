@@ -44,6 +44,7 @@
           ${tab('cleaning', 'sparkles', 'დარბაზის დალაგება')}
           ${tab('midweek', 'calendar', 'შუა კვირის შეხვედრა')}
           ${tab('meetings', 'calendar', '<span data-i18n-key="საგუშაგო განრიგი">საგუშაგო განრიგი</span>')}
+          ${tab('finance', 'wallet', 'ფინანსები')}
         </ul>
       </div>
       <div class="side-nav__more">

@@ -32,6 +32,7 @@ const actions = {
   ...terrActions,
   ...reportsActions,
   ...cleaningActions,
+  ...financeActions,
   ...meetingActions,
   ...midweekActions,
   ...scheduleActions,

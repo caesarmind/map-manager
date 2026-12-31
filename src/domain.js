@@ -260,13 +260,32 @@
     };
   }
 
-  /** დამტკიცებული ცხრილების ასლები (იხ. src/schedules.js). kind — 'midweek' | 'meetings' | 'cleaning'. */
-  const APPROVED = { approvedMidweek: 'midweek', approvedMeetings: 'meetings', approvedCleaning: 'cleaning' };
+  /** ფინანსების ყოველთვიური განცხადება (იხ. src/finance.js): თვე და სამი ჯამი თეთრებში. არასწორი თვე ამოვარდება. */
+  function cleanFinance(raw) {
+    if (!isObj(raw)) return undefined;
+    const MAX = 1e11;
+    const sum = (v, min) => (Number.isSafeInteger(v) && v >= min && v <= MAX ? v : null);
+    const byStart = new Map();
+    for (const x of Array.isArray(raw.months) ? raw.months : []) {
+      const start = isObj(x) ? dateOrNull(x.start) : null;
+      if (!start || start.slice(8) !== '01') continue;
+      const m = { start, income: sum(x.income, 0), expense: sum(x.expense, 0), balance: sum(x.balance, -MAX), announced: dateOrNull(x.announced) || '' };
+      if (m.income !== null && m.expense !== null && m.balance !== null) byStart.set(start, m);
+    }
+    return { months: [...byStart.values()].sort((a, b) => a.start.localeCompare(b.start)).slice(-60) };
+  }
+
+  /** დამტკიცებული ცხრილების ასლები (იხ. src/schedules.js). kind — 'midweek' | 'meetings' | 'cleaning' | 'finance'. */
+  const APPROVED = { approvedMidweek: 'midweek', approvedMeetings: 'meetings', approvedCleaning: 'cleaning', approvedFinance: 'finance' };
   function cleanApprovedItem(kind, x) {
     const start = isObj(x) ? dateOrNull(x.start) : null;
     const end = start ? dateOrNull(x.end) : null;
     if (!end || end < start) return null;
     const base = { start, end, at: Number.isNaN(Date.parse(x.at)) ? '' : String(x.at), by: str(x.by).slice(0, 120) };
+    if (kind === 'finance') {
+      const m = cleanFinance({ months: [x] }).months[0];
+      return m ? { ...base, income: m.income, expense: m.expense, balance: m.balance } : null;
+    }
     if (kind !== 'cleaning') {
       const c = (kind === 'midweek' ? cleanMidweek : cleanMeetings)({ periods: [x] }).periods[0];
       return c ? { ...base, weeks: c.weeks } : null;
@@ -319,6 +338,10 @@
     if (s.midweek !== undefined) {
       s.midweek = cleanMidweek(s.midweek);
       if (!s.midweek) delete s.midweek;
+    }
+    if (s.finance !== undefined) {
+      s.finance = cleanFinance(s.finance);
+      if (!s.finance) delete s.finance;
     }
     for (const [k, kind] of Object.entries(APPROVED)) {
       if (s[k] === undefined) continue;
@@ -1470,6 +1493,11 @@
         if (!c) fail(400, _t('არასწორი შუა კვირის განრიგი'));
         s.midweek = c;
       }
+      if (b.finance !== undefined) {
+        const c = cleanFinance(b.finance);
+        if (!c) fail(400, _t('არასწორი ფინანსების მონაცემები'));
+        s.finance = c;
+      }
       for (const [k, kind] of Object.entries(APPROVED)) {
         if (b[k] === undefined) continue;
         const c = cleanApproved(kind, b[k]);
@@ -1625,9 +1653,11 @@
     cleaning: _t('დალაგების გრაფიკი'),
     meetings: _t('შეხვედრების განრიგი'),
     midweek: _t('შუა კვირის შეხვედრის განრიგი'),
+    finance: _t('ფინანსების განცხადება'),
     approvedMidweek: _t('დამტკიცებული ცხრილი: {name}', { name: _t('შუა კვირის შეხვედრა') }),
     approvedMeetings: _t('დამტკიცებული ცხრილი: {name}', { name: _t('საგუშაგო განრიგი') }),
     approvedCleaning: _t('დამტკიცებული ცხრილი: {name}', { name: _t('დარბაზის დალაგება') }),
+    approvedFinance: _t('დამტკიცებული ცხრილი: {name}', { name: _t('ფინანსები') }),
     roles: _t('როლები'),
     roleOf: _t('როლების მინიჭება'),
     focus: _t('„ჩემი საქმის“ არჩევანი'),
@@ -1792,7 +1822,7 @@
   }
 
   /* პარამეტრები, რომლებიც შიგნით ერწყმის (სხვაგვარად ორმხრივი ცვლილებისას remote მთლიანად ფარავდა local-ს) */
-  const DEEP_SETTINGS = new Set(['meetings', 'midweek', 'cleaning', 'groups', 'focus', ...Object.keys(APPROVED)]);
+  const DEEP_SETTINGS = new Set(['meetings', 'midweek', 'cleaning', 'finance', 'groups', 'focus', ...Object.keys(APPROVED)]);
   /** სიის ელემენტების გასაღები ('id' — ჯგუფები, 'start' — პერიოდები), თუ სამივე სიაში ყველას აქვს და უნიკალურია. */
   function listKey(lists) {
     for (const k of ['id', 'start']) {
@@ -2125,7 +2155,7 @@
   const NAME_FIELDS = new Set(['memberName', 'updatedAt', 'updatedBy']);
   const memberNameChangeOk = (p, c) => !!p && !!c && [...new Set([...Object.keys(p), ...Object.keys(c)])].every((k) => same(p[k], c[k]) || NAME_FIELDS.has(k));
   // პარამეტრის გასაღები → უფლება, რომლითაც ის „პარამეტრების“ უფლების გარეშეც იცვლება
-  const SETTINGS_KEY_CAP = { paperMarkAt: 'assign', paperMarkSeen: 'assign', groups: 'groups', cleaning: 'cleaning', meetings: 'meetings', midweek: 'midweek', ...APPROVED };
+  const SETTINGS_KEY_CAP = { paperMarkAt: 'assign', paperMarkSeen: 'assign', groups: 'groups', cleaning: 'cleaning', meetings: 'meetings', midweek: 'midweek', finance: 'finance', ...APPROVED };
 
   /** ავტორს ამ ჩანაწერის ასე შეცვლა „გაცემის“ უფლებით შეეძლო? (ახალი გაცემა, დაბრუნება, შეხსენება) */
   function assignChangeOk(p, c) {

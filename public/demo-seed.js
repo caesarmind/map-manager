@@ -215,6 +215,18 @@
     };
     domain.settings.update(data, { meetings: { periods: [weekend] }, cleaning }, at(mwStart));
     const U = root.Ubnebi || {};
+    // ფინანსები: სამი თვე, ბოლო ჯერ გამოსაცხადებელია
+    if (U.finance) {
+      const now = U.dates.localDate();
+      const sums = [[31000, 28500, 47600], [40320, 35000, 52920], [25200, 35000, 43120]];
+      const months = sums.map(([income, expense, balance], i) => {
+        const start = U.finance.shift(now, i - 3);
+        return { start, income, expense, balance, announced: i < 2 ? U.finance.when(start, data.settings.midweek).from : '' };
+      });
+      domain.settings.update(data, { finance: { months } }, at(mwStart));
+      const approvedFinance = U.schedules ? months.reduce((a, m) => U.schedules.put(a, { ...U.schedules.ofFinance(m), at: `${mwStart}T09:00:00.000Z`, by: 'demo' }), null) : undefined;
+      domain.settings.update(data, { approvedFinance }, at(mwStart));
+    }
     if (U.schedules && U.meetings && U.cleaning) {
       const ok = { at: `${mwStart}T09:00:00.000Z`, by: 'demo' };
       const plan = U.cleaning.plan(data.settings.cleaning, data.settings.groups);
@@ -279,5 +291,5 @@
   }
 
   // VERSION: შეცვლისას ადრე გახსნილი დემოც თავიდან იქმნება (store.js)
-  root.UbnebiDemo = { seed, PEOPLE, VERSION: 10, stand, reports };
+  root.UbnebiDemo = { seed, PEOPLE, VERSION: 12, stand, reports };
 })(typeof self !== 'undefined' ? self : this);

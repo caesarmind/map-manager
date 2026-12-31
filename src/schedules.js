@@ -7,8 +7,9 @@
  *   settings.approvedMidweek / approvedMeetings = { items: [{ start, end, at, by, weeks }] }
  *   settings.approvedCleaning = { items: [{ start, end, at, by, title, notes, order: [{ id, name }],
  *                                           dates: [{ date, groupId, deep }], skipped: [{ date, note }] }] }
+ *   settings.approvedFinance = { items: [{ start, end (თვე), at, by, income, expense, balance }] }   იხ. src/finance.js
  *
- * დალაგების გრაფიკი წესებიდან ითვლება, ამიტომ ასლში მზა თარიღები და სახელები იწერება. სამი გასაღები ცალ-ცალკეა, რომ
+ * დალაგების გრაფიკი წესებიდან ითვლება, ამიტომ ასლში მზა თარიღები და სახელები იწერება. გასაღებები ცალ-ცალკეა, რომ
  * თითოეულს თავისი უფლება ჰქონდეს (domain.SETTINGS_KEY_CAP). სტენდის დამტკიცებული ცხრილი stand.json-შია (src/stand.js).
  * ასლის შემოწმება შენახვისას — domain.cleanApproved.
  */
@@ -18,7 +19,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const KEY = { midweek: 'approvedMidweek', meetings: 'approvedMeetings', cleaning: 'approvedCleaning' };
+  const KEY = { midweek: 'approvedMidweek', meetings: 'approvedMeetings', cleaning: 'approvedCleaning', finance: 'approvedFinance' };
   const MAX_ITEMS = 12;
 
   /** თარიღის რიგით: ორი მოწყობილობის შერწყმის შემდეგ რიგი შეიძლება არეული იყოს. */
@@ -41,6 +42,9 @@
       skipped: plan.skipped.map((s) => ({ date: s.date, note: s.note || '' })),
     };
   }
+
+  /** ფინანსების თვე (finance.get) → ასლი; როდის გამოცხადდა, აქ არ წერია. */
+  const ofFinance = (m) => (m ? { start: m.start, end: new Date(Date.UTC(+m.start.slice(0, 4), +m.start.slice(5, 7), 0)).toISOString().slice(0, 10), income: m.income, expense: m.expense, balance: m.balance } : null);
 
   /** დამტკიცება: იმავე დღეების ძველი ასლი ახლით იცვლება; ძალიან ძველები ქრება. */
   function put(cfg, item) {
@@ -72,5 +76,5 @@
     return { state: !item ? 'none' : content(item) === content(draft) ? 'ok' : 'changed', item };
   }
 
-  return { KEY, MAX_ITEMS, itemsOf, ofPeriod, ofCleaning, put, remove, current, status, stable };
+  return { KEY, MAX_ITEMS, itemsOf, ofPeriod, ofCleaning, ofFinance, put, remove, current, status, stable };
 });

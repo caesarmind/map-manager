@@ -24,7 +24,7 @@ after(async () => {
 });
 
 const TERR = ['territories', 'journal', 'stats', 'map'];
-const DUTY = [...TERR, 'stand', 'reports', 'cleaning', 'midweek', 'meetings'];
+const DUTY = [...TERR, 'stand', 'reports', 'cleaning', 'midweek', 'meetings', 'finance'];
 /** როლი → მენიუს ის გვერდები, რომლებიც პასუხისმგებლობაზეა მიბმული */
 const ROLES = {
   editor: DUTY.filter((v) => v !== 'reports'),
@@ -36,6 +36,7 @@ const ROLES = {
   'p-midweek': ['midweek'],
   'p-weekend': ['meetings'],
   'p-cleaning': ['cleaning'],
+  'p-finance': ['finance'],
   'c-cle-sta': ['stand', 'cleaning'],
   reader: null,
 };

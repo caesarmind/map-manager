@@ -77,7 +77,7 @@ describe('დაფა', { concurrency: false }, () => {
   });
 
   run('ტელეფონი: არცერთი გვერდი ეკრანს არ სცდება', async () => {
-    for (const v of ['territories', 'members', 'journal', 'stand', 'cleaning', 'midweek', 'meetings', 'stats']) {
+    for (const v of ['territories', 'members', 'journal', 'stand', 'cleaning', 'midweek', 'meetings', 'finance', 'stats']) {
       await page.eval(`(switchView('${v}'), true)`);
       assert.ok(await page.eval(`document.documentElement.scrollWidth <= innerWidth`), v);
     }

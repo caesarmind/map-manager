@@ -20,7 +20,7 @@ I18N.add({
   'ფაილი': { ru: 'Файл', en: 'File' },
   'რა წერია': { ru: 'Что внутри', en: 'What is inside' },
   'ვის უჩანს': { ru: 'Кому виден', en: 'Who sees it' },
-  'უბნები, მაუწყებლები, გაცემის ისტორია, შეხვედრების განრიგი, დალაგება, ჟურნალი': { ru: 'Участки, возвещатели, история выдачи, расписание встреч, уборка, журнал', en: 'Territories, publishers, assignment history, meeting schedules, cleaning, activity log' },
+  'უბნები, მაუწყებლები, გაცემის ისტორია, შეხვედრების განრიგი, დალაგება, ფინანსების თვის ჯამები, ჟურნალი': { ru: 'Участки, возвещатели, история выдачи, расписание встреч, уборка, месячные суммы финансов, журнал', en: 'Territories, publishers, assignment history, meeting schedules, cleaning, monthly finance totals, activity log' },
   'კრებაზე მოწვეულს': { ru: 'Приглашённым в собрание', en: 'People invited to the congregation' },
   'სტენდის ცვლები, სახელები და ტელეფონები': { ru: 'Смены у стенда, имена и телефоны', en: 'Stand shifts, names and phone numbers' },
   'კრებაზე მოწვეულს და სტენდის პასუხისმგებელს': { ru: 'Приглашённым в собрание и ответственному за стенд', en: 'People invited to the congregation and the stand overseer' },

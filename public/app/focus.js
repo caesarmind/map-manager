@@ -67,11 +67,12 @@ const NAV_CAPS = {
   stand: ['stand'],
   reports: ['reports'],
   cleaning: ['cleaning'],
+  finance: ['finance'],
   midweek: ['midweek'],
   meetings: ['meetings'],
 };
 /** შესადგენი განრიგები: მნახველს დამუშავების ეტაპი არ უჩანს — დამტკიცებულს „ცხრილებში“ ხედავს. */
-const DRAFT_VIEWS = ['cleaning', 'midweek', 'meetings'];
+const DRAFT_VIEWS = ['cleaning', 'midweek', 'meetings', 'finance'];
 const viewShown = (v) => (!NAV_CAPS[v] || sees(...NAV_CAPS[v])) && !(DRAFT_VIEWS.includes(v) && isViewer());
 /** რუკის გვერდი ეხსნება? იგივე პირობა, რითაც render() სხვის გვერდს ხურავს. */
 const mapShown = () => focusWide() || viewShown('map');
@@ -301,6 +302,26 @@ function focusCleaningBlock() {
   };
 }
 
+/** წინა თვის განცხადება: ჯერ რიცხვები უნდა ჩაიწეროს, მერე კრებაში წაიკითხონ. */
+function focusFinanceBlock() {
+  const F = Ubnebi.finance;
+  const today = focusToday();
+  const base = { id: 'finance', title: _t('ფინანსები'), icon: 'wallet', view: 'finance', more: _t('ფინანსების გახსნა'), tone: '', tasks: [] };
+  const months = F.monthsOf(state.settings.finance);
+  // ვისაც ეს გვერდი არასოდეს გამოუყენებია, იმას არ „წუწუნებს“
+  if (!months.length) return { ...base, lead: _t('ჯერ არაფერი ჩაწერილა') };
+  const start = F.dueMonth(today);
+  const m = F.get(state.settings.finance, start);
+  const month = F.label(start);
+  const ok = !!m && finState(m) === 'ok';
+  if (ok && m.announced) return { ...base, tone: 'ok', lead: _t('{month}: გამოცხადდა', { month }) };
+  const w = F.when(start, state.settings.midweek);
+  const lead = m ? (ok ? _t('{month}: გამოსაცხადებელია {date}', { month, date: finWhen(w) }) : _t('{month}: დასამტკიცებელია', { month })) : _t('{month}: რიცხვები ჩასაწერია', { month });
+  // რიცხვები შეხვედრამდე უნდა იყოს მზად; წასაკითხად კი ერთი კვირის მარაგია
+  const late = ok ? today > w.late : today >= w.from;
+  return { ...base, tone: 'warn', lead, tasks: [{ tone: late ? 'late' : 'warn', lead, rows: [] }] };
+}
+
 function focusStandBlock() {
   const title = _t('სტენდი');
   const base = { id: 'stand', title, icon: 'stand', view: 'stand', more: _t('ცხრილის გახსნა'), tone: '', tasks: [] };
@@ -487,5 +508,6 @@ function focusBlocks() {
   if (sees('midweek')) out.push(focusScheduleBlock('midweek', Ubnebi.midweek, state.settings.midweek, _t('შუა კვირის შეხვედრა')));
   if (sees('meetings')) out.push(focusScheduleBlock('meetings', Ubnebi.meetings, state.settings.meetings, _t('საგუშაგო განრიგი')));
   if (sees('cleaning')) out.push(focusCleaningBlock());
+  if (sees('finance')) out.push(focusFinanceBlock());
   return out.filter(Boolean);
 }

@@ -81,6 +81,7 @@ function render() {
     stand: renderStand,
     reports: renderReports,
     cleaning: renderCleaning,
+    finance: renderFinance,
     meetings: renderMeetings,
     midweek: renderMidweek,
     schedules: renderSchedules,
