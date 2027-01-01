@@ -111,7 +111,7 @@ describe('პუშ-შეტყობინებები', { concurrency: fal
     await ov.clickEl('#wcLogin');
     await ov.waitFor(`document.querySelector('#wcAccept')`);
     await ov.clickEl('#wcAccept');
-    await ov.waitFor(`LocalStore.meta.reports && reportsView.loaded && pushChannel()`, { message: 'კოდი მოვიდა' });
+    await ov.waitFor(`LocalStore.meta.reports && reportsView.loaded && pushChannel() && view === 'reports' && !welcome.busy && document.querySelector('#welcome').hidden`, { message: 'კოდი მოვიდა' });
     await ov.eval(`(closeModal(false), switchView('dashboard'), true)`);
     await ov.waitFor(`document.querySelector('#pushHint [data-action="push-setup"]')`);
     assert.ok(await ov.eval(`document.querySelector('#pushHint').nextElementSibling.matches('.dash')`), 'დაფის თავში');
