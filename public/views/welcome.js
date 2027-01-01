@@ -124,7 +124,16 @@ Views.welcome = (m) => {
   } else if (m.step === 'loading') {
     body = `${brand}<p class="welcome__lead welcome__lead--busy"><span class="spinner"></span>${_t('ვეძებთ თქვენს კრებებს…')}</p>${who()}`;
   } else {
-    const list = m.list.length
+    const side = (m.side || [])
+      .map(
+        (x, i) => `<li class="link-block__item"><div class="link-block__main"><b>${esc(x.name || _t('კრება'))}</b>
+              <div class="link-block__meta">${x.kind === 'stand' ? _t('სტენდის ცხრილი') : _t('ანგარიშები')}</div></div>
+              <div class="link-block__side"><button class="btn primary" data-wc-side="${i}">${_t('გახსნა')}</button></div></li>`
+      )
+      .join('');
+    const list = side
+      ? `<h2 class="welcome__h2">${_t('თქვენი კრებები')}</h2><ul class="link-block welcome__list">${side}</ul><h2 class="welcome__h2">${_t('ან')}</h2>`
+      : m.list.length
       ? `<h2 class="welcome__h2">${_t('თქვენი კრებები')}</h2>
         <ul class="link-block welcome__list">${m.list
           .map(
@@ -142,6 +151,8 @@ Views.welcome = (m) => {
           <h2>${ico('mail')}${_t('მოწვევა მივიღე')}</h2>
           <p>${_t('კრების მფლობელმა Google Drive-ით გაგიზიარათ საქაღალდე „უბნები — …“. აირჩიეთ ის და პროგრამა კრების მონაცემებს ჩამოიტანს.')}</p>
           <button class="btn primary" id="wcJoin">${ico('folder')}${_t('საქაღალდის არჩევა')}</button>
+          <p>${_t('მხოლოდ ანგარიშებზე ან სტენდზე მოგიწვიეს? მაშინ საქაღალდე არ გაქვთ, აირჩიეთ ფაილი.')}</p>
+          <button class="btn" id="wcFile">${ico('file')}${_t('ფაილის არჩევა')}</button>
           <p class="small muted">${_t('საქაღალდე არ ჩანს? მოწვევა შესაძლოა სხვა Gmail-ზე მოგივიდათ.')}</p>
         </section>
         <section class="welcome__card">

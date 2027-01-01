@@ -475,6 +475,40 @@ describe('მსახურების ანგარიშები Google D
     assert.deepEqual(await ov.eval(`ReportsStore.groups().map((g) => g.id)`), ['g1']);
   });
 
+  it('R9-2 ახალი მოწყობილობა ბმულის გარეშე: თავისი ფაილი საქაღალდის გარეშე იხსნება, არჩევას არ ითხოვს', async (t) => {
+    if (skip) return t.skip(skip);
+    for (const [who, groups] of [[OVERSEER, ['g1']], [REP, null]]) {
+      const p = await env.person(who);
+      await p.clickEl('#wcLogin');
+      await p.waitFor(`LocalStore.meta.reports && reportsView.loaded && document.querySelector('#welcome').hidden`, { message: `${who}: ანგარიშები გაიხსნა` });
+      assert.equal(await p.eval(`__pickerOpened`), 0);
+      if (groups) assert.deepEqual(await p.eval(`ReportsStore.groups().map((g) => g.id)`), groups);
+      else assert.ok((await p.eval(`ReportsStore.groups().length`)) > 1, 'ყველა ჯგუფზე მოწვეულს ყველა უჩანს');
+      assert.equal(await p.eval(`Array.isArray(LocalStore.meta.reports.only)`), !!groups);
+    }
+  });
+
+  it('R9-3 ბმული დაკარგა და არსად გაუხსნია: ირჩევს reports.json-ს, მერე თავის ჯგუფს', async (t) => {
+    if (skip) return t.skip(skip);
+    const who = 'first-file@e2e.test';
+    const idx = indexFile();
+    const mine = groupFile('g1');
+    const perm = { id: 'p-first', type: 'user', emailAddress: who };
+    const before = [idx, mine].map((f) => [...f.permissions]);
+    idx.permissions.push({ ...perm, role: 'reader' });
+    mine.permissions.push({ ...perm, role: 'writer' });
+    const p = await env.person(who);
+    await p.clickEl('#wcLogin');
+    await p.waitFor(`document.querySelector('#wcFile')`, { message: 'ფაილის არჩევის ღილაკი' });
+    await p.eval(`(window.__picks = ${JSON.stringify([[env.doc(idx)], [env.doc(mine)]])}, true)`);
+    await p.clickEl('#wcFile');
+    await p.waitFor(`LocalStore.meta.reports && reportsView.loaded && view === 'reports' && document.querySelector('#welcome').hidden`, { message: 'ანგარიშები გაიხსნა' });
+    assert.equal(await p.eval(`__pickerOpened`), 2);
+    assert.deepEqual(await p.eval(`ReportsStore.groups().map((g) => g.id)`), ['g1']);
+    assert.deepEqual(p.consoleErrors.filter((x) => !/Failed to load|net::/.test(x)), []);
+    [idx, mine].forEach((f, i) => f.permissions.splice(0, f.permissions.length, ...before[i]));
+  });
+
   it('R9a რიგი: ზედამხედველი თავში, მერე ძმები და დები; ანბანი მენიუდან', async (t) => {
     if (skip) return t.skip(skip);
     const names = (p) => p.eval(`reportsModel().groups.find((g) => g.id === 'g1').rows.map((r) => r.name)`);

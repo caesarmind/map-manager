@@ -5,7 +5,8 @@
    ნულებიანი დაფის ნაცვლად: შესვლა Google-ით → თქვენი კრებები (ერთი — ავტომატურად) / მოწვევა / ახალი კრება. */
 const JOIN_KEY = 'ubnebi.join';
 // noAccess — კრება ამ ანგარიშით ვერ გაიხსნა (ყველაზე ხშირად: მოწვევა სხვა Gmail-ზე მოვიდა) { name }
-const welcome = { list: null, busy: '', loading: false, noAccess: null };
+// side — კრების საქაღალდის ნაცვლად მხოლოდ სტენდის ან ანგარიშების ფაილი აქვს: [მოწვევა]
+const welcome = { list: null, side: [], busy: '', loading: false, noAccess: null };
 
 /** მოწვევის პირადი ბმული: ?join=<საქაღალდე>&f=<db>,<pack> — ინახება, სანამ ადამიანი შევა და დაეთანხმება. */
 let inviteHref = ''; // მოწვევის სრული ბმული, როგორც გაიხსნა (მისამართიდან პარამეტრები მერე იშლება)
@@ -167,6 +168,7 @@ function renderWelcome() {
     picked: Drive.pickedNames(),
     email: Drive.state.email,
     list: welcome.list,
+    side: welcome.side,
     eldersHref: eldersHref(),
     app: APP,
     build: window.UBNEBI_VERSION,
@@ -207,6 +209,7 @@ async function loadWelcomeList() {
   let list = [];
   try {
     list = await Drive.listMine();
+    welcome.side = list.length ? [] : await sideInvites();
   } catch (e) {
     toast(_t('კრებების სია ვერ ჩამოვიდა: {error}', { error: e.message }), 'error');
   }
@@ -214,7 +217,60 @@ async function loadWelcomeList() {
   welcome.list = list;
   // ერთი კრება (მაგ. ახალი ტელეფონი) — პირდაპირ ვუერთდებით
   if (list.length === 1) return openWelcomeCongregation(list[0]);
+  // თითო ფაილი (სტენდი, ანგარიშები ან ორივე) — ესეც პირდაპირ იხსნება
+  if (welcome.side.length && sideClear(welcome.side)) return openSide(welcome.side);
   renderWelcome();
+}
+
+const sideClear = (list) => ['stand', 'reports'].every((k) => list.filter((x) => x.kind === k).length < 2);
+
+/** ფაილები, რომლებიც ამ ანგარიშს აპით უკვე გახსნილი აქვს → მოწვევები, თითქოს ბმულით შემოვიდა.
+ *  ერთ ჯგუფზე მოწვეულს მხოლოდ თავისი ჯგუფი ეხსნება: ყველა ჯგუფი მას აქვს, ვინც სარჩევის სიაშია (full).
+ *  ask — ჯგუფის ფაილი თუ არ ჩანს, Google-ის ფანჯარაში ირჩევს. */
+async function sideInvites(ask) {
+  const files = await Drive.listSide();
+  const out = [];
+  const nameIn = (doc) => String((doc && doc.congregationName) || '');
+  for (const f of files.filter((x) => x.name === 'stand.json')) {
+    out.push({ kind: 'stand', id: f.id, name: nameIn(await Drive.stand.fetch(f.id).catch(() => null)) });
+  }
+  for (const f of files.filter((x) => x.name === 'reports.json')) {
+    // ერთი გაუხსნელი ფაილი დანარჩენს არ აჩერებს; როცა ფაილი ახლახან აირჩია, შეცდომა უნდა ჩანდეს
+    const raw = await Drive.reports.fetch(f.id).catch((e) => {
+      if (ask) throw e;
+      return null;
+    });
+    if (!raw) continue;
+    const doc = Ubnebi.reports.normalizeIndex(raw);
+    const ids = doc.groups.map((g) => g.fileId).filter(Boolean);
+    let mine = ids.filter((id) => files.some((x) => x.id === id));
+    const all = doc.full ? doc.full.includes(await Drive.myId()) : ids.length > 1 && mine.length === ids.length;
+    if (!all && !mine.length && ask && ids.length && (await Drive.pickSide(ids))) {
+      const hidden = await Drive.reports.hidden(ids);
+      mine = ids.filter((id) => !hidden.includes(id));
+    }
+    if (all || mine.length) out.push({ kind: 'reports', id: f.id, name: nameIn(doc), files: all ? ids : mine, only: !all });
+  }
+  return out;
+}
+
+function openSide(list) {
+  return welcomeStep(_t('{name} — ჩამოდის მონაცემები…', { name: list[0].name || _t('კრება') }), async () => {
+    for (const inv of list) await (inv.kind === 'stand' ? standJoin(inv) : reportsJoin(inv));
+    if (list.length > 1) view = 'dashboard';
+  });
+}
+
+/** ფაილი Google-ის ფანჯარაში აირჩია: რაც ახლა უჩანს, იხსნება. */
+async function openPickedSide() {
+  const found = await sideInvites(true);
+  if (!found.length) throw new Error(_t('ანგარიშებისთვის ორი ფაილია საჭირო: reports.json და თქვენი ჯგუფის reports-….json. მონიშნეთ ორივე.'));
+  if (!sideClear(found)) {
+    welcome.side = found;
+    return;
+  }
+  for (const inv of found) await (inv.kind === 'stand' ? standJoin(inv) : reportsJoin(inv));
+  if (found.length > 1) view = 'dashboard';
 }
 
 function openWelcomeCongregation(f) {
@@ -361,6 +417,12 @@ function bindWelcome(el) {
   $$('[data-wc-open]', el).forEach((b) =>
     b.addEventListener('click', () => openWelcomeCongregation(welcome.list.find((f) => f.id === b.dataset.wcOpen)))
   );
+  $$('[data-wc-side]', el).forEach((b) => b.addEventListener('click', () => openSide([welcome.side[Number(b.dataset.wcSide)]])));
+  on('#wcFile', 'click', () =>
+    welcomeStep(_t('ფაილი იხსნება…'), async () => {
+      if (await Drive.pickSide()) await openPickedSide();
+    })
+  );
   on('#wcAccept', 'click', () => {
     const inv = pendingInvite();
     if (inv.kind === 'stand') {
@@ -387,6 +449,7 @@ function bindWelcome(el) {
     welcomeStep(_t('კრებას ვუერთდებით…'), async () => {
       const folder = await joinOrExplain(() => Drive.joinByPicker(), '');
       if (!folder) return;
+      if (folder.side) return openPickedSide();
       Sync.configure(Drive.remote);
       welcome.busy = _t('{name} — ჩამოდის მონაცემები…', { name: folder.name });
       renderWelcome();

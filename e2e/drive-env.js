@@ -185,7 +185,12 @@ async function startDrive() {
     const who = (/^Bearer fake-(.+)-\d+$/.exec(auth) || [])[1] || null;
     const info = { url, method: req.method, who, range: header(req.headers, 'Range') };
     if (url.includes('/__picked?')) {
-      for (const id of new URL(url).searchParams.get('ids').split(',')) granted.add(`${who} ${id}`);
+      for (const id of new URL(url).searchParams.get('ids').split(',')) {
+        granted.add(`${who} ${id}`);
+        // არჩეული ფაილი აპის ძებნაშიც ჩნდება
+        queue = queue.then(() => ((FD.me = who || ''), drive.fetch(`https://www.googleapis.com/drive/v3/files/${id}?fields=id`, { method: 'GET', headers: { Authorization: auth } }))).catch(() => {});
+      }
+      await queue;
       return { status: 204, headers: cors };
     }
     const failed = (hooks.fail && hooks.fail(info)) || (unpicked(who, url, req.method) && 404); // true → 500, რიცხვი → ეს სტატუსი

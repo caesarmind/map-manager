@@ -550,6 +550,27 @@
     return r.files || [];
   }
 
+  const SIDE_RE = /^(stand|reports(-.+)?)\.json$/;
+  /** სტენდისა და ანგარიშების ფაილები, რომლებიც ამ ადამიანმა აპით უკვე გახსნა (სხვა მოწყობილობაზეც): კრების საქაღალდე
+   *  ყველას არ აქვს, ზოგს მხოლოდ ფაილი ეზიარება. აბრუნებს [{ id, name }]. */
+  async function listSide() {
+    const out = [];
+    for (const kind of ['stand', 'reports']) {
+      const r = await drive('GET', '/files', { query: { q: `appProperties has { key='${APP_KEY}' and value='${kind}' } and trashed=false`, fields: 'files(id,name)', pageSize: 100 } });
+      out.push(...(r.files || []).filter((f) => SIDE_RE.test(f.name)));
+    }
+    return out;
+  }
+  /** სტენდის ან ანგარიშების ფაილის არჩევა: ids — მხოლოდ ამათგან, თუ არა — გაზიარებულებიდან. აბრუნებს, აირჩია თუ არა. */
+  async function pickSide(ids) {
+    const docs = ids
+      ? await pick('ids', { ids, multi: true, title: _t('აირჩიეთ თქვენი ჯგუფის ფაილი (reports-…) და დააჭირეთ „Select“') })
+      : await pick('files', { multi: true, title: _t('აირჩიეთ reports.json ან stand.json და დააჭირეთ „Select“') });
+    if (!docs) return false;
+    if (!docs.some((d) => SIDE_RE.test(d.name))) throw new Error(_t('აირჩიეთ ფაილი reports.json ან stand.json'));
+    return true;
+  }
+
   async function connect(folderId) {
     const info = await inspectFolder(folderId);
     const files = await locateFiles(folderId, info.hint);
@@ -610,6 +631,7 @@
     const docs = await pick('folder');
     if (!docs) return null;
     const doc = docs[0];
+    if (docs.some((d) => SIDE_RE.test(d.name))) return { side: true }; // საქაღალდის ნაცვლად თავისი ფაილი აირჩია
     if (doc.mimeType !== FOLDER) throw new Error(_t('აირჩიეთ საქაღალდე, არა ფაილი'));
     await connect(doc.id);
     if (!state.folder.dbId) await pickFiles();
@@ -1757,6 +1779,8 @@
     adoptStored,
     createCongregation,
     listMine,
+    listSide,
+    pickSide,
     connect,
     disconnect,
     joinByPicker,

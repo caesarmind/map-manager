@@ -308,6 +308,14 @@ describe('სტენდის ცხრილი Google Drive-ზე', { concu
     assert.equal(await resp.eval(`document.querySelector('#welcome').hidden`), true);
   });
 
+  it('S3b ახალი მოწყობილობა ბმულის გარეშე: სტენდი პირდაპირ იხსნება', async (t) => {
+    if (skip) return t.skip(skip);
+    const p = await env.person(STAND);
+    await p.clickEl('#wcLogin');
+    await p.waitFor(`LocalStore.meta.stand && standView.loaded && view === 'stand' && document.querySelector('#welcome').hidden`, { message: 'სტენდი გაიხსნა' });
+    assert.equal(await p.eval(`__pickerOpened`), 0);
+  });
+
   it('S4 პასუხისმგებელი ნიშნავს მაუწყებლებს — მფლობელთან ჩანს; გაგზავნა მხოლოდ ნომრით', async (t) => {
     if (skip) return t.skip(skip);
     await resp.eval(`((standView.past = true), renderStand(), true)`); // თვის ბოლოსაც ჩანდეს ცვლა

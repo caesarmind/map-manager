@@ -224,6 +224,19 @@ I18N.add({
     ru: 'Владелец собрания поделился с вами через Google Drive папкой «უბნები — …». Выберите её, и программа загрузит данные собрания.',
     en: 'The congregation owner shared a folder “უბნები — …” with you on Google Drive. Choose it and the app will download the congregation’s data.',
   },
+  'მხოლოდ ანგარიშებზე ან სტენდზე მოგიწვიეს? მაშინ საქაღალდე არ გაქვთ, აირჩიეთ ფაილი.': {
+    ru: 'Вас пригласили только к отчётам или стенду? Тогда папки у вас нет, выберите файл.',
+    en: 'Invited only to the reports or the stand? Then you have no folder: choose the file.',
+  },
+  'ფაილის არჩევა': { ru: 'Выбрать файл', en: 'Choose file' },
+  'ფაილი იხსნება…': { ru: 'Файл открывается…', en: 'Opening the file…' },
+  'აირჩიეთ reports.json ან stand.json და დააჭირეთ „Select“': { ru: 'Выберите reports.json или stand.json и нажмите «Select»', en: 'Choose reports.json or stand.json and click “Select”' },
+  'აირჩიეთ ფაილი reports.json ან stand.json': { ru: 'Выберите файл reports.json или stand.json', en: 'Choose the file reports.json or stand.json' },
+  'აირჩიეთ თქვენი ჯგუფის ფაილი (reports-…) და დააჭირეთ „Select“': { ru: 'Выберите файл своей группы (reports-…) и нажмите «Select»', en: 'Choose your group’s file (reports-…) and click “Select”' },
+  'ანგარიშებისთვის ორი ფაილია საჭირო: reports.json და თქვენი ჯგუფის reports-….json. მონიშნეთ ორივე.': {
+    ru: 'Для отчётов нужны два файла: reports.json и файл вашей группы reports-….json. Отметьте оба.',
+    en: 'Reports need two files: reports.json and your group’s reports-….json. Select both.',
+  },
   'საქაღალდის არჩევა': { ru: 'Выбрать папку', en: 'Choose folder' },
   'ახალი კრების შექმნა': { ru: 'Создать новое собрание', en: 'Create a new congregation' },
   'კრებისთვის სისტემას პირველად აწყობთ. საქაღალდე თქვენს Google Drive-ში შეიქმნება, მერე სხვებს მოიწვევთ.': {
