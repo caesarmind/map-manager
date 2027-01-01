@@ -29,6 +29,7 @@ Views.territories = {
     <div class="${m.wide ? 'sd-tabs' : 'sp-tabs'}" role="tablist" id="terrTabs"></div>
     <div class="${m.wide ? 'tw-bar' : 'tp-bar'}"${m.count ? '' : ' hidden'}><div class="toolbar">${search}</div><div id="terrChips"></div></div>
     <div id="terrLost"></div>
+    <div id="terrOrder"></div>
     <div id="terrList"></div></div>`;
   },
 
@@ -163,6 +164,12 @@ Views.territories = {
     return m.chips.length > 1
       ? `<div class="sp-chips">${m.chips.map((c) => `<button class="sp-chip" data-action="terr-filter" data-id="${c.id}" aria-pressed="${m.active === c.id}">${label[c.id]} <span>${c.n}</span></button>`).join('')}</div>`
       : '';
+  },
+
+  /** ტელეფონზე სიის რიგი (კომპიუტერზე სვეტის სათაურია). m = { side: 'free' | 'given', byNum } */
+  order: (m) => {
+    const btn = (id, on, label) => `<button data-action="terr-order" data-id="${id}" aria-pressed="${on}">${label}</button>`;
+    return `<div class="tp-order" role="group" aria-label="${_t('რიგი')}"><span aria-hidden="true">${_t('რიგი')}:</span>${btn('own', !m.byNum, m.side === 'given' ? _t('ვადით') : _t('დაბრუნების დროით'))}${btn('num', m.byNum, _t('ნომრით'))}</div>`;
   },
 
   /** m = { items, total, table (კომპიუტერზე: Views.territories.table-ის model) } */

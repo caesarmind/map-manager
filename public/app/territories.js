@@ -12,6 +12,14 @@ const terrPanelOn = () => view === 'territories' && !terrNarrow.matches;
 let terrSide = 'free';
 /** ცხრილის რიგი { k, d }; null — სიის თავისი რიგი */
 let terrSort = null;
+/** ტელეფონზე სია ნომრით ლაგდება და არა თავისი რიგით; არჩევანი ამ მოწყობილობას ახსოვს */
+const TERR_BY_NUM_KEY = 'terrByNum';
+let terrByNum = false;
+try {
+  terrByNum = localStorage.getItem(TERR_BY_NUM_KEY) === '1';
+} catch {
+  /* მეხსიერება დაკეტილია — სიის თავისი რიგი */
+}
 let terrSel = null; // პანელში გახსნილი უბანი — ცხრილში მონიშნულია
 const markTerrRow = () => $$('#terrList tr[data-id]').forEach((r) => r.classList.toggle('on', r.dataset.id === terrSel));
 
@@ -51,11 +59,13 @@ function renderTerrList() {
   // ძებნა ორივე სიაში ეძებს. გასაცემი: ყველაზე დიდხანს გაუცემელი ზემოთ; გაცემული: ვისაც ვადა ყველაზე ადრე უწევს
   const kind = q ? 'found' : terrSide;
   const own = { free: { k: 'back', d: 1 }, given: { k: 'due', d: 1 }, found: { k: 'num', d: 1 } }[kind];
-  const sort = terrSort && !(q && !['num', 'who'].includes(terrSort.k)) && !terrNarrow.matches ? terrSort : own;
+  const picked = terrNarrow.matches ? terrByNum && { k: 'num', d: 1 } : terrSort;
+  const sort = picked && !(q && !['num', 'who'].includes(picked.k)) ? picked : own;
   const key = TERR_KEYS[sort.k];
   const items = (q ? T.filter((t) => terrMatches(t, q)) : mine.filter(test[active])).sort((a, b) => sort.d * key(a).localeCompare(key(b), undefined, { numeric: true }));
   $('#terrTabs').innerHTML = Views.territories.tabs({ side: q ? '' : terrSide, free: T.filter((t) => !isAssigned(t)).length, given: T.filter(isAssigned).length });
   $('#terrChips').innerHTML = Views.territories.chips({ found: q ? items.length : null, active, chips });
+  $('#terrOrder').innerHTML = terrNarrow.matches && !q && items.length > 1 ? Views.territories.order({ side: terrSide, byNum: terrByNum }) : '';
   $('#terrLost').innerHTML = !q && (active === 'lost' || active === 'print') ? Views.territories.markBar(active, T.filter(test[active]).length) : '';
   $('#terrList').innerHTML = Views.territories.list({ items, total: T.length, table: terrNarrow.matches ? null : { kind, sort } });
   terrShownSort = sort;
@@ -127,6 +137,17 @@ const terrActions = {
   'terr-filter': (id) => {
     terrTab = id === 'all' ? (terrSide === 'given' ? 'assigned' : 'available') : id;
     renderTerrList();
+  },
+  'terr-order': (id) => {
+    terrByNum = id === 'num';
+    try {
+      localStorage.setItem(TERR_BY_NUM_KEY, terrByNum ? '1' : '0');
+    } catch {
+      /* მეხსიერება დაკეტილია — არჩევანი გვერდის დახურვამდე მოქმედებს */
+    }
+    renderTerrList();
+    const b = $(`#terrOrder [data-id="${id}"]`);
+    if (b) b.focus();
   },
   'terr-sort': (k) => {
     terrSort = { k, d: terrShownSort && terrShownSort.k === k ? -terrShownSort.d : 1 };

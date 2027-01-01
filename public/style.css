@@ -939,6 +939,9 @@ button.sp-row { cursor: pointer; }
 .tp .search input, .tp-sheet .search input { width: 100%; min-height: 44px; }
 .tp-available { --c: var(--green-600); } .tp-assigned { --c: var(--link); } .tp-dueSoon { --c: var(--status-warning); } .tp-overdue { --c: var(--status-error); }
 .tp-list { margin: 0; padding: 0; list-style: none; background: var(--bg-card); border: 1px solid var(--border-default); border-radius: var(--radius-lg); overflow: hidden; }
+.tp-order { display: flex; align-items: center; gap: .25rem; margin: -.375rem 0 .25rem; font-size: .875rem; color: var(--text-subdued); }
+.tp-order button { min-height: 44px; padding: 0 .5rem; background: none; border: 0; color: var(--link); font: inherit; cursor: pointer; }
+.tp-order button[aria-pressed=true] { color: var(--text-heading); font-weight: 700; text-decoration: underline; text-underline-offset: .375rem; text-decoration-thickness: 2px; }
 .tp-row { display: flex; align-items: center; min-height: 60px; padding-right: .5rem; border-top: 1px solid var(--border-subtle); }
 .tp-row:first-child { border-top: 0; }
 .tp-row .btn { flex: none; }

@@ -56,6 +56,13 @@ describe('უბნები ტელეფონზე', { concurrency: false 
     assert.deepEqual(await rows(), ['1', '4']);
     await click('[data-action="terr-tab"][data-id="given"]');
     assert.deepEqual(await rows(), ['3', '2']);
+    await click('[data-action="terr-order"][data-id="num"]');
+    assert.deepEqual(await rows(), ['2', '3'], 'ნომრით');
+    await page.eval(`(renderTerritories(), true)`);
+    assert.deepEqual(await rows(), ['2', '3'], 'გვერდის განახლება რიგს არ ცვლის');
+    assert.equal(await page.eval(`localStorage.getItem('terrByNum')`), '1');
+    await click('[data-action="terr-order"][data-id="own"]');
+    assert.deepEqual(await rows(), ['3', '2'], 'ისევ ვადით');
     await click('[data-action="terr-filter"][data-id="overdue"]');
     assert.deepEqual(await rows(), ['3']);
     await type('#terrSearch', '4');
