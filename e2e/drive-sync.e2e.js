@@ -1771,7 +1771,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
   it('UC38 ყოველდღიური ასლი Drive-ზე (მხოლოდ მფლობელი) და საათის აცდენის გაფრთხილება', async (t) => {
     if (skip) return t.skip(skip);
     const day = await owner.eval(`Ubnebi.dates.localDate()`);
-    const name = `db-${day}.json`;
+    const name = `backup-jw-db-${day}.json`;
     // წინა ტესტების სინქრონიზაციამ დღევანდელი ასლი უკვე შექმნა — ვშლით და თავიდან ვამოწმებთ
     // მფლობელის ჩანართი ფონში თვითონაც ინახავს ასლს: ჯერ მიმდინარე დასრულდეს, რედაქტორის შემოწმებამდე კი „დღეს უკვე შენახულია“ უწერია
     await owner.waitFor('!backupRunning', { message: 'მფლობელის ასლი დასრულდა' });

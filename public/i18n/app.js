@@ -229,22 +229,28 @@ I18N.add({
     en: 'If you have an invitation link, open it. If not, choose what you were invited to:',
   },
   'ჯგუფის ანგარიშები ან სტენდი': { ru: 'Отчёты группы или стенд', en: 'Group reports or the stand' },
-  'აირჩიეთ ფაილი reports.json (ანგარიშები) ან stand.json (სტენდი). საქაღალდე არ გჭირდებათ.': {
-    ru: 'Выберите файл reports.json (отчёты) или stand.json (стенд). Папка не нужна.',
-    en: 'Choose the file reports.json (reports) or stand.json (stand). You don’t need a folder.',
+  'Google-ის გვერდზე მონიშნეთ:': { ru: 'На странице Google отметьте:', en: 'On the Google page, select:' },
+  '• ჯგუფის ზედამხედველი: ორი ფაილი ერთად, reports.json და თქვენი ჯგუფის reports-….json': {
+    ru: '• Надзиратель группы: два файла сразу, reports.json и файл вашей группы reports-….json',
+    en: '• Group overseer: two files together, reports.json and your group’s reports-….json',
+  },
+  '• სტენდი: ერთი ფაილი, stand.json': { ru: '• Стенд: один файл, stand.json', en: '• Stand: one file, stand.json' },
+  'საქაღალდე არ გჭირდებათ.': { ru: 'Папка не нужна.', en: 'You don’t need a folder.' },
+  'მონიშნეთ reports.json და თქვენი ჯგუფის reports-… (ან stand.json) და დააჭირეთ „Select“': {
+    ru: 'Отметьте reports.json и файл вашей группы reports-… (или stand.json) и нажмите «Select»',
+    en: 'Select reports.json and your group’s reports-… file (or stand.json), then press “Select”',
   },
   'უბნები ან სხვა საქმე კრებაში': { ru: 'Участки или другое дело в собрании', en: 'Territories or other congregation work' },
   'აირჩიეთ საქაღალდე „უბნები — …“.': { ru: 'Выберите папку «უბნები — …».', en: 'Choose the folder “უბნები — …”.' },
   'მოწვევები': { ru: 'Приглашения', en: 'Invitations' },
-  'სხვა რამეზეც მოგიწვიეს (ჯგუფის ანგარიშები ან სტენდი) და აქ არ ჩანს? აირჩიეთ ფაილი: reports.json და თქვენი ჯგუფის reports-….json, ან stand.json.': {
-    ru: 'Вас пригласили ещё к чему-то (отчёты группы или стенд), а здесь этого нет? Выберите файл: reports.json и файл вашей группы reports-….json, либо stand.json.',
-    en: 'Invited to something else too (group reports or the stand) and it isn’t here? Choose the file: reports.json and your group’s reports-….json, or stand.json.',
+  'სხვა რამეზეც მოგიწვიეს (ჯგუფის ანგარიშები ან სტენდი) და აქ არ ჩანს? ჯგუფის ანგარიშებისთვის მონიშნეთ ორი ფაილი ერთად: reports.json და თქვენი ჯგუფის reports-….json. სტენდისთვის: stand.json.': {
+    ru: 'Вас пригласили ещё к чему-то (отчёты группы или стенд), а здесь этого нет? Для отчётов группы отметьте два файла сразу: reports.json и файл вашей группы reports-….json. Для стенда: stand.json.',
+    en: 'Invited to something else too (group reports or the stand) and it isn’t here? For group reports select two files together: reports.json and your group’s reports-….json. For the stand: stand.json.',
   },
   'სხვა მოწვევის გახსნა': { ru: 'Открыть другое приглашение', en: 'Open another invitation' },
   'ფაილი არ აირჩა': { ru: 'Файл не выбран', en: 'No file was chosen' },
   'კიდევ ერთი ფაილი: აირჩიეთ reports.json და დააჭირეთ „Select“': { ru: 'Ещё один файл: выберите reports.json и нажмите «Select»', en: 'One more file: choose reports.json and click “Select”' },
   'ფაილი იხსნება…': { ru: 'Файл открывается…', en: 'Opening the file…' },
-  'აირჩიეთ reports.json ან stand.json და დააჭირეთ „Select“': { ru: 'Выберите reports.json или stand.json и нажмите «Select»', en: 'Choose reports.json or stand.json and click “Select”' },
   'აირჩიეთ ფაილი reports.json ან stand.json': { ru: 'Выберите файл reports.json или stand.json', en: 'Choose the file reports.json or stand.json' },
   'აირჩიეთ თქვენი ჯგუფის ფაილი (reports-…) და დააჭირეთ „Select“': { ru: 'Выберите файл своей группы (reports-…) и нажмите «Select»', en: 'Choose your group’s file (reports-…) and click “Select”' },
   'ანგარიშებისთვის ორი ფაილია საჭირო: reports.json და თქვენი ჯგუფის reports-….json. მონიშნეთ ორივე.': {

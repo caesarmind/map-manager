@@ -268,7 +268,7 @@ Views.settings = {
     ${m.push ? `<section class="panel" id="notifPanel">${panelHead(_t('შეტყობინებები'), 'bell')}<div class="push-body">${m.push}</div></section>` : ''}
     ${Views.settings.secLook(m)}
     <section class="panel">${panelHead(_t('მოწვევები'), 'mail')}
-      <p class="hint">${_t('სხვა რამეზეც მოგიწვიეს (ჯგუფის ანგარიშები ან სტენდი) და აქ არ ჩანს? აირჩიეთ ფაილი: reports.json და თქვენი ჯგუფის reports-….json, ან stand.json.')}</p>
+      <p class="hint">${_t('სხვა რამეზეც მოგიწვიეს (ჯგუფის ანგარიშები ან სტენდი) და აქ არ ჩანს? ჯგუფის ანგარიშებისთვის მონიშნეთ ორი ფაილი ერთად: reports.json და თქვენი ჯგუფის reports-….json. სტენდისთვის: stand.json.')}</p>
       <button class="btn" id="btnAddSide">${ico('file')}${_t('სხვა მოწვევის გახსნა')}</button>
     </section>`,
 

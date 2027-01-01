@@ -181,9 +181,9 @@ test('არჩევანი იცვლება ორივე მხა�
   await rounds(2, s.o, g);
   const daily = async (day) => s.o.Drive.sealedBackup((await s.o.Devices.backup({ stand: await s.o.StandStore.copy() }, { light: true })).blob, day);
   assert.equal(await daily('2027-01-05'), true);
-  assert.equal(s.W.files().filter((f) => /^kreba-.*ubnebi$/.test(f.name)).length, 1);
+  assert.equal(s.W.files().filter((f) => /^backup-jw-kreba-.*ubnebi$/.test(f.name)).length, 1);
   assert.deepEqual(await s.leaks('ბერიძე'), []);
-  const file = s.byName('kreba-2027-01-05.ubnebi');
+  const file = s.byName('backup-jw-kreba-2027-01-05.ubnebi');
   const opened = await s.o.Devices.openBackup(new Uint8Array(await file.content.arrayBuffer()), s.code);
   assert.equal(opened.meta.data.members[0].name, 'ნინო ბერიძე');
 
@@ -191,7 +191,7 @@ test('არჩევანი იცვლება ორივე მხა�
   await rounds(3, s.o, g);
   assert.equal(g.Devices.keep(), false);
   for (const f of [s.byName('db.json').id, s.standId]) assert.equal((await s.env(f)).lock, undefined);
-  assert.equal(s.W.files().filter((f) => /^kreba-/.test(f.name)).length, 0);
+  assert.equal(s.W.files().filter((f) => /kreba-/.test(f.name)).length, 0);
   assert.equal(await daily('2027-01-06'), false);
 
   await s.turnOn();

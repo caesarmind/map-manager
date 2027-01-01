@@ -151,7 +151,10 @@ Views.welcome = (m) => {
           <h2>${ico('mail')}${_t('მოწვევა მივიღე')}</h2>
           <p>${_t('თუ მოწვევის ბმული გაქვთ, გახსენით ის. თუ არა, აირჩიეთ, რაზე მოგიწვიეს:')}</p>
           <button class="btn primary" id="wcFile">${ico('file')}${_t('ჯგუფის ანგარიშები ან სტენდი')}</button>
-          <p class="small muted">${_t('აირჩიეთ ფაილი reports.json (ანგარიშები) ან stand.json (სტენდი). საქაღალდე არ გჭირდებათ.')}</p>
+          <p class="small muted">${_t('Google-ის გვერდზე მონიშნეთ:')}<br>
+            ${_t('• ჯგუფის ზედამხედველი: ორი ფაილი ერთად, reports.json და თქვენი ჯგუფის reports-….json')}<br>
+            ${_t('• სტენდი: ერთი ფაილი, stand.json')}<br>
+            ${_t('საქაღალდე არ გჭირდებათ.')}</p>
           <button class="btn primary" id="wcJoin">${ico('folder')}${_t('უბნები ან სხვა საქმე კრებაში')}</button>
           <p class="small muted">${_t('აირჩიეთ საქაღალდე „უბნები — …“.')}</p>
           <p class="small muted">${_t('საქაღალდე არ ჩანს? მოწვევა შესაძლოა სხვა Gmail-ზე მოგივიდათ.')}</p>

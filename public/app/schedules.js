@@ -29,8 +29,11 @@ function schedItems(kind) {
   }
   if (kind === 'stand') {
     const S = Ubnebi.stand;
-    const doc = schedSolo() && !standMode() ? S.normalize({ approved: schedBoard().stand }) : schedStandOn() ? StandStore.doc : null;
-    return doc ? S.approvedList(doc).map((x) => ({ ...x, key: x.id, start: x.from, end: x.to })) : [];
+    const list = (doc) => (doc ? S.approvedList(doc).map((x) => ({ ...x, key: x.id, start: x.from, end: x.to })) : []);
+    if (!schedSolo()) return list(schedStandOn() ? StandStore.doc : null);
+    // თავისი სტენდის ფაილი თუ აღარ უჩანს (წვდომა მოეხსნა) ან ცარიელია, ცხრილი ანგარიშების ფაილის დაფიდან მოდის
+    const own = standMode() && !StandStore.state.noAccess ? list(StandStore.doc) : [];
+    return own.length ? own : list(S.normalize({ approved: schedBoard().stand }));
   }
   if (schedSolo()) return ((schedBoard()[kind] || {}).items || []).map((x) => ({ ...x, key: x.start }));
   return Ubnebi.schedules.itemsOf(state.settings[Ubnebi.schedules.KEY[kind]]).map((x) => ({ ...x, key: x.start }));

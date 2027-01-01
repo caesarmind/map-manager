@@ -225,14 +225,23 @@ test('დღის ასლი: სტენდი კრების საქ
   await withReports(o);
   const json = JSON.parse(JSON.stringify(o.LocalStore.data));
   assert.equal(await o.Drive.dailyBackup(json, '2026-12-22', { stand: o.Ubnebi.stand.empty(), reports: [{ groupId: 'g1' }] }), true);
-  const [db, st, rep] = ['db', 'stand', 'reports'].map((p) => W.file(`${p}-2026-12-22.json`));
+  const [db, st, rep] = ['db', 'stand', 'reports'].map((p) => W.file(`backup-jw-${p}-2026-12-22.json`));
   assert.ok(db && st && rep);
+  assert.ok(!W.file('reports-2026-12-22.json'), 'ასლი ჯგუფის ფაილს არ ჰგავს');
   assert.deepEqual([...st.parents], [...db.parents]);
   assert.notDeepEqual([...rep.parents], [...db.parents], 'ანგარიშების ასლი სხვა საქაღალდეშია');
   const days = Array.from({ length: 20 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')}`);
   const list = [...days.map((d) => `db-${d}.json`), ...days.map((d) => `stand-${d}.json`)];
   const drop = [...o.Drive.backupsToDrop(list, 'stand')];
   assert.ok(drop.length > 0 && drop.every((n) => n.startsWith('stand-')));
+  // ძველი სახელით შენახული ასლი შემდეგ შენახვაზე გადაერქმევა, მეორე ცალი არ ჩნდება
+  db.name = 'db-2026-12-22.json';
+  rep.name = 'reports-2026-12-22.json';
+  assert.equal(await o.Drive.dailyBackup(json, '2026-12-23', { stand: o.Ubnebi.stand.empty(), reports: [{ groupId: 'g1' }] }), true);
+  assert.equal(db.name, 'backup-jw-db-2026-12-22.json');
+  assert.equal(rep.name, 'backup-jw-reports-2026-12-22.json');
+  assert.ok(W.file('backup-jw-db-2026-12-23.json') && W.file('backup-jw-reports-2026-12-23.json'));
+  assert.equal(W.files().filter((f) => /db-2026-12-22\.json$/.test(f.name)).length, 1);
 });
 
 test('ანგარიში, რომელიც სინქრონიზაციის შუაში შეიცვალა, არც მოწყობილობაზე იკარგება და არც Drive-ზე', async () => {
@@ -422,11 +431,11 @@ test('დღის ასლი, რომელსაც სტენდი ა
   await withReports(o);
   const json = JSON.parse(JSON.stringify(o.LocalStore.data));
   await o.Drive.dailyBackup(json, '2026-12-22', { missing: 'სტენდი' });
-  assert.ok(W.file('db-2026-12-22.json'));
+  assert.ok(W.file('backup-jw-db-2026-12-22.json'));
   assert.equal(o.Drive.backupState().error, 'სტენდი');
   assert.equal(await o.Drive.dailyBackup(json, '2026-12-22', { stand: o.Ubnebi.stand.empty() }), true);
-  assert.ok(W.file('stand-2026-12-22.json'));
-  assert.equal(W.files().filter((f) => f.name === 'db-2026-12-22.json').length, 1);
+  assert.ok(W.file('backup-jw-stand-2026-12-22.json'));
+  assert.equal(W.files().filter((f) => f.name === 'backup-jw-db-2026-12-22.json').length, 1);
   assert.equal(o.Drive.backupState().error, null);
   assert.equal(await o.Drive.dailyBackup(json, '2026-12-22', {}), false);
 });

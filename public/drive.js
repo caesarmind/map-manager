@@ -570,7 +570,7 @@
   async function pickSide(ids, title) {
     const docs = ids
       ? await pick('ids', { ids, multi: true, title: _t('აირჩიეთ თქვენი ჯგუფის ფაილი (reports-…) და დააჭირეთ „Select“') })
-      : await pick('files', { multi: true, mime: 'application/json', title: title || _t('აირჩიეთ reports.json ან stand.json და დააჭირეთ „Select“') });
+      : await pick('files', { multi: true, mime: 'application/json', title: title || _t('მონიშნეთ reports.json და თქვენი ჯგუფის reports-… (ან stand.json) და დააჭირეთ „Select“') });
     if (!docs) return false;
     if (!docs.some((d) => SIDE_RE.test(d.name))) throw new Error(_t('აირჩიეთ ფაილი reports.json ან stand.json'));
     return true;
@@ -1191,6 +1191,7 @@
      კრების საქაღალდის ქვესაქაღალდეში „ასლები“: ბოლო BACKUP_DAYS დღე და თითო თვეზე ერთი, BACKUP_MONTHS თვე.
      აღდგენა: ფაილის ჩამოტვირთვა Drive-იდან → პარამეტრები → იმპორტი. */
   const BACKUP_DIR = 'ასლები';
+  const BACKUP_PREFIX = 'backup-jw-'; // სარეზერვო ასლის სახელის თავი: Drive-ის სიაში აქტუალური ფაილისგან გასარჩევად
   const BACKUP_DAYS = 14;
   const BACKUP_MONTHS = 12;
   const BACKUP_KEY = 'ubnebi.backupDay';
@@ -1225,13 +1226,25 @@
   async function putBackup(dirId, prefix, day, json, sealed) {
     const existing = await children(dirId, "appProperties has { key='" + APP_KEY + "' and value='backup' }");
     const ext = sealed ? 'ubnebi' : 'json';
-    const name = `${prefix}-${day}.${ext}`;
+    const bare = `${prefix}-${day}.${ext}`;
+    const name = BACKUP_PREFIX + bare;
+    // ძველი სახელით (წინსართის გარეშე) შენახული ასლები გადაერქმევა: ჯგუფის ფაილს (reports-….json) რომ არ ჰგავდეს
+    const old = new RegExp(`^${prefix}-\\d{4}-\\d{2}-\\d{2}\\.${ext}$`);
+    for (const x of existing) {
+      if (!old.test(x.name)) continue;
+      const to = BACKUP_PREFIX + x.name;
+      if (existing.some((y) => y.name === to)) continue; // ორივე სახელით არის: ძველი ქვევით წაიშლება, როცა ვადა გაუვა
+      await drive('PATCH', `/files/${x.id}`, { body: { name: to } })
+        .then(() => (x.name = to))
+        .catch(() => {});
+    }
+    const strip = (n) => (n.startsWith(BACKUP_PREFIX) ? n.slice(BACKUP_PREFIX.length) : n);
     const blob = sealed || new Blob([JSON.stringify(json)], { type: 'application/json' });
-    if (!existing.some((x) => x.name === name)) {
+    if (!existing.some((x) => strip(x.name) === bare)) {
       await upload('POST', `${UPLOAD}/files`, { name, parents: [dirId], mimeType: blob.type, writersCanShare: false, appProperties: { [APP_KEY]: 'backup' } }, blob, { fields: 'id' });
     }
-    const drop = new Set(backupsToDrop([...existing.map((x) => x.name), name], prefix, ext));
-    for (const x of existing) if (drop.has(x.name)) await drive('DELETE', `/files/${x.id}`).catch(() => {});
+    const drop = new Set(backupsToDrop([...existing.map((x) => strip(x.name)), bare], prefix, ext));
+    for (const x of existing) if (drop.has(strip(x.name))) await drive('DELETE', `/files/${x.id}`).catch(() => {});
   }
 
   function backupsDone() {
@@ -1551,7 +1564,7 @@
       let n = 0;
       for (const d of [...dirs, ...(rep.files || [])])
         for (const x of await children(d.id, `appProperties has { key='${APP_KEY}' and value='backup' }`)) {
-          if (!/^(db|stand|reports)-\d{4}-\d{2}-\d{2}\.json$/.test(x.name)) continue;
+          if (!/^(backup-jw-)?(db|stand|reports)-\d{4}-\d{2}-\d{2}\.json$/.test(x.name)) continue;
           if (go) await gone404(drive('DELETE', `/files/${x.id}`));
           n++;
         }
@@ -1563,7 +1576,7 @@
       let n = 0;
       for (const d of dirs)
         for (const x of await children(d.id, `appProperties has { key='${APP_KEY}' and value='backup' }`)) {
-          if (!/^kreba-\d{4}-\d{2}-\d{2}\.ubnebi$/.test(x.name)) continue;
+          if (!/^(backup-jw-)?kreba-\d{4}-\d{2}-\d{2}\.ubnebi$/.test(x.name)) continue;
           if (go) await gone404(drive('DELETE', `/files/${x.id}`));
           n++;
         }

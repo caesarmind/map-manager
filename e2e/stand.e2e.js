@@ -572,7 +572,7 @@ describe('სტენდის ცხრილი Google Drive-ზე', { concu
   it('S8b დღის ასლი სტენდსაც მოიცავს, თარიღი პარამეტრებში ჩანს და „იმპორტი“ წაშლილ ცვლებს აბრუნებს', async (t) => {
     if (skip) return t.skip(skip);
     const day = await next.eval(`Ubnebi.dates.localDate()`);
-    const name = `stand-${day}.json`;
+    const name = `backup-jw-stand-${day}.json`;
     // დღის პირველი ასლი შეიძლება ახლა კეთდება: დასრულდეს, თორემ ის ცვლილებამდელ ცხრილს ჩაწერს
     await next.eval(`runSync('pull').then(() => true)`);
     await next.waitFor(`!backupRunning && !Drive.backupDue(${JSON.stringify(day)})`, { message: 'წინა ასლი დასრულდა' });

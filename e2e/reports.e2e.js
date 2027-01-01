@@ -577,6 +577,23 @@ describe('მსახურების ანგარიშები Google D
     assert.equal(await p.eval(`location.hash`), '', 'ტოკენი მისამართში არ რჩება');
     assert.equal(await p.eval(`localStorage.getItem('ubnebi.pickGo')`), null);
     assert.deepEqual(await p.eval(`ReportsStore.groups().map((g) => g.id)`), ['g1']);
+    // „ცხრილებში“ სტენდი ანგარიშების ფაილიდან ჩანს მაშინაც, როცა მოწყობილობაზე ცარიელი ან მიუწვდომელი stand.json-იც გახსნილია
+    const shown = await p.eval(`(() => {
+      const index = ReportsStore.index.doc;
+      const keep = [index.board, LocalStore.meta.stand];
+      const ids = () => schedItems('stand').map((x) => x.key);
+      index.board = Ubnebi.board.fromStand([{ id: 'ap-2027-01-01', from: '2027-01-01', to: '2027-01-31', at: '2027-01-01T10:00:00.000Z', updatedAt: '2027-01-01T10:00:00.000Z', by: '', members: [], slots: [{ id: 's1', date: '2027-01-05', from: '10:00', to: '12:00', who: 'any', count: 2, memberIds: [] }] }], 5, () => '');
+      const out = { alone: ids() };
+      LocalStore.meta.stand = { fileId: 'own-empty', name: '', only: true };
+      out.empty = ids();
+      StandStore.state.noAccess = true;
+      out.lost = ids();
+      StandStore.state.noAccess = false;
+      index.board = keep[0];
+      LocalStore.meta.stand = keep[1];
+      return out;
+    })()`);
+    assert.deepEqual(shown, { alone: ['ap-2027-01-01'], empty: ['ap-2027-01-01'], lost: ['ap-2027-01-01'] });
     // სხვისი პასუხი (state არ ემთხვევა) არ მიიღება
     const q = await env.person('stranger@e2e.test');
     await q.eval(`(localStorage.setItem('ubnebi.pickGo', JSON.stringify({ state: 'aaaa', at: Date.now(), resume: '' })), true)`);

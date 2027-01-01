@@ -44,7 +44,7 @@ test('გაცემა → ვადა ნაგულისხმევა�
   assert.equal(a.assignedAt, '2026-09-16');
   assert.equal(a.dueAt, '2027-01-16');
   assert.throws(() => domain.assignments.create(data, { territoryId: t.id, memberId: m.id }, ctx()), /უკვე გაცემულია/);
-  assert.equal(domain.snapshot(data).territories[0].status, 'assigned');
+  assert.equal(domain.snapshot(data, { today: '2026-09-16' }).territories[0].status, 'assigned');
 
   domain.assignments.returnTerritory(data, a.id, { notes: 'კარგად' }, ctx());
   assert.equal(a.returnedAt, '2026-09-16');
