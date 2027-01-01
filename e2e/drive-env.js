@@ -107,6 +107,8 @@ function personScript(email) {
           window.__tokenRequests.push({ initHint: o.hint || '', reqHint: (req && req.hint) || '', prompt: (req && req.prompt) || '' });
           // დაწკაპუნების გარეშე (ფონური მოთხოვნა) ბრაუზერი Google-ის ფანჯარას ბლოკავს — ტესტი ამას __popupBlocked-ით რთავს
           if (window.__popupBlocked) return setTimeout(() => o.error_callback && o.error_callback({ type: 'popup_failed_to_open' }), 0);
+          // Google არც პასუხს აბრუნებს, არც შეცდომას (ფანჯარა სადღაც გაიხსნა და ასე დარჩა)
+          if (window.__tokenMute) return;
           setTimeout(() => o.callback({ access_token: 'fake-' + who + '-' + Date.now(), expires_in: 3600, scope: o.scope }), 0);
         },
       }),

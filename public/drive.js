@@ -122,9 +122,23 @@
     localStorage.setItem(TOKEN_KEY, JSON.stringify({ token: state.token, exp: state.tokenExp, email: state.email }));
   }
 
-  /** GIS-ის popup-ის გაშვება სინქრონულად (დაწკაპუნების კონტექსტში, რომ iPhone/Safari-მ არ დაბლოკოს). */
+  /** ფონური მოთხოვნა: მომხმარებელს ახლახან არაფერზე დაუჭერია (ან გვერდი დამალულია), ანუ Google-ის ფანჯარას ის არ ელოდება. */
+  const TOKEN_WAIT_MS = 120000;
+  function unattended() {
+    const ua = typeof navigator !== 'undefined' && navigator.userActivation;
+    return (typeof document !== 'undefined' && document.visibilityState === 'hidden') || !!(ua && !ua.isActive);
+  }
+
+  /** GIS-ის popup-ის გაშვება სინქრონულად (დაწკაპუნების კონტექსტში, რომ iPhone/Safari-მ არ დაბლოკოს).
+   *  ფონურ მოთხოვნას ვადა აქვს: თუ Google არც პასუხს აბრუნებს და არც შეცდომას, სინქრონიზაცია სამუდამოდ „მიმდინარე“ რჩებოდა.
+   *  დაწკაპუნებით დაწყებულ შესვლას ვადა არ აქვს — ადამიანი შეიძლება პაროლს კრეფდეს. */
   function requestToken(c, prompt, hint) {
-    return new Promise((resolve, reject) => {
+    return new Promise((settle, fail) => {
+      const wait = unattended() ? window.__tokenWaitMs || TOKEN_WAIT_MS : 0;
+      let timer = null;
+      const resolve = (v) => (clearTimeout(timer), settle(v));
+      const reject = (e) => (clearTimeout(timer), fail(e));
+      if (wait) timer = setTimeout(() => fail(new Error(_t('Google-მა შესვლას არ უპასუხა. დააჭირეთ „შესვლას“ და სცადეთ თავიდან.'))), wait);
       const cfg = {
         client_id: c.clientId,
         scope: SCOPE,
@@ -243,7 +257,10 @@
       throw e;
     }
     if (res.status === 401 && retry) {
+      // Google-მა ტოკენი არ მიიღო: შენახულსაც ვივიწყებთ, თორემ გვერდის გახსნაზე ან სხვა ჩანართის ჩაწერაზე (adoptStored) ბრუნდებოდა
       state.token = null;
+      state.tokenExp = 0;
+      saveToken();
       return drive(method, path, opts, false);
     }
     if (!res.ok) throw await failure(res, what);

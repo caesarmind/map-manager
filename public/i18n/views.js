@@ -407,6 +407,7 @@ I18N.add({
   'Google-ის კონფიგურაცია არ არის (Client ID)': { ru: 'Нет настроек Google (Client ID)', en: 'Google is not configured (Client ID)' },
   'შესვლა ვერ მოხერხდა': { ru: 'Не удалось войти', en: 'Sign-in failed' },
   'შესვლის ფანჯარა დაიხურა': { ru: 'Окно входа закрыто', en: 'The sign-in window was closed' },
+  'Google-მა შესვლას არ უპასუხა. დააჭირეთ „შესვლას“ და სცადეთ თავიდან.': { ru: 'Google не ответил на вход. Нажмите «Войти» и попробуйте ещё раз.', en: 'Google didn’t answer the sign-in. Tap “Sign in” and try again.' },
   'ბრაუზერმა Google-ის შესვლის ფანჯარა დაბლოკა. მისამართის ზოლში დააჭირეთ დაბლოკილი ფანჯრის ნიშანს, აირჩიეთ „ყოველთვის დაშვება“ ამ საიტისთვის და შესვლას თავიდან დააჭირეთ.': {
     ru: 'Браузер заблокировал окно входа Google. Нажмите значок заблокированного окна в адресной строке, выберите «Всегда разрешать» для этого сайта и снова нажмите «Войти».',
     en: 'The browser blocked the Google sign-in window. Click the blocked pop-up icon in the address bar, choose “Always allow” for this site and click sign in again.',
