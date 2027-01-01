@@ -14,10 +14,10 @@ function trackTopBar(bar) {
 }
 
 function render() {
-  // მხოლოდ სტენდი ან ანგარიშებია გახსნილი (ან ორივე): დაფა, თავისი გვერდი და „ცხრილები“
+  // მხოლოდ სტენდი ან ანგარიშებია გახსნილი (ან ორივე): დაფა, თავისი გვერდი, „ცხრილები“ და ამ მოწყობილობის პარამეტრები
   const solo = standMode();
   const repSolo = reportsMode();
-  if ((solo || repSolo) && !['dashboard', solo && 'stand', repSolo && 'reports', 'schedules'].includes(view)) view = 'dashboard';
+  if ((solo || repSolo) && !['dashboard', solo && 'stand', repSolo && 'reports', 'schedules', 'settings'].includes(view)) view = 'dashboard';
   if (view === 'stand' && !standOn()) view = 'dashboard';
   if (view === 'reports' && !reportsOn()) view = 'dashboard';
   // როლით შეზღუდულ რედაქტორს სხვისი გვერდი არ ეხსნება („ჩემი საქმის“ ხედი მხოლოდ მენიუს ამოკლებს)

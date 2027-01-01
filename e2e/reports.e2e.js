@@ -195,7 +195,7 @@ describe('მსახურების ანგარიშები Google D
 
     assert.deepEqual(await resp.eval(`LocalStore.capabilities()`), ['reports']);
     const tabs = await resp.eval(`[...document.querySelectorAll('#sideNav .tab')].filter((b) => b.offsetParent !== null).map((b) => b.dataset.view)`);
-    assert.deepEqual(tabs.sort(), ['dashboard', 'reports', 'schedules'], 'მენიუში დაფა, ცხრილები და ანგარიშებია');
+    assert.deepEqual(tabs.sort(), ['dashboard', 'reports', 'schedules', 'settings'], 'მენიუში დაფა, ცხრილები, ანგარიშები და პარამეტრებია');
     assert.equal(await resp.eval(`document.querySelector('#congName').textContent`), 'ანგარიშების კრება — ანგარიშები');
     await resp.eval(`(reportsView.month = ${JSON.stringify(month)}, renderReports(), true)`);
     const docs = await groupDocs(resp);

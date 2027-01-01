@@ -1918,11 +1918,11 @@ button.mt-r { cursor: pointer; } button.mt-r:focus-visible, .mt-all button:focus
 @media (min-width: 1200px) {
   /* Hub-ის home: გვერდითი სვეტი გვერდის თავიდან იწყება, ძებნის გვერდით, და მარჯვენა კიდემდე მიდის */
   main:has(> #view-dashboard:not([hidden]) > .dash--two) { max-width: none; padding: 0; display: flex; flex-direction: column; }
-  #view-dashboard:has(> .dash--two) { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: repeat(5, auto) 1fr; }
+  #view-dashboard:has(> .dash--two) { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: repeat(6, auto) 1fr; }
   #view-dashboard:has(> .dash--two) > *, .dash--two > .dash__main { grid-column: 1; box-sizing: border-box; width: calc(100% - 6rem); max-width: 1068px; margin-left: auto; margin-right: auto; }
   #view-dashboard:has(> .dash--two) > .dash-head { padding-top: 2rem; }
   #view-dashboard > .dash--two { display: contents; }
-  .dash--two > .dash__main { grid-row: 6; padding-bottom: 3rem; }
+  .dash--two > .dash__main { grid-row: 7; padding-bottom: 3rem; }
   .dash--two > .dash__side { grid-column: 2; grid-row: 1 / -1; box-sizing: border-box; padding: 3rem 1rem; background: var(--gray-0); }
   .dash--two > .dash__side .home-heading { padding-left: 1rem; margin-bottom: 1rem; }
   .dash--two > .dash__side .link-block__item { border: 0; padding: .5rem 1rem; }

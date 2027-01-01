@@ -76,6 +76,7 @@ describe('პუშ-შეტყობინებები', { concurrency: fal
     await owner.waitFor(`Drive.state.folder && LocalStore.meta.lastPushAt && !Sync.state.busy && !StandStore.state.busy && state.settings.standFileId`, { message: 'კრება შეიქმნა' });
     await owner.eval(`(switchView('dashboard'), true)`);
     await owner.waitFor(`document.querySelector('#pushHint [data-action="push-setup"]')`, { message: 'შეთავაზება დაფაზე' });
+    assert.ok(await owner.eval(`document.querySelector('#pushHint').nextElementSibling.matches('.dash')`), 'დაფის თავში');
     await shot(owner, 'push-dashboard');
     await owner.eval(`(openSettingsAt('me'), true)`);
     await owner.waitFor(`document.querySelectorAll('.push-body [data-push-topic]').length === 2`);
@@ -113,11 +114,24 @@ describe('პუშ-შეტყობინებები', { concurrency: fal
     await ov.waitFor(`LocalStore.meta.reports && reportsView.loaded && pushChannel()`, { message: 'კოდი მოვიდა' });
     await ov.eval(`(closeModal(false), switchView('dashboard'), true)`);
     await ov.waitFor(`document.querySelector('#pushHint [data-action="push-setup"]')`);
-    await ov.clickEl('#pushHint [data-action="push-setup"]');
-    assert.deepEqual(await ov.eval(`[...document.querySelectorAll('#modal-root [data-push-topic]')].map((x) => x.dataset.pushTopic)`), ['schedules'], 'სხვის ანგარიშებზე არ ეწერება');
-    await ov.clickEl('#modal-root [data-action="push-on"]');
-    await ov.waitFor(`document.querySelector('#modal-root [data-action="push-off"]')`, { message: 'ჩაირთო' });
-    await ov.eval(`(closeModal(false), true)`);
+    assert.ok(await ov.eval(`document.querySelector('#pushHint').nextElementSibling.matches('.dash')`), 'დაფის თავში');
+    await shot(ov, 'push-solo-top');
+    await ov.send('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: true });
+    assert.ok(await ov.eval(`document.documentElement.scrollWidth <= innerWidth`), 'ტელეფონზე ეკრანს არ სცდება');
+    await shot(ov, 'push-solo-phone');
+    await ov.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+    await ov.clickEl('#pushHint [data-action="push-later"]');
+    assert.ok(await ov.eval(`!document.querySelector('#pushHint')`), 'უარის მერე დაფაზე აღარ ჩანს');
+    await ov.clickEl('#sideNav .tab[data-view="settings"]');
+    await ov.waitFor(`view === 'settings' && document.querySelector('#view-settings [data-action="push-on"]')`, { message: 'პარამეტრებში ირთვება' });
+    assert.ok(await ov.eval(`!!document.querySelector('#themeSel') && !document.querySelector('#view-settings [data-sub], #settingsForm, #drivePanel, #backupPanel')`), 'კრების პარამეტრები არ ჩანს');
+    await shot(ov, 'push-solo-settings');
+    assert.deepEqual(await ov.eval(`[...document.querySelectorAll('#view-settings [data-push-topic]')].map((x) => x.dataset.pushTopic)`), ['schedules'], 'სხვის ანგარიშებზე არ ეწერება');
+    await ov.clickEl('#view-settings [data-action="push-on"]');
+    await ov.waitFor(`document.querySelector('#view-settings [data-action="push-off"]')`, { message: 'ჩაირთო' });
+    await ov.eval(`(switchView('dashboard'), true)`);
+    assert.ok(await ov.eval(`!document.querySelector('#pushHint')`), 'ჩართვის მერე დაფაზე აღარ ჩანს');
+    await shot(ov, 'push-solo-on');
   });
 
   run('დამტკიცება: შეტყობინება მხოლოდ გამოქვეყნების მერე მიდის, დამმტკიცებელს არ მისდის', async () => {

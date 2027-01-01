@@ -55,18 +55,18 @@ function pushRepaint() {
   if (st && 'Notification' in window) st.textContent = Views.settings.notifLabel(Notification.permission);
   if (view === 'dashboard') pushHint();
 }
-/** დაფის ბოლოში: შეთავაზება (ერთხელ უარის თქმამდე). ვისაც პარამეტრები არ აქვს, აქედანვე ცვლის და თიშავს. */
+/** დაფის თავში: შეთავაზება, სანამ ჩართავს ან უარს იტყვის. მერე ყველა პარამეტრებიდან ცვლის. */
 function pushHint() {
   const root = $('#view-dashboard');
   const old = $('#pushHint', root);
   if (old) old.remove();
   if (SERVER_MODE || isDemo()) return;
   const st = pushState();
-  const solo = schedSolo();
-  if (!(st === 'off' || st === 'ios' || (st === 'on' && solo))) return;
-  if (st === 'ios' && !pushChannel()) return;
-  if (pushMe().later && !solo) return;
-  root.insertAdjacentHTML('beforeend', Views.push.hint({ on: st === 'on', close: !solo }));
+  if (pushMe().later || !(st === 'off' || (st === 'ios' && pushChannel()))) return;
+  // iPhone-ის მთავარ ეკრანზე დამატებას ზედა ბანერი უკვე სთხოვს — მეორე მის დახურვამდე იცდის
+  if (st === 'ios' && $('.a2hs', root)) return;
+  const body = $('.dash', root);
+  if (body) body.insertAdjacentHTML('beforebegin', Views.push.hint());
 }
 
 async function pushCall(body) {
@@ -247,6 +247,7 @@ const pushActions = {
   'push-later': () => {
     pushWrite(PUSH_KEY, { ...pushMe(), later: true });
     pushHint();
+    toast(_t('ჩართვა მერეც შეგიძლიათ პარამეტრებში'), 'info');
   },
   'push-setup': () => openModal({ title: _t('შეტყობინებები'), body: `<div class="push-body">${pushBody()}</div>` }),
   'push-open': (kind) => {

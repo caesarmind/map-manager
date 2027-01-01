@@ -21,9 +21,9 @@ Views.push = {
       <div class="btn-row"><button type="button" class="btn${on ? '' : ' primary'}" data-action="${on ? 'push-off' : 'push-on'}">${ico('bell')}${on ? _t('ამ მოწყობილობაზე გამორთვა') : _t('შეტყობინებების ჩართვა')}</button></div>`;
   },
 
-  /** დაფის სტრიქონი. m = { on, close } */
-  hint: (m) => `<div class="notification notification--info" id="pushHint">${ico('bell')}<div class="notification__body">
-      <p>${m.on ? _t('შეტყობინებები ამ მოწყობილობაზე ჩართულია.') : _t('გაიგეთ მაშინვე, როცა ცხრილი დამტკიცდება, პროგრამის გახსნის გარეშე.')}</p>
-      <div class="btn-row"><button type="button" class="btn sm" data-action="push-setup">${m.on ? _t('შეცვლა') : _t('შეტყობინებების ჩართვა')}</button>
-      ${m.close ? `<button type="button" class="btn sm" data-action="push-later">${_t('არა, გმადლობთ')}</button>` : ''}</div></div></div>`,
+  /** დაფის თავში: შეთავაზება */
+  hint: () => `<div class="notification notification--info" id="pushHint">${ico('bell')}<div class="notification__body">
+      <p>${_t('გაიგეთ მაშინვე, როცა ცხრილი დამტკიცდება, პროგრამის გახსნის გარეშე.')}</p>
+      <div class="btn-row"><button type="button" class="btn sm" data-action="push-setup">${_t('შეტყობინებების ჩართვა')}</button>
+      <button type="button" class="btn sm" data-action="push-later">${_t('არა, გმადლობთ')}</button></div></div></div>`,
 };

@@ -16,7 +16,7 @@ I18N.add({
   'პირველი ჩართვა მთელ კრებას უხსნის ამ შესაძლებლობას. სხვები თავიანთ მოწყობილობაზე თვითონ ჩართავენ.': { ru: 'Первое включение открывает эту возможность всему собранию. Остальные включат уведомления на своих устройствах сами.', en: 'Turning this on makes it available to the whole congregation. Others turn it on for their own devices.' },
   'შეტყობინებაში სახელები და რიცხვები არ წერია. არჩევანი მხოლოდ ამ მოწყობილობაზე მოქმედებს.': { ru: 'В уведомлении нет имён и цифр. Выбор действует только на этом устройстве.', en: 'Notifications contain no names or figures. Your choice applies to this device only.' },
   'ამ მოწყობილობაზე გამორთვა': { ru: 'Выключить на этом устройстве', en: 'Turn off on this device' },
-  'შეტყობინებები ამ მოწყობილობაზე ჩართულია.': { ru: 'Уведомления на этом устройстве включены.', en: 'Notifications are on for this device.' },
+  'ჩართვა მერეც შეგიძლიათ პარამეტრებში': { ru: 'Включить можно и позже, в настройках', en: 'You can turn them on later in Settings' },
   'გაიგეთ მაშინვე, როცა ცხრილი დამტკიცდება, პროგრამის გახსნის გარეშე.': { ru: 'Узнавайте сразу, когда утверждён график, не открывая программу.', en: 'Find out as soon as a schedule is approved, without opening the app.' },
   'არა, გმადლობთ': { ru: 'Нет, спасибо', en: 'No, thanks' },
   'შეტყობინებების სერვისი ამ საიტზე ჩართული არ არის': { ru: 'Служба уведомлений на этом сайте не включена', en: 'The notification service isn’t enabled on this site' },

@@ -621,6 +621,7 @@ function settingsOverviewModel() {
       { sub: 'me', anchor: 'notifPanel', icon: 'bell', label: _t('შეხსენებები'), value: S.notifLabel(notif) },
     ],
   };
+  if (schedSolo()) return { sub: '', left: [], right: [me] };
   const help = {
     title: S.subTitle('help'),
     rows: [
@@ -638,10 +639,12 @@ let settingsBusy = 0;
 function renderSettings() {
   const root = $('#view-settings');
   if (settingsBusy && root.childElementCount) return;
-  const sub = settingsSub;
+  const solo = schedSolo(); // მხოლოდ სტენდი ან ანგარიშები: კრების პარამეტრები არ აქვს
+  const sub = solo ? 'me' : settingsSub;
   root.classList.remove('acc-sub');
   root.innerHTML = Views.settings.page({
     sub,
+    solo,
     s: state.settings,
     serverMode: SERVER_MODE,
     notif: 'Notification' in window ? Notification.permission : 'unsupported',

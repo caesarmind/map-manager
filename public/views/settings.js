@@ -261,7 +261,12 @@ Views.settings = {
    * სხვაგვარად ქვეგვერდი: 'cong' | 'access' | 'roles' | 'drive' | 'me' | 'help'.
    * m = { sub, s (state.settings), serverMode, notif, app, build, share, overview: { sub, left: [ჯგუფი], right: [ჯგუფი] } }
    */
-  page: (m) => (m.sub ? Views.settings.subPage(m) : Views.settings.overview(m)),
+  page: (m) => (m.solo ? Views.settings.soloPage(m) : m.sub ? Views.settings.subPage(m) : Views.settings.overview(m)),
+
+  /** მხოლოდ სტენდზე ან ანგარიშებზე მოწვეული: ამ მოწყობილობის პარამეტრები ერთ გვერდზე */
+  soloPage: (m) => `${pageHead(_t('პარამეტრები'), '')}
+    ${m.push ? `<section class="panel" id="notifPanel">${panelHead(_t('შეტყობინებები'), 'bell')}<div class="push-body">${m.push}</div></section>` : ''}
+    ${Views.settings.secLook(m)}`,
 
   /** ჯგუფი = { title, rows: [{ sub, anchor, icon, label, value, danger, href }] } */
   overview: (m) => {
