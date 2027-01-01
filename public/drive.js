@@ -173,7 +173,12 @@
     const bound = state.folder && state.folder.accountEmail ? state.folder.accountEmail : '';
     const hint = p === 'select_account' ? '' : bound || state.email || '';
     if (!(window.google && window.google.accounts)) await loadGis();
-    const resp = await requestToken(c, p, hint);
+    return adopt(await requestToken(c, p, hint));
+  }
+
+  /** Google-ის პასუხის მიღება (შესვლის ფანჯრიდან ან სრული გვერდიდან): უფლებისა და ანგარიშის შემოწმება, ტოკენის შენახვა. */
+  async function adopt(resp) {
+    const bound = state.folder && state.folder.accountEmail ? state.folder.accountEmail : '';
     // Google უფლებებს ცალ-ცალკე ჩამრთველებით აჩვენებს — Drive-ის გარეშე ტოკენი გამოუსადეგარია
     const granted = String(resp.scope || '').split(/\s+/);
     if (!granted.includes('https://www.googleapis.com/auth/drive.file')) {
@@ -562,10 +567,10 @@
     return out;
   }
   /** სტენდის ან ანგარიშების ფაილის არჩევა: ids — მხოლოდ ამათგან, თუ არა — გაზიარებულებიდან. აბრუნებს, აირჩია თუ არა. */
-  async function pickSide(ids) {
+  async function pickSide(ids, title) {
     const docs = ids
       ? await pick('ids', { ids, multi: true, title: _t('აირჩიეთ თქვენი ჯგუფის ფაილი (reports-…) და დააჭირეთ „Select“') })
-      : await pick('files', { multi: true, title: _t('აირჩიეთ reports.json ან stand.json და დააჭირეთ „Select“') });
+      : await pick('files', { multi: true, mime: 'application/json', title: title || _t('აირჩიეთ reports.json ან stand.json და დააჭირეთ „Select“') });
     if (!docs) return false;
     if (!docs.some((d) => SIDE_RE.test(d.name))) throw new Error(_t('აირჩიეთ ფაილი reports.json ან stand.json'));
     return true;
@@ -589,6 +594,15 @@
   /* ---------------- Picker ---------------- */
   async function pick(kind, opts) {
     const c = config();
+    const o0 = opts || {};
+    // სრული გვერდიდან ახლახან დაბრუნებული არჩევანი: იგივე მოქმედება თავიდან გაეშვა და პასუხს აქ იღებს
+    if (returned && Date.now() - returned.at < 120000) {
+      const docs = returned.docs;
+      returned = null;
+      return docs;
+    }
+    returned = null;
+    if (fullPage()) return pickGo(kind, o0);
     if (!c || !c.apiKey || !c.appId) throw new Error(_t('Picker-ისთვის საჭიროა API key და Project number (პარამეტრები)'));
     await ensureToken();
     await loadPicker();
@@ -607,6 +621,7 @@
         const v = new gp.DocsView(gp.ViewId.DOCS).setIncludeFolders(false);
         if (o.parent) v.setParent(o.parent);
         else v.setOwnedByMe(false);
+        if (o.mime) v.setMimeTypes(o.mime);
         views.push(v);
       }
       let b = new gp.PickerBuilder()
@@ -624,6 +639,81 @@
       for (const v of views) b = b.addView(v);
       b.build().setVisible(true);
     });
+  }
+
+  /* ---------------- არჩევა Google-ის სრულ გვერდზე ----------------
+     iPhone-ზე ჩაშენებული ფანჯარა (Picker) არ არის საიმედო: ბრაუზერი მას Google-ის ქუქებს უბლოკავს („Can't access your
+     Google Account“) ან ფაილებს არ აჩვენებს. ამიტომ იქ ადამიანი Google-ის გვერდზე გადადის, ირჩევს და უკან ბრუნდება:
+     მისამართის ბოლოში (#…) მოდის არჩეული ფაილების id-ები და ტოკენი. ტოკენი სერვერზე არ გადის, როგორც ჩვეულებრივი შესვლისას. */
+  const GO_KEY = 'ubnebi.pickGo';
+  const FULL_KEY = 'ubnebi.pickFull'; // '1' / '0': ხელით ჩართვა ან გამორთვა (ტესტი, სხვა მოწყობილობა)
+  const FULL_ORIGINS = ['https://jwmanager.vercel.app'];
+  let returned = null; // { docs, at }
+  let resumeTag = '';
+  function fullPage() {
+    const forced = localStorage.getItem(FULL_KEY);
+    if (forced === '1' || forced === '0') return forced === '1';
+    // Google მხოლოდ წინასწარ ჩაწერილ მისამართზე აბრუნებს (OAuth client → Authorized redirect URIs)
+    if (!FULL_ORIGINS.includes(location.origin)) return false;
+    const ua = navigator.userAgent || '';
+    return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  }
+  /** რა გაგრძელდეს დაბრუნების მერე (ღილაკის სელექტორი საწყის ეკრანზე). */
+  const resumeWith = (tag) => void (resumeTag = tag || '');
+  function pickGo(kind, o) {
+    const c = config();
+    if (!c) throw new Error(_t('Google-ის კონფიგურაცია არ არის (Client ID)'));
+    const st = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    localStorage.setItem(GO_KEY, JSON.stringify({ state: st, at: Date.now(), resume: resumeTag }));
+    const p = new URLSearchParams({ client_id: c.clientId, scope: SCOPE, redirect_uri: `${location.origin}/`, response_type: 'token', prompt: 'consent', trigger_onepick: 'true', state: st });
+    if (o.multi) p.set('allow_multiple', 'true');
+    if (kind === 'ids') p.set('file_ids', o.ids.join(','));
+    if (kind === 'ids' || kind === 'folder') p.set('allow_folder_selection', 'true');
+    if (kind === 'folder') p.set('mimetypes', FOLDER);
+    else if (o.mime) p.set('mimetypes', o.mime);
+    if (state.email) p.set('login_hint', state.email);
+    const url = `https://accounts.google.com/o/oauth2/v2/auth?${p}`;
+    if (window.__pickGoTo) window.__pickGoTo(url); // ტესტი: გვერდი არ იცვლება
+    else location.assign(url);
+    return new Promise(() => {}); // გვერდი იცვლება; გაგრძელება დაბრუნების მერე (pickBack)
+  }
+  // დაბრუნებული პასუხი მისამართიდან მაშინვე იშლება: ტოკენი ისტორიაში და ბმულში არ რჩება
+  const backRaw = (() => {
+    const h = new URLSearchParams(String(location.hash || '').replace(/^#/, ''));
+    if (!h.get('state') || !(h.get('access_token') || h.get('error'))) return null;
+    history.replaceState(null, '', location.pathname + location.search);
+    return h;
+  })();
+  let backDone = false;
+  /** გაშვებისას: სრული გვერდიდან დაბრუნება. აბრუნებს null-ს ან { error } | { resume, count }. */
+  async function pickBack() {
+    if (!backRaw || backDone) return null;
+    backDone = true;
+    let go = null;
+    try {
+      go = JSON.parse(localStorage.getItem(GO_KEY) || 'null');
+    } catch (e) {
+      go = null;
+    }
+    localStorage.removeItem(GO_KEY);
+    // სხვისი ან ძველი პასუხი (state არ ემთხვევა) არ მიიღება
+    if (!go || go.state !== backRaw.get('state') || Date.now() - go.at > 30 * 60000) return null;
+    if (!backRaw.get('access_token')) return { error: _t('ფაილი არ აირჩა') };
+    try {
+      await adopt({ access_token: backRaw.get('access_token'), expires_in: backRaw.get('expires_in'), scope: backRaw.get('scope') });
+    } catch (e) {
+      return { error: e.message };
+    }
+    const ids = String(backRaw.get('picked_file_ids') || '').split(',').filter(Boolean);
+    const docs = [];
+    for (const id of ids) {
+      const m = await drive('GET', `/files/${id}`, { query: { fields: 'id,name,mimeType' } }).catch(() => null);
+      if (m) docs.push({ id: m.id, name: m.name, mimeType: m.mimeType });
+    }
+    for (const d of docs) picked.set(d.id, d.name);
+    if (!docs.length) return { error: _t('ფაილი არ აირჩა') };
+    returned = { docs, at: Date.now() };
+    return { resume: go.resume || '', count: docs.length };
   }
 
   /** მოწვეული უერთდება: ირჩევს გაზიარებულ საქაღალდეს; თუ შიგთავსი არ ჩანს — მერე ორივე ფაილს. */
@@ -1781,6 +1871,8 @@
     listMine,
     listSide,
     pickSide,
+    pickBack,
+    resumeWith,
     connect,
     disconnect,
     joinByPicker,

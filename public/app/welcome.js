@@ -189,6 +189,28 @@ async function lostPending() {
   if (welcome.step === 'lost' || welcome.step === 'stale') renderWelcome();
 }
 
+/** Google-ის სრული გვერდიდან დაბრუნება (iPhone): საწყის ეკრანზე დაწყებული საქმე თავისით გრძელდება; პროგრამის შიგნით
+ *  არჩეული ფაილი სინქრონიზაციაზე თვითონ ჩნდება. */
+let pickedBack = null;
+function resumePick(back) {
+  if (!back) return;
+  if (back.error) return void toast(back.error, 'error');
+  const btn = back.resume && needsWelcome() ? $(back.resume, $('#welcome')) : null;
+  if (btn) return void btn.click();
+  // საქაღალდე უკვე არჩეული იყო და ახლა მისი ფაილები აირჩა
+  if (Drive.state.folder && Drive.filesMissing() && !standMode() && !reportsMode()) {
+    return void welcomeStep(_t('{name} — ჩამოდის მონაცემები…', { name: Drive.state.folder.name }), async () => {
+      if (!(await Drive.pickFiles())) return;
+      Sync.configure(Drive.remote);
+      await runSync('pull');
+      view = 'dashboard';
+    });
+  }
+  if (window.StandStore && (standMode() || standOn())) StandStore.sync().catch(() => {});
+  if (window.ReportsStore && (reportsMode() || reportsOn())) ReportsStore.sync().catch(() => {});
+  if (hasSync()) runSync('pull').catch(() => {});
+}
+
 /** ერთი გრძელი მოქმედება საწყის ეკრანზე: ტექსტი მიმდინარეობისას, შეცდომაზე — უკან არჩევანზე. */
 async function welcomeStep(text, fn) {
   welcome.busy = text;
@@ -218,7 +240,8 @@ async function loadWelcomeList() {
   // ერთი კრება (მაგ. ახალი ტელეფონი) — პირდაპირ ვუერთდებით
   if (list.length === 1) return openWelcomeCongregation(list[0]);
   // თითო ფაილი (სტენდი, ანგარიშები ან ორივე) — ესეც პირდაპირ იხსნება
-  if (welcome.side.length && sideClear(welcome.side)) return openSide(welcome.side);
+  // ანგარიშების ნახევარი თუ აკლია, არჩევანი ადამიანს რჩება: თორემ მხოლოდ სტენდი გაიხსნებოდა და ანგარიშები დაიკარგებოდა
+  if (welcome.side.length && sideClear(welcome.side) && !welcome.side.partial) return openSide(welcome.side);
   renderWelcome();
 }
 
@@ -250,6 +273,7 @@ async function sideInvites(ask) {
       mine = ids.filter((id) => !hidden.includes(id));
     }
     if (all || mine.length) out.push({ kind: 'reports', id: f.id, name: nameIn(doc), files: all ? ids : mine, only: !all });
+    else out.partial = true; // სარჩევი ჩანს, ჯგუფის ფაილი არა: ანგარიშები ჯერ ასარჩევია
   }
   return out;
 }
@@ -261,9 +285,22 @@ function openSide(list) {
   });
 }
 
+/** უკვე სტენდზე ან ანგარიშებზე მყოფი მეორე მოწვევასაც ხსნის (პარამეტრებიდან). */
+function addSide() {
+  return welcomeStep(_t('ფაილი იხსნება…'), async () => {
+    if (!(await Drive.pickSide())) return;
+    await openPickedSide();
+    welcome.side = []; // არჩევანის სია მხოლოდ საწყის ეკრანზეა
+  });
+}
+
 /** ფაილი Google-ის ფანჯარაში აირჩია: რაც ახლა უჩანს, იხსნება. */
 async function openPickedSide() {
-  const found = await sideInvites(true);
+  let found = await sideInvites(true);
+  // ტელეფონზე თითო ფაილი ირჩევა: ჯერ ჯგუფის ფაილი თუ აირჩია, სარჩევს იქვე ვთხოვთ
+  if (!found.length && !(await Drive.listSide()).some((f) => f.name === 'reports.json') && (await Drive.pickSide(null, _t('კიდევ ერთი ფაილი: აირჩიეთ reports.json და დააჭირეთ „Select“')))) {
+    found = await sideInvites(true);
+  }
   if (!found.length) throw new Error(_t('ანგარიშებისთვის ორი ფაილია საჭირო: reports.json და თქვენი ჯგუფის reports-….json. მონიშნეთ ორივე.'));
   if (!sideClear(found)) {
     welcome.side = found;
@@ -418,6 +455,8 @@ function bindWelcome(el) {
     b.addEventListener('click', () => openWelcomeCongregation(welcome.list.find((f) => f.id === b.dataset.wcOpen)))
   );
   $$('[data-wc-side]', el).forEach((b) => b.addEventListener('click', () => openSide([welcome.side[Number(b.dataset.wcSide)]])));
+  // დაბრუნების მერე რომელი ღილაკი გაგრძელდეს (Drive.resumeWith): მხოლოდ ისინი, რომლებიც ფაილს არჩევინებენ
+  for (const sel of ['#wcFile', '#wcAccept', '#wcJoin']) on(sel, 'click', () => Drive.resumeWith(sel));
   on('#wcFile', 'click', () =>
     welcomeStep(_t('ფაილი იხსნება…'), async () => {
       if (await Drive.pickSide()) await openPickedSide();

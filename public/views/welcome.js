@@ -149,10 +149,11 @@ Views.welcome = (m) => {
       <div class="welcome__cards">
         <section class="welcome__card">
           <h2>${ico('mail')}${_t('მოწვევა მივიღე')}</h2>
-          <p>${_t('კრების მფლობელმა Google Drive-ით გაგიზიარათ საქაღალდე „უბნები — …“. აირჩიეთ ის და პროგრამა კრების მონაცემებს ჩამოიტანს.')}</p>
-          <button class="btn primary" id="wcJoin">${ico('folder')}${_t('საქაღალდის არჩევა')}</button>
-          <p>${_t('მხოლოდ ანგარიშებზე ან სტენდზე მოგიწვიეს? მაშინ საქაღალდე არ გაქვთ, აირჩიეთ ფაილი.')}</p>
-          <button class="btn" id="wcFile">${ico('file')}${_t('ფაილის არჩევა')}</button>
+          <p>${_t('თუ მოწვევის ბმული გაქვთ, გახსენით ის. თუ არა, აირჩიეთ, რაზე მოგიწვიეს:')}</p>
+          <button class="btn primary" id="wcFile">${ico('file')}${_t('ჯგუფის ანგარიშები ან სტენდი')}</button>
+          <p class="small muted">${_t('აირჩიეთ ფაილი reports.json (ანგარიშები) ან stand.json (სტენდი). საქაღალდე არ გჭირდებათ.')}</p>
+          <button class="btn primary" id="wcJoin">${ico('folder')}${_t('უბნები ან სხვა საქმე კრებაში')}</button>
+          <p class="small muted">${_t('აირჩიეთ საქაღალდე „უბნები — …“.')}</p>
           <p class="small muted">${_t('საქაღალდე არ ჩანს? მოწვევა შესაძლოა სხვა Gmail-ზე მოგივიდათ.')}</p>
         </section>
         <section class="welcome__card">

@@ -672,6 +672,7 @@ function renderSettings() {
   if (langSel) I18N.bindLangSelect(langSel);
   bindDiag($('#diagPanel', root));
 
+  on('#btnAddSide', 'click', () => addSide());
   on('#btnExport', 'click', () => {
     if (SERVER_MODE) location.href = '/api/export';
     else LocalStore.exportFile().catch((e) => toast(e.message, 'error'));

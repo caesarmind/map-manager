@@ -272,6 +272,7 @@ async function init() {
       // Google Drive: შენახული კრება + ჯერ კიდევ მოქმედი ტოკენი → remote მზადაა
       if (window.Drive && Drive.available()) {
         await Drive.restore();
+        pickedBack = await Drive.pickBack();
         if (Drive.connected() && !Sync.state.remote) Sync.configure(Drive.remote);
         Drive.onChange(() => renderSync());
       }
@@ -289,6 +290,7 @@ async function init() {
     await refresh();
     clearTimeout(slow);
     startBack();
+    resumePick(pickedBack);
     if (go && go.action && !needsWelcome()) actions[go.action](go.id);
     checkNotifications();
     if (updated) toast(_t('ახალი ვერსია გაიხსნა'));

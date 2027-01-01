@@ -118,7 +118,7 @@ function personScript(email) {
       ViewId: { FOLDERS: 'folders', DOCS: 'docs' },
       Action: { PICKED: 'picked', CANCEL: 'cancel' },
       Feature: { MULTISELECT_ENABLED: 'multiselect' },
-      DocsView: class { constructor() { chain(this, ['setOwnedByMe', 'setIncludeFolders', 'setSelectFolderEnabled', 'setParent', 'setFileIds']); } },
+      DocsView: class { constructor() { chain(this, ['setOwnedByMe', 'setIncludeFolders', 'setSelectFolderEnabled', 'setParent', 'setFileIds', 'setMimeTypes']); } },
       PickerBuilder: class {
         constructor() { chain(this, ['setDeveloperKey', 'setAppId', 'enableFeature', 'addView']); }
         setTitle(t) { (window.__pickerTitles = window.__pickerTitles || []).push(t); return this; }

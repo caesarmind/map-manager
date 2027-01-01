@@ -490,22 +490,100 @@ describe('მსახურების ანგარიშები Google D
 
   it('R9-3 ბმული დაკარგა და არსად გაუხსნია: ირჩევს reports.json-ს, მერე თავის ჯგუფს', async (t) => {
     if (skip) return t.skip(skip);
-    const who = 'first-file@e2e.test';
+    for (const [who, turn] of [['first-file@e2e.test', false], ['first-group@e2e.test', true]]) {
     const idx = indexFile();
     const mine = groupFile('g1');
     const perm = { id: 'p-first', type: 'user', emailAddress: who };
     const before = [idx, mine].map((f) => [...f.permissions]);
     idx.permissions.push({ ...perm, role: 'reader' });
     mine.permissions.push({ ...perm, role: 'writer' });
+    // ორივე რიგი: ჯერ სარჩევი ან ჯერ ჯგუფის ფაილი (ტელეფონზე თითო ირჩევა)
     const p = await env.person(who);
     await p.clickEl('#wcLogin');
     await p.waitFor(`document.querySelector('#wcFile')`, { message: 'ფაილის არჩევის ღილაკი' });
-    await p.eval(`(window.__picks = ${JSON.stringify([[env.doc(idx)], [env.doc(mine)]])}, true)`);
+    await p.eval(`(window.__picks = ${JSON.stringify(turn ? [[env.doc(mine)], [env.doc(idx)]] : [[env.doc(idx)], [env.doc(mine)]])}, true)`);
     await p.clickEl('#wcFile');
     await p.waitFor(`LocalStore.meta.reports && reportsView.loaded && view === 'reports' && document.querySelector('#welcome').hidden`, { message: 'ანგარიშები გაიხსნა' });
     assert.equal(await p.eval(`__pickerOpened`), 2);
     assert.deepEqual(await p.eval(`ReportsStore.groups().map((g) => g.id)`), ['g1']);
     assert.deepEqual(p.consoleErrors.filter((x) => !/Failed to load|net::/.test(x)), []);
+    [idx, mine].forEach((f, i) => f.permissions.splice(0, f.permissions.length, ...before[i]));
+    }
+  });
+
+  it('R9-4 მხოლოდ სარჩევი აქვს არჩეული: თავისით არაფერი იხსნება, ჯგუფის ფაილის არჩევის მერე კი იხსნება', async (t) => {
+    if (skip) return t.skip(skip);
+    const who = 'half@e2e.test';
+    const idx = indexFile();
+    const mine = groupFile('g1');
+    const perm = { id: 'p-half', type: 'user', emailAddress: who };
+    const before = [idx, mine].map((f) => [...f.permissions]);
+    idx.permissions.push({ ...perm, role: 'reader' });
+    mine.permissions.push({ ...perm, role: 'writer' });
+    const p = await env.person(who);
+    await p.clickEl('#wcLogin');
+    await p.waitFor(`document.querySelector('#wcFile')`, { message: 'ფაილის არჩევის ღილაკი' });
+    // სარჩევი აირჩია, ჯგუფის ფაილზე ფანჯარა დახურა
+    await p.eval(`(window.__picks = ${JSON.stringify([[env.doc(idx)]])}, true)`);
+    await p.clickEl('#wcFile');
+    await p.waitFor(`__pickerOpened === 2 && !welcome.busy`, { message: 'მეორე ფანჯარა დაიხურა' });
+    assert.equal(await p.eval(`!!LocalStore.meta.reports`), false);
+    // თავიდან გახსნა: სარჩევი ჩანს, ჯგუფი არა — თავისით არ იხსნება
+    await p.eval(`((welcome.list = null), loadWelcomeList()).then(() => true)`);
+    assert.equal(await p.eval(`welcome.side.partial === true && !document.querySelector('#welcome').hidden && !LocalStore.meta.reports`), true);
+    await p.eval(`(window.__picks = ${JSON.stringify([[env.doc(mine)]])}, true)`);
+    await p.clickEl('#wcFile');
+    await p.waitFor(`LocalStore.meta.reports && reportsView.loaded && view === 'reports' && document.querySelector('#welcome').hidden`, { message: 'ანგარიშები გაიხსნა' });
+    assert.deepEqual(await p.eval(`ReportsStore.groups().map((g) => g.id)`), ['g1']);
+    // პარამეტრებში სხვა მოწვევის გახსნა აქვს, მენიუში „პროექტი“ არ უჩანს
+    await p.eval(`(switchView('settings'), true)`);
+    await p.waitFor(`document.querySelector('#btnAddSide')`, { message: 'სხვა მოწვევის ღილაკი' });
+    assert.equal(await p.eval(`getComputedStyle(document.querySelector('.side-nav__group[data-group="project"]')).display`), 'none');
+    [idx, mine].forEach((f, i) => f.permissions.splice(0, f.permissions.length, ...before[i]));
+  });
+
+  it('R9-5 iPhone: ფაილები Google-ის სრულ გვერდზე ირჩევა და დაბრუნების მერე ანგარიშები თავისით იხსნება', async (t) => {
+    if (skip) return t.skip(skip);
+    const who = 'full-page@e2e.test';
+    const idx = indexFile();
+    const mine = groupFile('g1');
+    const perm = { id: 'p-full', type: 'user', emailAddress: who };
+    const before = [idx, mine].map((f) => [...f.permissions]);
+    idx.permissions.push({ ...perm, role: 'reader' });
+    mine.permissions.push({ ...perm, role: 'writer' });
+    const p = await env.person(who);
+    await p.clickEl('#wcLogin');
+    await p.waitFor(`document.querySelector('#wcFile')`, { message: 'ფაილის არჩევის ღილაკი' });
+    // წასვლა: ჩაშენებული ფანჯარა არ იხსნება, მისამართი Google-ის გვერდისაა
+    await p.eval(`(localStorage.setItem('ubnebi.pickFull', '1'), (window.__pickGoTo = (u) => (window.__went = u)), true)`);
+    await p.clickEl('#wcFile');
+    await p.waitFor(`window.__went`, { message: 'Google-ის გვერდზე გადასვლა' });
+    const went = new URL(await p.eval(`__went`));
+    assert.equal(went.origin + went.pathname, 'https://accounts.google.com/o/oauth2/v2/auth');
+    assert.equal(went.searchParams.get('response_type'), 'token');
+    assert.equal(went.searchParams.get('trigger_onepick'), 'true');
+    assert.equal(went.searchParams.get('redirect_uri'), env.base + '/');
+    assert.equal(went.searchParams.get('login_hint'), who);
+    assert.equal(await p.eval(`__pickerOpened`), 0);
+    const go = await p.eval(`JSON.parse(localStorage.getItem('ubnebi.pickGo'))`);
+    assert.equal(go.state, went.searchParams.get('state'));
+    assert.equal(go.resume, '#wcFile');
+    // დაბრუნება: ორივე ფაილი არჩეულია
+    const token = `fake-${who}-1`;
+    await p.eval(`fetch('https://www.googleapis.com/__picked?ids=${idx.id},${mine.id}', { headers: { Authorization: 'Bearer ${token}' } }).then(() => true)`);
+    const hash = new URLSearchParams({ state: go.state, access_token: token, expires_in: '3599', scope: 'https://www.googleapis.com/auth/drive.file', picked_file_ids: `${idx.id},${mine.id}` });
+    await p.goto(`${env.base}/?x=1#${hash}`);
+    await p.waitFor(`window.LocalStore && LocalStore.meta.reports && reportsView.loaded && document.querySelector('#welcome').hidden`, { message: 'ანგარიშები თავისით გაიხსნა' });
+    assert.equal(await p.eval(`location.hash`), '', 'ტოკენი მისამართში არ რჩება');
+    assert.equal(await p.eval(`localStorage.getItem('ubnebi.pickGo')`), null);
+    assert.deepEqual(await p.eval(`ReportsStore.groups().map((g) => g.id)`), ['g1']);
+    // სხვისი პასუხი (state არ ემთხვევა) არ მიიღება
+    const q = await env.person('stranger@e2e.test');
+    await q.eval(`(localStorage.setItem('ubnebi.pickGo', JSON.stringify({ state: 'aaaa', at: Date.now(), resume: '' })), true)`);
+    await q.goto(`${env.base}/?x=2#${new URLSearchParams({ state: 'bbbb', access_token: 'fake-stranger@e2e.test-1', expires_in: '3599', scope: 'https://www.googleapis.com/auth/drive.file', picked_file_ids: idx.id })}`);
+    await q.waitFor(`window.Drive && document.querySelector('#wcLogin')`, { message: 'შესვლა ისევ საჭიროა' });
+    assert.equal(await q.eval(`Drive.signedIn()`), false);
+    assert.equal(await q.eval(`location.hash`), '');
     [idx, mine].forEach((f, i) => f.permissions.splice(0, f.permissions.length, ...before[i]));
   });
 
