@@ -863,6 +863,58 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     assert.deepEqual(terrNumbers(await dataOf(g)), terrNumbers(await dataOf(owner)));
   });
 
+  it('UC21ვ იმავე ადამიანის ახალი მოწყობილობა (მთავარ ეკრანზე დამატებული აპი): ფაილებს თავიდან აღარ ითხოვს', async (t) => {
+    if (skip) return t.skip(skip);
+    const HOME = 'homescreen@e2e.test';
+    await owner.eval(`Drive.invite('${HOME}', 'writer', '').then(() => true)`);
+    const [db, pack] = filePicks();
+    const first = await env.person(HOME);
+    await first.goto(`${env.base}/?join=${env.folder().id}&f=${db.id},${pack.id}`);
+    await first.waitFor(`window.LocalStore && document.querySelector('#wcLogin')`);
+    await first.eval(`(window.__picks = ${JSON.stringify([[env.doc(env.folder()), db, pack]])}, true)`);
+    await first.clickEl('#wcLogin');
+    await first.waitFor(`document.querySelector('#wcAccept')`);
+    await first.clickEl('#wcAccept');
+    await first.waitFor(joined, { message: 'ბრაუზერში შეუერთდა' });
+
+    t.after(() => (env.hooks.fail = null));
+    const props = env.folder().appProperties;
+    assert.deepEqual([props.dbId, props.packId], [db.id, pack.id], 'საქაღალდეს ფაილების id-ები აწერია');
+    const open = async (message) => {
+      const p = await env.person(HOME);
+      await signIn(p);
+      await p.waitFor(`Drive.state.folder && Drive.state.folder.dbId && LocalStore.meta.lastPullAt && !Sync.state.busy && document.querySelector('#welcome').hidden`, { message });
+      assert.equal(await p.eval('window.__pickerOpened'), 0, message);
+      assert.deepEqual(terrNumbers(await dataOf(p)), terrNumbers(await dataOf(owner)));
+      return p;
+    };
+    const a = await open('id-ებით იპოვა');
+    assert.equal(await a.eval('Drive.filesMissing()'), false);
+
+    // მფლობელის აპი ჯერ ძველია: id-ები არ წერია, ფაილებს ძებნა პოულობს
+    const f = env.folder();
+    f.appProperties = { ...props };
+    delete f.appProperties.dbId;
+    delete f.appProperties.packId;
+    const b = await open('ძებნით იპოვა');
+    assert.equal(await b.eval('Drive.filesMissing()'), false);
+    // images.pack არ ჩანს: კრება მაინც იხსნება, ფანჯრის გარეშე
+    env.hooks.fail = (i) => i.who === HOME && /name%3D%27images\.pack%27|name='images\.pack'/.test(i.url) && 404;
+    const c = await open('სურათების ფაილის გარეშე იხსნება');
+    assert.equal(await c.eval('Drive.state.folder.packId'), null);
+    // db.json-იც არ ჩანს და ფანჯარა ცარიელია (დახურა): კრება ნახევრად არ რჩება, ეკრანზე ახსნაა
+    env.hooks.fail = (i) => i.who === HOME && /name(%3D|=)(%27|')/.test(i.url) && 404;
+    const d = await env.person(HOME);
+    await signIn(d);
+    await d.waitFor(`document.querySelector('#wcRetry')`, { message: 'ახსნა ეკრანზე' });
+    assert.equal(await d.eval('Drive.state.folder'), null);
+    env.hooks.fail = null;
+
+    // მფლობელის შემდეგი შემოწმება id-ებს ისევ ჩაწერს
+    await owner.eval(`Drive.remote.head().then(() => true)`);
+    assert.equal(env.folder().appProperties.dbId, db.id);
+  });
+
   it('UC21დ წვდომა მოუხსნეს: მონაცემები იმალება (გადატვირთვის მერეც), სხვა ანგარიში და დაბრუნებული წვდომა ხსნის, წაშლა ასუფთავებს', async (t) => {
     if (skip) return t.skip(skip);
     const [GONE, OTHER] = ['gone@e2e.test', 'gone-other@e2e.test'];

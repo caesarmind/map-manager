@@ -220,7 +220,22 @@ async function loadWelcomeList() {
 function openWelcomeCongregation(f) {
   return welcomeStep(_t('{name} — ჩამოდის მონაცემები…', { name: f.name }), async () => {
     await Drive.connect(f.id);
-    if (Drive.filesMissing()) await Drive.pickFiles();
+    // სურათების ფაილი (images.pack) აქ არ მოითხოვება: მის გარეშეც იხსნება და პარამეტრებიდან აირჩევა
+    if (!Drive.state.folder.dbId) {
+      let failed = null;
+      try {
+        await Drive.pickFiles();
+      } catch (e) {
+        failed = e;
+      }
+      if (!Drive.state.folder.dbId) {
+        // ფანჯარა ცარიელი იყო ან დახურა: მონაცემების გარეშე დარჩენილი კრება არ იხსნება
+        await Drive.disconnect();
+        welcome.noAccess = { name: f.name };
+        if (failed) throw failed;
+        return;
+      }
+    }
     Sync.configure(Drive.remote);
     await runSync('pull');
     view = 'dashboard';

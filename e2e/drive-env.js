@@ -120,13 +120,16 @@ function personScript(email) {
       Feature: { MULTISELECT_ENABLED: 'multiselect' },
       DocsView: class { constructor() { chain(this, ['setOwnedByMe', 'setIncludeFolders', 'setSelectFolderEnabled', 'setParent', 'setFileIds']); } },
       PickerBuilder: class {
-        constructor() { chain(this, ['setDeveloperKey', 'setAppId', 'setOAuthToken', 'enableFeature', 'addView']); }
+        constructor() { chain(this, ['setDeveloperKey', 'setAppId', 'enableFeature', 'addView']); }
         setTitle(t) { (window.__pickerTitles = window.__pickerTitles || []).push(t); return this; }
+        setOAuthToken(t) { this.token = t; return this; }
         setCallback(cb) { this.cb = cb; return this; }
         build() {
-          return { setVisible: () => setTimeout(() => {
+          return { setVisible: () => setTimeout(async () => {
             window.__pickerOpened++;
             const next = window.__picks.shift();
+            // არჩევა ანგარიშს აძლევს წვდომას (drive.file) — იმავე ადამიანის სხვა მოწყობილობაზეც
+            if (next) await fetch('https://www.googleapis.com/__picked?ids=' + [].concat(next).map((d) => d.id).join(','), { headers: { Authorization: 'Bearer ' + this.token } }).catch(() => {});
             this.cb(next ? { action: 'picked', docs: Array.isArray(next) ? next : [next] } : { action: 'cancel' });
           }, 0) };
         }
@@ -164,6 +167,15 @@ async function startDrive() {
   FD.listAccessible = false; // როგორც ნამდვილ Drive-ზე drive.file-ით: მოწვეულს საქაღალდის შიგთავსი არ უჩანს
   const hooks = { gate: null, fail: null }; // ტესტებისთვის: მოთხოვნის შეჩერება / ჩაგდება
   let queue = Promise.resolve();
+  const granted = new Set(); // „ელფოსტა ფაილი“: რა აირჩია ან ჰქონდა თავისი
+  /** drive.file: მოწვეულს db.json და images.pack id-ითაც არ უჩანს, სანამ Picker-ით არ აირჩევს. */
+  function unpicked(who, url, method) {
+    const m = /\/drive\/v3\/files\/([^/?]+)\?/.exec(url);
+    const f = m && method === 'GET' && FD.files.get(m[1]);
+    if (!f || !who || !['db.json', 'images.pack'].includes(f.name)) return false;
+    if (f.ownerEmail === who) granted.add(`${who} ${f.id}`);
+    return !granted.has(`${who} ${f.id}`);
+  }
 
   async function driveRoute(url, req) {
     if (!/^https:\/\/www\.googleapis\.com\//.test(url)) return null;
@@ -172,7 +184,11 @@ async function startDrive() {
     const auth = header(req.headers, 'Authorization') || '';
     const who = (/^Bearer fake-(.+)-\d+$/.exec(auth) || [])[1] || null;
     const info = { url, method: req.method, who, range: header(req.headers, 'Range') };
-    const failed = hooks.fail && hooks.fail(info); // true → 500, რიცხვი → ეს სტატუსი
+    if (url.includes('/__picked?')) {
+      for (const id of new URL(url).searchParams.get('ids').split(',')) granted.add(`${who} ${id}`);
+      return { status: 204, headers: cors };
+    }
+    const failed = (hooks.fail && hooks.fail(info)) || (unpicked(who, url, req.method) && 404); // true → 500, რიცხვი → ეს სტატუსი
     if (failed) return { status: typeof failed === 'number' ? failed : 500, headers: { 'Content-Type': 'application/json' }, body: Buffer.from('{"error":{"message":"e2e: ხელოვნური შეცდომა"}}').toString('base64') };
     if (hooks.gate) await hooks.gate(info);
 

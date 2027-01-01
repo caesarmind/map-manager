@@ -375,9 +375,15 @@
     notify();
   }
 
+  /** კრების ფაილების id-ები საქაღალდის თვისებებში (მფლობელის აპი წერს): სიაში მოწვეულს ისინი არ უჩანს, id-ით კი პოულობს. */
+  function hintOf(meta) {
+    const p = meta.appProperties || {};
+    return { dbId: p.dbId || null, packId: p.packId || null };
+  }
+
   function folderInfo(meta) {
     const owner = (meta.owners || [])[0] || {};
-    return { id: meta.id, name: meta.name, webViewLink: meta.webViewLink, ownerEmail: owner.emailAddress || '', ownerName: owner.displayName || '', role: roleOf(meta) };
+    return { id: meta.id, name: meta.name, webViewLink: meta.webViewLink, ownerEmail: owner.emailAddress || '', ownerName: owner.displayName || '', role: roleOf(meta), hint: hintOf(meta) };
   }
 
   /** საქაღალდის მეტამონაცემები + როლი (გახსნისას და ყოველ განახლებაზე მოწმდება). */
@@ -411,15 +417,36 @@
     return same[0] ? same[0].id : null;
   }
 
+  /** საქაღალდის თვისებაში ჩაწერილი ფაილი, თუ ამ აპს უჩანს. */
+  async function hinted(hint, key, name) {
+    const m = hint && hint[key] ? await fileMeta(hint[key]) : null;
+    return m && m.name === name ? m.id : null;
+  }
+
+  /** ადრე (სხვა მოწყობილობაზე) არჩეული ფაილი: საქაღალდის სიაში მოწვეულს ის არ უჩანს, საერთო ძებნაში კი ჩანს.
+   *  მხოლოდ ამ საქაღალდის ფაილი ვარგა: ადამიანს სხვა კრების db.json-იც შეიძლება უჩანდეს. */
+  async function searchFile(folderId, name) {
+    const r = await drive('GET', '/files', { query: { q: `name='${name}' and trashed=false`, fields: `files(${FILE_FIELDS},parents)`, pageSize: 100 } });
+    return pickFile((r.files || []).filter((f) => (f.parents || []).includes(folderId)), name);
+  }
+
   /** საქაღალდის ორი ფაილის მოძებნა — მფლობელს ყველა უჩანს, მოწვეულს მხოლოდ არჩეულები. */
-  async function locateFiles(folderId) {
+  async function locateFiles(folderId, hint) {
     const out = { dbId: null, packId: null };
     try {
       const kids = await children(folderId);
       out.dbId = pickFile(kids, DB_NAME);
       out.packId = pickFile(kids, PACK_NAME);
     } catch (e) {
-      /* სია ვერ წავიკითხეთ — ფაილებს Picker-ით აირჩევს */
+      /* სია ვერ წავიკითხეთ — ქვემოთ id-ით და ძებნით ვცდით */
+    }
+    for (const [key, name] of [['dbId', DB_NAME], ['packId', PACK_NAME]]) {
+      if (out[key]) continue;
+      try {
+        out[key] = (await hinted(hint, key, name)) || (await searchFile(folderId, name));
+      } catch (e) {
+        /* ვერ ვიპოვეთ — ფაილებს Picker-ით აირჩევს */
+      }
     }
     return out;
   }
@@ -496,7 +523,7 @@
       }
       const meta = await drive('PATCH', `/files/${folderId}`, {
         query: { fields: FOLDER_FIELDS },
-        body: { appProperties: { [APP_KEY]: 'congregation', congregation: clean } },
+        body: { appProperties: { [APP_KEY]: 'congregation', congregation: clean, dbId, packId } },
       });
       writeCreating(null);
       await saveFolder({ ...folderInfo(meta), dbId, packId });
@@ -525,7 +552,7 @@
 
   async function connect(folderId) {
     const info = await inspectFolder(folderId);
-    const files = await locateFiles(folderId);
+    const files = await locateFiles(folderId, info.hint);
     packHeader = null;
     await saveFolder({ ...info, ...files });
     return state.folder;
@@ -585,7 +612,7 @@
     const doc = docs[0];
     if (doc.mimeType !== FOLDER) throw new Error(_t('აირჩიეთ საქაღალდე, არა ფაილი'));
     await connect(doc.id);
-    if (filesMissing()) await pickFiles();
+    if (!state.folder.dbId) await pickFiles();
     return state.folder;
   }
 
@@ -681,7 +708,11 @@
     do {
       const { dbId, packId } = state.folder;
       const name = dbId && !packId ? PACK_NAME : packId && !dbId ? DB_NAME : '';
-      const docs = await pick('files', { parent: state.folder.id, multi: true, title: name ? _t('აირჩიეთ ფაილი {name} და დააჭირეთ „Select“', { name }) : '' });
+      // id-ები თუ ვიცით, ფანჯარა პირდაპირ ამ ფაილებს აჩვენებს: გაზიარებული საქაღალდის შიგთავსი მოწვეულს შეიძლება ცარიელი დახვდეს
+      const hint = state.folder.hint || {};
+      const ids = [!dbId && hint.dbId, !packId && hint.packId].filter(Boolean);
+      const known = ids.length === [dbId, packId].filter((x) => !x).length && ids.length > 0;
+      const docs = await pick(known ? 'ids' : 'files', { ...(known ? { ids } : { parent: state.folder.id }), multi: true, title: name ? _t('აირჩიეთ ფაილი {name} და დააჭირეთ „Select“', { name }) : '' });
       if (!docs) return done;
       const next = { ...state.folder };
       for (const d of docs) {
@@ -1166,10 +1197,25 @@
       f[key] = null;
       await saveFolder({ ...f });
     }
-    const id = pickFile(await children(f.id, `name='${name}'`), name) || (await untrash(f, name, known));
+    const id = pickFile(await children(f.id, `name='${name}'`), name) || (await hinted(f.hint, key, name)) || (await untrash(f, name, known));
     if (!id) return null;
     await saveFolder({ ...f, [key]: id });
     return fileMeta(id);
+  }
+
+  /** მფლობელის აპი ფაილების id-ებს საქაღალდეზე წერს (ერთხელ, ან როცა შეიცვალა), რომ მოწვეულის ახალმა მოწყობილობამ
+      ისინი ხელახლა არჩევის გარეშე იპოვოს. ვერ ჩაიწერა — სინქრონიზაცია ამას არ ელოდება. */
+  async function stampIds(hint) {
+    const f = state.folder;
+    if (!f || f.role !== 'owner') return;
+    const p = {};
+    for (const key of ['dbId', 'packId']) if (f[key] && f[key] !== (hint && hint[key])) p[key] = f[key];
+    if (!Object.keys(p).length) return;
+    try {
+      await drive('PATCH', `/files/${f.id}`, { query: { fields: 'id' }, body: { appProperties: p } });
+    } catch (e) {
+      if (window.Diag) Diag.log('drive', `file ids: ${e.message}`);
+    }
   }
 
   /** ფაილი ნაგავშია: მფლობელის აპი მას იქიდან აბრუნებს. ახალი რომ შეექმნა, ძველის აღდგენის შემდეგ საქაღალდეში ორი
@@ -1215,6 +1261,7 @@
       if (['role', 'name', 'ownerEmail'].some((k) => info[k] !== state.folder[k])) await saveFolder({ ...state.folder, ...info });
       const db = await locate('dbId', DB_NAME);
       if (!db) return null;
+      await stampIds(info.hint);
       return { db, rev: Number((db.appProperties && db.appProperties.rev) || 0), sig: sigOf(db) };
     },
 
