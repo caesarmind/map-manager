@@ -1,10 +1,12 @@
 /* თარგმანები: ფინანსების ყოველთვიური განცხადება. ქართული გასაღები → { ru, en }. იხ. public/i18n.js */
 I18N.add({
   'ფინანსები': { ru: 'Финансы', en: 'Finances' },
+  // S-30: სამივე ენაზე ბლანკის ოფიციალური ტექსტია, სიტყვასიტყვით
   '{month}-ის „კრების ფინანსების ყოველთვიური ანგარიშის“ ასლი გამოკრული იქნება საინფორმაციო დაფაზე. კრებაში ჯამში შემოვიდა {income}. ამ თვეში კრების გასავალმა შეადგინა {expense}. კრებაში თვის ბოლოს დარჩენილია {balance}.': {
-    ru: 'Копия ежемесячного финансового отчёта собрания ({month}) будет вывешена на доске объявлений. Всего в собрание поступило {income}. Расходы собрания за этот месяц составили {expense}. Остаток на конец месяца: {balance}.',
-    en: 'A copy of the monthly congregation accounts report for {month} will be posted on the information board. The congregation received a total of {income}. Congregation expenses for the month were {expense}. The balance at the end of the month was {balance}.',
+    ru: 'Копия Ежемесячного отчета о счетах собрания за {month} будет помещена на доску объявлений. В собрание поступило {income}. Расходы собрания за месяц составили {expense}. Сумма на конец месяца — {balance}.',
+    en: 'A copy of the Monthly Congregation Accounts Report for the month of {month} will be posted on the information board. In summary, the congregation received a total of {income}. Congregation expenditures for the month totaled {expense}. The congregation had a month-end balance of {balance}.',
   },
+  '{month}, {year}': { ru: '{month} {year} г.', en: '{month} {year}' },
   'ყოველთვიური განცხადება კრებისთვის': { ru: 'Ежемесячное объявление для собрания', en: 'Monthly announcement to the congregation' },
   'სხვა თვე': { ru: 'Другой месяц', en: 'Another month' },
   'თვეები': { ru: 'Месяцы', en: 'Months' },
@@ -12,14 +14,17 @@ I18N.add({
   'გამოუცხადებელია': { ru: 'Не объявлено', en: 'Not announced' },
   'ჯერ არ გამოცხადებულა': { ru: 'Ещё не объявлено', en: 'Not announced yet' },
   'წასაკითხია შუაკვირის შეხვედრაზე': { ru: 'Зачитать на встрече в будний день', en: 'To be read at the midweek meeting' },
-  'განცხადების შემდეგ ყოველთვიური ანგარიშის პირველი გვერდი საინფორმაციო დაფაზე გააკარით.': {
-    ru: 'После объявления вывесите первую страницу ежемесячного отчёта на доске объявлений.',
-    en: 'After the announcement, post the first page of the monthly report on the information board.',
+  '„კრების ფინანსების ყოველთვიურ ანგარიშთან“ დაკავშირებული განცხადება (S-30)': { ru: 'Ежемесячное объявление о состоянии счетов собрания (S-30)', en: 'Monthly Congregation Accounts Announcement (S-30)' },
+  'მითითებები:': { ru: 'Указания.', en: 'Instructions:' },
+  'ეს განცხადება კრებაში უნდა წაიკითხოთ ყოველი თვის მეორე შუაკვირის შეხვედრაზე. თუ ვერ ხერხდება ამ განცხადების გაკეთება (მაგალითად, თუ კრებას აქვს სარაიონო ან რეგიონული კონგრესი), მისი გაკეთება შეგიძლიათ მომდევნო კვირაში. განცხადების გაკეთების შემდეგ, ამ ანგარიშის პირველი გვერდი უნდა გააკრათ საინფორმაციო დაფაზე.': {
+    ru: 'Это объявление будет прочитано собранию раз в месяц на второй встрече в будние дни каждого месяца. Если нет возможности сделать это объявление (например, если у собрания конгресс), то его можно перенести на следующую неделю. После того, как объявление будет прочитано собранию, поместите страницу 1 этого отчета на доску объявлений.',
+    en: 'The announcement should be read to the congregation at the midweek meeting during the second week of each month. If the announcement cannot be made (for example, if the congregation has an assembly or a convention), the announcement may be made the following week. After the announcement has been read, page 1 of this report should be posted on the information board.',
   },
   'ჩაწერეთ სამი რიცხვი ყოველთვიური ანგარიშიდან და განცხადების ტექსტი თვითონ შედგება.': {
     ru: 'Впишите три суммы из ежемесячного отчёта, и текст объявления составится сам.',
     en: 'Enter three amounts from the monthly report and the announcement text is written for you.',
   },
+  'რიცხვები ჯერ არ ჩაწერილა.': { ru: 'Суммы ещё не внесены.', en: 'The amounts have not been entered yet.' },
   'რიცხვების ჩაწერა': { ru: 'Вписать суммы', en: 'Enter the amounts' },
   'შემოვიდა': { ru: 'Поступило', en: 'Received' },
   'გავიდა': { ru: 'Расход', en: 'Spent' },
@@ -40,7 +45,7 @@ I18N.add({
   'წაიშალა': { ru: 'Удалено', en: 'Deleted' },
   'მონიშნულია: გამოცხადდა': { ru: 'Отмечено: объявлено', en: 'Marked as announced' },
   'მონიშვნა მოიხსნა': { ru: 'Отметка снята', en: 'Mark removed' },
-  'კრებაში გასაკეთებელი განცხადება': { ru: 'Объявление для собрания', en: 'Announcement to the congregation' },
+  'კრებაში გასაკეთებელი განცხადება:': { ru: 'Это объявление следует прочитать собранию:', en: 'Read to the Congregation:' },
   'დამტკიცების შემდეგ ყველას „ცხრილებსა“ და დაფაზე გამოუჩნდება.': { ru: 'После утверждения все увидят это в «Графиках» и на главной.', en: 'Once approved, everyone sees it in “Schedules” and on the dashboard.' },
   'ფურცელი სურათად კოპირდება': { ru: 'Лист копируется картинкой', en: 'Copies the sheet as an image' },
   'სურათი დაკოპირდა — ჩასვით ჩატში': { ru: 'Картинка скопирована — вставьте её в чат', en: 'Image copied — paste it into a chat' },

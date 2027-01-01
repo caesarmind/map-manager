@@ -114,6 +114,20 @@ describe('ფინანსები', { concurrency: false }, () => {
     if (skip) return t.skip(skip);
     await page.eval(`(window.print = () => (window.printed = document.querySelector('#printRoot .fin-paper').textContent), true)`);
     await page.clickEl('#view-finance [data-action="fin-print"]');
-    assert.match(await page.eval('window.printed'), /დარჩენილია ₾ 431\.20\./);
+    const printed = await page.eval('window.printed');
+    assert.match(printed, /\(S-30\)[\s\S]*მითითებები: ეს განცხადება კრებაში უნდა წაიკითხოთ[\s\S]*დარჩენილია ₾ 431\.20\./);
+    assert.ok(printed.includes('კრებაში გასაკეთებელი განცხადება'.toUpperCase()), 'სათაური მთავრულით');
+  });
+
+  it('მდივანს „ჩემ საქმეში“ ფინანსების შეხსენება და გვერდი უჩანს, სხვა პასუხისმგებელს — არა', async (t) => {
+    if (skip) return t.skip(skip);
+    const as = async (ids) => {
+      await page.eval(`api('PUT', '/api/settings', { focus: { [Ubnebi.domain.focusKey(focusEmail())]: ${JSON.stringify(ids)} } }).then(refresh).then(() => (focusStorage().setItem(FOCUS_MODE_KEY, 'mine'), render(), true))`);
+      return page.eval(`({ mode: focusMode(), block: focusBlocks().filter((b) => b.id === 'finance').map((b) => b.tasks.length), page: viewShown('finance'), menu: !document.querySelector('.side-nav [data-view="finance"]').closest('li').hidden })`);
+    };
+    assert.deepEqual(await as(['secretary']), { mode: 'mine', block: [1], page: true, menu: true });
+    assert.deepEqual(await as(['stand']), { mode: 'mine', block: [], page: false, menu: false });
+    assert.deepEqual(await as(['finance']), { mode: 'mine', block: [1], page: true, menu: true });
+    await page.eval(`(focusStorage().setItem(FOCUS_MODE_KEY, 'all'), render(), true)`);
   });
 });

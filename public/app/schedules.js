@@ -49,7 +49,7 @@ function schedPaper(kind, x) {
   if (kind === 'midweek') return Views.midweek.paper({ ...mwPaperModel(x), congregationName });
   if (kind === 'meetings') return Views.meetings.paper({ ...mtPaperModel(x), congregationName });
   if (kind === 'cleaning') return Views.cleaning.paper({ ...cleanPaperModel(x, x), congregationName });
-  if (kind === 'finance') return finPaper(x, congregationName);
+  if (kind === 'finance') return finPaper(x);
   if (kind === 'groups') return groupsPaperBest(schedGroupsTitle(), x.groups.map((g) => ({ id: g.id, head: Ubnebi.stand.groupHead(g), people: g.people.map((name) => ({ id: '', name })) })));
   const S = Ubnebi.stand;
   const doc = schedStandDoc(x);

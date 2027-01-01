@@ -964,7 +964,7 @@ button.sp-row { cursor: pointer; }
 .tp-sheet .sp-two > *, .tp-sheet .sp-two input { min-width: 0; width: 100%; }
 .tp-sheet .link-btn { flex: none; }
 /* ქვემოდან ამოსულ ფანჯარაში შეტყობინება ზემოთ ჩანს, რომ ღილაკები არ დაფაროს */
-@media (max-width: 640px) { body:has(.overlay :is(.tp-sheet, .share-after)) #toast { top: calc(1rem + env(safe-area-inset-top)); bottom: auto; } }
+@media (max-width: 640px) { body:has(.overlay :is(.tp-sheet, .share-after, [data-share])) #toast { top: calc(1rem + env(safe-area-inset-top)); bottom: auto; } }
 .modal-head:has(.tp-more) { gap: 0; }
 .modal-head:has(.tp-more) h2 { flex: 1; }
 .modal-head .tp-more { width: 44px; height: 44px; }
@@ -1616,7 +1616,7 @@ div.rep-open { display: flex; flex-direction: column; justify-content: center; }
 }
 
 /* ---- ფინანსების განცხადება ---- */
-.fin { max-width: 48rem; } .fin-card .btn-row + .hint { margin: .75rem 0 0; }
+.fin { max-width: 48rem; }
 .fin-when { margin: 0 0 .75rem; } .fin-when .ico { width: 20px; height: 20px; vertical-align: -.25em; }
 .fin-warn { color: var(--text-warning); }
 .fin-sheet { --paper-pt: 15pt; margin: 1rem 0; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .4); }
@@ -1628,7 +1628,13 @@ div.rep-open { display: flex; flex-direction: column; justify-content: center; }
 .fin-row small { display: block; font-size: .8125rem; color: var(--text-subdued); }
 .fin-row[aria-current=true] { background: var(--bg-selected); } .fin-row:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
 @media (max-width: 600px) { .fin-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } .fin-row__name { grid-column: 1 / -1; } }
-.fin-paper p { line-height: 1.6; overflow-wrap: anywhere; } .fin-paper p b { white-space: nowrap; } .fin-paper .stand-paper__sub b { white-space: normal; }
+/* S-30 ბლანკის ზომები: 12pt ტექსტი, მინდვრები 14 და 10 მმ (6 მმ თვითონ ფურცელს აქვს — PAPER.margin) */
+.fin-paper { line-height: 1.362; }
+.fin-paper h1, .fin-paper h2 { margin: 0 0 .5em; font-size: 1.125em; font-weight: 700; line-height: inherit; text-align: center; color: #111; }
+.fin-paper h2 { margin: 1.25em 0; font-size: 1em; text-align: left; }
+.fin-paper p { margin: 0; line-height: inherit; overflow-wrap: break-word; } .fin-paper p b { white-space: nowrap; }
+.fin-paper .fin-note { font-size: .77em; }
+.paper-sheet .fin-paper, .paper-measure .fin-paper, #printRoot .fin-paper { padding: 8mm 4mm; }
 
 /* ---- დარბაზის დალაგების გრაფიკი ---- */
 .cl-panel { padding: 0; overflow: hidden; }

@@ -3,7 +3,7 @@
 
 Views.finance = {
   /**
-   * გვერდი. m = { canEdit, congregationName, step (დამტკიცება — schedStep), warn (ნაშთი არ ემთხვევა — ტექსტი),
+   * გვერდი. m = { canEdit, step (დამტკიცება — schedStep), warn (ნაშთი არ ემთხვევა — ტექსტი),
    *   cur: { id, label, has, parts (finance.parts), when, announced (თარიღი ტექსტად), late } — არჩეული თვე,
    *   months: [{ id, label, income, expense, balance, announced, on }] ახლიდან ძველისკენ }
    */
@@ -19,7 +19,7 @@ Views.finance = {
           ${status}
           ${Views.finance.step(m.step)}
           ${m.warn ? `<p class="fin-when fin-warn">${ico('alert')} ${esc(m.warn)}</p>` : ''}
-          <div class="fin-sheet" id="finText">${Views.finance.paper({ congregationName: m.congregationName, parts: c.parts })}</div>
+          <div class="fin-sheet" id="finText">${Views.finance.paper({ parts: c.parts })}</div>
           <div class="btn-row">
             ${m.canEdit && !c.announced ? `<button class="btn${m.step && m.step.state !== 'ok' ? '' : ' primary'}" data-action="fin-done" data-id="${c.id}">${ico('check')}${_t('გამოცხადდა')}</button>` : ''}
             <button class="btn" data-action="fin-copy" data-id="${c.id}" title="${_t('ფურცელი სურათად კოპირდება')}">${ico('copy')}${_t('კოპირება')}</button>
@@ -27,12 +27,11 @@ Views.finance = {
             ${m.canEdit ? `<button class="btn" data-action="fin-edit" data-id="${c.id}">${ico('edit')}${_t('შესწორება')}</button>` : ''}
             ${m.canEdit && c.announced ? `<button class="btn" data-action="fin-undone" data-id="${c.id}">${ico('undo')}${_t('ჯერ არ გამოცხადებულა')}</button>` : ''}
           </div>
-          <p class="hint">${_t('განცხადების შემდეგ ყოველთვიური ანგარიშის პირველი გვერდი საინფორმაციო დაფაზე გააკარით.')}</p>
         </section>`
       : `<section class="panel fin-card">
           <h2>${esc(c.label)}</h2>
           ${status}
-          <p>${_t('ჩაწერეთ სამი რიცხვი ყოველთვიური ანგარიშიდან და განცხადების ტექსტი თვითონ შედგება.')}</p>
+          <p>${m.canEdit ? _t('ჩაწერეთ სამი რიცხვი ყოველთვიური ანგარიშიდან და განცხადების ტექსტი თვითონ შედგება.') : _t('რიცხვები ჯერ არ ჩაწერილა.')}</p>
           ${m.canEdit ? `<div class="btn-row"><button class="btn primary" data-action="fin-edit" data-id="${c.id}">${ico('edit')}${_t('რიცხვების ჩაწერა')}</button></div>` : ''}
         </section>`;
     const list = m.months.length
@@ -76,10 +75,11 @@ Views.finance = {
     </form>`;
   },
 
-  /** ფურცელი წასაკითხად: გვერდზეც ეს ჩანს და იბეჭდებაც ეს. p = { congregationName, parts } */
-  paper: (p) => `<div class="stand-paper fin-paper">
-      <h1 class="stand-paper__title">${_t('კრებაში გასაკეთებელი განცხადება')}</h1>
-      ${p.congregationName ? `<p class="stand-paper__sub">${_t('კრება')}: <b>${esc(p.congregationName)}</b></p>` : ''}
-      <p>${Views.finance.text(p.parts)}</p>
+  /** S-30 ბლანკი სიტყვასიტყვით: გვერდზეც ეს ჩანს და იბეჭდებაც ეს. სათაურები ქართულად მთავრულითაა (ტექსტშივე, რომ სურათშიც ასე გადაიხატოს), სხვა ენაზე — როგორც ბლანკზე. p = { parts } */
+  paper: (p, up = (s) => (I18N.lang === 'ka' ? s.toUpperCase() : s)) => `<div class="stand-paper fin-paper">
+      <h1>${up(_t('„კრების ფინანსების ყოველთვიურ ანგარიშთან“ დაკავშირებული განცხადება (S-30)'))}</h1>
+      <p class="fin-note"><b>${_t('მითითებები:')}</b> ${_t('ეს განცხადება კრებაში უნდა წაიკითხოთ ყოველი თვის მეორე შუაკვირის შეხვედრაზე. თუ ვერ ხერხდება ამ განცხადების გაკეთება (მაგალითად, თუ კრებას აქვს სარაიონო ან რეგიონული კონგრესი), მისი გაკეთება შეგიძლიათ მომდევნო კვირაში. განცხადების გაკეთების შემდეგ, ამ ანგარიშის პირველი გვერდი უნდა გააკრათ საინფორმაციო დაფაზე.')}</p>
+      <h2>${up(_t('კრებაში გასაკეთებელი განცხადება:'))}</h2>
+      <p class="fin-say">${Views.finance.text(p.parts)}</p>
     </div>`,
 };

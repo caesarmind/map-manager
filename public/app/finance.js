@@ -12,9 +12,9 @@ const finWhen = (w) => (w.from === w.to ? Ubnebi.meetings.longDate(w.from) : `${
 const finMonth = () => Ubnebi.finance.get(finCfg(), finPick || Ubnebi.finance.dueMonth(todayNow()));
 /** თვის დამტკიცების მდგომარეობა: 'none' | 'changed' | 'ok'. */
 const finState = (m) => Ubnebi.schedules.status(Ubnebi.schedules.itemsOf(state.settings.approvedFinance), Ubnebi.schedules.ofFinance(m)).state;
-/** განცხადება მოკლეა — დიდი შრიფტი, რომ დგომისას იკითხებოდეს. */
-const FIN_FIT = { pt: 16, landscape: false, fits: true, pages: 1, wrap: false, stretch: 1 };
-const finPaper = (m, congregationName = state.settings.congregationName || '') => Views.finance.paper({ congregationName, parts: Ubnebi.finance.parts(m) });
+/** ზომა S-30 ბლანკისაა. */
+const FIN_FIT = { pt: 12, landscape: false, fits: true, pages: 1, wrap: false, stretch: 1 };
+const finPaper = (m) => Views.finance.paper({ parts: Ubnebi.finance.parts(m) });
 const finSave = (cfg, msg) => act(() => api('PUT', '/api/settings', { finance: cfg }), msg);
 
 /** ნაშთი წინა თვეს თუ არ ემთხვევა — გასაფრთხილებელი ტექსტი, თორემ ''. */
@@ -33,7 +33,6 @@ function finModel() {
   const w = F.when(start, state.settings.midweek);
   return {
     canEdit: finCanEdit(),
-    congregationName: state.settings.congregationName || '',
     step: m ? schedStep('finance') : null,
     warn: m ? finMismatch(start, m.income, m.expense, m.balance) : '',
     cur: {

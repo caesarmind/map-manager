@@ -73,7 +73,11 @@
 
   /** განცხადება ნაწილებად: [{ t, b (მუქად) }] — S-30-ის ტექსტი სიტყვასიტყვით. */
   function parts(m) {
-    const v = { month: label(m.start), income: money(m.income), expense: money(m.expense), balance: money(m.balance) };
+    // წინადადებაში თვე ენის წესით იწერება: „დეკემბერი, 2026“, „December 2026“, „декабрь 2026 г.“
+    const lang = typeof self !== 'undefined' && self.I18N ? self.I18N.lang : 'ka';
+    const name = MONTHS()[+m.start.slice(5, 7) - 1];
+    const month = _t('{month}, {year}', { month: lang === 'ru' ? name.toLowerCase() : name, year: m.start.slice(0, 4) });
+    const v = { month, income: money(m.income), expense: money(m.expense), balance: money(m.balance) };
     const s = _t('{month}-ის „კრების ფინანსების ყოველთვიური ანგარიშის“ ასლი გამოკრული იქნება საინფორმაციო დაფაზე. კრებაში ჯამში შემოვიდა {income}. ამ თვეში კრების გასავალმა შეადგინა {expense}. კრებაში თვის ბოლოს დარჩენილია {balance}.');
     return s.split(/(\{\w+\})/).filter(Boolean).map((x) => (/^\{\w+\}$/.test(x) ? { t: v[x.slice(1, -1)], b: true } : { t: x, b: false }));
   }

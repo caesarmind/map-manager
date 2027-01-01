@@ -52,6 +52,13 @@ const sees = (...caps) => {
   const s = shownCaps();
   return !s || caps.some((c) => s.includes(c));
 };
+/** მდივანი: მაუწყებლები და მთელი კრების ანგარიშები აბარია (არა მხოლოდ თავისი ჯგუფი). */
+const seesSecretary = () => {
+  const s = shownCaps();
+  return !!s && !repScoped() && s.includes('members') && s.includes('reports');
+};
+/** ფინანსების განცხადება: პასუხისმგებელს და მდივანს, რომ წაკითხვა არ გამორჩეთ. მდივანი მხოლოდ ხედავს (finCanEdit). */
+const seesFinance = () => sees('finance') || seesSecretary();
 const TERR_CAPS = ['assign', 'history', 'territories', 'cards', 'map'];
 /** ვინც უბნებს გასცემს და იბარებს (არა მხოლოდ ხაზავს) — ვადები და ქაღალდი მისი საქმეა. */
 const seesTerrDue = () => !focusSolo() && sees('assign', 'history');
@@ -73,7 +80,7 @@ const NAV_CAPS = {
 };
 /** შესადგენი განრიგები: მნახველს დამუშავების ეტაპი არ უჩანს — დამტკიცებულს „ცხრილებში“ ხედავს. */
 const DRAFT_VIEWS = ['cleaning', 'midweek', 'meetings', 'finance'];
-const viewShown = (v) => (!NAV_CAPS[v] || sees(...NAV_CAPS[v])) && !(DRAFT_VIEWS.includes(v) && isViewer());
+const viewShown = (v) => (v === 'finance' ? seesFinance() : !NAV_CAPS[v] || sees(...NAV_CAPS[v])) && !(DRAFT_VIEWS.includes(v) && isViewer());
 /** რუკის გვერდი ეხსნება? იგივე პირობა, რითაც render() სხვის გვერდს ხურავს. */
 const mapShown = () => focusWide() || viewShown('map');
 
@@ -536,6 +543,6 @@ function focusBlocks() {
   if (sees('midweek')) out.push(focusScheduleBlock('midweek', Ubnebi.midweek, state.settings.midweek, _t('შუა კვირის შეხვედრა')));
   if (sees('meetings')) out.push(focusScheduleBlock('meetings', Ubnebi.meetings, state.settings.meetings, _t('საგუშაგო განრიგი')));
   if (sees('cleaning')) out.push(focusCleaningBlock());
-  if (sees('finance')) out.push(focusFinanceBlock());
+  if (seesFinance()) out.push(focusFinanceBlock());
   return out.filter(Boolean);
 }
