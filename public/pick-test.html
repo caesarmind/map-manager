@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ka">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ფაილის არჩევის ცდა</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; margin: 0; padding: 16px; max-width: 640px; margin-inline: auto; background: #fff; color: #1f1f1f; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 24px 0 8px; }
+  p { margin: 8px 0; }
+  .muted { color: #5f6368; font-size: 14px; }
+  button { font: inherit; padding: 12px 16px; border: 1px solid #1a73e8; background: #1a73e8; color: #fff; border-radius: 6px; width: 100%; margin: 6px 0; }
+  button.ghost { background: #fff; color: #1a73e8; }
+  input, select { font: inherit; padding: 10px; border: 1px solid #c4c7c5; border-radius: 6px; width: 100%; box-sizing: border-box; }
+  label { display: block; margin: 10px 0; font-size: 14px; }
+  pre { background: #f1f3f4; padding: 12px; border-radius: 6px; white-space: pre-wrap; word-break: break-all; font-size: 13px; }
+  .ok { color: #137333; } .bad { color: #b3261e; }
+</style>
+<script src="config.js"></script>
+</head>
+<body>
+<h1>ფაილის არჩევის ცდა</h1>
+<p class="muted">საცდელი გვერდი: ფაილები Google-ის სრულ გვერდზე ირჩევა, ჩაშენებული ფანჯრის გარეშე. კრების მონაცემებს არ ცვლის.</p>
+
+<section id="start">
+  <h2>1. არჩევა</h2>
+  <label>ფაილების id-ები (არასავალდებულო, მძიმით)<input id="ids" autocomplete="off" placeholder="ცარიელი: ყველა ფაილი ჩანს"></label>
+  <label>პასუხის სახე
+    <select id="mode">
+      <option value="code">code (Google-ის აღწერილი გზა)</option>
+      <option value="token">token (სერვერის გარეშე, შეიძლება არ იმუშაოს)</option>
+    </select>
+  </label>
+  <button id="go">Google-ის გვერდზე არჩევა</button>
+</section>
+
+<section id="back" hidden>
+  <h2>2. რა დაბრუნდა</h2>
+  <pre id="got"></pre>
+  <h2>3. უჩანს თუ არა პროგრამას არჩეული ფაილი</h2>
+  <button id="tryPlain">ა) ჩვეულებრივი შესვლით (სერვერის გარეშე)</button>
+  <button id="tryCode" class="ghost">ბ) დაბრუნებული კოდით (სერვერის ფუნქცია)</button>
+  <pre id="out">ჯერ არაფერი გაშვებულა.</pre>
+  <button id="again" class="ghost">თავიდან</button>
+</section>
+
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script>
+(() => {
+  'use strict';
+  const $ = (s) => document.querySelector(s);
+  const SCOPE = 'https://www.googleapis.com/auth/drive.file';
+  const KEY = 'pickTest';
+  const here = location.origin + location.pathname;
+  const cfg = (() => {
+    let local = null;
+    try { local = JSON.parse(localStorage.getItem('ubnebi.google') || 'null'); } catch (e) { /* */ }
+    return { ...(window.UBNEBI_GOOGLE || {}), ...(local || {}) };
+  })();
+  const log = (line, cls) => {
+    const el = $('#out');
+    if (el.dataset.used !== '1') { el.textContent = ''; el.dataset.used = '1'; }
+    const s = document.createElement('span');
+    if (cls) s.className = cls;
+    s.textContent = line + '\n';
+    el.append(s);
+  };
+
+  // დაბრუნებული პარამეტრები: code — მისამართის query-ში, token — fragment-ში
+  const q = new URLSearchParams(location.search);
+  const h = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const back = ['code', 'picked_file_ids', 'error', 'access_token'].some((k) => q.has(k) || h.has(k));
+  const saved = (() => { try { return JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch (e) { return null; } })();
+  const picked = (q.get('picked_file_ids') || h.get('picked_file_ids') || '').split(',').filter(Boolean);
+  const stateOk = !!saved && (q.get('state') || h.get('state')) === saved.state;
+
+  if (back) {
+    $('#start').hidden = true;
+    $('#back').hidden = false;
+    const show = {};
+    for (const [src, p] of [['query', q], ['fragment', h]]) for (const [k, v] of p) show[`${src}.${k}`] = /code|token/.test(k) ? `(არის, ${v.length} სიმბოლო)` : v;
+    show.state_matches = stateOk;
+    $('#got').textContent = JSON.stringify(show, null, 2);
+    history.replaceState(null, '', here); // კოდი და ტოკენი მისამართში არ რჩება
+  }
+  if (!cfg.clientId) $('#go').disabled = true;
+
+  $('#go').addEventListener('click', () => {
+    const state = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    const mode = $('#mode').value;
+    sessionStorage.setItem(KEY, JSON.stringify({ state, mode }));
+    const p = new URLSearchParams({
+      client_id: cfg.clientId,
+      scope: SCOPE,
+      redirect_uri: here,
+      response_type: mode,
+      prompt: 'consent',
+      trigger_onepick: 'true',
+      allow_multiple: 'true',
+      mimetypes: 'application/json',
+      state,
+    });
+    if (mode === 'code') p.set('access_type', 'offline');
+    const ids = $('#ids').value.split(',').map((s) => s.trim()).filter(Boolean);
+    if (ids.length) p.set('file_ids', ids.join(','));
+    location.href = `https://accounts.google.com/o/oauth2/v2/auth?${p}`;
+  });
+
+  async function check(token, label) {
+    if (!picked.length) return log(`${label}: არჩეული ფაილის id არ დაბრუნებულა`, 'bad');
+    for (const id of picked) {
+      const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?fields=id,name,mimeType`, { headers: { Authorization: `Bearer ${token}` } });
+      const body = await r.json().catch(() => ({}));
+      if (r.ok) log(`${label}: ჩანს — ${body.name}`, 'ok');
+      else log(`${label}: არ ჩანს (${r.status}) ${id}`, 'bad');
+    }
+  }
+
+  $('#tryPlain').addEventListener('click', () => {
+    if (h.get('access_token')) return check(h.get('access_token'), 'ა (დაბრუნებული ტოკენი)');
+    if (!window.google || !google.accounts) return log('Google-ის შესვლის სკრიპტი ვერ ჩაიტვირთა', 'bad');
+    google.accounts.oauth2
+      .initTokenClient({
+        client_id: cfg.clientId,
+        scope: SCOPE,
+        callback: (t) => (t.access_token ? check(t.access_token, 'ა') : log(`ა: შესვლა ვერ მოხერხდა: ${t.error || ''}`, 'bad')),
+        error_callback: (e) => log(`ა: შესვლა ვერ მოხერხდა: ${e.type || e.message || ''}`, 'bad'),
+      })
+      .requestAccessToken({ prompt: '' });
+  });
+
+  $('#tryCode').addEventListener('click', async () => {
+    const code = q.get('code');
+    if (!code) return log('ბ: კოდი არ დაბრუნებულა', 'bad');
+    if (!stateOk) return log('ბ: state არ ემთხვევა, კოდს არ ვიყენებთ', 'bad');
+    const r = await fetch('/api/pick', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, redirect_uri: here }) });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) return log(`ბ: სერვერმა უარი თქვა (${r.status}): ${body.error || ''}`, 'bad');
+    await check(body.access_token, 'ბ');
+  });
+
+  $('#again').addEventListener('click', () => { sessionStorage.removeItem(KEY); location.href = here; });
+})();
+</script>
+</body>
+</html>
