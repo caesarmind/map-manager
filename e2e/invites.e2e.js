@@ -31,7 +31,7 @@ const ROLES = {
   dispatcher: ['territories', 'journal'],
   'p-service': TERR,
   'p-create': TERR,
-  'p-secretary': ['reports'], // განრიგების უფლება აქვს, მაგრამ მენიუში მხოლოდ თავისი საქმეა
+  'p-secretary': ['finance', 'reports'], // ფინანსების განცხადებას ხედავს (არ ცვლის), რომ წაკითხვა არ გამორჩეთ
   'p-groups': [],
   'p-midweek': ['midweek'],
   'p-weekend': ['meetings'],
