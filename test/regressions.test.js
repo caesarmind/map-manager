@@ -137,6 +137,40 @@ test('ერთი და იგივე ველი ორივემ შე
   assert.deepEqual(report.conflicts.map((c) => c.id), ['meetings']);
 });
 
+test('კვირების რაოდენობა ერთმა შეცვალა, მეორემ ამასობაში სხვა კვირა შეავსო: ორივეს ნამუშევარი რჩება', () => {
+  const base = domain.empty();
+  domain.settings.update(base, { meetings: { periods: [{ start: '2026-09-06', weeks: [week(), week(), week(), week()] }] } }, at(T(1)));
+  const edit = (d, fn, when) => {
+    const m = clone(d.settings.meetings);
+    fn(m.periods[0].weeks);
+    domain.settings.update(d, { meetings: m }, at(when));
+    return d;
+  };
+  const speakers = (d) => d.settings.meetings.periods[0].weeks.map((w) => w.speaker);
+  const fill4 = (w) => (w[3] = week({ ...w[3], speaker: 'დათო' }));
+
+  // ერთი მეოთხე კვირას ავსებს; მეორე მეხუთეს ამატებს და პირველსაც ავსებს
+  const grown = edit(clone(base), (w) => ((w[0] = week({ ...w[0], speaker: 'გელა' })), w.push(week({ speaker: 'ლევანი' }))), T(5));
+  for (const [local, remote] of [[grown, edit(clone(base), fill4, T(2))], [edit(clone(base), fill4, T(2)), grown]]) {
+    const { data, report } = domain.merge(base, local, remote, at(T(20), 'sync'));
+    assert.deepEqual(speakers(data), ['გელა', '', '', 'დათო', 'ლევანი']);
+    assert.deepEqual(report.conflicts, []);
+  }
+
+  // ერთმა ბოლო კვირა მოჭრა, მეორემ ზუსტად ის შეავსო: კვირა იჭრება, მაგრამ ანგარიშში ჩანს
+  const cut = domain.merge(base, edit(clone(base), (w) => w.pop(), T(3)), edit(clone(base), fill4, T(2)), at(T(20), 'sync'));
+  assert.deepEqual(speakers(cut.data), ['', '', '']);
+  assert.deepEqual(cut.report.conflicts.map((c) => c.id), ['meetings']);
+  // მოჭრილ კვირას მეორე არ შეხებია — კონფლიქტი არ არის, მისი სხვა ცვლილება კი რჩება
+  const quiet = domain.merge(base, edit(clone(base), (w) => w.pop(), T(3)), edit(clone(base), (w) => (w[1] = week({ ...w[1], speaker: 'ნიკა' })), T(2)), at(T(20), 'sync'));
+  assert.deepEqual(speakers(quiet.data), ['', 'ნიკა', '']);
+  assert.deepEqual(quiet.report.conflicts, []);
+  // ორივემ სხვადასხვა რაოდენობა დააყენა: remote-ის რაოდენობა რჩება და ანგარიშში ჩანს
+  const both = domain.merge(base, edit(clone(base), (w) => w.push(week(), week()), T(3)), edit(clone(base), (w) => w.push(week({ speaker: 'ზურა' })), T(2)), at(T(20), 'sync'));
+  assert.deepEqual(speakers(both.data), ['', '', '', '', 'ზურა']);
+  assert.deepEqual(both.report.conflicts.map((c) => c.id), ['meetings']);
+});
+
 /* ---------------- როლის შემოწმება: უფლებაში შემავალი ქმედებები ---------------- */
 
 function congregation() {

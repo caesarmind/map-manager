@@ -343,6 +343,7 @@
       if (!head) return 'hidden';
       if (head.wait) return `wait:${head.wait}`;
       const remote = head.force ? null : !rec.index.sig || head.sig !== rec.index.sig ? R.normalizeIndex(await Drive.reports.fetch(id)) : null;
+      let carried = false; // ამ ატვირთვას სიის (full) ცვლილება მიაქვს
       const doc = await commit(() => {
         // ერთ ჯგუფზე მოწვეულს სხვა ჯგუფების ფაილები არ ეძლევა: სარჩევიდან მხოლოდ მისი ჯგუფები რჩება
         const only = byLink() && Array.isArray(LocalStore.meta.reports.only) ? new Set(LocalStore.meta.reports.only) : null;
@@ -366,11 +367,23 @@
         rec.index.fileId = id;
         // ვინ არის ყველა ჯგუფზე მოწვეული — Drive-იდან, თუ სია ამ მოწყობილობაზე არ შეცვლილა (setFull). dirty აქ არ გამოდგება:
         // ახალ მოწყობილობაზე სარჩევი წაკითხვამდეც „შეცვლილია“ და ცარიელი სია საერთოს გადაფარავდა
+        // ატვირთვა ორი მოთხოვნაა, ამიტომ ორმა მოწყობილობამ შეიძლება ერთი ვერსიიდან ერთდროულად ატვირთოს და მეორემ პირველი
+        // დაფაროს (იხ. stand-store.js → lost). ნიშანი: Drive-ზე იგივე ნომერია, რაც ჩვენ დავწერეთ, შიგთავსი კი სხვისია.
+        // fullEdit ატვირთვისთანავე ითიშება, ამიტომ სია აქ ძველით გადაიწერებოდა — ჩვენი ცვლილება ისევ გასაგზავნია
+        const sent = rec.index.fullPush;
+        if (remote && sent && rec.index.sig && head.rev === sent.rev && !rec.index.fullEdit) {
+          rec.index.doc.full = sent.full;
+          rec.index.fullEdit = true;
+        }
+        if (remote) rec.index.fullPush = null;
         if (remote && !rec.index.fullEdit) rec.index.doc.full = remote.full;
         if (remote) rec.index.doc.offers = window.Ubnebi.offers.later(rec.index.doc.offers, remote.offers) || undefined;
         if (remote) rec.index.doc.board = window.Ubnebi.board.later(remote.board || null, rec.index.doc.board || null) || undefined;
         mirror();
-        if (head.push || (remote ? !R.sameIndex(rec.index.doc, remote) : rec.index.dirty)) return { ...clone(rec.index.doc), rev: head.rev + 1 };
+        if (head.push || (remote ? !R.sameIndex(rec.index.doc, remote) : rec.index.dirty)) {
+          carried = !!rec.index.fullEdit;
+          return { ...clone(rec.index.doc), rev: head.rev + 1 };
+        }
         Object.assign(rec.index, { sig: head.sig, dirty: false, fullEdit: false });
         rec.index.doc.rev = head.rev;
         return null;
@@ -384,7 +397,7 @@
         await commit(() => {
           const now = rec.index.doc;
           const fullSame = JSON.stringify(now.full) === JSON.stringify(doc.full);
-          rec.index = { ...rec.index, doc: { ...now, rev: doc.rev }, sig: saved.sig, dirty: !R.sameIndex(now, doc), fullEdit: !fullSame };
+          rec.index = { ...rec.index, doc: { ...now, rev: doc.rev }, sig: saved.sig, dirty: !R.sameIndex(now, doc), fullEdit: !fullSame, fullPush: carried ? { rev: doc.rev, full: doc.full } : null };
         });
         await settled(id, saved.sig);
         return 'pushed';

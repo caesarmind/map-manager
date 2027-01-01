@@ -1852,16 +1852,20 @@
   /**
    * სამმხრივი შერწყმა სიღრმეში: ობიექტი — გასაღებებით, სია — ელემენტის id/start-ით, ან (ერთნაირი სიგრძის
    * ობიექტების სია, მაგ. პერიოდის კვირები) ინდექსით. ერთი და იგივე ადგილი ორივემ სხვადასხვანაირად შეცვალა —
-   * remote რჩება და st.conflict ინიშნება.
+   * remote რჩება და st.conflict ინიშნება. name — გასაღები, რომლის ქვეშაც ეს მნიშვნელობა დევს.
    */
-  function merge3(b, l, r, st) {
+  /* სიები, სადაც ელემენტის ადგილი თვითონ არის მისი ვინაობა (პერიოდის i-ური კვირა) და სიგრძე მხოლოდ ბოლოდან იცვლება
+     (midweek/meetings → resize). მხოლოდ ასეთი სია ერწყმის ინდექსით სხვადასხვა სიგრძისას: სხვა სიაში შუაში ჩამატება
+     ელემენტებს გადაანაცვლებდა და ორი სხვადასხვა ჩანაწერი ერთმანეთში აირეოდა. */
+  const POSITIONAL = new Set(['weeks']);
+  function merge3(b, l, r, st, name) {
     if (same(l, r) || same(b, l)) return r;
     if (same(b, r)) return l;
     if (isObj(l) && isObj(r)) {
       const bb = isObj(b) ? b : {};
       const out = {};
       for (const k of new Set([...Object.keys(r), ...Object.keys(l)])) {
-        const v = merge3(bb[k], l[k], r[k], st);
+        const v = merge3(bb[k], l[k], r[k], st, k);
         if (v !== undefined) out[k] = v;
       }
       return out;
@@ -1880,7 +1884,22 @@
         }
         return out;
       }
-      if (l.length === r.length && (!ba.length || ba.length === l.length) && [...ba, ...l, ...r].every(isObj)) return l.map((x, i) => merge3(ba[i], x, r[i], st));
+      const objs = [...ba, ...l, ...r].every(isObj);
+      if (objs && l.length === r.length && (!ba.length || ba.length === l.length)) return l.map((x, i) => merge3(ba[i], x, r[i], st));
+      if (objs && POSITIONAL.has(name)) {
+        // კვირების რაოდენობა ერთმა შეცვალა — მისია; ორივემ სხვადასხვანაირად — remote-ის, და ეს კონფლიქტია.
+        // საერთო კვირები ჩვეულებრივად ერწყმის, დამატებული კვირა რჩება
+        const lenL = l.length !== ba.length;
+        const lenR = r.length !== ba.length;
+        const len = lenL && !lenR ? l.length : r.length;
+        if (lenL && lenR && l.length !== r.length) st.conflict = true;
+        const out = [];
+        for (let i = 0; i < len; i++) out.push(i < l.length && i < r.length ? merge3(ba[i], l[i], r[i], st) : i < l.length ? l[i] : r[i]);
+        // მოჭრილ კვირაში მეორე მხარეს რამე ეწერა — ის იკარგება და ანგარიშში უნდა ჩანდეს
+        const cut = l.length > len ? l : r.length > len ? r : null;
+        if (cut && cut.slice(len).some((x, i) => !same(ba[len + i], x))) st.conflict = true;
+        return out;
+      }
     }
     st.conflict = true;
     return r;
@@ -2213,6 +2232,10 @@
         const next = a && b && a.root === b.root ? deviceKeys.union(a, b) : owner ? b || a : a;
         if (next) out.settings[k] = next;
         else delete out.settings[k];
+        // სია გააქრო ან სხვა root-ით ჩაანაცვლა ის, ვინც მფლობელი არ არის: ანგარიშშიც უნდა მოხვდეს. უხმოდ დაბრუნება არ კმარა —
+        // sync.js გასწორებულ ასლს მხოლოდ მაშინ იღებს, როცა უარყოფილი რამე არის, თორემ ავტორის ვერსია უცვლელად გადის.
+        // სიის გაჩენა (წინა ვერსიაში არ იყო) აქ არ ითვლება: ძველი ვერსიის მიერ ამოჭრილ სიას ნებისმიერი მოწყობილობა აბრუნებს
+        if (!owner && a && !(b && a.root === b.root) && (!base || !same(base.settings[k], b))) rejected.push({ collection: 'settings', id: k, label: describe('settings', k) });
         continue;
       }
       const touched = !base || !same(base.settings[k], cur.settings[k]);

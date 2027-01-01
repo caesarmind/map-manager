@@ -75,6 +75,10 @@ I18N.add({
     ru: 'изменили оба (вы: {local}, другой: {remote}); оставлена чужая, более новая версия',
     en: 'both changed it (you: {local}, the other: {remote}); kept theirs, the newer version',
   },
+  'ორივემ შეცვალა (თქვენ: {local}, სხვამ: {remote}); დარჩა სხვისი ვერსია, რადგან მან ადრე გამოაქვეყნა': {
+    ru: 'изменили оба (вы: {local}, другой: {remote}); оставлена чужая версия, потому что её опубликовали раньше',
+    en: 'both changed it (you: {local}, the other: {remote}); theirs was kept because it was published first',
+  },
   'უბანი პარალელურად სხვაზეც გაიცა; ეს გაცემა ავტომატურად დაბრუნებულია': {
     ru: 'участок одновременно выдали и другому; эта выдача автоматически сдана',
     en: 'the territory was assigned to someone else at the same time; this assignment was returned automatically',

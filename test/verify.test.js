@@ -244,3 +244,33 @@ test('უბნების პასუხისმგებელმა უბ
   bad.assignments = bad.assignments.filter((x) => x.id !== old.id);
   assert.equal(domain.verifyStep(d, bad, { owner: false, email: 'terr@x' }).data.assignments.some((x) => x.id === old.id), true);
 });
+
+test('მოწყობილობების სია: გაქრობა ან სხვა root მხოლოდ მფლობელისაა, ახალი მოთხოვნა — ნებისმიერის', () => {
+  const { d } = trusted();
+  const entry = (id) => ({ id, email: `${id}@x`, name: id, at: T(1), pub: 'p', sig: 's' });
+  const prev = clone(d);
+  prev.settings.devices = { root: 'ROOT-A', list: { a: entry('a') } };
+  const gone = clone(prev);
+  delete gone.settings.devices;
+  const swapped = clone(prev);
+  swapped.settings.devices = { root: 'ROOT-B', list: {} };
+  for (const who of [DISP, EDITOR]) {
+    for (const cur of [gone, swapped]) {
+      const { data, rejected } = domain.verifyStep(prev, cur, who);
+      assert.equal(data.settings.devices.root, 'ROOT-A');
+      assert.deepEqual(rejected.map((r) => [r.collection, r.id]), [['settings', 'devices']], `${who.email}: ანგარიშშიც უნდა ჩანდეს`);
+    }
+    // სხვისი უარყოფილი ცვლილება, რომელიც ავტორს უბრალოდ მოჰყვა, მას არ ეწერება
+    assert.deepEqual(domain.verifyStep(prev, gone, who, gone).rejected, []);
+  }
+  // მფლობელი root-ს ცვლის
+  const own = domain.verifyStep(prev, swapped, OWNER);
+  assert.equal(own.data.settings.devices.root, 'ROOT-B');
+  assert.deepEqual(own.rejected, []);
+  // იგივე root: სიები ერთიანდება და უარყოფილი არაფერია (მოთხოვნას ნებისმიერი როლი წერს)
+  const asked = clone(prev);
+  asked.settings.devices = { root: 'ROOT-A', list: { b: entry('b') } };
+  assert.deepEqual(domain.verifyStep(prev, asked, DISP).rejected, []);
+  // სია ჯერ არ იყო: გაჩენა აქ არ უარყოფილა (ძველი ვერსიის ამოჭრილ სიას ნებისმიერი მოწყობილობა აბრუნებს)
+  assert.deepEqual(domain.verifyStep(gone, prev, DISP).rejected, []);
+});

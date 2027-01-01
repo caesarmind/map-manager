@@ -40,6 +40,18 @@ function repUnopened() {
   const hidden = new Set(ReportsStore.state.needPick || []);
   return hidden.size ? ReportsStore.groups().filter((g) => hidden.has(g.fileId) && (reportsMode() || g.doc.members.length)) : [];
 }
+/** ჯგუფები, რომელთა ფაილი Drive-ზე ჯერ არ შექმნილა. ფაილს მხოლოდ მფლობელის პროგრამა ქმნის (ReportsStore → ensureFiles),
+ *  ამიტომ სხვასთან ასეთი ჯგუფის ანგარიშები ამ მოწყობილობაზე რჩება, სანამ მფლობელი პროგრამას არ გახსნის. */
+function repAwaitOwner() {
+  if (reportsMode() || isDemo() || !hasDrive() || !Drive.state.folder || Drive.state.folder.role === 'owner') return [];
+  if (!ReportsStore.info.fileId) return [];
+  return ReportsStore.groups().filter((g) => !g.fileId);
+}
+/** გასაგზავნი მხოლოდ ისაა, რაც მფლობელს ელოდება: „იგზავნება…“ აქ ტყუილი იქნებოდა. */
+function repOnlyAwaits(waiting) {
+  const info = ReportsStore.info;
+  return !!waiting.length && !ReportsStore.index.dirty && info.dirtyGroups.length > 0 && info.dirtyGroups.every((gid) => waiting.some((g) => g.id === gid));
+}
 /** ჯგუფები, რომლებიც ამ ხედში ჩანს („ჩემი საქმე“ — მხოლოდ ჩემი ჯგუფი). */
 function reportsShown(groups) {
   const only = focusReportGroups();
@@ -122,6 +134,7 @@ function reportsModel() {
   const groups = ReportsStore.groups();
   const hiddenIds = new Set(st.needPick || []);
   const signedIn = hasDrive() && Drive.signedIn();
+  const waiting = repAwaitOwner();
 
   let status;
   if (isDemo()) status = { kind: 'local', text: _t('სადემონსტრაციო ანგარიშები') };
@@ -130,7 +143,7 @@ function reportsModel() {
   else if (st.error) status = { kind: 'error', text: st.error };
   else if (!info.fileId) status = { kind: 'local', text: _t('Drive-ზე ჯერ არ არის') };
   else if (st.wait) status = { kind: 'warn', text: _t('ახალ ასლს ელოდება') };
-  else if (info.dirty) status = { kind: 'dirty', text: _t('ცვლილებები იგზავნება…') };
+  else if (info.dirty) status = repOnlyAwaits(waiting) ? { kind: 'warn', text: _t('მფლობელს ელოდება') } : { kind: 'dirty', text: _t('ცვლილებები იგზავნება…') };
   else status = { kind: 'ok', text: info.syncedAt ? _t('სინქრონიზებულია {when}', { when: fmtWhen(info.syncedAt) }) : _t('სინქრონიზაცია საჭიროა') };
   status.canSync = info.online && !!info.fileId && !st.busy;
 
@@ -139,6 +152,10 @@ function reportsModel() {
   else if (solo && st.noAccess) notice = { tone: 'warning', text: _t('ანგარიშების ფაილი ამ ანგარიშს არ უჩანს: ან სხვა Gmail-ით ხართ შესული, ან წვდომა მოგიხსნეს.'), action: 'rep-repick', actionLabel: _t('ფაილების მონიშვნა') };
   else if (st.wait) notice = sideNotice(st.wait);
   else if (hiddenIds.size) notice = { tone: 'warning', text: _t('ზოგი ჯგუფის ფაილი ამ მოწყობილობაზე ჯერ არ გახსნილა (მაგალითად, ახალი ჯგუფი დაემატა). Google-ის ფანჯარაში მონიშნეთ ფაილები reports….'), action: 'rep-repick', actionLabel: _t('ფაილების მონიშვნა') };
+  else if (signedIn && waiting.some((g) => g.doc.members.length)) {
+    const list = waiting.filter((g) => g.doc.members.length).map(repGroupName).join(', ');
+    notice = { tone: 'warning', text: _t('ამ ჯგუფის ფაილი Drive-ზე ჯერ არ არის: {list}. მას კრების მფლობელის პროგრამა ქმნის. სანამ მფლობელი პროგრამას გახსნის, ამ ჯგუფის ანგარიშები მხოლოდ ამ მოწყობილობაზე ინახება.', { list }) };
+  }
 
   const docs = groups.filter((g) => !hiddenIds.has(g.fileId)).map((g) => g.doc);
   const shown = reportsShown(groups);
@@ -580,6 +597,7 @@ async function reportsSync(manual) {
     await reportsKeepId();
     if (manual && r.skipped) toast(ReportsStore.info.online ? _t('ანგარიშები Drive-ზე ჯერ არ არის') : _t('ჯერ შედით Google-ით'), 'info');
     else if (manual && r.pushed) toast(_t('ანგარიშები გაიგზავნა'));
+    else if (manual && !r.pulled && !r.needPick && !r.noAccess && !r.wait && repOnlyAwaits(repAwaitOwner())) toast(_t('ახალი ჯგუფის ანგარიშები ჯერ ვერ გაიგზავნება: მის ფაილს კრების მფლობელის პროგრამა ქმნის'), 'info');
     else if (manual && !r.needPick && !r.noAccess && !r.wait) toast(r.pulled ? _t('ანგარიშები განახლდა') : _t('უკვე უახლესი ანგარიშები გაქვთ'));
   } catch (e) {
     if (manual) toast(_t('ანგარიშები ვერ დასინქრონდა: {error}', { error: e.message }), 'error');

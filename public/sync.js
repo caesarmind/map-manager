@@ -272,13 +272,18 @@
    */
   const DAY_MS = 24 * 60 * 60 * 1000;
   const rolesDiffer = (a, b) => domain.ROLE_KEYS.some((k) => JSON.stringify(a.settings[k]) !== JSON.stringify(b.settings[k]));
-  /** r, ოღონდ როლების პარამეტრები (ROLE_KEYS) from-ისაა (from — ნორმალიზებული მონაცემი). */
+  /** დადასტურებული მოწყობილობების სია გაქრა ან სხვა root-ზე გადავიდა. ეს მხოლოდ მფლობელის ცვლილებაა; ახალი მოთხოვნა
+      (იგივე root) ნებისმიერი როლისაა და აქ არ ითვლება. ROLE_KEYS-ში ამიტომ არ შედის: იქ ნებისმიერი განსხვავება ითვლება. */
+  const rootOf = (settings) => (settings && settings.devices && settings.devices.root) || null;
+  const devicesSwapped = (from, to) => !!rootOf(from.settings) && rootOf(from.settings) !== rootOf(to.settings);
+  /** r, ოღონდ როლების პარამეტრები (ROLE_KEYS) და შეცვლილი root-ის სია from-ისაა (from — ნორმალიზებული მონაცემი). */
   function withRolesOf(r, from) {
     const settings = { ...((r.data && r.data.settings) || {}) };
     for (const k of domain.ROLE_KEYS) {
       if (from.settings[k] === undefined) delete settings[k];
       else settings[k] = from.settings[k];
     }
+    if (rootOf(from.settings) && rootOf(from.settings) !== rootOf(settings)) settings.devices = from.settings.devices;
     return { ...r, data: { ...r.data, settings } };
   }
 
@@ -300,7 +305,7 @@
     // ისინი მიიღება, როგორც კი მფლობელი შემდეგ ვერსიას გამოაქვეყნებს (მისი ვერსია მთლიანად სანდოა)
     const unverified = () => {
       if (!local) return { r, rejected: [], unverified: 'join' };
-      if (!rolesDiffer(local, head)) return { r, rejected: [], unverified: 'same' };
+      if (!rolesDiffer(local, head) && !devicesSwapped(local, head)) return { r, rejected: [], unverified: 'same' };
       return { r: withRolesOf(r, local), rejected: [], unverified: 'held' };
     };
     let hist;
@@ -361,8 +366,9 @@
     const isOwner = (x) => isCurOwner(x) || wasOwner(x);
     const fullCaps = (x) => domain.EDITOR_CAPS.every((c) => domain.capsOf(trustedBase.settings, x.email).includes(c));
     const rolesSame = domain.ROLE_KEYS.every((k) => JSON.stringify(trustedBase.settings[k]) === JSON.stringify(head.settings[k]));
-    // ხშირი შემთხვევა: ყველა ავტორს ყველაფრის უფლება აქვს და როლები არ შეცვლილა — ჩამოსატვირთი არაფერია
-    if (steps.every((x) => isOwner(x) || (rolesSame && fullCaps(x)))) return { r, rejected: [] };
+    // ხშირი შემთხვევა: ყველა ავტორს ყველაფრის უფლება აქვს და როლები არ შეცვლილა — ჩამოსატვირთი არაფერია.
+    // მოწყობილობების სიის გაქრობა ან სხვა root სრული უფლების რედაქტორსაც არ შეუძლია: მაშინ ვერსიები სათითაოდ მოწმდება
+    if (steps.every((x) => isOwner(x) || (rolesSame && !devicesSwapped(trustedBase, head) && fullCaps(x)))) return { r, rejected: [] };
     // ერთი ავტორის ზედიზედ ვერსიებიდან ვამოწმებთ მხოლოდ ბოლოს: ავტორი პასუხობს მის ჯამურ ცვლილებაზე,
     // შუალედურ მდგომარეობაზე სხვას არაფერი აუშენებია. ასე გამცემის დღის მუშაობა ერთი ჩამოტვირთვაა.
     const who = (x) => (x.pid ? 'p:' + x.pid : x.email ? 'e:' + canon(x.email) : 'r:' + x.id);
@@ -434,7 +440,7 @@
     if (!rejected.length || LocalStore.meta.role === 'viewer') return false;
     const caps = LocalStore.capabilities();
     if (caps.includes('owner')) return true;
-    if (rejected.some((x) => x.collection === 'settings' && domain.ROLE_KEYS.includes(x.id))) return false;
+    if (rejected.some((x) => x.collection === 'settings' && (domain.ROLE_KEYS.includes(x.id) || x.id === 'devices'))) return false;
     return domain.EDITOR_CAPS.every((c) => caps.includes(c));
   }
 

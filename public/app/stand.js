@@ -384,6 +384,17 @@ function standEnsureFile() {
   return standCreating;
 }
 
+/** ფაილი Drive-ზე არის, კრების პარამეტრებში კი მისი id არ წერია: შექმნა შუაში გაწყდა, ან ძველი ასლი აღდგა. მფლობელის
+    პროგრამა მას თავიდან წერს, თორემ სხვა მოწყობილობებზე სტენდი სამუდამოდ „მფლობელს ელოდება“ (შდრ. reportsKeepId). */
+async function standKeepId() {
+  const id = StandStore.info.fileId;
+  if (standMode() || !id || LocalStore.standHint() || standCreating) return;
+  if (!hasDrive() || !Drive.state.folder || Drive.state.folder.role !== 'owner') return;
+  await api('PUT', '/api/settings', { standFileId: id });
+  await refresh();
+  scheduleAutoPush(500);
+}
+
 /** ცვლების მოკლე ჩამონათვალი: „5.01 10:00, 7.01 12:00 …“ */
 const standSlotList = (slots) => slots.slice(0, 5).map((s) => `${s.date.slice(8, 10)}.${s.date.slice(5, 7)} ${s.from}`).join(', ') + (slots.length > 5 ? ' …' : '');
 
@@ -401,6 +412,7 @@ async function standSync(manual) {
     await standEnsureFile();
     r = await StandStore.sync();
     standLastSync = Date.now();
+    await standKeepId();
     if (r.pushed && typeof reportsAfterMainSync === 'function') reportsAfterMainSync(); // დამტკიცებული ცხრილის ასლი იქაც წერია
     if (r.crowded) toast(_t('ერთ ცვლაში ორმა ერთდროულად ჩაწერა და ადგილებზე მეტი ადამიანი გამოვიდა: {list}. შეამოწმეთ.', { list: standSlotList(r.crowded.map((id) => Ubnebi.stand.byId(StandStore.doc.slots, id)).filter(Boolean)) }), 'error');
     if (manual && r.skipped) toast(StandStore.info.online ? _t('ცხრილი Drive-ზე ჯერ არ არის') : _t('ჯერ შედით Google-ით'), 'info');
@@ -425,11 +437,15 @@ async function standAfterMainSync() {
     await StandStore.refresh();
     if (!standOn()) {
       await StandStore.sync();
+      await standKeepId();
       return;
     }
     standView.loaded = true;
     if (StandStore.info.dirty || Date.now() - standLastSync > 30000) await standSync(false);
-    else standRepaint();
+    else {
+      await standKeepId();
+      standRepaint();
+    }
   } catch (e) {
     /* შემდეგ ჯერზე */
   }

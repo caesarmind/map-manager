@@ -38,6 +38,15 @@ I18N.add({
   'ანგარიშები გაიგზავნა': { ru: 'Отчёты отправлены', en: 'Reports sent' },
   'ანგარიშები განახლდა': { ru: 'Отчёты обновлены', en: 'Reports updated' },
   'უკვე უახლესი ანგარიშები გაქვთ': { ru: 'У вас уже последние отчёты', en: 'Your reports are up to date' },
+  'მფლობელს ელოდება': { ru: 'Ждёт владельца', en: 'Waiting for the owner' },
+  'ახალი ჯგუფის ანგარიშები ჯერ ვერ გაიგზავნება: მის ფაილს კრების მფლობელის პროგრამა ქმნის': {
+    ru: 'Отчёты новой группы пока не отправить: её файл создаёт приложение владельца собрания',
+    en: 'The new group’s reports can’t be sent yet: its file is created by the congregation owner’s app',
+  },
+  'ამ ჯგუფის ფაილი Drive-ზე ჯერ არ არის: {list}. მას კრების მფლობელის პროგრამა ქმნის. სანამ მფლობელი პროგრამას გახსნის, ამ ჯგუფის ანგარიშები მხოლოდ ამ მოწყობილობაზე ინახება.': {
+    ru: 'Файла этой группы пока нет на Drive: {list}. Его создаёт приложение владельца собрания. Пока владелец не откроет приложение, отчёты этой группы хранятся только на этом устройстве.',
+    en: 'This group’s file is not on Drive yet: {list}. The congregation owner’s app creates it. Until the owner opens the app, this group’s reports are kept only on this device.',
+  },
   'ანგარიშები ვერ დასინქრონდა: {error}': { ru: 'Не удалось синхронизировать отчёты: {error}', en: 'Couldn’t sync reports: {error}' },
   'ანგარიშები ვერ აიტვირთა: სხვა მოწყობილობა ერთდროულად წერს. სცადეთ თავიდან.': { ru: 'Не удалось загрузить отчёты: другое устройство пишет одновременно. Попробуйте ещё раз.', en: 'Couldn’t upload reports: another device is writing at the same time. Try again.' },
   'ანგარიშების ფაილებს კრების მფლობელი ქმნის': { ru: 'Файлы отчётов создаёт владелец собрания', en: 'The congregation owner creates the report files' },

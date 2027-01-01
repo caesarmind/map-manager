@@ -91,7 +91,10 @@ Views.syncReport = (report) => {
   }
   for (const c of report.conflicts) {
     const vars = { local: esc(c.local), remote: esc(c.remote) };
-    const what = c.resolution === 'local'
+    // პარამეტრებს (განრიგები, ჯგუფები) ცვლილების დრო არ აწერია: რჩება ის, რაც ადრე გამოქვეყნდა, და „უფრო ახალი“ აქ ტყუილი იქნებოდა
+    const what = c.collection === 'settings' && c.resolution !== 'local'
+      ? _t('ორივემ შეცვალა (თქვენ: {local}, სხვამ: {remote}); დარჩა სხვისი ვერსია, რადგან მან ადრე გამოაქვეყნა', vars)
+      : c.resolution === 'local'
       ? _t('ორივემ შეცვალა (თქვენ: {local}, სხვამ: {remote}); დარჩა თქვენი, უფრო ახალი ვერსია', vars)
       : _t('ორივემ შეცვალა (თქვენ: {local}, სხვამ: {remote}); დარჩა სხვისი, უფრო ახალი ვერსია', vars);
     rows.push(`<li>${ico('bolt')} <b>${esc(c.label)}</b> — ${what}</li>`);

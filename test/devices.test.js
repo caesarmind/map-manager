@@ -702,3 +702,113 @@ test('გადაფარვის მერე ახალი ველი �
   await settle(o, g);
   for (const w of [o, g]) assert.deepEqual([w.LocalStore.data.territories[0].name, w.LocalStore.data.territories[0].notes], ['N2', 'შენიშვნა']);
 });
+
+/* ---------------- სტენდი და ანგარიშები: ორი ერთდროული ატვირთვა ერთი ვერსიიდან ----------------
+   Drive-ზე ატვირთვა ორი მოთხოვნაა (ვერსიის წაკითხვა, მერე ჩაწერა). ორივე მოწყობილობა შემოწმებას გადის, სანამ მეორე ჩაწერს:
+   ორივე ერთსა და იმავე ნომერს წერს და მეორე პირველს ფარავს. db.json-ს ამისგან wid იცავს, ამ ფაილებს — ატვირთვის კვალი. */
+
+/** ამ ფაილში ჩაწერა (PATCH) ჩერდება, სანამ go() არ გამოიძახება; reached — ჩაწერამდე მივიდა (შემოწმება უკვე გავლილია). */
+function holdWrites(w, fileId) {
+  const real = w.fetch;
+  let open;
+  let arrived;
+  const gate = new Promise((r) => (open = r));
+  const reached = new Promise((r) => (arrived = r));
+  w.fetch = (u, i) => {
+    if (!i || i.method !== 'PATCH' || !String(u).includes(fileId)) return real(u, i);
+    arrived();
+    return gate.then(() => real(u, i));
+  };
+  return {
+    reached,
+    go() {
+      w.fetch = real;
+      open();
+    },
+  };
+}
+/** a და b ერთდროულად ტვირთავენ ფაილს: ჯერ a-ს ჩაწერა სრულდება, მერე b-ს (b ფარავს a-ს). */
+async function collide(fileId, a, runA, b, runB) {
+  const ha = holdWrites(a, fileId);
+  const hb = holdWrites(b, fileId);
+  const pa = runA();
+  const pb = runB();
+  await Promise.all([ha.reached, hb.reached]);
+  ha.go();
+  const ra = await pa;
+  hb.go();
+  return [ra, await pb];
+}
+
+test('სტენდი: ორმა ერთ ცვლაში ერთდროულად ჩაწერა და Drive-ზე ერთმა მეორე დაფარა — ორივე ადამიანი რჩება', async () => {
+  const { W, o, folder } = await congregation();
+  const standId = await o.StandStore.createFile();
+  await o.api('PUT', '/api/settings', { standFileId: standId });
+  await o.StandStore.mutate((d) => {
+    d.slots = [{ id: 's1', date: '2030-01-05', from: '10:00', to: '12:00', who: 'any', count: 2, memberIds: [], notes: '', updatedAt: new Date().toISOString() }];
+  });
+  await o.StandStore.sync();
+  await o.Sync.push();
+  await W.invite(o, 'ed@x.ge', 'editor');
+  const e = await W.device('ed@x.ge');
+  await e.join(folder.id);
+  await e.StandStore.refresh();
+  await e.StandStore.sync();
+  const ids = (w) => Array.from(w.StandStore.doc.slots.find((x) => x.id === 's1').memberIds).sort();
+  assert.deepEqual(ids(e), []);
+  const put = (w, id) => w.StandStore.mutate((d) => void (d.slots.find((x) => x.id === 's1').memberIds = [id]));
+  const rev = () => Number(W.file('stand.json').appProperties.rev);
+  const onDrive = async () => JSON.parse(await W.file('stand.json').content.text()).slots.find((x) => x.id === 's1').memberIds;
+
+  await put(o, 'm1');
+  await put(e, 'm2');
+  const before = rev();
+  const [ro, re] = await collide(standId, o, () => o.StandStore.sync(), e, () => e.StandStore.sync());
+  assert.deepEqual([ro.pushed, re.pushed, rev()], [true, true, before + 1], 'ორივემ ერთი და იგივე ვერსია დაწერა');
+  assert.deepEqual(await onDrive(), ['m2'], 'Drive-ზე მეორის ვერსიაა');
+
+  for (const w of [o, e, o]) await w.StandStore.sync();
+  assert.deepEqual(ids(o), ['m1', 'm2']);
+  assert.deepEqual(ids(e), ['m1', 'm2']);
+  assert.deepEqual([...(await onDrive())].sort(), ['m1', 'm2']);
+
+  // რიგრიგობით მუშაობაზე კვალი არ მოქმედებს: ერთმა ჩაწერილები სხვით შეცვალა — ძველები არ ბრუნდება
+  await put(o, 'm3');
+  await o.StandStore.sync();
+  await e.StandStore.sync();
+  await put(e, 'm4');
+  await e.StandStore.sync();
+  await o.StandStore.sync();
+  assert.deepEqual([ids(o), ids(e)], [['m4'], ['m4']]);
+});
+
+test('ანგარიშები: „ყველა ჯგუფზე მოწვეულთა“ სიის ცვლილება ერთდროულმა ატვირთვამ დაფარა — სია ძველზე არ ბრუნდება', async () => {
+  const { W, o, folder } = await congregation();
+  await withReports(o);
+  const o2 = await W.device(OWNER);
+  await o2.join(folder.id);
+  await o2.ReportsStore.refresh();
+  await o2.ReportsStore.sync(false);
+  const indexId = o.ReportsStore.index.fileId;
+  const onDrive = async () => JSON.parse(await W.file('reports.json').content.text());
+  const rev = () => Number(W.file('reports.json').appProperties.rev);
+  const full = (w) => Array.from(w.ReportsStore.index.doc.full || []);
+
+  // პირველ მოწყობილობაზე სია იცვლება; მეორეზე ამასობაში ახალი ჯგუფი ჩნდება — ისიც სარჩევს წერს
+  await o.ReportsStore.setFull(['perm-2']);
+  const m = await o2.api('POST', '/api/members', { name: 'გია' });
+  await o2.api('PUT', '/api/settings', { groups: [{ id: 'g1', name: 'G1', meetings: [] }, { id: 'g2', name: 'G2', meetings: [] }] });
+  await o2.api('PUT', '/api/members/' + m.id, { groupId: 'g2' });
+  await o2.ReportsStore.refresh();
+  const before = rev();
+  await collide(indexId, o, () => o.ReportsStore.sync(false), o2, () => o2.ReportsStore.sync(false));
+  assert.equal(rev(), before + 1, 'ორივემ ერთი და იგივე ვერსია დაწერა');
+  assert.notDeepEqual((await onDrive()).full, ['perm-2'], 'Drive-ზე მეორის ვერსიაა, ძველი სიით');
+
+  await o.ReportsStore.sync(false);
+  assert.deepEqual(full(o), ['perm-2']);
+  assert.deepEqual((await onDrive()).full, ['perm-2']);
+  await o2.ReportsStore.sync(false);
+  assert.deepEqual(full(o2), ['perm-2']);
+  assert.deepEqual((await onDrive()).groups.map((g) => g.id).sort(), ['g1', 'g2'], 'მეორის ახალი ჯგუფიც ადგილზეა');
+});

@@ -11,7 +11,8 @@
 
   const S = window.Ubnebi.stand;
   const KEY = 'stand';
-  const REC0 = { doc: null, dirty: false, fileId: null, sig: null, syncedAt: null, of: null, base: null };
+  // base — ბოლოს სინქრონიზებული ცვლები (შერწყმის საერთო ასლი); prev — ბოლო ატვირთვა: { rev, base: რაზეც აიგო }
+  const REC0 = { doc: null, dirty: false, fileId: null, sig: null, syncedAt: null, of: null, base: null, prev: null };
   let rec = { ...REC0, doc: S.empty() };
   // wait — დაშიფრული ფაილის ახალი ასლი ჯერ ვერ მივიღეთ (public/secure-files.js): 'missed', 'wait', …
   const state = { busy: false, error: null, needPick: false, noAccess: false, wait: null };
@@ -127,6 +128,12 @@
         const ro = readOnly();
         // უფლება მოეხსნა და გაუგზავნელი ცვლილება დარჩა — ის უკვე ვერ აიტვირთება, ფაილი თავიდან იკითხება
         const remote = !head.force && (head.sig !== rec.sig || !rec.sig || (ro && rec.dirty)) ? S.normalize(await Drive.stand.fetch(id)) : null;
+        // Drive-ის ატვირთვა ორი მოთხოვნაა (ვერსიის წაკითხვა, მერე ჩაწერა), ამიტომ ორმა მოწყობილობამ შეიძლება ერთი ვერსიიდან
+        // ერთდროულად ატვირთოს: ორივე ერთსა და იმავე ნომერს წერს და მეორე პირველს ფარავს. დაფარულთან rec.base მისივე ატვირთულია
+        // და არა საერთო — ასე შერწყმა მის ჩაწერილ ადამიანს „უცვლელად“ თვლიდა და სხვისი ვერსიით შლიდა. ნიშანი: Drive-ზე იგივე
+        // ნომერია, რაც ჩვენ დავწერეთ, შიგთავსი კი სხვისია. საერთო მაშინ ისაა, რაზეც ორივემ ააგო (rec.prev.base)
+        const lost = !ro && !!remote && !!rec.sig && !!rec.prev && head.rev === rec.prev.rev;
+        const base = lost ? rec.prev.base : rec.base;
         // აქედან ატვირთვამდე ლოდინი არ არის: start აჩვენებს, რა ვერსიიდან აიგო merged
         const start = JSON.stringify(rec.doc);
         let merged = S.normalize(JSON.parse(start));
@@ -136,7 +143,7 @@
           pulled = !!remote && !S.same(remote, rec.doc);
         } else if (remote) {
           const full = [];
-          merged = S.merge(merged, remote, { membersFrom: solo() ? 'remote' : 'local', now: new Date().toISOString(), base: rec.base, report: full });
+          merged = S.merge(merged, remote, { membersFrom: solo() ? 'remote' : 'local', now: new Date().toISOString(), base, report: full });
           crowded.push(...full);
           pulled = !S.same(merged, rec.doc);
         }
@@ -148,6 +155,8 @@
         const shared = putBoard(merged);
         const push = shared || head.push || !ro && (rec.dirty || changedMirror || (remote && !S.same(merged, remote)));
         let sig = head.sig;
+        // რაზე აიგება ეს ატვირთვა: Drive-ის ახლანდელი ვერსია (ახლახან წაკითხული, ან ბოლოს ნანახი — მაშინ rec.base ისაა)
+        const under = remote ? { slots: JSON.parse(JSON.stringify(remote.slots)) } : rec.base;
         if (push) {
           merged.rev = head.rev + 1;
           try {
@@ -164,6 +173,8 @@
           rec.doc = during && !ro ? S.merge(rec.doc, merged, { membersFrom: 'remote', base: JSON.parse(start) }) : merged;
           rec.dirty = !ro && during && !S.same(rec.doc, merged);
           rec.base = { slots: merged.slots };
+          // ატვირთვის კვალი მომდევნო სინქრონიზაციისთვის (იხ. lost). Drive-ის ვერსია უცვლელია — კვალიც რჩება
+          rec.prev = push ? { rev: merged.rev, base: under } : remote ? null : rec.prev || null;
           rec.fileId = id;
           rec.sig = sig;
           rec.syncedAt = new Date().toISOString();

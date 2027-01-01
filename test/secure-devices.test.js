@@ -193,3 +193,45 @@ test('მფლობელი თავიდან ამზადებს: �
   await s.o.Sync.push();
   assert.equal((await get(g)).state, 'ok');
 });
+
+test('სიას ფაილში გამცემი ან რედაქტორი შლის ან სხვა root-ით ცვლის: უარყოფილია და სია ადგილზე რჩება', async () => {
+  const s = await prepared();
+  const d = await s.add('disp@x.ge', 'dispatcher');
+  const e = await s.add('ed@x.ge', 'editor');
+  await get(s.o);
+  await s.o.Devices.approve(d.Devices.view.me);
+  await s.o.Devices.approve(e.Devices.view.me);
+  await s.o.Sync.push();
+  await get(d);
+  await get(e);
+  const root = s.o.LocalStore.data.settings.devices.root;
+  const evil = await s.o.Ubnebi.keys.ownerKey();
+  /** პირდაპირ Drive-ზე ჩაწერა ამ ანგარიშით, პროგრამის წესების გვერდის ავლით. */
+  const forge = async (w, fn) => {
+    const r = await w.Drive.remote.fetch(await w.Drive.remote.head());
+    fn(r.data.settings);
+    r.data.rev = r.rev + 1;
+    r.data.wid = `f${r.data.rev}`;
+    r.data.wids = [r.data.wid, ...r.data.wids];
+    await w.Drive.remote.store(r.data, r.rev);
+  };
+  const drop = (x) => delete x.devices;
+  const swap = (x) => (x.devices = { root: evil.pub, list: {} });
+  for (const [who, other, fn] of [[d, e, drop], [e, d, drop], [d, e, swap], [e, d, swap]]) {
+    await forge(who, fn);
+    // მესამე მოწყობილობა (არც მფლობელი, არც ავტორი) ყალბ სიას არ იღებს
+    const seen = await other.Sync.pull();
+    assert.deepEqual(Array.from(seen.report.rejected, (x) => x.id), ['devices']);
+    assert.equal(other.LocalStore.data.settings.devices.root, root);
+    assert.equal(other.LocalStore.meta.dirty, false, 'Drive-ს მხოლოდ მფლობელი ასწორებს');
+    // მფლობელი არ იღებს და Drive-ზეც ასწორებს
+    const r = await s.o.Sync.pull();
+    assert.deepEqual(Array.from(r.report.rejected, (x) => x.id), ['devices']);
+    assert.equal(s.o.LocalStore.data.settings.devices.root, root);
+    assert.equal(s.o.LocalStore.meta.dirty, true);
+    await s.o.Sync.push();
+    const file = await s.o.Drive.remote.fetch(await s.o.Drive.remote.head());
+    assert.equal(file.data.settings.devices.root, root);
+    for (const w of [d, e]) assert.equal((await get(w)).state, 'ok');
+  }
+});
