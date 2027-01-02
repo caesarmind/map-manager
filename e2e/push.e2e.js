@@ -198,6 +198,23 @@ describe('პუშ-შეტყობინებები', { concurrency: fal
     await ov.waitFor(`view === 'schedules'`);
   });
 
+  run('კოდი ფაილთან ერთად მოდის: ღია პარამეტრებში ტექსტის ნაცვლად ღილაკი თავისით ჩნდება', async () => {
+    // მოწყობილობას ძველი ასლი აქვს, სადაც კოდი ჯერ არ წერია (მფლობელმა მერე ჩართო)
+    const bare = await ov.eval(`(async () => {
+      const r = await LocalStore.kv.get('reports');
+      delete r.index.doc.board.push;
+      r.index.sig = 'old';
+      await LocalStore.kv.put('reports', r, 'ubnebi-reports');
+      await ReportsStore.refresh();
+      switchView('settings');
+      // იმავე წამს მოწმდება: ფონური სინქრონიზაცია ფაილს თვითონაც მალე ჩამოტვირთავს
+      return !pushChannel() && !!document.querySelector('#view-settings .push-body .hint') && !document.querySelector('#view-settings [data-action^="push-o"]');
+    })()`);
+    assert.ok(bare, 'კოდის გარეშე ღილაკი არ ჩანს');
+    await ov.eval(`ReportsStore.sync().then(() => true)`);
+    await ov.waitFor(`pushChannel() && document.querySelector('#view-settings [data-action^="push-o"]')`, { message: 'ღილაკი თავისით გამოჩნდა' });
+  });
+
   run('წვდომის მოხსნისას კოდი იცვლება და მფლობელი ახალზე გადადის; გამორთვა ჩანაწერს შლის', async () => {
     const old = await owner.eval(`state.settings.push`);
     await owner.eval(`pushRotate().then(() => true)`);

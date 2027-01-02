@@ -50,7 +50,11 @@ function pushBody() {
   return Views.push.body({ state: pushState(), first: !pushChannel(), topics: pushTopics().map((id) => ({ id, on: !skip.includes(id) })) });
 }
 function pushRepaint() {
-  $$('.push-body').forEach((el) => (el.innerHTML = pushBody()));
+  const now = pushState();
+  $$('.push-body').forEach((el) => {
+    el.innerHTML = pushBody();
+    el.dataset.pushState = now;
+  });
   const st = $('#notifStatus');
   if (st && 'Notification' in window) st.textContent = Views.settings.notifLabel(Notification.permission);
   if (view === 'dashboard') pushHint();
@@ -59,14 +63,14 @@ function pushRepaint() {
 function pushHint() {
   const root = $('#view-dashboard');
   const old = $('#pushHint', root);
-  if (old) old.remove();
-  if (SERVER_MODE || isDemo()) return;
-  const st = pushState();
-  if (pushMe().later || !(st === 'off' || (st === 'ios' && pushChannel()))) return;
+  const st = SERVER_MODE || isDemo() ? '' : pushState();
   // iPhone-ის მთავარ ეკრანზე დამატებას ზედა ბანერი უკვე სთხოვს — მეორე მის დახურვამდე იცდის
-  if (st === 'ios' && $('.a2hs', root)) return;
+  const want = !pushMe().later && (st === 'off' || (st === 'ios' && !!pushChannel() && !$('.a2hs', root)));
   const body = $('.dash', root);
-  if (body) body.insertAdjacentHTML('beforebegin', Views.push.hint());
+  // უკვე სწორად ხატია: თავიდან არ იხატება, რომ ღილაკზე დაჭერას ხელი არ შეეშალოს
+  if (old && want && body && old.nextElementSibling === body) return;
+  if (old) old.remove();
+  if (want && body) body.insertAdjacentHTML('beforebegin', Views.push.hint());
 }
 
 async function pushCall(body) {
@@ -228,7 +232,20 @@ function pushTick() {
   }, 800);
 }
 if (!SERVER_MODE) {
-  for (const s of [window.Sync, window.StandStore, window.ReportsStore]) if (s) s.onChange(pushTick);
+  // კრების კოდი სხვა მოწყობილობიდან მოვიდა (ან გაქრა): ღია პარამეტრები და დაფის შეთავაზება მაშინვე იცვლება.
+  // ედრება იმას, რაც ეკრანზე ხატია, და არა ბოლოს ნანახ მდგომარეობას: გვერდი შეიძლება ფაილის ჩამოსვლამდე დაიხატა
+  const pushWatch = () => {
+    pushTick();
+    try {
+      if (!state) return;
+      const now = pushState();
+      if ($$('.push-body').some((el) => el.dataset.pushState !== now)) pushRepaint();
+      else if (view === 'dashboard') pushHint();
+    } catch (e) {
+      /* პროგრამა ჯერ იტვირთება */
+    }
+  };
+  for (const s of [window.Sync, window.StandStore, window.ReportsStore]) if (s) s.onChange(pushWatch);
   window.addEventListener('online', pushTick);
   // შეტყობინებას დააჭირა, პროგრამა კი უკვე ღიაა
   if ('serviceWorker' in navigator)
