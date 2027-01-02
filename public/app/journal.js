@@ -9,8 +9,9 @@
 
 let journalTab = 'moves'; // moves | log
 let movesPeriod = null; // since | sy | prevsy | all — პირველად: ნიშნის არსებობის მიხედვით
-let movesLayout = 'time'; // time | terr | s13
+let movesLayout = null; // time | terr | s13 — პირველად: თუ ჩასაწერია რამე, S-13 (იქ ჩანს, რა სად ჩაიწეროს)
 let sheetAt = 0; // S-13: რომელი ფურცელია გახსნილი
+let sheetTodo = true; // S-13: მარტო ჩასაწერი უბნები გვერდიგვერდ (თორემ სრული ფურცლები)
 const SHEET_ROWS_KEY = 'ubnebi.s13Rows';
 let sheetRows = 25; // რამდენი ჩანაწერი ეტევა სვეტში
 try {
@@ -120,7 +121,7 @@ function toPaper(e) {
 
 function movesRange() {
   const mark = state.settings.paperMarkAt;
-  if (movesPeriod === 'since') return { since: mark, label: mark ? _t('ბოლო გადატანის ({date}) შემდეგ', { date: fmtStamp(mark) }) : _t('ყველა') };
+  if (movesPeriod === 'since') return { todo: true, label: mark ? _t('ბოლო გადატანის ({date}) შემდეგ', { date: fmtStamp(mark) }) : _t('მხოლოდ ჩასაწერი') };
   if (movesPeriod === 'sy') {
     const y = serviceYear(0);
     return { from: y.from, to: y.to, label: _t('სამსახურებრივი წელი {y}', { y: y.label }) };
@@ -132,7 +133,7 @@ function movesRange() {
   return { label: _t('მთელი ისტორია') };
 }
 
-const inRange = (ev, r) => (r.since ? toPaper(ev) : (!r.from || ev.date >= r.from) && (!r.to || ev.date <= r.to));
+const inRange = (ev, r) => (r.todo ? toPaper(ev) : (!r.from || ev.date >= r.from) && (!r.to || ev.date <= r.to));
 const terrNo = (a) => {
   const t = state.territories.find((x) => x.id === a.territoryId);
   return t ? t.number : a.territoryNumber;
@@ -148,8 +149,12 @@ const numSort = (x, y) => String(x).localeCompare(String(y), I18N.LOCALE, { nume
 /** „05.10.26“ — როგორც ქაღალდზე იწერება */
 const sheetDate = (iso) => (isDay(iso) ? `${iso.slice(8)}.${iso.slice(5, 7)}.${iso.slice(2, 4)}` : '');
 
-function sheetPages() {
-  const fresh = new Set(state.settings.paperMarkAt ? moveEvents().filter(toPaper).map((e) => `${e.a.id}:${e.kind}`) : []);
+/** ქაღალდზე ჩასაწერი: '<გაცემის id>:out|in' */
+const todoIds = () => new Set(moveEvents().filter(toPaper).map((e) => `${e.a.id}:${e.kind}`));
+
+/** ყველა ფურცელი; todo — რამდენი რამ არის მასზე ჩასაწერი */
+function allSheets() {
+  const fresh = todoIds();
   return Ubnebi.domain.paperSheets(state.territories, state.assignments, sheetRows).map((p) => ({
     ...p,
     cols: p.cols.map((c) => ({
@@ -163,7 +168,28 @@ function sheetPages() {
         newIn: fresh.has(`${a.id}:in`),
       })),
     })),
+    todo: p.cols.reduce((n, c) => n + c.list.reduce((k, a) => k + fresh.has(`${a.id}:out`) + fresh.has(`${a.id}:in`), 0), 0),
   }));
+}
+
+/** მარტო ჩასაწერი: უბნები, სადაც რამე ჩასაწერია, გვერდიგვერდ (ხუთ-ხუთი), თითოში მხოლოდ ის ჩანაწერი, რომელიც ხელით უნდა ჩაიწეროს */
+function todoSheets(all = allSheets()) {
+  const byNo = new Map();
+  for (const c of all.flatMap((p) => p.cols)) {
+    const list = c.list.filter((a) => a.newOut || a.newIn);
+    if (!list.length) continue;
+    if (byNo.has(c.number)) byNo.get(c.number).list.push(...list); // გრძელი სვეტი რამდენიმე ფურცელზეა
+    else byNo.set(c.number, { ...c, list });
+  }
+  const cols = [...byNo.values()];
+  return Array.from({ length: Math.ceil(cols.length / 5) }, (_, i) => ({ cols: cols.slice(i * 5, i * 5 + 5) }));
+}
+
+/** რაც ახლა ეკრანზეა და Excel-ში გადის: მარტო ჩასაწერი ან სრული ფურცლები (თუ ჩასაწერი არ არის — ყოველთვის სრული) */
+function sheetPages() {
+  const all = allSheets();
+  const todo = sheetTodo ? todoSheets(all) : [];
+  return todo.length ? todo : all;
 }
 
 const sheetMeta = () => ({ congName: state.settings.congregationName, rows: sheetRows });
@@ -173,6 +199,11 @@ function printSheets(pages) {
   printHtml(pages.map((p) => Views.journal.sheetPaper(p, sheetMeta())).join(''), { landscape: false, pt: 9, stretch: 1 });
 }
 
+/** მარტო ჩასაწერი: ცხრილები ერთმანეთის ქვეშ, რამდენიც გვერდზე დაეტევა */
+function printTodo(blocks) {
+  printHtml(Views.journal.todoPaper(blocks, sheetMeta()), { landscape: false, pt: 9, stretch: 1 });
+}
+
 function sheetGo(at) {
   sheetAt = at;
   const box = $('#journalBody');
@@ -180,10 +211,20 @@ function sheetGo(at) {
 }
 
 function renderSheets(box, base) {
-  const pages = sheetPages();
+  const all = allSheets();
+  const blocks = todoSheets(all);
+  const only = sheetTodo && blocks.length > 0;
+  const pages = all;
   sheetAt = Math.min(Math.max(0, sheetAt), Math.max(0, pages.length - 1));
-  box.innerHTML = Views.journal.moves({ ...base, sheet: pages[sheetAt], sheetAt, sheetRows, canEdit: can('history'), pages: pages.map(({ from, to, part, parts }) => ({ from, to, part, parts })) });
+  box.innerHTML = Views.journal.moves({ ...base, sheet: pages[sheetAt], sheetAt, sheetRows, canEdit: can('history'), todoOnly: only, blocks, pages: pages.map(({ from, to, part, parts, todo: n }) => ({ from, to, part, parts, todo: n })) });
   if (!pages.length) return;
+  const show = (v) => () => {
+    sheetTodo = v;
+    renderMoves(box);
+  };
+  $('#sheetTodo', box).addEventListener('click', show(true));
+  $('#sheetAll', box).addEventListener('click', show(false));
+  if (only) return;
   $('#sheetPick', box).addEventListener('change', (e) => sheetGo(Number(e.target.value)));
   $('#sheetPrev', box).addEventListener('click', () => {
     sheetGo(sheetAt - 1);
@@ -193,7 +234,7 @@ function renderSheets(box, base) {
     sheetGo(sheetAt + 1);
     if ($('#sheetNext')) $('#sheetNext').focus();
   });
-  $('#sheetPrintAll', box).addEventListener('click', () => printSheets(sheetPages()));
+  $('#sheetPrintAll', box).addEventListener('click', () => printSheets(allSheets()));
   $('#sheetRows', box).addEventListener('change', (e) => {
     const first = pages[sheetAt].from;
     sheetRows = Number(e.target.value);
@@ -202,7 +243,7 @@ function renderSheets(box, base) {
     } catch (err) {
       /* ამ გახსნაზე მაინც მუშაობს */
     }
-    sheetGo(sheetPages().findIndex((p) => p.from === first)); // იგივე უბნები რჩება ეკრანზე
+    sheetGo(allSheets().findIndex((p) => p.from === first)); // იგივე უბნები რჩება ეკრანზე
   });
 }
 
@@ -216,12 +257,13 @@ document.addEventListener('keydown', (e) => {
 
 function renderMoves(box) {
   const mark = state.settings.paperMarkAt;
-  if (!movesPeriod) movesPeriod = mark ? 'since' : 'sy';
+  const newCount = moveEvents().filter(toPaper).length;
+  if (!movesPeriod) movesPeriod = newCount ? 'since' : 'sy';
+  if (!movesLayout) movesLayout = newCount ? 's13' : 'time';
   const r = movesRange();
   const events = moveEvents()
     .filter((e) => inRange(e, r))
     .sort((x, y) => (x.date + x.rec).localeCompare(y.date + y.rec));
-  const newCount = moveEvents().filter(toPaper).length;
 
   const ev = (e) => ({
     date: e.date,
@@ -235,6 +277,7 @@ function renderMoves(box) {
 
   // ქაღალდის ჩანაწერის სახით: უბანი → ვინ, როდის გაიცა, როდის დაბრუნდა
   let groups = [];
+  const todo = todoIds();
   if (movesLayout !== 'time') {
     const byTerr = new Map();
     for (const e of events) {
@@ -250,7 +293,7 @@ function renderMoves(box) {
         .map((a) => a.returnedAt)
         .sort()
         .pop();
-      return { terrNo: terrNo(first), terrName: terrName(first), lastDone: before, rows: list };
+      return { terrNo: terrNo(first), terrName: terrName(first), lastDone: before, rows: list.map((a) => ({ memberName: a.memberName, assignedAt: a.assignedAt, returnedAt: a.returnedAt, newOut: todo.has(`${a.id}:out`), newIn: todo.has(`${a.id}:in`) })) };
     });
   }
 
@@ -259,6 +302,7 @@ function renderMoves(box) {
     layout: movesLayout,
     mark,
     newCount,
+    imported: state.assignments.some((a) => a.source === 'paper'),
     viewer: isViewer() || !can('assign'),
     syLabel: serviceYear(0).label,
     prevSyLabel: serviceYear(-1).label,
@@ -290,7 +334,7 @@ function renderMoves(box) {
   const btn = $('#paperMark', box);
   if (btn)
     btn.addEventListener('click', async () => {
-      const ok = await confirmDialog(_t('{n} ჩანაწერი ქაღალდზე გადატანილად მოინიშნება. შემდეგ ჯერზე „ბოლო გადატანის შემდეგ“ მხოლოდ ამის მერე ჩაწერილს აჩვენებს.', { n: newCount }), {
+      const ok = await confirmDialog(_t('{n} ჩანაწერი ქაღალდზე გადატანილად მოინიშნება და წითლად აღარ გამოჩნდება.', { n: newCount }), {
         okLabel: _t('მონიშვნა'),
       });
       if (!ok) return;
@@ -389,11 +433,11 @@ function journalXlsx() {
   if (journalTab === 'moves' && movesLayout === 's13') return sheetsXlsx();
   if (journalTab === 'moves') {
     const r = movesRange();
-    rows = [[_t('თარიღი'), _t('მოქმედება'), _t('უბანი'), _t('დასახელება'), _t('წევრი')]].concat(
+    rows = [[_t('თარიღი'), _t('მოქმედება'), _t('უბანი'), _t('დასახელება'), _t('წევრი'), _t('ქაღალდზე')]].concat(
       moveEvents()
         .filter((e) => inRange(e, r))
         .sort((x, y) => (x.date + x.rec).localeCompare(y.date + y.rec))
-        .map((e) => [fmtDate(e.date), e.kind === 'out' ? _t('გაიცა') : _t('დაბრუნდა'), terrNo(e.a), terrName(e.a), e.a.memberName])
+        .map((e) => [fmtDate(e.date), e.kind === 'out' ? _t('გაიცა') : _t('დაბრუნდა'), terrNo(e.a), terrName(e.a), e.a.memberName, toPaper(e) ? _t('ჩასაწერია') : _t('წერია')])
     );
     name = 'ubnebis-modzraoba';
   } else {
@@ -403,20 +447,21 @@ function journalXlsx() {
     name = 'jurnali';
   }
   const cells = rows.map((r, i) => r.map((v) => ({ v: v === undefined || v === null ? '' : String(v), s: i ? 'plain' : 'head' })));
-  const cols = journalTab === 'moves' ? [12, 14, 10, 28, 28] : [18, 28, 16, 40, 70];
+  const cols = journalTab === 'moves' ? [12, 14, 10, 28, 28, 14] : [18, 28, 16, 40, 70];
   saveXlsx([{ name: _t('ჟურნალი'), cols, rows: cells }], `${name}-${Ubnebi.dates.localDate()}`);
 }
 
 /** S-13 Excel-ში: ფურცლები ერთმანეთის ქვეშ, უბანი — ორი სვეტი (სახელი; ქვემოთ გაცემა და დაბრუნება) */
 function sheetsXlsx() {
   const rows = [];
-  const line = (vals, s) => rows.push(vals.map((v) => ({ v: v || '', s })));
+  const line = (vals, s) => rows.push(vals.map((v) => (v && v.red ? { v: v.red, s: 'f' } : { v: v || '', s })));
+  const red = (v, on) => (on && v ? { red: v } : v); // ქაღალდზე ჩასაწერი
   for (const p of sheetPages()) {
     line(p.cols.flatMap((c) => [c.number ? _t('უბანი №{n}', { n: c.number }) : '', '']), 'head');
     const n = Math.max(1, ...p.cols.map((c) => c.list.length));
     for (let i = 0; i < n; i++) {
-      line(p.cols.flatMap((c) => [c.list[i] && c.list[i].name, '']), 'plain');
-      line(p.cols.flatMap((c) => (c.list[i] ? [c.list[i].out, c.list[i].in] : ['', ''])), 'plain');
+      line(p.cols.flatMap((c) => [c.list[i] && red(c.list[i].name, c.list[i].newOut), '']), 'plain');
+      line(p.cols.flatMap((c) => (c.list[i] ? [red(c.list[i].out, c.list[i].newOut), red(c.list[i].in, c.list[i].newIn)] : ['', ''])), 'plain');
     }
     line(Array(10).fill(''), 'plain');
   }
@@ -434,8 +479,11 @@ function renderJournal() {
     })
   );
   $('#journalPrint', root).addEventListener('click', () => {
-    const pages = journalTab === 'moves' && movesLayout === 's13' ? sheetPages() : [];
-    if (pages.length) printSheets([pages[sheetAt]]); // რაც ეკრანზეა
+    const s13 = journalTab === 'moves' && movesLayout === 's13';
+    const todo = s13 && sheetTodo ? todoSheets() : [];
+    const pages = s13 ? allSheets() : [];
+    if (todo.length) printTodo(todo); // რაც ეკრანზეა
+    else if (pages.length) printSheets([pages[sheetAt]]);
     else window.print();
   });
   $('#journalXlsx', root).addEventListener('click', journalXlsx);

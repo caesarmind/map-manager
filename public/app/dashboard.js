@@ -73,17 +73,19 @@ function paperCount() {
 /** „ქაღალდზე გადატანილია“ შეხსენებების ფანჯრიდან — იგივე, რაც ჟურნალში. */
 async function paperMarkFromReminders() {
   const n = paperModel().moves;
-  const ok = await confirmDialog(_t('{n} ჩანაწერი ქაღალდზე გადატანილად მოინიშნება. შემდეგ ჯერზე „ბოლო გადატანის შემდეგ“ მხოლოდ ამის მერე ჩაწერილს აჩვენებს.', { n }), { okLabel: _t('მონიშვნა') });
+  const ok = await confirmDialog(_t('{n} ჩანაწერი ქაღალდზე გადატანილად მოინიშნება და წითლად აღარ გამოჩნდება.', { n }), { okLabel: _t('მონიშვნა') });
   if (ok) await act(() => api('PUT', '/api/settings', { paperMarkAt: new Date().toISOString() }), _t('მოინიშნა: ქაღალდზე გადატანილია'));
   openReminders();
 }
 
-/** ჟურნალი → უბნების მოძრაობა, ბოლო გადატანის შემდეგ (დასაბეჭდად / გადასაწერად). */
+/** ჟურნალი → S-13 ფურცლები, სადაც ჩასაწერია რამე (წითლად). */
 function paperOpenJournal() {
   closeModal(true);
   journalTab = 'moves';
-  movesPeriod = state.settings.paperMarkAt ? 'since' : 'sy';
-  movesLayout = 'terr';
+  movesPeriod = 'since';
+  movesLayout = 's13';
+  sheetTodo = true;
+  sheetAt = 0;
   if (view === 'journal') render();
   else switchView('journal');
 }

@@ -47,6 +47,7 @@ before(async () => {
     switchView('journal');
   })()`);
   await page.clickEl('#movesS13');
+  await page.clickEl('#sheetAll');
 });
 after(async () => {
   if (env) await env.stop();
@@ -83,9 +84,29 @@ describe('ჟურნალი: S-13 ფურცელი', { concurrency: fal
     assert.equal((await heads())[0], '6');
   });
 
-  it('ქაღალდზე გადატანის შემდეგ ჩაწერილი მონიშნულია', async (t) => {
+  it('მონიშვნამდე: პროგრამაში ჩაწერილი წითელია, ქაღალდიდან შემოტანილი არა', async (t) => {
     if (skip) return t.skip(skip);
-    assert.equal(await page.eval(`document.querySelectorAll('.s13 .is-new').length`), 0);
+    await page.eval(`(async () => {
+      await LocalStore.request('POST', '/api/assignments/import', { rows: [{ territoryId: state.territories.find((x) => x.number === '6').id, memberId: state.members[0].id, assignedAt: '2025-01-05', returnedAt: '2025-02-06' }] });
+      await refresh();
+    })()`);
+    await page.waitFor(`document.querySelector('.s13 tbody').textContent.includes('06.02.25')`, { message: 'შემოტანილი ჩანაწერი' });
+    // ახალი გაცემა: სახელიც და თარიღიც; შემოტანილი №6 ჩვეულებრივია
+    assert.deepEqual(await page.eval(`[...document.querySelectorAll('.s13 .to-paper')].map((x) => x.textContent)`), ['ნინო ბერიძე', '03.06.26']);
+    await page.clickEl('#movesTime');
+    await page.eval(`(() => { const s = document.querySelector('#movesPeriod'); s.value = 'all'; s.dispatchEvent(new Event('change')); return true; })()`);
+    assert.deepEqual(await page.eval(`[...document.querySelectorAll('.moves-table tbody tr')].map((r) => r.children[4].textContent)`), ['წერია', 'წერია', 'ჩასაწერია', 'ჩასაწერია', 'ჩასაწერია', 'ჩასაწერია']);
+    await page.clickEl('#movesS13');
+    // მარტო ჩასაწერი: სხვადასხვა ფურცლის უბნები გვერდიგვერდ, შემოტანილი №6 და ცარიელი უბნები არ ჩანს
+    await page.clickEl('#sheetTodo');
+    assert.deepEqual(await heads(), ['1', '7']);
+    assert.deepEqual(await cell(0, 1), ['ნინო ბერიძე', '03.06.26', '']);
+    assert.equal(await page.eval(`document.querySelectorAll('#journalBody .s13 tbody tr').length`), 2);
+    assert.equal(await page.eval(`!!document.querySelector('#sheetPick')`), false);
+  });
+
+  it('ქაღალდზე გადატანის შემდეგ: ძველი გაცემა ჩვეულებრივად, ახალი დაბრუნება წითლად; მარტო ის უბანი ჩანს', async (t) => {
+    if (skip) return t.skip(skip);
     await page.eval(`(async () => {
       await api('PUT', '/api/settings', { paperMarkAt: new Date().toISOString() });
       await new Promise((r) => setTimeout(r, 20));
@@ -93,8 +114,18 @@ describe('ჟურნალი: S-13 ფურცელი', { concurrency: fal
       await LocalStore.request('POST', '/api/assignments/' + a.id + '/return', { returnedAt: '2026-07-01' });
       await refresh();
     })()`);
-    await page.waitFor(`document.querySelectorAll('.s13 .is-new').length === 1`, { message: 'ახალი დაბრუნება' });
-    assert.equal(await page.eval(`document.querySelector('.s13 .is-new').textContent`), '01.07.26');
+    await page.waitFor(`document.querySelectorAll('.s13 .to-paper').length === 1`, { message: 'ახალი დაბრუნება' });
+    assert.equal(await page.eval(`document.querySelector('.s13 .to-paper').textContent`), '01.07.26');
+    assert.deepEqual(await heads(), ['7']);
+    assert.deepEqual(await cell(0, 0), ['ნინო ბერიძე', '03.06.26', '01.07.26']);
+    await page.clickEl('#journalPrint');
+    assert.equal(await page.eval(`document.querySelectorAll('#printRoot .s13 tbody tr').length`), 1);
+    assert.equal(await pdfPages(), 1);
+    await page.eval(`(window.dispatchEvent(new Event('afterprint')), true)`);
+    // ყველა ფურცელი: სრული S-13
+    await page.clickEl('#sheetAll');
+    assert.equal(await page.eval(`document.querySelectorAll('#sheetPick option').length`), 2);
+    assert.equal((await heads())[0], '6');
   });
 
   it('ბეჭდვა: ერთი ფურცელი ერთ A4-ზე, ყველა სტრიქონით; „ყველა ფურცელი“ — თითო გვერდზე', async (t) => {

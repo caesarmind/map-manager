@@ -644,6 +644,9 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
   it('UC17 ჟურნალი: უბნების მოძრაობა (ქაღალდზე გადატანის ნიშნით) და ყველა ქმედება — ვინ რა გააკეთა', async (t) => {
     if (skip) return t.skip(skip);
     await owner.eval(`(switchView('journal'), true)`);
+    // ჩასაწერია რამე — ჯერ S-13 ფურცელი იხსნება
+    await owner.waitFor(`document.querySelector('#journalBody .s13 .to-paper')`, { message: 'S-13 ფურცელი ჩასაწერით' });
+    await owner.clickEl('#movesTime');
     await owner.waitFor(`document.querySelector('.journal-table')`, { message: 'მოძრაობის ცხრილი' });
     const text = await owner.eval(`document.querySelector('#journalBody').innerText`);
     assert.match(text, /გაიცა/);
@@ -657,7 +660,7 @@ describe('კრება Google Drive-ზე', { concurrency: false }, () => {
     await owner.waitFor(`document.querySelector('[role=dialog] .btn.primary, dialog[open] .btn.primary, .modal .btn.primary')`);
     await owner.clickEl(`[role=dialog] .btn.primary, dialog[open] .btn.primary, .modal .btn.primary`);
     await owner.waitFor(`!!LocalStore.data.settings.paperMarkAt && document.querySelector('#paperMark') && document.querySelector('#paperMark').disabled`, { message: 'ნიშანი დაისვა' });
-    assert.match(await owner.eval(`document.querySelector('#journalBody').innerText`), /ამ პერიოდში გაცემა\/დაბრუნება არ არის/);
+    assert.match(await owner.eval(`document.querySelector('#journalBody').innerText`), /ქაღალდზე ჩასაწერი არაფერია/);
     // ყველა ქმედება: სხვისი გაცემა მისი ელფოსტით ჩანს
     await owner.clickEl('#journalTabs [data-tab="log"]');
     await owner.waitFor(`document.querySelector('#logRows table')`, { message: 'ჟურნალის ცხრილი' });

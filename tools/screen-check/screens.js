@@ -45,6 +45,9 @@ module.exports = [
   { id: 'settings-cong', label: 'პარამეტრები → კრება', app: true, run: `openSettingsAt('cong')` },
   { id: 'settings-access', label: 'პარამეტრები → წევრები და წვდომა', app: true, run: `openSettingsAt('access')` },
   { id: 'settings-drive', label: 'პარამეტრები → Drive და ასლები', app: true, run: `openSettingsAt('drive')` },
+  // დემოში Drive გამორთულია, ამიტომ დაკავშირებული კრების პანელი მოგონილი მონაცემებით იხატება
+  { id: 'settings-drive-on', label: 'პარამეტრები → Drive (დაკავშირებული კრება)', app: true, run: `(openSettingsAt('drive'), document.querySelector('#drivePanel').innerHTML = Views.settings.drivePanel({ config: driveConfigModel(), backup: { day: '2027-01-02' }, step: 'folder', email: 'konstantine.gelashvili@example.com', owner: true, roleLabel: _t('მფლობელი'), folder: { name: 'უბნები — სამხრეთი', webViewLink: '#' }, base: { rev: 128, updatedAt: '2027-01-01T20:07:00Z', updatedBy: 'konstantine.gelashvili@example.com' }, lastPullAt: '2027-01-01T20:07:00Z', lastPushAt: '2027-01-01T20:07:00Z', dirty: true, pending: 3, filesMissing: true }))` },
+  { id: 'reports-account', label: 'ანგარიშები → ანგარიში (მხოლოდ ანგარიშებზე მოწვეული)', app: true, run: `(switchView('reports'), document.querySelector('#view-reports').innerHTML = Views.reports.account({ email: 'konstantine.gelashvili@example.com', signedIn: false, langSelect: I18N.langSelect('repLang') }))` },
   { id: 'settings-me', label: 'პარამეტრები → ამ მოწყობილობაზე', app: true, run: `openSettingsAt('me')` },
   { id: 'settings-help', label: 'პარამეტრები → დახმარება', app: true, run: `openSettingsAt('help')` },
 

@@ -175,7 +175,7 @@ select { max-width: 100%; overflow: hidden; text-overflow: ellipsis; -webkit-app
 .small { font-size: .875rem; }
 .muted { color: var(--text-subdued); }
 /* არჩეული (ლურჯი) ფონი: ნაცრისფერი წვრილი ტექსტი ერთი საფეხურით მკაფიოა, რომ ≥4.5:1 დარჩეს */
-.journal-table tr.is-new td, .sp-chip[aria-pressed=true], .sp-day--today h2, .sp-seat--on, .tw-table tbody tr.on, .sp-sheet .sp-row.first, .tp-sheet button.sp-row:hover,
+.sp-chip[aria-pressed=true], .sp-day--today h2, .sp-seat--on, .tw-table tbody tr.on, .sp-sheet .sp-row.first, .tp-sheet button.sp-row:hover,
 .mb-table tr:has([data-pick]:checked), .tp-row:has([data-pick]:checked), .mb-seg button[aria-pressed=true], .rep-item--on, .rep-kinds [aria-pressed=true], .fin-row[aria-current=true],
 .cl-d--next, .cl-d[aria-current=true], #clSheet .cl-on, .mt-strip button[aria-selected=true], .mt-r[aria-current=true], .mt-all .mt-next, .mt-tag, .subtab.active { --text-subdued: var(--text-section); }
 .nowrap { white-space: nowrap; }
@@ -456,6 +456,11 @@ select { max-width: 100%; overflow: hidden; text-overflow: ellipsis; -webkit-app
 @media (min-width: 992px) { .offer-bar { margin: 2rem 3rem 0; } }
 .sync-info { margin: .375rem 0 .75rem; font-size: .875rem; }
 .sync-info td:first-child { color: var(--text-subdued); white-space: nowrap; width: 1%; padding-right: .875rem; }
+@media (max-width: 640px) { /* ტელეფონზე დასახელება ზემოთ, მნიშვნელობა ქვემოთ */
+  .sync-info td { display: block; overflow-wrap: anywhere; }
+  .sync-info td:first-child { width: auto; padding: .5rem 0 0; white-space: normal; }
+  .sync-info td + td { padding: .125rem 0 .5rem; border-top: 0; }
+}
 .sync-report { padding-left: 1.125rem; margin: .5rem 0 .875rem; }
 .sync-report li { margin: .375rem 0; }
 .drive-cfg { margin-top: .875rem; }
@@ -677,6 +682,7 @@ body.viewer #settingsForm input, body.viewer #settingsForm textarea { pointer-ev
   .sync-status { display: none; }
   .overlay { padding: .75rem .5rem; }
   .form-actions .btn { flex: 1 1 auto; max-width: 100%; white-space: normal; }
+  .btn-row > .btn { max-width: 100%; white-space: normal; line-height: 1.3; } /* გრძელი ტექსტი მეორე ხაზზე გადადის, ღილაკს არ სცდება */
   .map-toolbar { padding: .375rem .5rem; gap: .375rem; }
   .map-toolbar select { flex: 1 1 100%; max-width: none; }
   .tool-group { display: flex; width: 100%; gap: .375rem; }
@@ -743,7 +749,8 @@ body.viewer #settingsForm input, body.viewer #settingsForm textarea { pointer-ev
 /* ---------- ჟურნალი ---------- */
 .journal-mark { display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 1rem; padding: .75rem 1rem; border: 1px solid var(--border-default); border-radius: var(--radius-sm); background: var(--bg-card); }
 .journal-mark p { margin: 0; }
-.journal-table tr.is-new td { background: var(--bg-selected); }
+/* ქაღალდზე ჩასაწერი: წითლად და სქლად (ფერის გარეშეც რომ გამოირჩეოდეს) */
+.to-paper, .journal-table tr.is-new td:not(.no-print), .journal-table tr.is-new .move-kind { color: var(--text-error); font-weight: 700; }
 .move-kind { font-weight: 700; }
 .move-kind.out { color: var(--link-nav); }
 .move-kind.in { color: var(--text-default); }
@@ -757,7 +764,7 @@ body.viewer #settingsForm input, body.viewer #settingsForm textarea { pointer-ev
 .s13-bar label, .s13-foot label { margin: 0; }
 .s13-bar select, .s13-foot select { width: auto; min-width: 0; }
 .s13-foot { justify-content: space-between; margin: .75rem 0 1.25rem; }
-.s13 { width: 100%; max-width: 64rem; table-layout: fixed; border-collapse: collapse; background: var(--bg-card); font-size: .875rem; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.s13 { width: calc(100% * var(--s13-cols, 5) / 5); max-width: calc(64rem * var(--s13-cols, 5) / 5); table-layout: fixed; border-collapse: collapse; background: var(--bg-card); font-size: .875rem; line-height: 1.3; font-variant-numeric: tabular-nums; }
 .s13 th, .s13 td { padding: 0; border: 1px solid var(--text-subdued); text-align: center; vertical-align: top; color: var(--text-default); }
 .s13 tbody td { height: 1px; } /* უჯრის შიგთავსი სტრიქონის სრულ სიმაღლეს იკავებს: თარიღები ერთ ხაზზე რჩება */
 .s13 thead tr:first-child th { padding: .375rem .25rem; font-size: 1.125rem; font-weight: 700; }
@@ -770,24 +777,26 @@ body.viewer #settingsForm input, body.viewer #settingsForm textarea { pointer-ev
 .s13-e b { grid-column: 1 / -1; min-height: 1.3em; padding: .1875rem .25rem; font-weight: 400; overflow-wrap: anywhere; border-bottom: 1px solid var(--border-default); }
 .s13-e span { min-height: 1.3em; padding: .1875rem .125rem; }
 .s13-e span + span { border-left: 1px solid var(--border-default); }
-.s13-e .is-new, .s13-key i { background: var(--bg-selected); box-shadow: inset 0 -2px 0 var(--link); }
+.s13-e .to-paper { font-weight: 700; }
 button.s13-e { cursor: pointer; }
 button.s13-e:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
 @media (hover: hover) { button.s13-e:hover { background: color-mix(in srgb, var(--link) 9%, transparent); } }
-.s13-key { display: flex; align-items: center; gap: .5rem; margin: .5rem 0 0; color: var(--text-subdued); }
-.s13-key i { width: 1.5rem; height: 1rem; }
+.s13-key { font-size: .875rem; }
+.s13-todo { margin-bottom: 1.25rem; }
+.s13-todo .s13 { margin-bottom: 1rem; break-inside: avoid; }
 @media (max-width: 640px) {
-  .s13 { width: calc(100% + 1.25rem); max-width: none; margin: 0 -.625rem; font-size: .6875rem; }
+  .s13 { width: calc((100% + 1.25rem) * var(--s13-cols, 5) / 5); max-width: none; margin: 0 -.625rem; font-size: .6875rem; }
   .s13 thead tr:first-child th { padding: .25rem .0625rem; font-size: .9375rem; }
   .s13 th small, .s13 th em { display: block; font-size: .5625rem; overflow-wrap: anywhere; }
   .s13-sub { display: none; }
   .s13-e { grid-template-columns: 1fr; }
   .s13-e b { padding: .125rem .0625rem; font-size: .625rem; }
   .s13-e b.s13-w { font-size: .5625rem; letter-spacing: -.02em; }
+  .s13-e b.to-paper { font-weight: 400; } /* სქელი გვარი ვიწრო უჯრაში ასოს ტეხს; თარიღი სქელი რჩება */
   .s13-e span { padding: .0625rem 0; }
   .s13-e span + span { border-left: 0; border-top: 1px dotted var(--border-default); }
   .s13-bar { gap: .5rem; }
-  .s13-bar select { max-width: 9rem; }
+  .s13-bar select { max-width: 13rem; }
   .journal-filters .tool-group .btn { flex: 1 1 auto; width: auto; padding-left: .375rem; padding-right: .375rem; font-size: .8125rem; white-space: nowrap; }
   .journal-filters .tool-group .btn .ico { display: none; }
 }
@@ -795,7 +804,7 @@ button.s13-e:focus-visible { outline: 2px solid var(--link); outline-offset: -2p
 .s13-page { break-after: page; color: #000; }
 .s13-page:last-child { break-after: auto; }
 .s13-page > p { display: flex; justify-content: space-between; margin: 0 0 2mm; font-size: 10pt; line-height: 5mm; }
-.s13-page .s13 { --s13-h: calc(256mm / var(--s13-rows) / 2); width: 100%; max-width: none; margin: 0; background: #fff; font-size: min(9pt, calc(var(--s13-h) * .74)); line-height: 1.1; }
+.s13-page .s13 { --s13-h: calc(256mm / var(--s13-rows) / 2); width: calc(100% * var(--s13-cols, 5) / 5); max-width: none; margin: 0; background: #fff; font-size: min(9pt, calc(var(--s13-h) * .74)); line-height: 1.1; }
 .s13-page .s13 :is(th, td) { border-color: #000; color: #000; }
 .s13-page .s13 thead tr:first-child th { padding: .5mm; font-size: 11pt; }
 .s13-page .s13 :is(th small, th em) { display: inline; font-size: 7pt; color: #333; }
@@ -806,7 +815,8 @@ button.s13-e:focus-visible { outline: 2px solid var(--link); outline-offset: -2p
 .s13-page .s13-e :is(b, span) { min-height: 0; padding: 0 .5mm; font-size: inherit; line-height: calc(var(--s13-h) - .3mm); white-space: nowrap; overflow: hidden; border-color: #999; }
 .s13-page .s13-e .s13-s { font-size: .85em; } .s13-page .s13-e .s13-xs { font-size: .68em; }
 .s13-page .s13-e span + span { border-top: 0; border-left: 1px solid #999; }
-.s13-page .s13-e .is-new { background: none; box-shadow: none; }
+.s13-page .s13-e .to-paper { color: #c00; }
+.s13-page.s13-todo .s13 { margin-bottom: 4mm; }
 /* ---------- სტენდის ცხრილი ---------- */
 .stand-status { display: inline-flex; align-items: center; gap: .375rem; font-size: .875rem; color: var(--text-subdued); }
 .stand-status .spinner { width: 14px; height: 14px; }
@@ -1242,7 +1252,7 @@ button.sd-shift:focus-visible { outline: 2px solid var(--link); outline-offset: 
   .layout__main, main { margin: 0 !important; padding: 0 !important; }
   .table-wrap { overflow: visible !important; }
   .journal-table { font-size: 10pt; }
-  .journal-table tr.is-new td { background: none; }
+  .to-paper, .journal-table tr.is-new td:not(.no-print), .journal-table tr.is-new .move-kind { color: #c00; }
 }
 
 /* ---------- როლები ---------- */
@@ -2014,7 +2024,7 @@ button.mt-r { cursor: pointer; } button.mt-r:focus-visible, .mt-all button:focus
   .journal-filters > label:not(.search) { flex: 1 1 100%; min-width: 0; }
   .journal-filters > label:not(.search) select { flex: 1 1 0; min-width: 0; }
   .moves-table th, .moves-table td { padding-left: .25rem; padding-right: .375rem; }
-  .moves-table th:last-child, .moves-table td:last-child { display: none; }
+  .moves-table :is(th, td):nth-last-child(-n + 2) { display: none; }
   .log-filters { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
   .log-filters > .search { grid-column: 1 / -1; }
   .log-filters > select, .log-filters input[type="date"] { width: 100%; min-width: 0; }
